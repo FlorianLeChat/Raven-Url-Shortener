@@ -6,7 +6,7 @@
 	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 	failOnNotice="true"
 	failOnWarning="true"
-	backupGlobals="false"
+	failOnDeprecation="true"
 	cacheDirectory=".phpunit.cache"
 	xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
 >
@@ -18,9 +18,6 @@
 		<server name="KERNEL_CLASS" value="App\Kernel" />
 		<server name="SHELL_VERBOSITY" value="-1" />
 		<server name="ADMIN_API_KEY" value="test_admin_api_key" force="true" />
-		<server name="SYMFONY_PHPUNIT_REMOVE" value="" />
-		<server name="SYMFONY_PHPUNIT_VERSION" value="11.5" />
-		<server name="SYMFONY_DEPRECATIONS_HELPER" value="disabled" />
 	</php>
 
 	<testsuites>
@@ -29,7 +26,12 @@
 		</testsuite>
 	</testsuites>
 
-	<source>
+	<source
+		ignoreSuppressionOfDeprecations="true"
+		ignoreIndirectDeprecations="true"
+		restrictNotices="true"
+		restrictWarnings="true"
+	>
 		<include>
 			<directory suffix=".php">src</directory>
 		</include>
@@ -37,5 +39,11 @@
 		<exclude>
 			<directory>src/Infrastructure/Fixture</directory>
 		</exclude>
+
+		<deprecationTrigger>
+			<function>trigger_deprecation</function>
+			<method>Doctrine\Deprecations\Deprecation::trigger</method>
+			<method>Doctrine\Deprecations\Deprecation::delegateTriggerToBackend</method>
+		</deprecationTrigger>
 	</source>
 </phpunit>

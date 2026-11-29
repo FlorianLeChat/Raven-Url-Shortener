@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
 /**
+ * The `app.mailer_sender` parameter names the API as the sender of every email, the Monolog alerts included.
  * @see https://symfony.com/doc/current/mailer.html
  */
 return App::config([
+    'parameters' => [
+        'app.mailer_sender' => 'Raven Url Shortener <%env(SMTP_USERNAME)%>',
+    ],
     'framework' => [
         'mailer' => [
             'dsn' => 'smtp://%env(SMTP_USERNAME)%:%env(SMTP_PASSWORD)%@%env(SMTP_HOST)%:%env(SMTP_PORT)%',
             'headers' => [
-                'From' => 'Raven Url Shortener <%env(SMTP_USERNAME)%>',
+                'From' => '%app.mailer_sender%',
             ],
             'enabled' => env('SMTP_ENABLED')->bool(),
             'envelope' => [

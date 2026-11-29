@@ -6,6 +6,7 @@ namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
 use App\Action\ServerIndexAction;
 use App\Tests\Mock\DnsRecordResolver;
+use App\Infrastructure\Mailer\EmailRenderer;
 use App\Tests\Mock\HttpClientResponseFactory;
 use App\Infrastructure\Security\CaptchaVerifier;
 use App\Infrastructure\Mailer\ReportReviewMailer;
@@ -33,11 +34,7 @@ return static function (ContainerConfigurator $container): void {
         ->autowire()
         ->autoconfigure();
 
-    $excludes = [
-        '../src/Kernel.php',
-        '../src/Domain/Entity',
-        '../src/DependencyInjection',
-    ];
+    $excludes = [];
 
     if ($container->env() === 'prod') {
         $excludes[] = '../src/Infrastructure/Fixture';
@@ -49,7 +46,12 @@ return static function (ContainerConfigurator $container): void {
     $services->set(UserReportSummary::class)
         ->bind('bool $isSmtpEnabled', '%env(bool:SMTP_ENABLED)%')
         ->bind('string $smtpUsername', '%env(string:SMTP_USERNAME)%')
+        ->bind('string $locale', '%kernel.default_locale%')
         ->tag('console.command');
+
+    $services->set(EmailRenderer::class)
+        ->bind('string $logoPath', '%kernel.project_dir%/templates/emails/images/raven.png')
+        ->bind('string $siteUrl', '%env(string:FRONTEND_URL)%');
 
     $services->set(ReportReviewMailer::class)
         ->bind('bool $isSmtpEnabled', '%env(bool:SMTP_ENABLED)%')

@@ -1,0 +1,20 @@
+{#
+ # Plain-text part of the emails, for the clients that do not show HTML: the same blocks as `layout.html.twig`,
+ #  with the facts as `Label: value` lines. The non-empty sections are joined by one empty line, which keeps the
+ #  spacing independent of the line breaks Twig removes after its tags.
+ #}
+{%- set colon = 'layout.colon'|trans({}, 'emails', locale) -%}
+{%- set next = block('next') is defined ? block('next')|trim : '' -%}
+{%- set closing = [
+    block('footer')|trim,
+    'layout.automatic'|trans({}, 'emails', locale) ~ (site_url is not empty ? "\n" ~ site_url : '')
+] -%}
+{%- set sections = [
+    block('heading')|trim ~ ' (' ~ block('status')|trim ~ ')',
+    block('facts')|trim,
+    block('content') is defined ? block('content')|trim : '',
+    next is not empty ? 'layout.next'|trans({}, 'emails', locale) ~ colon ~ next : '',
+    '---',
+    closing|join("\n\n")
+] -%}
+{{ sections|filter((section) => section is not empty)|join("\n\n") }}

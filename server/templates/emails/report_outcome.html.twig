@@ -1,0 +1,37 @@
+{#
+ # Outcome of the review of a report. Variables: `status` (`accepted` or `rejected`), `slug`, `reported_on` and
+ #  `reviewed_on` (dates already formatted in the locale).
+ #}
+{% extends 'emails/layout.html.twig' %}
+
+{% block tone %}{{ status == 'accepted' ? 'success' : 'danger' }}{% endblock %}
+
+{% block status %}{{ ('report.' ~ status ~ '.status')|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block heading %}{{ ('report.' ~ status ~ '.heading')|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block facts %}
+    {% include 'emails/_fact.html.twig' with {
+        label: 'report.field.link'|trans({}, 'emails', locale), value: slug, code: true
+    } only %}
+    {% include 'emails/_fact.html.twig' with {
+        label: 'report.field.reported'|trans({}, 'emails', locale), value: reported_on
+    } only %}
+    {% include 'emails/_fact.html.twig' with {
+        label: 'report.field.reviewed'|trans({}, 'emails', locale), value: reviewed_on
+    } only %}
+    {% include 'emails/_fact.html.twig' with {
+        label: 'report.field.decision'|trans({}, 'emails', locale),
+        value: ('report.' ~ status ~ '.decision')|trans({}, 'emails', locale)
+    } only %}
+{% endblock %}
+
+{% block content %}
+    <p class="body" style="margin: 20px 0 0; color: #3f3f46; font-size: 16px; line-height: 1.6;">
+        {{ ('report.' ~ status ~ '.body')|trans({}, 'emails', locale) }}
+    </p>
+{% endblock %}
+
+{% block next %}{{ ('report.' ~ status ~ '.next')|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block footer %}{{ 'report.footer'|trans({}, 'emails', locale) }}{% endblock %}
