@@ -56,8 +56,8 @@ final class OutdatedShortcutCleanup extends Command
     {
         $io->text(sprintf(
             'Deleting shortcut \'%s (%s)\'...',
-            $link->getUrl(),
-            $link->getId()
+            $link->url,
+            $link->id
         ));
 
         $this->entityManager->remove($link);

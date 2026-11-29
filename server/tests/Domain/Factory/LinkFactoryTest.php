@@ -20,14 +20,14 @@ final class LinkFactoryTest extends TestCase
             'expiration' => '2023-12-31'
         ]);
 
-        self::assertSame('https://example.com', $link->getUrl());
-        self::assertSame('example', $link->getSlug());
-        self::assertStringStartsWith('$2y$', $link->getPassword());
-        self::assertTrue($link->isEnabled());
-        self::assertFalse($link->isTrusted());
-        self::assertNotNull($link->getCreatedAt());
-        self::assertNull($link->getUpdatedAt());
-        self::assertSame('2023-12-31', $link->getExpiresAt()->format('Y-m-d'));
+        self::assertSame('https://example.com', $link->url);
+        self::assertSame('example', $link->slug);
+        self::assertStringStartsWith('$2y$', $link->password);
+        self::assertTrue($link->enabled);
+        self::assertFalse($link->trusted);
+        self::assertNotNull($link->createdAt);
+        self::assertNull($link->updatedAt);
+        self::assertSame('2023-12-31', $link->expiresAt->format('Y-m-d'));
     }
 
     public function testCreateLinkWithoutOptionalValues(): void
@@ -37,9 +37,9 @@ final class LinkFactoryTest extends TestCase
             'slug' => 'example'
         ]);
 
-        self::assertTrue($link->isTrusted());
-        self::assertNull($link->getPassword());
-        self::assertNull($link->getExpiresAt());
+        self::assertTrue($link->trusted);
+        self::assertNull($link->password);
+        self::assertNull($link->expiresAt);
     }
 
     public function testUpdateLink(): void
@@ -58,13 +58,13 @@ final class LinkFactoryTest extends TestCase
             'expiration' => null
         ]);
 
-        self::assertSame('https://updated.com', $link->getUrl());
-        self::assertSame('updated', $link->getSlug());
-        self::assertStringStartsWith('$2y$', $link->getPassword());
-        self::assertTrue($link->isEnabled());
-        self::assertNotNull($link->getCreatedAt());
-        self::assertNotNull($link->getUpdatedAt());
-        self::assertNull($link->getExpiresAt());
+        self::assertSame('https://updated.com', $link->url);
+        self::assertSame('updated', $link->slug);
+        self::assertStringStartsWith('$2y$', $link->password);
+        self::assertTrue($link->enabled);
+        self::assertNotNull($link->createdAt);
+        self::assertNotNull($link->updatedAt);
+        self::assertNull($link->expiresAt);
     }
 
     public function testPatchLink(): void
@@ -78,13 +78,13 @@ final class LinkFactoryTest extends TestCase
 
         $link = LinkFactory::patch($link, 'url', 'https://not-updated.com');
 
-        self::assertSame('https://not-updated.com', $link->getUrl());
-        self::assertSame('example', $link->getSlug());
-        self::assertStringStartsWith('$2y$', $link->getPassword());
-        self::assertTrue($link->isEnabled());
-        self::assertNotNull($link->getCreatedAt());
-        self::assertNotNull($link->getUpdatedAt());
-        self::assertSame('2023-12-30', $link->getExpiresAt()->format('Y-m-d'));
+        self::assertSame('https://not-updated.com', $link->url);
+        self::assertSame('example', $link->slug);
+        self::assertStringStartsWith('$2y$', $link->password);
+        self::assertTrue($link->enabled);
+        self::assertNotNull($link->createdAt);
+        self::assertNotNull($link->updatedAt);
+        self::assertSame('2023-12-30', $link->expiresAt->format('Y-m-d'));
     }
 
     public function testPatchLinkFields(): void
@@ -98,10 +98,10 @@ final class LinkFactoryTest extends TestCase
         LinkFactory::patch($link, 'password', 'new-password');
         LinkFactory::patch($link, 'expiresAt', '2030-06-15');
 
-        self::assertSame('patched-slug', $link->getSlug());
-        self::assertTrue(LinkFactory::verifyPassword((string) $link->getPassword(), 'new-password'));
-        self::assertFalse(LinkFactory::verifyPassword((string) $link->getPassword(), 'wrong-password'));
-        self::assertSame('2030-06-15', $link->getExpiresAt()?->format('Y-m-d'));
+        self::assertSame('patched-slug', $link->slug);
+        self::assertTrue(LinkFactory::verifyPassword((string) $link->password, 'new-password'));
+        self::assertFalse(LinkFactory::verifyPassword((string) $link->password, 'wrong-password'));
+        self::assertSame('2030-06-15', $link->expiresAt?->format('Y-m-d'));
     }
 
     public function testPatchLinkWithUnknownField(): void

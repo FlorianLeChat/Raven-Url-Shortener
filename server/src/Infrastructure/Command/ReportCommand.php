@@ -26,16 +26,16 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 #[AsCommand('app:report', 'Lists or reviews the user reports.')]
 final class ReportCommand extends Command
 {
-    private const ACTIONS = ['list', 'review'];
+    private const array ACTIONS = ['list', 'review'];
 
-    private const ALL_STATUSES = 'all';
+    private const string ALL_STATUSES = 'all';
 
-    private const DATE_FORMAT = 'Y-m-d H:i:s T';
+    private const string DATE_FORMAT = 'Y-m-d H:i:s T';
 
     /**
      * Characters of the reason shown in the table: a reason holds up to 500.
      */
-    private const REASON_WIDTH = 60;
+    private const int REASON_WIDTH = 60;
 
     public function __construct(
         private readonly ReviewReportService $service,
@@ -94,12 +94,12 @@ final class ReportCommand extends Command
 
         $criteria = $status !== null ? ['status' => $status] : [];
         $rows = array_map(static fn (Report $report) => [
-            $report->getId(),
-            $report->getLink()->getSlug(),
-            mb_strimwidth($report->getReason(), 0, self::REASON_WIDTH, '...'),
-            $report->getEmail() ?? '-',
-            $report->getStatus()->value,
-            $report->getCreatedAt()->format(self::DATE_FORMAT)
+            $report->id,
+            $report->link->slug,
+            mb_strimwidth($report->reason, 0, self::REASON_WIDTH, '...'),
+            $report->email ?? '-',
+            $report->status->value,
+            $report->createdAt->format(self::DATE_FORMAT)
         ], $this->repository->findBy($criteria, ['createdAt' => 'DESC']));
 
         $io->table(['Id', 'Link', 'Reason', 'Email', 'Status', 'Created'], $rows);
@@ -135,7 +135,7 @@ final class ReportCommand extends Command
             return Command::FAILURE;
         }
 
-        $io->success(sprintf('Report %s %s.', $report->getId(), $report->getStatus()->value));
+        $io->success(sprintf('Report %s %s.', $report->id, $report->status->value));
 
         return Command::SUCCESS;
     }

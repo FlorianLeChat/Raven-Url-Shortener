@@ -113,6 +113,6 @@ final class ReportLinkActionTest extends WebTestCase
 
         self::assertSame('pending', $content['status']);
         self::assertTrue($content['link']['reported']);
-        self::assertSame('fr', $report?->getLocale());
+        self::assertSame('fr', $report?->locale);
     }
 }

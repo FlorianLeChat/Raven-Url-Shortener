@@ -28,9 +28,9 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 #[AsCommand('app:access-key', 'Creates, lists or revokes the access keys.')]
 final class AccessKeyCommand extends Command
 {
-    private const ACTIONS = ['create', 'list', 'revoke'];
+    private const array ACTIONS = ['create', 'list', 'revoke'];
 
-    private const DATE_FORMAT = 'Y-m-d H:i:s T';
+    private const string DATE_FORMAT = 'Y-m-d H:i:s T';
 
     public function __construct(
         private readonly AccessKeyService $service,
@@ -122,8 +122,8 @@ final class AccessKeyCommand extends Command
             return Command::FAILURE;
         }
 
-        $io->success(sprintf('Access key "%s" created (%s).', $accessKey->getName(), $accessKey->getId()));
-        $io->writeln((string) $accessKey->getPlainKey());
+        $io->success(sprintf('Access key "%s" created (%s).', $accessKey->name, $accessKey->id));
+        $io->writeln((string) $accessKey->plainKey);
         $io->warning('Store this key now: it will never be shown again.');
 
         return Command::SUCCESS;
@@ -135,13 +135,13 @@ final class AccessKeyCommand extends Command
     private function list(SymfonyStyle $io): int
     {
         $rows = array_map(static fn (AccessKey $accessKey) => [
-            $accessKey->getId(),
-            $accessKey->getName(),
-            implode(', ', $accessKey->getCapabilities()),
-            implode(', ', $accessKey->getAllowedOrigins()),
+            $accessKey->id,
+            $accessKey->name,
+            implode(', ', $accessKey->capabilities),
+            implode(', ', $accessKey->allowedOrigins),
             $accessKey->isActive() ? 'yes' : 'no',
-            $accessKey->getExpiresAt()?->format(self::DATE_FORMAT) ?? 'never',
-            $accessKey->getRevokedAt()?->format(self::DATE_FORMAT) ?? '-'
+            $accessKey->expiresAt?->format(self::DATE_FORMAT) ?? 'never',
+            $accessKey->revokedAt?->format(self::DATE_FORMAT) ?? '-'
         ], $this->service->listAccessKeys());
 
         $io->table(['Id', 'Name', 'Capabilities', 'Origins', 'Active', 'Expires', 'Revoked'], $rows);
@@ -172,7 +172,7 @@ final class AccessKeyCommand extends Command
             return Command::FAILURE;
         }
 
-        $io->success(sprintf('Access key "%s" revoked.', $accessKey->getName()));
+        $io->success(sprintf('Access key "%s" revoked.', $accessKey->name));
 
         return Command::SUCCESS;
     }

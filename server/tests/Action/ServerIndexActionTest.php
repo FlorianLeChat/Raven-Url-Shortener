@@ -9,7 +9,7 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  */
 final class ServerIndexActionTest extends WebTestCase
 {
-    private const RESPONSE_TIME_PATTERN = '/Response time: \d+(\.\d+)? ms\./';
+    private const string RESPONSE_TIME_PATTERN = '/Response time: \d+(\.\d+)? ms\./';
 
     public function testHealthCheck(): void
     {

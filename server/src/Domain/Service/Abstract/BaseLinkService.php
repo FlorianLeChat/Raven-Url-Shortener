@@ -31,7 +31,7 @@ abstract class BaseLinkService
     /**
      * Options of the request checking a target URL: 5 seconds without data, 10 seconds at most in all.
      */
-    private const CHECK_URL_OPTIONS = [
+    private const array CHECK_URL_OPTIONS = [
         'timeout' => 5,
         'max_duration' => 10,
         'max_redirects' => 1
@@ -40,7 +40,7 @@ abstract class BaseLinkService
     /**
      * Bytes of the body read to recognize a firewall page (64 KiB).
      */
-    private const MAX_BODY_LENGTH = 65536;
+    private const int MAX_BODY_LENGTH = 65536;
 
     protected readonly LinkRepository $repository;
 
@@ -75,7 +75,7 @@ abstract class BaseLinkService
         $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
 
         if (AccessKeyListener::hasCapability($request, AccessKeyCapability::TrustedLinks)) {
-            $link->setTrusted(true);
+            $link->trusted = true;
         }
     }
 
@@ -196,7 +196,7 @@ abstract class BaseLinkService
     {
         $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
 
-        if (!$link->isEnabled()) {
+        if (!$link->enabled) {
             throw new AccessDeniedHttpException($this->translator->trans('disabled', domain: 'link'));
         }
     }
@@ -235,7 +235,7 @@ abstract class BaseLinkService
         }
 
         $headerApiKey = str_replace('Bearer ', '', $headerApiKey);
-        $storedApiKey = $link->getApiKey()?->getKey() ?? '';
+        $storedApiKey = $link->apiKey->key ?? '';
         $isMatchingKey = hash_equals($storedApiKey, SecretKey::hash($headerApiKey));
         $isValidApiKey = SecretKey::isWellFormed($headerApiKey) && $isMatchingKey;
 

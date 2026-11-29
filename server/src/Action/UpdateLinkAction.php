@@ -38,8 +38,8 @@ final class UpdateLinkAction extends AbstractController
      * Updates the single field named by `field` with `value`.
      * @throws UniqueConstraintViolationException|ORMException|Exception
      */
-    #[Route('/link/{id}', requirements: ['id' => Requirement::UUID_V7], methods: ['PATCH'])]
-    #[Route('/link/{slug}', requirements: ['slug' => Requirement::ASCII_SLUG], methods: ['PATCH'])]
+    #[Route('/link/{id:link}', requirements: ['id' => Requirement::UUID_V7], methods: ['PATCH'])]
+    #[Route('/link/{slug:link}', requirements: ['slug' => Requirement::ASCII_SLUG], methods: ['PATCH'])]
     public function patchLink(Request $request, Link $link): JsonResponse
     {
         $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
@@ -53,8 +53,8 @@ final class UpdateLinkAction extends AbstractController
      * Replaces the link with the request body, keeping the current value of every field left out.
      * @throws UniqueConstraintViolationException|ORMException|Exception
      */
-    #[Route('/link/{id}', requirements: ['id' => Requirement::UUID_V7], methods: ['PUT'])]
-    #[Route('/link/{slug}', requirements: ['slug' => Requirement::ASCII_SLUG], methods: ['PUT'])]
+    #[Route('/link/{id:link}', requirements: ['id' => Requirement::UUID_V7], methods: ['PUT'])]
+    #[Route('/link/{slug:link}', requirements: ['slug' => Requirement::ASCII_SLUG], methods: ['PUT'])]
     public function replaceLink(Request $request, Link $link): JsonResponse
     {
         $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));

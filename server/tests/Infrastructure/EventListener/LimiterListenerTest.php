@@ -21,17 +21,17 @@ use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
  */
 final class LimiterListenerTest extends TestCase
 {
-    private const CLIENT_IP = '203.0.113.5';
+    private const string CLIENT_IP = '203.0.113.5';
 
     /**
      * Creates a fixed window limiter of one minute, stored in memory.
      */
-    private function createLimiter(string $id, int $limit): RateLimiterFactory
+    private function createLimiter(string $id): RateLimiterFactory
     {
         return new RateLimiterFactory([
             'id' => $id,
             'policy' => 'fixed_window',
-            'limit' => $limit,
+            'limit' => 1,
             'interval' => '1 minute'
         ], new InMemoryStorage());
     }
@@ -48,8 +48,8 @@ final class LimiterListenerTest extends TestCase
             $isEnabled,
             ['en', 'fr'],
             new NullLogger(),
-            $this->createLimiter('read', 1),
-            $this->createLimiter('write', 1),
+            $this->createLimiter('read'),
+            $this->createLimiter('write'),
             $translator
         );
     }

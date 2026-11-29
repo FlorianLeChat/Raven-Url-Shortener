@@ -25,7 +25,7 @@ final class ReportCommandTest extends KernelTestCase
 
         self::loadFixtures($kernel->getProjectDir());
 
-        $this->tester = new CommandTester((new Application($kernel))->find('app:report'));
+        $this->tester = new CommandTester(new Application($kernel)->find('app:report'));
     }
 
     public function testListReports(): void
@@ -51,7 +51,7 @@ final class ReportCommandTest extends KernelTestCase
     {
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $report = $entityManager->getRepository(Report::class)->findOneBy(['email' => 'johndoe@domain.com']);
-        $id = (string) $report?->getId();
+        $id = (string) $report?->id;
 
         $this->tester->execute(['action' => 'review', 'id' => 'not-a-uuid', 'decision' => 'rejected']);
 
@@ -66,7 +66,7 @@ final class ReportCommandTest extends KernelTestCase
         $this->tester->execute(['action' => 'review', 'id' => $id, 'decision' => 'rejected', '--trusted' => true]);
 
         $this->tester->assertCommandIsSuccessful();
-        self::assertTrue($report?->getLink()->isTrusted());
+        self::assertTrue($report?->link->trusted);
 
         $this->tester->execute(['action' => 'review', 'id' => $id, 'decision' => 'accepted']);
 

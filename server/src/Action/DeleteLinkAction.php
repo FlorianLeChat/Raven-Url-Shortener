@@ -36,8 +36,8 @@ final class DeleteLinkAction extends AbstractController
      * Deletes the link reached by its identifier or its slug and answers with an empty 204 response.
      * @throws UniqueConstraintViolationException|ORMException
      */
-    #[Route('/link/{id}', requirements: ['id' => Requirement::UUID_V7], methods: ['DELETE'])]
-    #[Route('/link/{slug}', requirements: ['slug' => Requirement::ASCII_SLUG], methods: ['DELETE'])]
+    #[Route('/link/{id:link}', requirements: ['id' => Requirement::UUID_V7], methods: ['DELETE'])]
+    #[Route('/link/{slug:link}', requirements: ['slug' => Requirement::ASCII_SLUG], methods: ['DELETE'])]
     public function deleteLink(Request $request, Link $link): Response
     {
         $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));

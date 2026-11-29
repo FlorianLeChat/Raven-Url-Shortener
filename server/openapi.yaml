@@ -59,7 +59,7 @@ info:
           is accepted from anywhere; a browser only from the allowed origins of the server or from the
           `allowedOrigins` the key declares, which also answer its preflight `OPTIONS` requests;
         - `rate_limit_bypass`: the requests are not counted by the rate limiter;
-        - `captcha_bypass`: the requests of a private API require no CAPTCHA;
+        - `captcha_bypass`: the requests require no CAPTCHA;
         - `trusted_links`: the links created or updated with the key are trusted, and cannot be reported.
 
         An access key never opens the administrator endpoints. Once expired or revoked, it is refused like
@@ -71,13 +71,14 @@ info:
 
         # CAPTCHA
 
-        A private API also requires a solved [ALTCHA](https://altcha.org/) proof of work challenge on the
-        link creation and report requests. Get a challenge from `GET /v1/captcha`, find the `number` whose
+        When the CAPTCHA is enabled on the server, whether the API is private or public, the link creation
+        and report requests require a solved [ALTCHA](https://altcha.org/) proof of work challenge.
+        Get a challenge from `GET /v1/captcha`, find the `number` whose
         SHA-256 hash of `salt` + `number` equals `challenge` (as `altcha-lib` does), then send the JSON object
         `{algorithm, challenge, number, salt, signature}` encoded in base64 in the `captcha` body field.
-        A challenge expires after 60 seconds and its solution is accepted only once. A public API, a request
-        sending the administrator API key and a request sending an access key granting `captcha_bypass`
-        require no CAPTCHA: the field is then ignored.
+        A challenge expires after 60 seconds and its solution is accepted only once. A request sending
+        the administrator API key or an access key granting `captcha_bypass`, and any request when the CAPTCHA
+        is disabled, require no CAPTCHA: the field is then ignored.
 
         # Errors
 
@@ -109,8 +110,6 @@ servers:
         description: 'Public API'
     -   url: 'https://internal.florian-dev.fr/url-api'
         description: 'Private API'
-    -   url: 'http://localhost:8000'
-        description: 'Local API'
 tags:
     -   name: Server
         description: 'Health of the API server.'
@@ -121,7 +120,7 @@ tags:
     -   name: Slug
         description: 'Custom slugs, the readable part of a short link URL.'
     -   name: Captcha
-        description: 'Proof of work challenges required by the write requests of a private API.'
+        description: 'Proof of work challenges required by the write requests when the CAPTCHA is enabled.'
     -   name: Report
         description: >-
             Reports of malicious links. A link with a pending report is locked until an administrator
@@ -228,9 +227,9 @@ paths:
             operationId: getCaptchaChallenge
             summary: 'Get a CAPTCHA challenge'
             description: >-
-                Get a new ALTCHA challenge to solve before creating or reporting a link on a private API.
-                The challenge expires after 60 seconds and is never stored by a cache. A public API requires
-                no CAPTCHA and answers `404`.
+                Get a new ALTCHA challenge to solve before creating or reporting a link, when the CAPTCHA is
+                enabled. The challenge expires after 60 seconds and is never stored by a cache. When the CAPTCHA
+                is disabled, the endpoint answers `404`.
             security: []
             x-codeSamples:
                 -   lang: Shell
@@ -255,7 +254,7 @@ paths:
                                 salt: '3fe7e8d3a8744a66e556dd53?expires=1795869558&'
                                 signature: 07c4e0b1475b4b1d3df2c7c9ba65c45fca15fbd6959fa44d61957b7ae3e0f265
                 '404':
-                    description: 'The API is public and requires no CAPTCHA'
+                    description: 'The CAPTCHA is disabled'
                     content:
                         application/json:
                             schema:
@@ -285,7 +284,7 @@ paths:
                 When `api-management` is `true`, the response holds the `apiKey` managing the link.
                 **It is returned only in this response**: store it to update or delete the link later.
 
-                A private API also requires a solved CAPTCHA challenge in the `captcha` field.
+                When the CAPTCHA is enabled, a solved challenge is also required in the `captcha` field.
             security: []
             x-codeSamples:
                 -   lang: Shell
@@ -707,7 +706,7 @@ paths:
                   must be able to receive mail.
                 - The reporter who leaves an email address receives the outcome of the review, in the language
                   of the `Accept-Language` header of this request (`en` or `fr`).
-                - A private API also requires a solved CAPTCHA challenge in the `captcha` field.
+                - When the CAPTCHA is enabled, a solved challenge is also required in the `captcha` field.
             security: []
             x-codeSamples:
                 -   lang: Shell
@@ -1419,7 +1418,7 @@ components:
                                             value: 'jane.doe@no-mail.example'
                                             message: 'The domain of this email address cannot receive mail.'
                         captchaMissing:
-                            summary: 'CAPTCHA solution missing (private API)'
+                            summary: 'CAPTCHA solution missing (CAPTCHA enabled)'
                             value:
                                 code: 400
                                 message: 'An error occurred during data validation.'
@@ -1431,7 +1430,7 @@ components:
                                                 A solved CAPTCHA challenge is required.
                                                 Please provide it in the "captcha" field.
                         captchaInvalid:
-                            summary: 'CAPTCHA solution invalid, expired or already used (private API)'
+                            summary: 'CAPTCHA solution invalid, expired or already used (CAPTCHA enabled)'
                             value:
                                 code: 400
                                 message: 'An error occurred during data validation.'

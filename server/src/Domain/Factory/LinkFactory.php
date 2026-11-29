@@ -14,9 +14,9 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  */
 final class LinkFactory
 {
-    private const HASH_COST = 15;
+    private const int HASH_COST = 15;
 
-    private const HASH_ALGORITHM = PASSWORD_BCRYPT;
+    private const string HASH_ALGORITHM = PASSWORD_BCRYPT;
 
     /**
      * Parses a date in any format understood by DateTimeImmutable, in the default time zone.
@@ -65,11 +65,11 @@ final class LinkFactory
         $expiration = !empty($expiration) ? self::parseExpiration($expiration) : null;
 
         $link = new Link();
-        $link->setUrl($url);
-        $link->setSlug($options['slug']);
-        $link->setTrusted(TrustedDomains::isTrusted($url));
-        $link->setPassword($password);
-        $link->setExpiresAt($expiration);
+        $link->url = $url;
+        $link->slug = $options['slug'];
+        $link->trusted = TrustedDomains::isTrusted($url);
+        $link->password = $password;
+        $link->expiresAt = $expiration;
 
         return $link;
     }
@@ -95,14 +95,14 @@ final class LinkFactory
 
         if (array_key_exists('password', $options)) {
             $password = $options['password'];
-            $link->setPassword(!empty($password) ? self::hashPassword($password) : null);
+            $link->password = !empty($password) ? self::hashPassword($password) : null;
         }
 
-        $link->setUrl($url);
-        $link->setSlug($options['slug']);
-        $link->setTrusted(TrustedDomains::isTrusted($url));
-        $link->setUpdatedAt(new DateTimeImmutable());
-        $link->setExpiresAt($expiration);
+        $link->url = $url;
+        $link->slug = $options['slug'];
+        $link->trusted = TrustedDomains::isTrusted($url);
+        $link->updatedAt = new DateTimeImmutable();
+        $link->expiresAt = $expiration;
 
         return $link;
     }
@@ -118,27 +118,27 @@ final class LinkFactory
 
         switch ($field) {
             case 'url':
-                $link->setUrl($value);
-                $link->setTrusted(TrustedDomains::isTrusted($value));
+                $link->url = $value;
+                $link->trusted = TrustedDomains::isTrusted($value);
                 break;
 
             case 'slug':
-                $link->setSlug($value);
+                $link->slug = $value;
                 break;
 
             case 'password':
-                $link->setPassword(self::hashPassword($value));
+                $link->password = self::hashPassword($value);
                 break;
 
             case 'expiresAt':
-                $link->setExpiresAt(self::parseExpiration($value));
+                $link->expiresAt = self::parseExpiration($value);
                 break;
 
             default:
                 throw new BadRequestHttpException();
         }
 
-        $link->setUpdatedAt(new DateTimeImmutable());
+        $link->updatedAt = new DateTimeImmutable();
 
         return $link;
     }

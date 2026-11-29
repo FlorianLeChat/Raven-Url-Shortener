@@ -16,12 +16,12 @@ final class ReportFactoryTest extends TestCase
     {
         $report = ReportFactory::create($this->createMock(Link::class), 'Spam', 'test@domain.com', 'fr');
 
-        self::assertSame('test@domain.com', $report->getEmail());
-        self::assertSame('Spam', $report->getReason());
-        self::assertSame('fr', $report->getLocale());
-        self::assertSame(ReportStatus::Pending, $report->getStatus());
-        self::assertNotNull($report->getCreatedAt());
-        self::assertNull($report->getUpdatedAt());
+        self::assertSame('test@domain.com', $report->email);
+        self::assertSame('Spam', $report->reason);
+        self::assertSame('fr', $report->locale);
+        self::assertSame(ReportStatus::Pending, $report->status);
+        self::assertNotNull($report->createdAt);
+        self::assertNull($report->updatedAt);
     }
 
     public function testReviewAcceptedReportDisablesLink(): void
@@ -29,11 +29,11 @@ final class ReportFactoryTest extends TestCase
         $link = new Link();
         $report = ReportFactory::review(ReportFactory::create($link, 'Spam'), ReportStatus::Accepted, true);
 
-        self::assertSame(ReportStatus::Accepted, $report->getStatus());
-        self::assertNotNull($report->getReviewedAt());
-        self::assertSame($report->getReviewedAt(), $report->getUpdatedAt());
-        self::assertFalse($link->isEnabled());
-        self::assertFalse($link->isTrusted());
+        self::assertSame(ReportStatus::Accepted, $report->status);
+        self::assertNotNull($report->reviewedAt);
+        self::assertSame($report->reviewedAt, $report->updatedAt);
+        self::assertFalse($link->enabled);
+        self::assertFalse($link->trusted);
     }
 
     public function testReviewRejectedReportCanTrustLink(): void
@@ -41,8 +41,8 @@ final class ReportFactoryTest extends TestCase
         $link = new Link();
         $report = ReportFactory::review(ReportFactory::create($link, 'Spam'), ReportStatus::Rejected, true);
 
-        self::assertSame(ReportStatus::Rejected, $report->getStatus());
-        self::assertTrue($link->isEnabled());
-        self::assertTrue($link->isTrusted());
+        self::assertSame(ReportStatus::Rejected, $report->status);
+        self::assertTrue($link->enabled);
+        self::assertTrue($link->trusted);
     }
 }

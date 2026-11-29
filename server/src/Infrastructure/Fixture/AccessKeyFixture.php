@@ -22,9 +22,9 @@ final class AccessKeyFixture extends Fixture
     private function createAccessKey(string $name, string $plainKey, array $capabilities): AccessKey
     {
         $accessKey = new AccessKey();
-        $accessKey->setName($name);
-        $accessKey->setKey(SecretKey::hash($plainKey));
-        $accessKey->setCapabilities($capabilities);
+        $accessKey->name = $name;
+        $accessKey->key = SecretKey::hash($plainKey);
+        $accessKey->capabilities = $capabilities;
 
         return $accessKey;
     }
@@ -39,20 +39,20 @@ final class AccessKeyFixture extends Fixture
         $capabilities = AccessKeyCapability::values();
 
         $fullKey = $this->createAccessKey('full', 'ysvT1q67SCh7h+jAqC/gbrISbIMsuCBONZL4sK8/Urs=', $capabilities);
-        $fullKey->setAllowedOrigins(['https://full.example.com']);
+        $fullKey->allowedOrigins = ['https://full.example.com'];
 
         $trustedKey = $this->createAccessKey('trusted', '91NknkOqck0+Jv0/7NUBBfixUKEjPwfY4ADVG4EmJpw=', [
             AccessKeyCapability::TrustedLinks->value
         ]);
-        $trustedKey->setAllowedOrigins(['https://trusted.example.com']);
-        $trustedKey->setExpiresAt(new DateTimeImmutable('+6 months'));
+        $trustedKey->allowedOrigins = ['https://trusted.example.com'];
+        $trustedKey->expiresAt = new DateTimeImmutable('+6 months');
 
         $expiredKey = $this->createAccessKey('expired', 'hbUS0gq8vnS1We2OZXeEntKRHcIfyTxV6daeVYLg2IA=', $capabilities);
-        $expiredKey->setAllowedOrigins(['https://expired.example.com']);
-        $expiredKey->setExpiresAt(new DateTimeImmutable('2014-01-01 00:00:00'));
+        $expiredKey->allowedOrigins = ['https://expired.example.com'];
+        $expiredKey->expiresAt = new DateTimeImmutable('2014-01-01 00:00:00');
 
         $revokedKey = $this->createAccessKey('revoked', '8Tn5q3RP4gg//sM0VrmKpAjDnacq0VfYxXWvB1db81I=', $capabilities);
-        $revokedKey->setRevokedAt(new DateTimeImmutable('2020-01-01 00:00:00'));
+        $revokedKey->revokedAt = new DateTimeImmutable('2020-01-01 00:00:00');
 
         $manager->persist($fullKey);
         $manager->persist($trustedKey);

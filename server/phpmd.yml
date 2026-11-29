@@ -1,0 +1,23 @@
+# PHPMD configuration, see https://phpmd.org/documentation/creating-a-ruleset.html
+rules:
+  - ref: rulesets/design.xml
+    exclude:
+      - CouplingBetweenObjects
+  - ref: rulesets/design.xml/CouplingBetweenObjects
+    properties:
+      maximum: 19
+  - ref: rulesets/naming.xml
+    exclude:
+      - ShortVariable
+  - ref: rulesets/cleancode.xml
+    exclude:
+      - StaticAccess
+      - BooleanArgumentFlag
+      - ElseExpression
+  - ref: rulesets/codesize.xml
+    exclude:
+      - NPathComplexity
+      - CyclomaticComplexity
+      - ExcessiveClassComplexity
+  - ref: rulesets/unusedcode.xml
+  - ref: rulesets/controversial.xml

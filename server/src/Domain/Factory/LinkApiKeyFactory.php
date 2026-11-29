@@ -23,10 +23,10 @@ final class LinkApiKeyFactory
         $plainKey = SecretKey::generate();
 
         $apiKey = new LinkApiKey();
-        $apiKey->setKey(SecretKey::hash($plainKey));
-        $apiKey->setPlainKey($plainKey);
-        $apiKey->setLink($link);
-        $apiKey->setExpiresAt((new DateTimeImmutable())->modify('+3 months'));
+        $apiKey->key = SecretKey::hash($plainKey);
+        $apiKey->plainKey = $plainKey;
+        $apiKey->link = $link;
+        $apiKey->expiresAt = new DateTimeImmutable('+3 months');
 
         return $apiKey;
     }
@@ -38,11 +38,9 @@ final class LinkApiKeyFactory
      */
     public static function rotate(LinkApiKey $apiKey): LinkApiKey
     {
-        $currentDate = new DateTimeImmutable();
-
-        $apiKey->setKey(SecretKey::hash(SecretKey::generate()));
-        $apiKey->setUpdatedAt($currentDate);
-        $apiKey->setExpiresAt($currentDate->modify('+3 months'));
+        $apiKey->key = SecretKey::hash(SecretKey::generate());
+        $apiKey->updatedAt = new DateTimeImmutable();
+        $apiKey->expiresAt = new DateTimeImmutable('+3 months');
 
         return $apiKey;
     }

@@ -10,7 +10,7 @@ use App\Infrastructure\Security\TrustedDomains;
  */
 final class TrustedDomainsTest extends TestCase
 {
-    private const TRUSTED_MAIN_DOMAINS = [
+    private const array TRUSTED_MAIN_DOMAINS = [
         'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
         'https://www.google.com/search?q=example',
         'https://www.facebook.com/user',
@@ -18,7 +18,7 @@ final class TrustedDomainsTest extends TestCase
         'https://www.instagram.com/p/1234567890/',
     ];
 
-    private const TRUSTED_SUB_DOMAINS = [
+    private const array TRUSTED_SUB_DOMAINS = [
         'https://subdomain.youtube.com/watch?v=dQw4w9WgXcQ',
         'https://subdomain.google.com/search?q=example',
         'https://subdomain.facebook.com/user',
@@ -26,7 +26,7 @@ final class TrustedDomainsTest extends TestCase
         'https://subdomain.instagram.com/p/1234567890/',
     ];
 
-    private const TRUSTED_PORT_DOMAINS = [
+    private const array TRUSTED_PORT_DOMAINS = [
         'https://www.youtube.com:443/watch?v=dQw4w9WgXcQ',
         'https://www.google.com:443/search?q=example',
         'https://www.facebook.com:443/user',
@@ -34,7 +34,7 @@ final class TrustedDomainsTest extends TestCase
         'https://www.instagram.com:443/p/1234567890/',
     ];
 
-    private const UNTRUSTED_DOMAINS = [
+    private const array UNTRUSTED_DOMAINS = [
         'https://www.untrusted-youtube.com/watch?v=dQw4w9WgXcQ',
         'https://www.untrusted-google.com/search?q=example',
         'https://www.untrusted-facebook.com/user',

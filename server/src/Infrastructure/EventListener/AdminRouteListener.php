@@ -48,7 +48,7 @@ final readonly class AdminRouteListener
         $routeSecret = $request->attributes->get(OriginListener::CREDENTIALS_ROUTE);
         $isAdminRoute = $routeSecret === OriginListener::ADMIN_API_KEY;
 
-        if ($event->isMainRequest() && $isAdminRoute) {
+        if ($isAdminRoute && $event->isMainRequest()) {
             $this->denyAccessUnlessAdmin($request);
         }
     }

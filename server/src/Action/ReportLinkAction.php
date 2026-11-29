@@ -31,11 +31,11 @@ final class ReportLinkAction extends AbstractController
 
     /**
      * Creates a report on the link reached by its identifier or its slug and answers it with a 201 status.
-     * A private API first checks the CAPTCHA solution, with CaptchaVerifier.
+     * When the CAPTCHA is enabled, it first checks its solution, with CaptchaVerifier.
      * @throws UniqueConstraintViolationException|ORMException
      */
-    #[Route('/link/{id}/report', requirements: ['id' => Requirement::UUID_V7], methods: ['POST'])]
-    #[Route('/link/{slug}/report', requirements: ['slug' => Requirement::ASCII_SLUG], methods: ['POST'])]
+    #[Route('/link/{id:link}/report', requirements: ['id' => Requirement::UUID_V7], methods: ['POST'])]
+    #[Route('/link/{slug:link}/report', requirements: ['slug' => Requirement::ASCII_SLUG], methods: ['POST'])]
     public function createReport(Request $request, Link $link): JsonResponse
     {
         $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));

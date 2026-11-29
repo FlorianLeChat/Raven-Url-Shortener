@@ -12,7 +12,7 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
  */
 final class ServerIndexAction extends AbstractController
 {
-    private const ASCII_INDEX = <<<EOT
+    private const string ASCII_INDEX = <<<EOT
 ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 :: ____                                     _   _          _     ____    _                      _                                 ::

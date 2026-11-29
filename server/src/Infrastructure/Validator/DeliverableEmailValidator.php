@@ -16,7 +16,7 @@ use Symfony\Component\Validator\Exception\UnexpectedValueException;
  */
 final class DeliverableEmailValidator extends ConstraintValidator
 {
-    private const MAX_DOMAIN_LABELS = 5;
+    private const int MAX_DOMAIN_LABELS = 5;
 
     public function __construct(private readonly DNSGetRecordWrapper $dnsResolver)
     {

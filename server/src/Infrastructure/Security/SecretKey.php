@@ -10,14 +10,14 @@ use Random\RandomException;
  */
 final class SecretKey
 {
-    private const KEY_LENGTH = 32;
+    private const int KEY_LENGTH = 32;
 
-    private const HASH_ALGORITHM = 'sha256';
+    private const string HASH_ALGORITHM = 'sha256';
 
     /**
      * Shape of a generated key: 32 bytes encoded in base64, so 43 characters and one padding `=`.
      */
-    private const KEY_PATTERN = '/^[A-Za-z0-9+\/]{43}=$/';
+    private const string KEY_PATTERN = '/^[A-Za-z0-9+\/]{43}=$/';
 
     /**
      * Generates a random key of 32 bytes, encoded in base64 (44 characters).

@@ -18,10 +18,10 @@ final class ReportFactory
     public static function create(Link $link, string $reason, ?string $email = null, string $locale = 'en'): Report
     {
         $report = new Report();
-        $report->setLink($link);
-        $report->setEmail($email);
-        $report->setReason($reason);
-        $report->setLocale($locale);
+        $report->link = $link;
+        $report->email = $email;
+        $report->reason = $reason;
+        $report->locale = $locale;
 
         return $report;
     }
@@ -33,18 +33,18 @@ final class ReportFactory
     public static function review(Report $report, ReportStatus $status, bool $trusted = false): Report
     {
         $now = new DateTimeImmutable();
-        $link = $report->getLink();
+        $link = $report->link;
 
-        $report->setStatus($status);
-        $report->setReviewedAt($now);
-        $report->setUpdatedAt($now);
+        $report->status = $status;
+        $report->reviewedAt = $now;
+        $report->updatedAt = $now;
 
         if ($status === ReportStatus::Accepted) {
-            $link->setEnabled(false);
+            $link->enabled = false;
         }
 
         if ($status === ReportStatus::Rejected && $trusted) {
-            $link->setTrusted(true);
+            $link->trusted = true;
         }
 
         return $report;

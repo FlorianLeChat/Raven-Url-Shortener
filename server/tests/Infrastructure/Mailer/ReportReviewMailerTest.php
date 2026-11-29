@@ -26,7 +26,8 @@ final class ReportReviewMailerTest extends KernelTestCase
      */
     private function createReviewedReport(ReportStatus $status, ?string $email, string $locale): Report
     {
-        $link = (new Link())->setSlug('my-link');
+        $link = new Link();
+        $link->slug = 'my-link';
 
         return ReportFactory::review(ReportFactory::create($link, 'Phishing page', $email, $locale), $status);
     }

@@ -16,7 +16,7 @@
 
 #### Côté serveur (dossier `server/`)
 
-- Installer [PHP LTS](https://www.php.net/downloads.php) (>8.2 ou plus) ;
+- Installer [PHP LTS](https://www.php.net/downloads.php) (>8.4 ou plus) ;
 - Installer [Symfony CLI](https://symfony.com/download) ;
 - Installer les extensions PHP additionnelles suivantes : `zip`, `pdo_pgsql`, `redis`, `opcache`, `intl`, `xdebug`, `bcmath`, `excimer` ;
 - Installer les dépendances du projet avec la commande `composer install` ;
@@ -46,7 +46,7 @@
 
 #### Côté serveur (dossier `server/`)
 
-- Installer [PHP LTS](https://www.php.net/downloads.php) (>8.2 ou plus) ;
+- Installer [PHP LTS](https://www.php.net/downloads.php) (>8.4 ou plus) ;
 - Installer les extensions PHP additionnelles suivantes : `zip`, `pdo_pgsql`, `redis`, `opcache`, `intl`, `bcmath`, `excimer` ;
 - Installer les dépendances du projet avec la commande `composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader --no-scripts` ;
 - Modifier la [variable d'environnement](server/.env) `ENV_NAME` sur `prod` ;
@@ -82,7 +82,7 @@
 
 #### Server side (`server/` folder)
 
-- Install [PHP LTS](https://www.php.net/downloads.php) (>8.2 or higher) ;
+- Install [PHP LTS](https://www.php.net/downloads.php) (>8.4 or higher) ;
 - Install [Symfony CLI](https://symfony.com/download) ;
 - Install the following additional PHP extensions: `zip`, `pdo_pgsql`, `redis`, `opcache`, `intl`, `xdebug`, `bcmath`, `excimer` ;
 - Install project dependencies using `composer install` ;
@@ -112,7 +112,7 @@
 
 #### Server side (`server/` folder)
 
-- Install [PHP LTS](https://www.php.net/downloads.php) (>8.2 or higher) ;
+- Install [PHP LTS](https://www.php.net/downloads.php) (>8.4 or higher) ;
 - Install the following additional PHP extensions: `zip`, `pdo_pgsql`, `pdo_oci`, `redis`, `opcache`, `intl`, `bcmath`, `excimer` ;
 - Install project dependencies with `composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader --no-scripts` ;
 - Set `ENV_NAME` [environment variable](server/.env) to `prod` ;

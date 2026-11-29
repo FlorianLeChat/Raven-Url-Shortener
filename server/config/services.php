@@ -19,7 +19,6 @@ use App\Infrastructure\EventListener\AdminRouteListener;
 use App\Infrastructure\EventListener\AdminApiKeyListener;
 use Egulias\EmailValidator\Validation\DNSGetRecordWrapper;
 use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
-use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
 /**
  * @see https://symfony.com/doc/current/service_container.html
@@ -27,6 +26,7 @@ use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigura
 return static function (ContainerConfigurator $container): void {
     $container->parameters()
         ->set('app.private_api', '%env(bool:PRIVATE_API)%')
+        ->set('app.captcha_enabled', '%env(bool:CAPTCHA_ENABLED)%')
         ->set('app.captcha_hmac', '%env(string:CAPTCHA_HMAC)%');
 
     $services = $container->services()
@@ -68,7 +68,7 @@ return static function (ContainerConfigurator $container): void {
         ->tag('kernel.event_listener', ['event' => 'kernel.request', 'method' => 'onKernelRequest', 'priority' => 128]);
 
     $services->set(CaptchaVerifier::class)
-        ->bind('bool $isPrivateApi', '%app.private_api%')
+        ->bind('bool $isEnabled', '%app.captcha_enabled%')
         ->bind('string $hmacKey', '%app.captcha_hmac%')
         ->arg('$lockFactory', service('lock.captcha.factory'));
 
@@ -95,8 +95,11 @@ return static function (ContainerConfigurator $container): void {
         $services->set(DNSGetRecordWrapper::class);
 
         // Shortened URLs are typed by users: checking them must never reach
-        //  a service of the private network.
+        //  a service of the private network. Autoconfiguration stays off: it
+        //  would call the deprecated `setLogger()`, while the decorated client
+        //  already has its logger.
         $services->set(NoPrivateNetworkHttpClient::class)
+            ->autoconfigure(false)
             ->decorate('http_client')
             ->args([service('.inner')]);
     }

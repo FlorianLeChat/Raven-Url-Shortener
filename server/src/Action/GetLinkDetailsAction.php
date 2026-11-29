@@ -40,8 +40,8 @@ final class GetLinkDetailsAction extends AbstractController
      *  a password check and each request records a visit.
      * @throws UniqueConstraintViolationException|ORMException
      */
-    #[Route('/link/{id}', requirements: ['id' => Requirement::UUID_V7], methods: ['GET'])]
-    #[Route('/link/{slug}', requirements: ['slug' => Requirement::ASCII_SLUG], methods: ['GET'])]
+    #[Route('/link/{id:link}', requirements: ['id' => Requirement::UUID_V7], methods: ['GET'])]
+    #[Route('/link/{slug:link}', requirements: ['slug' => Requirement::ASCII_SLUG], methods: ['GET'])]
     public function getLinkDetails(Request $request, Link $link): JsonResponse
     {
         $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
