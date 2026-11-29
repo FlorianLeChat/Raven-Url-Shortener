@@ -25,7 +25,7 @@ final class AccessKeyCommandTest extends KernelTestCase
 
         self::loadFixtures($kernel->getProjectDir());
 
-        $this->tester = new CommandTester((new Application($kernel))->find('app:access-key'));
+        $this->tester = new CommandTester(new Application($kernel)->find('app:access-key'));
     }
 
     public function testCreateAccessKey(): void
@@ -71,7 +71,7 @@ final class AccessKeyCommandTest extends KernelTestCase
     {
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $fullKey = $entityManager->getRepository(AccessKey::class)->findOneBy(['name' => 'full']);
-        $id = (string) $fullKey?->getId();
+        $id = (string) $fullKey?->id;
 
         $this->tester->execute(['action' => 'revoke', 'target' => $id]);
 

@@ -22,7 +22,7 @@ final readonly class DefaultScheduleProvider implements ScheduleProviderInterfac
      */
     public function getSchedule(): Schedule
     {
-        return (new Schedule())
+        return new Schedule()
             ->stateful($this->cache)
             ->processOnlyLastMissedRun(true);
     }

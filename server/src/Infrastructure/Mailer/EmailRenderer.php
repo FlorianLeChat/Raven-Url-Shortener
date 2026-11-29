@@ -18,16 +18,16 @@ use Symfony\Component\Mime\Part\DataPart;
  * The raven mark travels inside the message as the `raven.png` inline part: a remote image would be blocked by most
  *  clients and would tell the server who opened the email.
  */
-final class EmailRenderer
+final readonly class EmailRenderer
 {
     /**
      * @param string $logoPath Raven mark attached to every email (`templates/emails/images/raven.png`).
      * @param string $siteUrl Address of the public website linked in the footer (`FRONTEND_URL`), empty for none.
      */
     public function __construct(
-        private readonly Environment $twig,
-        private readonly string $logoPath,
-        private readonly string $siteUrl
+        private Environment $twig,
+        private string $logoPath,
+        private string $siteUrl
     ) {
     }
 
@@ -56,7 +56,7 @@ final class EmailRenderer
         $context['subject'] = $subject;
         $context['site_url'] = $this->siteUrl;
 
-        return (new Email())
+        return new Email()
             ->to($recipient)
             ->subject($subject)
             ->html($this->render(sprintf('emails/%s.html.twig', $template), $context))

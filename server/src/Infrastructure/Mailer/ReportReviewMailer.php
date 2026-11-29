@@ -47,9 +47,9 @@ final class ReportReviewMailer
      */
     private function createEmail(Report $report, string $address): Email
     {
-        $slug = $report->getLink()->getSlug();
-        $locale = $report->getLocale();
-        $status = $report->getStatus()->value;
+        $slug = $report->link->slug;
+        $locale = $report->locale;
+        $status = $report->status->value;
         $dateFormatter = new IntlDateFormatter($locale, IntlDateFormatter::LONG, IntlDateFormatter::NONE);
 
         $subject = $this->translator->trans(
@@ -63,8 +63,8 @@ final class ReportReviewMailer
             'slug' => $slug,
             'locale' => $locale,
             'status' => $status,
-            'reported_on' => (string) $dateFormatter->format($report->getCreatedAt()),
-            'reviewed_on' => (string) $dateFormatter->format($report->getReviewedAt() ?? new DateTimeImmutable())
+            'reported_on' => (string) $dateFormatter->format($report->createdAt),
+            'reviewed_on' => (string) $dateFormatter->format($report->reviewedAt ?? new DateTimeImmutable())
         ]);
     }
 
@@ -76,7 +76,7 @@ final class ReportReviewMailer
     {
         if (!$this->isSmtpEnabled) {
             $this->logger->warning('SMTP is disabled: the outcome of report {id} is not emailed.', [
-                'id' => $report->getId()->toRfc4122()
+                'id' => $report->id->toRfc4122()
             ]);
 
             return;
@@ -86,7 +86,7 @@ final class ReportReviewMailer
             $this->mailer->send($this->createEmail($report, $address));
         } catch (TransportExceptionInterface $exception) {
             $this->logger->error('Failed to email the outcome of report {id}: {message}', [
-                'id' => $report->getId()->toRfc4122(),
+                'id' => $report->id->toRfc4122(),
                 'message' => $exception->getMessage()
             ]);
         }
@@ -97,7 +97,7 @@ final class ReportReviewMailer
      */
     public function queueOutcome(Report $report): void
     {
-        if ($report->getEmail() !== null) {
+        if ($report->email !== null) {
             $this->queuedReports[] = $report;
         }
     }
@@ -111,7 +111,7 @@ final class ReportReviewMailer
         $this->queuedReports = [];
 
         foreach ($reports as $report) {
-            $this->sendOutcome($report, (string) $report->getEmail());
+            $this->sendOutcome($report, (string) $report->email);
         }
     }
 }

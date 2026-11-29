@@ -58,8 +58,8 @@ final class LinkApiKeysRotation extends Command
     {
         $io->text(sprintf(
             'Rotating API key \'%s (%s)\'...',
-            $apiKey->getKey(),
-            $apiKey->getId()
+            $apiKey->key,
+            $apiKey->id
         ));
 
         $apiKey = LinkApiKeyFactory::rotate($apiKey);

@@ -28,10 +28,10 @@ final readonly class CachedAccessKey
     public static function fromAccessKey(AccessKey $accessKey): self
     {
         return new self(
-            (string) $accessKey->getId(),
-            $accessKey->getCapabilities(),
-            $accessKey->getAllowedOrigins(),
-            $accessKey->getExpiresAt()?->getTimestamp()
+            (string) $accessKey->id,
+            $accessKey->capabilities,
+            $accessKey->allowedOrigins,
+            $accessKey->expiresAt?->getTimestamp()
         );
     }
 

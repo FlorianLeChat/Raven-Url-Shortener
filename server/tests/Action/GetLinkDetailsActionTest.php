@@ -32,7 +32,7 @@ final class GetLinkDetailsActionTest extends WebTestCase
     {
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $link = $entityManager->getRepository(Link::class)->findOneBy(['slug' => 'test5']);
-        $link->setExpiresAt(new DateTimeImmutable('-1 hour'));
+        $link->expiresAt = new DateTimeImmutable('-1 hour');
         $entityManager->flush();
 
         $this->client->request('GET', '/v1/link/test5');
@@ -143,7 +143,7 @@ final class GetLinkDetailsActionTest extends WebTestCase
     private function setVisitedAt(DateTimeImmutable $visitedAt): void
     {
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
-        $entityManager->getRepository(Link::class)->findOneBy(['slug' => 'test1'])->setVisitedAt($visitedAt);
+        $entityManager->getRepository(Link::class)->findOneBy(['slug' => 'test1'])->visitedAt = $visitedAt;
         $entityManager->flush();
     }
 
@@ -155,7 +155,7 @@ final class GetLinkDetailsActionTest extends WebTestCase
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $entityManager->clear();
 
-        return $entityManager->getRepository(Link::class)->findOneBy(['slug' => 'test1'])->getVisitedAt();
+        return $entityManager->getRepository(Link::class)->findOneBy(['slug' => 'test1'])->visitedAt;
     }
 
     public function testGetLinkDetailsWithValidPassword(): void

@@ -1,6 +1,6 @@
 cd client
 npm run lint-staged
 cd ../server
-vendor/bin/phpcs -s
+vendor/bin/php-cs-fixer check --diff
 vendor/bin/phpstan analyse --memory-limit=-1
-vendor/bin/phpmd ./src ansi phpmd.xml
+vendor/bin/phpmd analyze --format=ansi src

@@ -86,7 +86,7 @@ final readonly class AccessKeyService
     {
         $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
 
-        if ($accessKey->getRevokedAt() !== null) {
+        if ($accessKey->revokedAt !== null) {
             throw new ConflictHttpException($this->translator->trans('already_revoked', domain: 'access_key'));
         }
 

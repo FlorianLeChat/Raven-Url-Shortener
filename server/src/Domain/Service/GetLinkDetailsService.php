@@ -39,7 +39,7 @@ final class GetLinkDetailsService extends BaseLinkService
         }
 
         /** @var string $storedPassword */
-        $storedPassword = $link->getPassword();
+        $storedPassword = $link->password;
         $headerPassword = str_replace('Password ', '', $headerPassword);
         $isValidPassword = LinkFactory::verifyPassword($storedPassword, $headerPassword);
 
@@ -74,14 +74,14 @@ final class GetLinkDetailsService extends BaseLinkService
     {
         $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
 
-        $visitedAt = $link->getVisitedAt();
+        $visitedAt = $link->visitedAt;
         $isVisitedToday = $visitedAt !== null && $visitedAt >= new DateTimeImmutable('today');
 
         if ($isVisitedToday) {
             return;
         }
 
-        $link->setVisitedAt(new DateTimeImmutable());
+        $link->visitedAt = new DateTimeImmutable();
 
         $this->repository->save($link, true);
     }
@@ -93,7 +93,7 @@ final class GetLinkDetailsService extends BaseLinkService
     {
         $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
 
-        $expiresAt = $link->getExpiresAt();
+        $expiresAt = $link->expiresAt;
         $isExpired = $expiresAt !== null && $expiresAt <= new DateTimeImmutable();
 
         if ($isExpired) {
@@ -113,7 +113,7 @@ final class GetLinkDetailsService extends BaseLinkService
 
         $this->checkExpiration($link);
 
-        $isPasswordProtected = !empty($link->getPassword());
+        $isPasswordProtected = !empty($link->password);
         $isAdmin = $request->attributes->getBoolean(AdminApiKeyListener::IS_ADMIN);
 
         if ($isPasswordProtected && !$isAdmin) {
@@ -122,10 +122,10 @@ final class GetLinkDetailsService extends BaseLinkService
             $this->checkNoPassword($request);
         }
 
-        $currentDate = $link->getVisitedAt();
+        $currentDate = $link->visitedAt;
 
         $this->saveLinkVisited($link);
-        $link->setVisitedAt($currentDate);
+        $link->visitedAt = $currentDate;
 
         return $link;
     }

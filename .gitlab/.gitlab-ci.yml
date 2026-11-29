@@ -28,7 +28,7 @@ cache:npm:
         - npm ci --cache .npm --prefer-offline --no-audit
 
 cache:composer:
-    image: php:8.2-cli-alpine
+    image: php:8.4-cli-alpine
     stage: cache
     script:
         - curl -sSLf -o /usr/local/bin/install-php-extensions https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions
@@ -51,8 +51,8 @@ lint:eslint:
             codequality: client/gl-codequality.json
         expire_in: 1 hour
 
-lint:phpcs:
-    image: php:8.2-cli-alpine
+lint:php-cs-fixer:
+    image: php:8.4-cli-alpine
     stage: lint
     before_script:
         - curl -sSLf -o /usr/local/bin/install-php-extensions https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions
@@ -61,10 +61,10 @@ lint:phpcs:
         - cd server
         - composer install --prefer-dist --no-progress --no-interaction --no-scripts --ignore-platform-req=ext-intl
     script:
-        - vendor/bin/phpcs -s
+        - vendor/bin/php-cs-fixer check --diff
 
 lint:phpstan:
-    image: php:8.2-cli-alpine
+    image: php:8.4-cli-alpine
     stage: lint
     before_script:
         - curl -sSLf -o /usr/local/bin/install-php-extensions https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions
@@ -82,7 +82,7 @@ lint:phpstan:
         expire_in: 1 hour
 
 lint:phpmd:
-    image: php:8.2-cli-alpine
+    image: php:8.4-cli-alpine
     stage: lint
     before_script:
         - curl -sSLf -o /usr/local/bin/install-php-extensions https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions
@@ -91,7 +91,7 @@ lint:phpmd:
         - cd server
         - composer install --prefer-dist --no-progress --no-interaction --no-scripts --ignore-platform-req=ext-intl
     script:
-        - vendor/bin/phpmd src gitlab phpmd.xml | tee phpmd-report.json
+        - vendor/bin/phpmd analyze --format=gitlab --no-progress src | tee phpmd-report.json
     artifacts:
         when: always
         reports:
@@ -99,7 +99,7 @@ lint:phpmd:
         expire_in: 1 hour
 
 test:phpunit:
-    image: php:8.2-cli-alpine
+    image: php:8.4-cli-alpine
     stage: test
     variables:
         XDEBUG_MODE: coverage

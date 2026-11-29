@@ -17,7 +17,7 @@ final class CreateLinkActionTest extends WebTestCase
 {
     use TestHelperTrait;
 
-    private const API_KEY_PATTERN = '/^.{43}=$/';
+    private const string API_KEY_PATTERN = '/^.{43}=$/';
 
     protected KernelBrowser $client;
 

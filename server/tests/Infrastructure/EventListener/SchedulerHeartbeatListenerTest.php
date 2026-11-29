@@ -27,7 +27,7 @@ final class SchedulerHeartbeatListenerTest extends TestCase
             unlink($file);
         }
 
-        (new SchedulerHeartbeatListener($file))->onWorkerRunning();
+        new SchedulerHeartbeatListener($file)->onWorkerRunning();
 
         self::assertFileExists($file);
         self::assertGreaterThanOrEqual(time() - 5, filemtime($file));
@@ -39,7 +39,7 @@ final class SchedulerHeartbeatListenerTest extends TestCase
     {
         $file = sys_get_temp_dir() . '/scheduler.heartbeat';
 
-        (new SchedulerHeartbeatListener())->onWorkerRunning();
+        new SchedulerHeartbeatListener()->onWorkerRunning();
 
         self::assertFileExists($file);
     }

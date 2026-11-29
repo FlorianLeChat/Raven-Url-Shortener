@@ -66,12 +66,12 @@ final class CreateLinkService extends BaseLinkService
 
         if ($apiManagement) {
             $apiKey = LinkApiKeyFactory::create($link);
-            $link->setApiKey($apiKey);
+            $link->apiKey = $apiKey;
         }
 
         $this->validateLink($link);
-        $this->checkUrl($link->getUrl());
-        $this->checkSlug($link->getSlug());
+        $this->checkUrl($link->url);
+        $this->checkSlug($link->slug);
 
         $this->repository->save($link, true);
 

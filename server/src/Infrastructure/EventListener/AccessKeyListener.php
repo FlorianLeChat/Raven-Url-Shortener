@@ -24,9 +24,9 @@ use Symfony\Component\HttpKernel\Event\RequestEvent;
  */
 final readonly class AccessKeyListener
 {
-    public const CAPABILITIES = '_access_key_capabilities';
-    public const ALLOWED_ORIGINS = '_access_key_origins';
-    public const API_KEY_HEADER = 'X-Api-Key';
+    public const string CAPABILITIES = '_access_key_capabilities';
+    public const string ALLOWED_ORIGINS = '_access_key_origins';
+    public const string API_KEY_HEADER = 'X-Api-Key';
 
     /**
      * @param string $privateApiKey The private API key, compared in constant time before any lookup.
@@ -89,7 +89,7 @@ final readonly class AccessKeyListener
             $this->allowDeclaredOrigin($request);
         }
 
-        if (!$event->isMainRequest() || $headerApiKey === '' || $isPrivateApiKey) {
+        if ($headerApiKey === '' || $isPrivateApiKey || !$event->isMainRequest()) {
             return;
         }
 

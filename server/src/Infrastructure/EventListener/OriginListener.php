@@ -27,10 +27,10 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  */
 final readonly class OriginListener
 {
-    public const CREDENTIALS_ROUTE = '_credentials';
-    public const LINK_API_KEY = 'link_api_key';
-    public const LINK_PASSWORD = 'link_password';
-    public const ADMIN_API_KEY = 'admin_api_key';
+    public const string CREDENTIALS_ROUTE = '_credentials';
+    public const string LINK_API_KEY = 'link_api_key';
+    public const string LINK_PASSWORD = 'link_password';
+    public const string ADMIN_API_KEY = 'admin_api_key';
 
     /**
      * @param string[] $allowedOrigins Allowed origins list for CORS requests.
@@ -122,7 +122,7 @@ final readonly class OriginListener
 
         if (!$this->isPrivateApi || $this->allowedOrigins[0] === '*') {
             $response->headers->set('Access-Control-Allow-Origin', '*');
-        } elseif ($this->isAllowedOrigin($headerOrigin) || $isKeyOrigin) {
+        } elseif ($isKeyOrigin || $this->isAllowedOrigin($headerOrigin)) {
             $response->headers->set('Access-Control-Allow-Origin', $headerOrigin);
             $response->setVary('Origin', false);
         }

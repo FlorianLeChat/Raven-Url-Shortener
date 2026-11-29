@@ -10,18 +10,18 @@ use PHPUnit\Framework\TestCase;
 use App\Domain\Entity\LinkApiKey;
 
 /**
- * Tests of the accessors and the serialization of the Link, LinkApiKey and Report entities.
+ * Tests of the serialization of the Link, LinkApiKey and Report entities.
  */
 final class EntityTest extends TestCase
 {
     /**
      * Creates a link holding only the values `toArray()` needs.
      */
-    private function createLink(): Link
+    private function createLink(?Uuid $id = null): Link
     {
-        $link = new Link();
-        $link->setUrl('https://example.com');
-        $link->setSlug('example');
+        $link = new Link($id);
+        $link->url = 'https://example.com';
+        $link->slug = 'example';
 
         return $link;
     }
@@ -30,16 +30,14 @@ final class EntityTest extends TestCase
     {
         $id = Uuid::v7();
         $date = new DateTimeImmutable('2020-01-01 00:00:00');
-        $link = $this->createLink();
-        $link->setId($id);
-        $link->setCreatedAt($date);
-        $link->setUpdatedAt($date);
-        $link->setEnabled(false);
+        $link = $this->createLink($id);
+        $link->updatedAt = $date;
+        $link->enabled = false;
 
         $data = $link->toArray();
 
         self::assertSame($id, $data['id']);
-        self::assertSame($date, $data['createdAt']);
+        self::assertSame($link->createdAt, $data['createdAt']);
         self::assertSame($date, $data['updatedAt']);
         self::assertFalse($data['enabled']);
         self::assertFalse($data['reported']);
@@ -49,12 +47,14 @@ final class EntityTest extends TestCase
     public function testLinkDisclosesOnlyPlainApiKey(): void
     {
         $link = $this->createLink();
-        $apiKey = (new LinkApiKey())->setKey('hash')->setLink($link);
-        $link->setApiKey($apiKey);
+        $apiKey = new LinkApiKey();
+        $apiKey->key = 'hash';
+        $apiKey->link = $link;
+        $link->apiKey = $apiKey;
 
         self::assertNull($link->toArray()['apiKey']);
 
-        $apiKey->setPlainKey('key');
+        $apiKey->plainKey = 'key';
 
         self::assertSame('key', $link->toArray()['apiKey']);
     }
@@ -62,46 +62,39 @@ final class EntityTest extends TestCase
     public function testApiKey(): void
     {
         $date = new DateTimeImmutable('2020-01-01 00:00:00');
-        $link = $this->createLink();
         $apiKey = new LinkApiKey();
-        $apiKey->setKey('key');
-        $apiKey->setLink($link);
-        $apiKey->setCreatedAt($date);
-        $apiKey->setUpdatedAt($date);
-        $apiKey->setExpiresAt($date);
+        $apiKey->key = 'key';
+        $apiKey->link = $this->createLink();
+        $apiKey->updatedAt = $date;
+        $apiKey->expiresAt = $date;
 
         $data = $apiKey->toArray();
 
-        self::assertSame($apiKey->getId(), $data['id']);
+        self::assertSame($apiKey->id, $data['id']);
         self::assertSame('key', $data['key']);
         self::assertSame('example', $data['link']['slug']);
-        self::assertSame($date, $data['createdAt']);
+        self::assertSame($apiKey->createdAt, $data['createdAt']);
         self::assertSame($date, $data['updatedAt']);
         self::assertSame($date, $data['expiresAt']);
-        self::assertSame($link, $apiKey->getLink());
     }
 
     public function testReport(): void
     {
         $date = new DateTimeImmutable('2020-01-01 00:00:00');
-        $link = $this->createLink();
         $report = new Report();
-        $report->setLink($link);
-        $report->setReason('Spam content');
-        $report->setCreatedAt($date);
-        $report->setUpdatedAt($date);
+        $report->link = $this->createLink();
+        $report->reason = 'Spam content';
+        $report->updatedAt = $date;
 
         $data = $report->toArray();
 
-        self::assertSame($report->getId(), $data['id']);
+        self::assertSame($report->id, $data['id']);
         self::assertSame('example', $data['link']['slug']);
         self::assertSame('Spam content', $data['reason']);
         self::assertNull($data['email']);
         self::assertSame('pending', $data['status']);
         self::assertNull($data['reviewedAt']);
-        self::assertSame('en', $report->getLocale());
-        self::assertSame($date, $data['createdAt']);
+        self::assertSame($report->createdAt, $data['createdAt']);
         self::assertSame($date, $data['updatedAt']);
-        self::assertSame($link, $report->getLink());
     }
 }

@@ -18,11 +18,10 @@ final class LinkFixture extends Fixture
      */
     private function createLinkWithoutIssue(): Link
     {
-        $link = new Link();
-        $link->setId(new Uuid('0196cb17-b0f8-7e9c-b381-ef17aa05f3d9'));
-        $link->setUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
-        $link->setSlug('test1');
-        $link->setVisitedAt(new DateTimeImmutable());
+        $link = new Link(new Uuid('0196cb17-b0f8-7e9c-b381-ef17aa05f3d9'));
+        $link->url = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+        $link->slug = 'test1';
+        $link->visitedAt = new DateTimeImmutable();
 
         $this->addReference("link1", $link);
 
@@ -34,12 +33,11 @@ final class LinkFixture extends Fixture
      */
     private function createDisabledLink(): Link
     {
-        $link = new Link();
-        $link->setId(new Uuid('0196cb17-b0f8-7e9c-b381-ef17aa05f3d0'));
-        $link->setUrl('https://www.youtube.com/watch?v=oo46pJIPZtk');
-        $link->setSlug('test2');
-        $link->setEnabled(false);
-        $link->setVisitedAt(new DateTimeImmutable('2014-01-01 00:00:00'));
+        $link = new Link(new Uuid('0196cb17-b0f8-7e9c-b381-ef17aa05f3d0'));
+        $link->url = 'https://www.youtube.com/watch?v=oo46pJIPZtk';
+        $link->slug = 'test2';
+        $link->enabled = false;
+        $link->visitedAt = new DateTimeImmutable('2014-01-01 00:00:00');
 
         $this->addReference("link2", $link);
 
@@ -51,11 +49,10 @@ final class LinkFixture extends Fixture
      */
     private function createReportedLink(): Link
     {
-        $link = new Link();
-        $link->setId(new Uuid('0196cb17-b0f8-7e9c-b381-ef17aa05f3d5'));
-        $link->setUrl('https://www.youtube.com/watch?v=VQRLujxTm3c');
-        $link->setSlug('test3');
-        $link->setVisitedAt(new DateTimeImmutable());
+        $link = new Link(new Uuid('0196cb17-b0f8-7e9c-b381-ef17aa05f3d5'));
+        $link->url = 'https://www.youtube.com/watch?v=VQRLujxTm3c';
+        $link->slug = 'test3';
+        $link->visitedAt = new DateTimeImmutable();
 
         $this->addReference("link3", $link);
 
@@ -67,12 +64,11 @@ final class LinkFixture extends Fixture
      */
     private function createTrustedLink(): Link
     {
-        $link = new Link();
-        $link->setId(new Uuid('0196cb17-b0f8-7e9c-b381-ef17aa05f3d6'));
-        $link->setUrl('https://www.youtube.com/watch?v=HkJNRcQDE08');
-        $link->setSlug('test4');
-        $link->setTrusted(true);
-        $link->setVisitedAt(new DateTimeImmutable());
+        $link = new Link(new Uuid('0196cb17-b0f8-7e9c-b381-ef17aa05f3d6'));
+        $link->url = 'https://www.youtube.com/watch?v=HkJNRcQDE08';
+        $link->slug = 'test4';
+        $link->trusted = true;
+        $link->visitedAt = new DateTimeImmutable();
 
         return $link;
     }
@@ -82,12 +78,11 @@ final class LinkFixture extends Fixture
      */
     private function createPasswordProtectedLink(): Link
     {
-        $link = new Link();
-        $link->setId(new Uuid('0196cb17-b0f8-7e9c-b381-ef17aa05f3d7'));
-        $link->setUrl('https://www.youtube.com/watch?v=PjnXzeUSHUg');
-        $link->setSlug('test5');
-        $link->setPassword(password_hash('password123', PASSWORD_BCRYPT, ['cost' => 4]));
-        $link->setVisitedAt(new DateTimeImmutable());
+        $link = new Link(new Uuid('0196cb17-b0f8-7e9c-b381-ef17aa05f3d7'));
+        $link->url = 'https://www.youtube.com/watch?v=PjnXzeUSHUg';
+        $link->slug = 'test5';
+        $link->password = password_hash('password123', PASSWORD_BCRYPT, ['cost' => 4]);
+        $link->visitedAt = new DateTimeImmutable();
 
         return $link;
     }

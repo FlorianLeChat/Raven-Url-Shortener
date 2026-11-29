@@ -17,11 +17,11 @@ final class AccessKeyActionTest extends WebTestCase
 {
     use TestHelperTrait;
 
-    private const ADMIN_HEADERS = ['HTTP_Authorization' => 'Bearer test_admin_api_key'];
+    private const array ADMIN_HEADERS = ['HTTP_Authorization' => 'Bearer test_admin_api_key'];
 
-    private const FULL_KEY = 'ysvT1q67SCh7h+jAqC/gbrISbIMsuCBONZL4sK8/Urs=';
-    private const EXPIRED_KEY = 'hbUS0gq8vnS1We2OZXeEntKRHcIfyTxV6daeVYLg2IA=';
-    private const REVOKED_KEY = '8Tn5q3RP4gg//sM0VrmKpAjDnacq0VfYxXWvB1db81I=';
+    private const string FULL_KEY = 'ysvT1q67SCh7h+jAqC/gbrISbIMsuCBONZL4sK8/Urs=';
+    private const string EXPIRED_KEY = 'hbUS0gq8vnS1We2OZXeEntKRHcIfyTxV6daeVYLg2IA=';
+    private const string REVOKED_KEY = '8Tn5q3RP4gg//sM0VrmKpAjDnacq0VfYxXWvB1db81I=';
 
     protected KernelBrowser $client;
 
@@ -164,7 +164,7 @@ final class AccessKeyActionTest extends WebTestCase
     {
         $entityManager = $this->client->getContainer()->get(EntityManagerInterface::class);
         $fullKey = $entityManager->getRepository(AccessKey::class)->findOneBy(['name' => 'full']);
-        $uri = '/v1/access-key/' . $fullKey?->getId();
+        $uri = '/v1/access-key/' . $fullKey?->id;
 
         $this->createLinkWithAccessKey(self::FULL_KEY);
 

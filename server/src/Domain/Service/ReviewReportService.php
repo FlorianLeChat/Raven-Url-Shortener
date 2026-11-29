@@ -24,7 +24,7 @@ final readonly class ReviewReportService
     /**
      * Decisions an administrator can send: a report cannot be put back to pending.
      */
-    private const REVIEW_STATUSES = [ReportStatus::Accepted, ReportStatus::Rejected];
+    private const array REVIEW_STATUSES = [ReportStatus::Accepted, ReportStatus::Rejected];
 
     public function __construct(
         private LoggerInterface $logger,
@@ -41,7 +41,7 @@ final readonly class ReviewReportService
     {
         $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
 
-        if ($report->getStatus() !== ReportStatus::Pending) {
+        if ($report->status !== ReportStatus::Pending) {
             throw new ConflictHttpException($this->translator->trans('already_reviewed', domain: 'report'));
         }
     }

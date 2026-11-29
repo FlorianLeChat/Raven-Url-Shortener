@@ -18,17 +18,17 @@ final class KernelTest extends KernelTestCase
         self::assertSame((string) (getenv('TZ') ?: 'America/New_York'), date_default_timezone_get());
     }
 
-    public function testPrivateApiWithoutCaptchaKey(): void
+    public function testCaptchaWithoutKey(): void
     {
-        $_SERVER['PRIVATE_API'] = $_ENV['PRIVATE_API'] = 'true';
+        $_SERVER['CAPTCHA_ENABLED'] = $_ENV['CAPTCHA_ENABLED'] = 'true';
 
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('CAPTCHA_HMAC must be set when the API is private.');
+        $this->expectExceptionMessage('CAPTCHA_HMAC must be set when the CAPTCHA is enabled.');
 
         try {
             self::bootKernel();
         } finally {
-            $_SERVER['PRIVATE_API'] = $_ENV['PRIVATE_API'] = 'false';
+            $_SERVER['CAPTCHA_ENABLED'] = $_ENV['CAPTCHA_ENABLED'] = 'false';
         }
     }
 }

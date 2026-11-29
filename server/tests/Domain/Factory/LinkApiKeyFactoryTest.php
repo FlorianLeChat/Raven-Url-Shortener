@@ -16,21 +16,21 @@ final class LinkApiKeyFactoryTest extends TestCase
     {
         $apiKey = LinkApiKeyFactory::create($this->createMock(Link::class));
 
-        self::assertSame(44, strlen($apiKey->getPlainKey()));
-        self::assertSame(hash('sha256', $apiKey->getPlainKey()), $apiKey->getKey());
-        self::assertNotNull($apiKey->getCreatedAt());
-        self::assertNull($apiKey->getUpdatedAt());
-        self::assertLessThan((new DateTimeImmutable())->modify('+3 months'), $apiKey->getExpiresAt());
+        self::assertSame(44, strlen($apiKey->plainKey));
+        self::assertSame(hash('sha256', $apiKey->plainKey), $apiKey->key);
+        self::assertNotNull($apiKey->createdAt);
+        self::assertNull($apiKey->updatedAt);
+        self::assertLessThan(new DateTimeImmutable()->modify('+3 months'), $apiKey->expiresAt);
     }
 
     public function testRotateApiKey(): void
     {
         $apiKey = LinkApiKeyFactory::create($this->createMock(Link::class));
-        $plainKey = $apiKey->getPlainKey();
+        $plainKey = $apiKey->plainKey;
 
-        self::assertNotEquals($apiKey->getKey(), LinkApiKeyFactory::rotate($apiKey)->getKey());
-        self::assertNotSame(hash('sha256', $plainKey), $apiKey->getKey());
-        self::assertNotEquals($apiKey->getExpiresAt(), LinkApiKeyFactory::rotate($apiKey)->getExpiresAt());
-        self::assertNotNull($apiKey->getUpdatedAt());
+        self::assertNotEquals($apiKey->key, LinkApiKeyFactory::rotate($apiKey)->key);
+        self::assertNotSame(hash('sha256', $plainKey), $apiKey->key);
+        self::assertNotEquals($apiKey->expiresAt, LinkApiKeyFactory::rotate($apiKey)->expiresAt);
+        self::assertNotNull($apiKey->updatedAt);
     }
 }

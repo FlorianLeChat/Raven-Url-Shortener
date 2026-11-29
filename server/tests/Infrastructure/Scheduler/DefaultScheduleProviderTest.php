@@ -14,7 +14,7 @@ final class DefaultScheduleProviderTest extends TestCase
     public function testGetSchedule(): void
     {
         $cache = new ArrayAdapter();
-        $schedule = (new DefaultScheduleProvider($cache))->getSchedule();
+        $schedule = new DefaultScheduleProvider($cache)->getSchedule();
 
         self::assertSame($cache, $schedule->getState());
         self::assertTrue($schedule->shouldProcessOnlyLastMissedRun());

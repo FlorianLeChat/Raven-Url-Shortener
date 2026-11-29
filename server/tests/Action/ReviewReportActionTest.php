@@ -16,7 +16,7 @@ final class ReviewReportActionTest extends WebTestCase
 {
     use TestHelperTrait;
 
-    private const ADMIN_API_KEY = 'test_admin_api_key';
+    private const string ADMIN_API_KEY = 'test_admin_api_key';
 
     protected KernelBrowser $client;
 
@@ -41,7 +41,7 @@ final class ReviewReportActionTest extends WebTestCase
         $report = $entityManager->getRepository(Report::class)->findOneBy(['email' => 'johndoe@domain.com']);
         $headers = $apiKey === null ? [] : ['HTTP_AUTHORIZATION' => 'Bearer ' . $apiKey];
 
-        $this->client->request('PATCH', '/v1/report/' . $report?->getId(), $body, server: $headers);
+        $this->client->request('PATCH', '/v1/report/' . $report?->id, $body, server: $headers);
 
         return (string) $this->client->getResponse()->getContent();
     }

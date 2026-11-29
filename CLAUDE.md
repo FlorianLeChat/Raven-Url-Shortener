@@ -1,10 +1,10 @@
 # CLAUDE.md
 
-Raven Url Shortener is a URL shortener split into two applications: a Next.js 16 front-end in `client/` (TypeScript, React 19, HeroUI, Tailwind CSS, next-intl) and a Symfony 7.4 REST API in `server/` (PHP 8.2+, Doctrine, PostgreSQL, Valkey). In production, Varnish sits in front of the client, and the server image ships the OpenAPI documentation as a static page built with Redocly CLI and served at `/docs`. The code is hosted on a private GitLab instance; GitHub is a mirror.
+Raven Url Shortener is a URL shortener split into two applications: a Next.js 16 front-end in `client/` (TypeScript, React 19, HeroUI, Tailwind CSS, next-intl) and a Symfony 7.4 REST API in `server/` (PHP 8.4+, Doctrine, PostgreSQL, Valkey). In production, Varnish sits in front of the client, and the server image ships the OpenAPI documentation as a static page built with Redocly CLI and served at `/docs`. The code is hosted on a private GitLab instance; GitHub is a mirror.
 
 ## Environment
 
-- Local PHP is Windows PHP 8.5 with no coverage driver (no Xdebug, no PCOV). Docker is not installed. GitLab CI (`.gitlab/.gitlab-ci.yml`) runs PHP 8.2 with Xdebug and is the reference for coverage.
+- Local PHP is Windows PHP 8.5 with no coverage driver (no Xdebug, no PCOV). Docker is not installed. GitLab CI (`.gitlab/.gitlab-ci.yml`) runs PHP 8.4 with Xdebug and is the reference for coverage.
 - The server `test` environment uses SQLite (`server/var/data.db`) and loads `.env` only, never `.env.local`.
 - The client reads its `.env` at build time: `NEXT_PUBLIC_*` variables are baked into the Docker image, so each deployment environment needs its own client image.
 - Never run `composer update` or `composer require` without `--no-plugins`: Symfony Flex then applies recipes and creates or rewrites files (`compose.yaml`, `.env.*`, `config/bundles.php`, `<env>` variables in `phpunit.xml`, auto-scripts in `composer.json`...). To refresh only the lock hash, run `composer update --lock --no-plugins`.
@@ -20,9 +20,9 @@ npm run check-spell -- --no-must-find-files
 npm run build
 
 # server/
-vendor/bin/phpcs -s
+vendor/bin/php-cs-fixer check --diff
 vendor/bin/phpstan analyse --memory-limit=-1
-vendor/bin/phpmd ./src ansi phpmd.xml
+vendor/bin/phpmd analyze --format=ansi src
 vendor/bin/phpunit
 ```
 
@@ -44,7 +44,7 @@ PhpStorm also runs EA Extended and SonarLint inspections. Code must be free of t
 ## Code style
 
 - Follow `.editorconfig`: LF line endings and lines of 120 characters at most. Keep the indentation style of the file you edit.
-- Server: PSR-12, checked by `server/phpcs.xml`. Use type casts (`(int)`) rather than `intval()`.
+- Server: PSR-12, checked by PHP CS Fixer (`server/.php-cs-fixer.dist.php`). Use type casts (`(int)`) rather than `intval()`.
 - Client, checked by ESLint and `@stylistic` (`client/eslint.config.mjs`), so write it by hand rather than discover it through a failed commit:
   - tab indentation, double quotes, semicolons always, no trailing comma, and **no final newline** (`eol-last: never`, unlike `.editorconfig`);
   - Allman braces (opening brace on its own line);
@@ -55,7 +55,7 @@ PhpStorm also runs EA Extended and SonarLint inspections. Code must be free of t
 - `use` and `import` statements are ordered as a staircase by line length, shortest first. A statement spanning several lines counts as a whole and sinks to the bottom. Equal lengths keep their order. A blank line starts a new staircase. The same rule applies to dependency lists in `composer.json` and `package.json`.
 - Write the straight apostrophe `'` and three dots `...`, never `’` or `…`.
 - Code identifiers are in English.
-- A suppression comment (`phpcs:disable`, `@SuppressWarnings`, `eslint-disable`, `@ts-ignore`, `@ts-expect-error`), or a rule switched off in a config to the same end, is only allowed when a third-party API imposes the name. Otherwise, change the code the warning describes.
+- A suppression comment (`@SuppressWarnings`, `eslint-disable`, `@ts-ignore`, `@ts-expect-error`), or a rule switched off in a config to the same end, is only allowed when a third-party API imposes the name. Otherwise, change the code the warning describes.
 - `npm run format` (Prettier) rewrites every file it disagrees with: use it only on a file you rewrote, not on a small edit.
 
 ## Comments and doc blocks

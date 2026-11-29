@@ -25,7 +25,7 @@ use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
  */
 final readonly class ReportLinkService
 {
-    private const MAX_REPORTS_PER_LINK = 3;
+    private const int MAX_REPORTS_PER_LINK = 3;
     private ReportRepository $repository;
 
     public function __construct(
@@ -82,7 +82,7 @@ final readonly class ReportLinkService
     {
         $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
 
-        if ($link->isTrusted()) {
+        if ($link->trusted) {
             throw new AccessDeniedHttpException($this->translator->trans('trusted_link', domain: 'report'));
         }
     }
@@ -125,8 +125,8 @@ final readonly class ReportLinkService
 
         $this->validateReport($report);
 
-        if (!empty($report->getEmail())) {
-            $this->checkReportExists($link, $report->getEmail());
+        if (!empty($report->email)) {
+            $this->checkReportExists($link, $report->email);
         }
 
         $this->repository->save($report, true);

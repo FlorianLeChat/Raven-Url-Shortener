@@ -16,7 +16,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  */
 final class CaptchaChallengeActionTest extends WebTestCase
 {
-    public function testChallengeWithPublicApi(): void
+    public function testChallengeWithDisabledCaptcha(): void
     {
         $client = self::createClient();
         $client->request('GET', '/v1/captcha');
@@ -24,7 +24,7 @@ final class CaptchaChallengeActionTest extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
-    public function testChallengeWithPrivateApi(): void
+    public function testChallengeWithEnabledCaptcha(): void
     {
         $translator = $this->createStub(TranslatorInterface::class);
         $verifier = new CaptchaVerifier(true, 'captcha-hmac-key', new LockFactory(new InMemoryStore()), $translator);

@@ -46,7 +46,7 @@ final class UpdateLinkService extends BaseLinkService
         $this->applyAccessKeyTrust($request, $link);
 
         $this->validateLink($link);
-        $this->checkUrl($link->getUrl());
+        $this->checkUrl($link->url);
 
         $this->repository->save($link, true);
 
@@ -69,12 +69,12 @@ final class UpdateLinkService extends BaseLinkService
 
         $payload = $request->getPayload();
 
-        $url = $payload->getString('url', $link->getUrl());
-        $slug = $payload->getString('slug', $link->getSlug());
-        $expiration = $payload->getString('expiration', $link->getExpiresAt()?->format('Y-m-d H:i:s') ?? '');
+        $url = $payload->getString('url', $link->url);
+        $slug = $payload->getString('slug', $link->slug);
+        $expiration = $payload->getString('expiration', $link->expiresAt?->format('Y-m-d H:i:s') ?? '');
         $apiManagement = $payload->getBoolean('api-management', true);
 
-        if ($link->getSlug() !== $slug) {
+        if ($link->slug !== $slug) {
             $this->checkSlug($slug);
         }
 
@@ -94,13 +94,13 @@ final class UpdateLinkService extends BaseLinkService
         $this->applyAccessKeyTrust($request, $link);
 
         $this->validateLink($link);
-        $this->checkUrl($link->getUrl());
+        $this->checkUrl($link->url);
 
-        $apiKey = $link->getApiKey();
+        $apiKey = $link->apiKey;
 
         if (!$apiManagement && $apiKey !== null) {
             $this->entityManager->remove($apiKey);
-            $link->setApiKey(null);
+            $link->apiKey = null;
         }
 
         $this->repository->save($link, true);

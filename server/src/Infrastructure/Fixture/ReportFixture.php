@@ -20,9 +20,9 @@ final class ReportFixture extends Fixture
         $link = $this->getReference("link3", Link::class);
 
         $report = new Report();
-        $report->setEmail('johndoe@domain.com');
-        $report->setReason('Spam');
-        $report->setLink($link);
+        $report->email = 'johndoe@domain.com';
+        $report->reason = 'Spam';
+        $report->link = $link;
 
         $manager->persist($report);
         $manager->flush();

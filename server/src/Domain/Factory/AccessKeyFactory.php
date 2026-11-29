@@ -32,12 +32,12 @@ final class AccessKeyFactory
         $origins = array_map(static fn (string $origin) => strtolower(rtrim(trim($origin), '/')), $allowedOrigins);
 
         $accessKey = new AccessKey();
-        $accessKey->setName(trim($name));
-        $accessKey->setKey(SecretKey::hash($plainKey));
-        $accessKey->setPlainKey($plainKey);
-        $accessKey->setCapabilities($capabilities);
-        $accessKey->setAllowedOrigins($origins);
-        $accessKey->setExpiresAt($expiresAt);
+        $accessKey->name = trim($name);
+        $accessKey->key = SecretKey::hash($plainKey);
+        $accessKey->plainKey = $plainKey;
+        $accessKey->capabilities = $capabilities;
+        $accessKey->allowedOrigins = $origins;
+        $accessKey->expiresAt = $expiresAt;
 
         return $accessKey;
     }
@@ -47,7 +47,7 @@ final class AccessKeyFactory
      */
     public static function revoke(AccessKey $accessKey): AccessKey
     {
-        $accessKey->setRevokedAt(new DateTimeImmutable());
+        $accessKey->revokedAt = new DateTimeImmutable();
 
         return $accessKey;
     }

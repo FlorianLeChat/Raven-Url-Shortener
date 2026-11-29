@@ -21,21 +21,21 @@ use Symfony\Component\Lock\Exception\LockStorageException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 /**
- * Tests of CaptchaVerifier, for a public and a private API.
+ * Tests of CaptchaVerifier, with the CAPTCHA disabled and enabled.
  */
 final class CaptchaVerifierTest extends TestCase
 {
-    private const HMAC_KEY = 'captcha-hmac-key';
+    private const string HMAC_KEY = 'captcha-hmac-key';
 
     private function createVerifier(
-        bool $isPrivateApi,
+        bool $isEnabled,
         string $hmacKey = self::HMAC_KEY,
         PersistingStoreInterface $lockStore = new InMemoryStore()
     ): CaptchaVerifier {
         $translator = $this->createStub(TranslatorInterface::class);
         $translator->method('trans')->willReturnArgument(0);
 
-        return new CaptchaVerifier($isPrivateApi, $hmacKey, new LockFactory($lockStore), $translator);
+        return new CaptchaVerifier($isEnabled, $hmacKey, new LockFactory($lockStore), $translator);
     }
 
     /**
@@ -79,7 +79,7 @@ final class CaptchaVerifierTest extends TestCase
         return null;
     }
 
-    public function testPublicApi(): void
+    public function testDisabledCaptcha(): void
     {
         $verifier = $this->createVerifier(false);
 
@@ -87,7 +87,7 @@ final class CaptchaVerifierTest extends TestCase
         self::assertNull($this->getViolationCode($verifier, null));
     }
 
-    public function testPrivateApiWithValidAndReplayedSolution(): void
+    public function testValidAndReplayedSolution(): void
     {
         $verifier = $this->createVerifier(true);
         $challenge = $verifier->createChallenge();
@@ -99,7 +99,7 @@ final class CaptchaVerifierTest extends TestCase
         self::assertSame('CAPTCHA_INVALID_ERROR', $this->getViolationCode($verifier, $payload));
     }
 
-    public function testPrivateApiWithMissingSolution(): void
+    public function testMissingSolution(): void
     {
         $verifier = $this->createVerifier(true);
         $adminRequest = new Request(attributes: [AdminApiKeyListener::IS_ADMIN => true]);
@@ -114,7 +114,7 @@ final class CaptchaVerifierTest extends TestCase
         self::assertSame('CAPTCHA_MISSING_ERROR', $this->getViolationCode($verifier, ''));
     }
 
-    public function testPrivateApiWithInvalidSolution(): void
+    public function testInvalidSolution(): void
     {
         $verifier = $this->createVerifier(true);
         $otherKeyVerifier = $this->createVerifier(true, 'another-hmac-key');
@@ -141,7 +141,7 @@ final class CaptchaVerifierTest extends TestCase
         ));
     }
 
-    public function testPrivateApiWithUnavailableLockStore(): void
+    public function testUnavailableLockStore(): void
     {
         $lockStore = $this->createStub(PersistingStoreInterface::class);
         $lockStore->method('save')->willThrowException(new LockStorageException('Connection refused'));

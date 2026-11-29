@@ -17,8 +17,9 @@ use Symfony\Component\Lock\Exception\LockAcquiringException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 /**
- * Creates the ALTCHA proof of work challenges and checks their solutions, only for a private API:
- *  a public API is meant for scripts and integrations, which the rate limiter protects instead.
+ * Creates the ALTCHA proof of work challenges and checks their solutions when `CAPTCHA_ENABLED` is set,
+ *  whether the API is private or public. Scripts and integrations skip it with an access key granting
+ *  the `captcha_bypass` capability.
  * The browser solves the challenge with `altcha-lib` and sends the base64 payload in the `captcha` body field.
  * A solution is accepted once: the first request acquires a lock on its challenge, never released,
  *  which expires with the challenge. The lock is atomic, so concurrent requests cannot both use it.
@@ -30,20 +31,20 @@ use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
  */
 final readonly class CaptchaVerifier
 {
-    public const CHALLENGE_LIFETIME = 60;
-    public const CHALLENGE_MAX_NUMBER = 100_000;
+    public const int CHALLENGE_LIFETIME = 60;
+    public const int CHALLENGE_MAX_NUMBER = 100_000;
 
-    private const FIELD_NAME = 'captcha';
-    private const LOCK_KEY_PREFIX = 'captcha.';
+    private const string FIELD_NAME = 'captcha';
+    private const string LOCK_KEY_PREFIX = 'captcha.';
 
     private Altcha $altcha;
 
     /**
-     * @param string $hmacKey Secret signing the challenges (`CAPTCHA_HMAC`), never empty for a private API:
-     *  the Kernel refuses to boot without it.
+     * @param string $hmacKey Secret signing the challenges (`CAPTCHA_HMAC`), never empty when the CAPTCHA
+     *  is enabled: the Kernel refuses to boot without it.
      */
     public function __construct(
-        private bool $isPrivateApi,
+        private bool $isEnabled,
         private string $hmacKey,
         private LockFactory $lockFactory,
         private TranslatorInterface $translator
@@ -56,7 +57,7 @@ final readonly class CaptchaVerifier
      */
     public function isRequired(): bool
     {
-        return $this->isPrivateApi;
+        return $this->isEnabled;
     }
 
     /**
@@ -66,7 +67,7 @@ final readonly class CaptchaVerifier
      */
     public function createChallenge(): array
     {
-        $expires = (new DateTimeImmutable())->setTimestamp(time() + self::CHALLENGE_LIFETIME);
+        $expires = new DateTimeImmutable()->setTimestamp(time() + self::CHALLENGE_LIFETIME);
         $challenge = $this->altcha->createChallenge(new ChallengeOptions(
             maxNumber: self::CHALLENGE_MAX_NUMBER,
             expires: $expires
@@ -82,7 +83,7 @@ final readonly class CaptchaVerifier
     }
 
     /**
-     * Checks the solution sent in the `captcha` field when the API is private, and marks it as used.
+     * Checks the solution sent in the `captcha` field when the CAPTCHA is enabled, and marks it as used.
      * An administrator request needs none (see AdminApiKeyListener), nor does a request whose access key grants
      *  the `captcha_bypass` capability (see AccessKeyListener).
      * The check runs before the action changes anything, so a refused request leaves no trace.

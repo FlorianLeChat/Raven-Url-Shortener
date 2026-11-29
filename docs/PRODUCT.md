@@ -30,6 +30,7 @@ A self-hosted shortener that puts security and privacy first: data hosted in Eur
 - Emails must not track their recipients: no remote images, no tracking pixels, no link redirection.
 - The target URL of a reported link never becomes a clickable link in an email; the link is named by its slug only.
 - Every text shown to a user exists in English and French.
+- The link creation and report forms can require a CAPTCHA, a proof of work solved by the browser without a third-party service. The operator enables it on its own, whether the API is private or public; scripts skip it with an access key.
 
 ## Brand Commitments
 

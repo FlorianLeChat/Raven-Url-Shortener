@@ -11,7 +11,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 
 /**
- * Endpoint giving the browser an ALTCHA challenge to solve before a write request to a private API.
+ * Endpoint giving the browser an ALTCHA challenge to solve before a write request, when the CAPTCHA is enabled.
  */
 #[Route('/v{version}', requirements: ['version' => '1'], stateless: true)]
 final class CaptchaChallengeAction extends AbstractController
@@ -24,7 +24,7 @@ final class CaptchaChallengeAction extends AbstractController
 
     /**
      * Answers a new challenge, never stored by a cache: each one can be solved only once.
-     * @throws NotFoundHttpException When the API is public and requires no CAPTCHA.
+     * @throws NotFoundHttpException When the CAPTCHA is disabled.
      */
     #[Route('/captcha', methods: ['GET'])]
     public function getChallenge(): JsonResponse

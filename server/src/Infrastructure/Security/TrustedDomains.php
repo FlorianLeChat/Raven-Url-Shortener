@@ -7,7 +7,7 @@ namespace App\Infrastructure\Security;
  */
 final class TrustedDomains
 {
-    public const DOMAINS = [
+    public const array DOMAINS = [
         'dailymotion.com',
         'youtube.com',
         'google.com',
@@ -97,12 +97,9 @@ final class TrustedDomains
         /** @var string $host */
         $host = preg_replace('/^www\./i', '', $host);
 
-        foreach (self::DOMAINS as $domain) {
-            if ($host === $domain || str_ends_with($host, '.' . $domain)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(
+            self::DOMAINS,
+            static fn (string $domain): bool => $host === $domain || str_ends_with($host, '.' . $domain)
+        );
     }
 }

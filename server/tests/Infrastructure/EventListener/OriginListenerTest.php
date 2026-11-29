@@ -23,13 +23,13 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  */
 final class OriginListenerTest extends TestCase
 {
-    private const API_KEY = 'private-api-key';
+    private const string API_KEY = 'private-api-key';
 
-    private const ALLOWED_ORIGIN = 'https://url.domain.com';
+    private const string ALLOWED_ORIGIN = 'https://url.domain.com';
 
-    private const PUBLIC_IP = '203.0.113.5';
+    private const string PUBLIC_IP = '203.0.113.5';
 
-    private const PRIVATE_IP = '172.16.0.1';
+    private const string PRIVATE_IP = '172.16.0.1';
 
     /**
      * Creates the listener with a translator answering the translation keys.

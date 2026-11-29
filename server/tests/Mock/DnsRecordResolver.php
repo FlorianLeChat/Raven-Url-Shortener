@@ -11,7 +11,7 @@ use Egulias\EmailValidator\Validation\DNSGetRecordWrapper;
  */
 final class DnsRecordResolver extends DNSGetRecordWrapper
 {
-    public const NO_RECORD_HOST = 'no-record.com';
+    public const string NO_RECORD_HOST = 'no-record.com';
 
     /**
      * Answers no record for the host of the scenario, and an MX record for any other host.

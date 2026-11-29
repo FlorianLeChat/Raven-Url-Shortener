@@ -31,7 +31,7 @@ final class CreateLinkAction extends AbstractController
 
     /**
      * Creates a link from the request body and answers it with a 201 status.
-     * A private API first checks the CAPTCHA solution, with CaptchaVerifier.
+     * When the CAPTCHA is enabled, it first checks its solution, with CaptchaVerifier.
      * Validation, URL reachability and slug uniqueness errors are raised by CreateLinkService.
      * @throws UniqueConstraintViolationException|ORMException|RandomException|Exception
      */

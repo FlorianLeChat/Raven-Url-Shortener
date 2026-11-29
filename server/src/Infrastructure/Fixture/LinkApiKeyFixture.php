@@ -29,9 +29,9 @@ final class LinkApiKeyFixture extends Fixture implements DependentFixtureInterfa
     private function createApiKeyWithoutIssue(): LinkApiKey
     {
         $apiKey = new LinkApiKey();
-        $apiKey->setKey(SecretKey::hash('7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='));
-        $apiKey->setLink($this->getReference("link1", Link::class));
-        $apiKey->setExpiresAt($this->getExpiresAt());
+        $apiKey->key = SecretKey::hash('7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28=');
+        $apiKey->link = $this->getReference("link1", Link::class);
+        $apiKey->expiresAt = $this->getExpiresAt();
 
         return $apiKey;
     }
@@ -42,9 +42,9 @@ final class LinkApiKeyFixture extends Fixture implements DependentFixtureInterfa
     private function createDisabledApiKey(): LinkApiKey
     {
         $apiKey = new LinkApiKey();
-        $apiKey->setKey(SecretKey::hash('i8tyoJjI3PUw+cqLdLCGipV6IPodANondBSqBkPzhfo='));
-        $apiKey->setLink($this->getReference("link2", Link::class));
-        $apiKey->setExpiresAt($this->getExpiresAt());
+        $apiKey->key = SecretKey::hash('i8tyoJjI3PUw+cqLdLCGipV6IPodANondBSqBkPzhfo=');
+        $apiKey->link = $this->getReference("link2", Link::class);
+        $apiKey->expiresAt = $this->getExpiresAt();
 
         return $apiKey;
     }
@@ -55,9 +55,9 @@ final class LinkApiKeyFixture extends Fixture implements DependentFixtureInterfa
     private function createReportedApiKey(): LinkApiKey
     {
         $apiKey = new LinkApiKey();
-        $apiKey->setKey(SecretKey::hash('wJY8ad9DVlKD+Sn4/ZjBALwI+qcFebozUFZnb2EFfBI='));
-        $apiKey->setLink($this->getReference("link3", Link::class));
-        $apiKey->setExpiresAt($this->getExpiresAt());
+        $apiKey->key = SecretKey::hash('wJY8ad9DVlKD+Sn4/ZjBALwI+qcFebozUFZnb2EFfBI=');
+        $apiKey->link = $this->getReference("link3", Link::class);
+        $apiKey->expiresAt = $this->getExpiresAt();
 
         return $apiKey;
     }

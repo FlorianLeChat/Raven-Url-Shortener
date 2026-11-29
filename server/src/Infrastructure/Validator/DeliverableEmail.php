@@ -12,9 +12,9 @@ use Symfony\Component\Validator\Constraint;
 #[Attribute(Attribute::TARGET_PROPERTY)]
 final class DeliverableEmail extends Constraint
 {
-    public const UNDELIVERABLE_ERROR = '4c4d2e7b-5f0a-4d6e-9a43-1f3b8e2c7d90';
+    public const string UNDELIVERABLE_ERROR = '4c4d2e7b-5f0a-4d6e-9a43-1f3b8e2c7d90';
 
-    protected const ERROR_NAMES = [
+    protected const array ERROR_NAMES = [
         self::UNDELIVERABLE_ERROR => 'UNDELIVERABLE_ERROR'
     ];
 

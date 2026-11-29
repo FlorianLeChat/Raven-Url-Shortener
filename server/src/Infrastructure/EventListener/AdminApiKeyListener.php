@@ -13,7 +13,7 @@ use Symfony\Component\HttpKernel\Event\RequestEvent;
  */
 final readonly class AdminApiKeyListener
 {
-    public const IS_ADMIN = '_admin';
+    public const string IS_ADMIN = '_admin';
 
     /**
      * @param string $adminApiKey The administrator API key. Empty, no request is an administrator one.

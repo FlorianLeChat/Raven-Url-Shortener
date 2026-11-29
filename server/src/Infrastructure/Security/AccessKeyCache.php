@@ -21,14 +21,14 @@ use App\Infrastructure\Repository\AccessKeyRepository;
  */
 final readonly class AccessKeyCache
 {
-    private const KEY_PREFIX = 'access_key.';
+    private const string KEY_PREFIX = 'access_key.';
 
-    private const ORIGINS_KEY = 'access_key_origins';
+    private const string ORIGINS_KEY = 'access_key_origins';
 
     /**
      * Lifetime of an entry, in seconds: it bounds how long a key changed outside the API keeps its former state.
      */
-    private const LIFETIME = 3600;
+    private const int LIFETIME = 3600;
 
     public function __construct(
         private CacheItemPoolInterface $cache,
@@ -57,7 +57,7 @@ final readonly class AccessKeyCache
         $item = $this->cache->getItem($this->getCacheKey(SecretKey::hash($plainKey)));
         $cachedKey = $item->get();
 
-        if (!$item->isHit() || !$cachedKey instanceof CachedAccessKey) {
+        if (!$cachedKey instanceof CachedAccessKey || !$item->isHit()) {
             $accessKey = $this->repository->findOneByPlainKey($plainKey);
 
             if ($accessKey === null || !$accessKey->isActive()) {
@@ -83,10 +83,10 @@ final readonly class AccessKeyCache
         $origins = [];
 
         foreach ($this->repository->findActive() as $accessKey) {
-            $grantsPrivateApi = in_array(AccessKeyCapability::PrivateApi->value, $accessKey->getCapabilities(), true);
-            $expiresAt = $accessKey->getExpiresAt()?->getTimestamp();
+            $grantsPrivateApi = in_array(AccessKeyCapability::PrivateApi->value, $accessKey->capabilities, true);
+            $expiresAt = $accessKey->expiresAt?->getTimestamp();
 
-            foreach ($grantsPrivateApi ? $accessKey->getAllowedOrigins() : [] as $origin) {
+            foreach ($grantsPrivateApi ? $accessKey->allowedOrigins : [] as $origin) {
                 $current = array_key_exists($origin, $origins) ? $origins[$origin] : 0;
                 $neverExpires = $expiresAt === null || $current === null;
 
@@ -106,7 +106,7 @@ final readonly class AccessKeyCache
         $item = $this->cache->getItem(self::ORIGINS_KEY);
         $origins = $item->get();
 
-        if (!$item->isHit() || !is_array($origins)) {
+        if (!is_array($origins) || !$item->isHit()) {
             $origins = $this->collectDeclaredOrigins();
 
             $this->cache->save($item->set($origins)->expiresAfter(self::LIFETIME));
@@ -128,6 +128,6 @@ final readonly class AccessKeyCache
      */
     public function forget(AccessKey $accessKey): void
     {
-        $this->cache->deleteItems([$this->getCacheKey($accessKey->getKey()), self::ORIGINS_KEY]);
+        $this->cache->deleteItems([$this->getCacheKey($accessKey->key), self::ORIGINS_KEY]);
     }
 }

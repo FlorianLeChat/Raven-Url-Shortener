@@ -10,13 +10,13 @@ use Symfony\Component\HttpClient\Response\MockResponse;
  */
 final class HttpClientResponseFactory
 {
-    public const UNREACHABLE_HOST = 'unreachable.example.com';
+    public const string UNREACHABLE_HOST = 'unreachable.example.com';
 
-    public const NOT_FOUND_HOST = 'not-found.example.com';
+    public const string NOT_FOUND_HOST = 'not-found.example.com';
 
-    public const FORBIDDEN_HOST = 'forbidden.example.com';
+    public const string FORBIDDEN_HOST = 'forbidden.example.com';
 
-    public const LARGE_PAGE_HOST = 'large-page.example.com';
+    public const string LARGE_PAGE_HOST = 'large-page.example.com';
 
     /**
      * Answers the scenario picked by the host of the URL: a transport error, a 404 status,

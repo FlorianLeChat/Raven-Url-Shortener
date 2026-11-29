@@ -9,6 +9,7 @@ namespace Symfony\Component\DependencyInjection\Loader\Configurator;
  *  directory, and the DQL to SQL cache uses the system pool: both are rebuilt with each image. Stored in Valkey,
  *  which outlives a deployment under the same namespace, they would describe the entities of the previous version.
  * Only the query results go to the shared pool.
+ * An action receives an entity through a mapped route parameter (`{slug:link}`), never through guessed criteria.
  *
  * @see https://symfony.com/doc/current/doctrine.html
  */
@@ -18,13 +19,16 @@ return App::config([
             'connections' => [
                 'default' => [
                     'url' => '%env(DATABASE_TYPE)%://%env(DATABASE_USERNAME)%:%env(DATABASE_PASSWORD)%@%env(DATABASE_HOST)%:%env(DATABASE_PORT)%/%env(DATABASE_NAME)%',
-                    'use_savepoints' => true,
                     'server_version' => '%env(DATABASE_VERSION)%',
                     'profiling_collect_backtrace' => param('kernel.debug'),
                 ],
             ],
         ],
         'orm' => [
+            'controller_resolver' => [
+                'auto_mapping' => false,
+            ],
+            'enable_native_lazy_objects' => true,
             'entity_managers' => [
                 'default' => [
                     'auto_mapping' => true,
