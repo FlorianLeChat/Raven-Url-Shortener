@@ -30,6 +30,7 @@ A self-hosted shortener that puts security and privacy first: data hosted in Eur
 - Emails must not track their recipients: no remote images, no tracking pixels, no link redirection.
 - The target URL of a reported link never becomes a clickable link in an email; the link is named by its slug only.
 - Every text shown to a user exists in English and French.
+- A link creator groups the options of a link in one place: a password, an expiration date, a visit limit and an API key to manage the link later. Once the visit limit is reached, the link either expires (its owner can raise the limit to reopen it) or is deleted, as its creator chose. Only the visits passing the password check count, never those of the administrator.
 - The link creation and report forms can require a CAPTCHA, a proof of work solved by the browser without a third-party service. The operator enables it on its own, whether the API is private or public; scripts skip it with an access key.
 
 ## Brand Commitments

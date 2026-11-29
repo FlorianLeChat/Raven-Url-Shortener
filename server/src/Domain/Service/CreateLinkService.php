@@ -2,11 +2,11 @@
 
 namespace App\Domain\Service;
 
-use Exception;
 use App\Kernel;
 use App\Domain\Entity\Link;
 use Random\RandomException;
 use App\Domain\Factory\LinkFactory;
+use App\Domain\ValueObject\LinkOptions;
 use Doctrine\ORM\Exception\ORMException;
 use App\Domain\Factory\LinkApiKeyFactory;
 use Symfony\Component\HttpFoundation\Request;
@@ -37,9 +37,10 @@ final class CreateLinkService extends BaseLinkService
     }
 
     /**
-     * Creates, validates and saves the link, with an API key when `api-management` is set.
+     * Creates, validates and saves the link with the `options` of the request body (see LinkOptions),
+     *  with an API key when `options.apiManagement` is set.
      * The slug is random when none is given. An access key granting `trusted_links` marks the link as trusted.
-     * @throws RandomException|UniqueConstraintViolationException|ORMException|Exception
+     * @throws RandomException|UniqueConstraintViolationException|ORMException
      */
     public function createLink(Request $request): Link
     {
@@ -49,24 +50,14 @@ final class CreateLinkService extends BaseLinkService
 
         $url = $payload->getString('url');
         $slug = $payload->getString('slug', $this->createRandomSlug());
-        $password = $payload->getString('password') ?: null;
-        $expiration = $payload->getString('expiration') ?: null;
-        $apiManagement = $payload->getBoolean('api-management');
+        $options = LinkOptions::fromRequest($request, $this->translator);
 
-        $this->checkExpirationFormat((string) $expiration);
-
-        $link = LinkFactory::create([
-            'url' => $url,
-            'slug' => $slug,
-            'password' => $password,
-            'expiration' => $expiration,
-        ]);
+        $link = LinkFactory::create($url, $slug, $options);
 
         $this->applyAccessKeyTrust($request, $link);
 
-        if ($apiManagement) {
-            $apiKey = LinkApiKeyFactory::create($link);
-            $link->apiKey = $apiKey;
+        if ($options->apiManagement) {
+            $link->apiKey = LinkApiKeyFactory::create($link);
         }
 
         $this->validateLink($link);

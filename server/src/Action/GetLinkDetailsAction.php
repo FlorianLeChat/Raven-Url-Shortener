@@ -4,6 +4,7 @@ namespace App\Action;
 
 use App\Kernel;
 use App\Domain\Entity\Link;
+use Doctrine\DBAL\Exception;
 use Psr\Log\LoggerInterface;
 use Doctrine\ORM\Exception\ORMException;
 use Symfony\Component\HttpFoundation\Request;
@@ -38,7 +39,7 @@ final class GetLinkDetailsAction extends AbstractController
      * Expired and password protected links are checked by GetLinkDetailsService.
      * No cache attribute: the response keeps the `no-cache, private` default of Symfony, since it may follow
      *  a password check and each request records a visit.
-     * @throws UniqueConstraintViolationException|ORMException
+     * @throws UniqueConstraintViolationException|ORMException|Exception
      */
     #[Route('/link/{id:link}', requirements: ['id' => Requirement::UUID_V7], methods: ['GET'])]
     #[Route('/link/{slug:link}', requirements: ['slug' => Requirement::ASCII_SLUG], methods: ['GET'])]

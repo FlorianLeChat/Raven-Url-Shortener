@@ -7,6 +7,7 @@ use Doctrine\DBAL\Types\Types;
 use Symfony\Component\Uid\Uuid;
 use Doctrine\ORM\Mapping as ORM;
 use App\Domain\Enum\ReportStatus;
+use App\Domain\Enum\MaxVisitsAction;
 use Doctrine\Common\Collections\Criteria;
 use Doctrine\Common\Collections\Collection;
 use Symfony\Bridge\Doctrine\Types\UuidType;
@@ -58,6 +59,19 @@ class Link
     #[Assert\Range(min: 'tomorrow', max: '+1 year')]
     public ?DateTimeImmutable $expiresAt = null;
 
+    /**
+     * Visits counted against the visit limit: the visits of a link without a limit are not counted.
+     */
+    #[ORM\Column(type: Types::INTEGER, options: ['default' => 0])]
+    public int $visits = 0;
+
+    #[ORM\Column(type: Types::INTEGER, nullable: true)]
+    #[Assert\Range(min: 1, max: 1000000)]
+    public ?int $maxVisits = null;
+
+    #[ORM\Column(type: Types::STRING, length: 10, enumType: MaxVisitsAction::class, options: ['default' => 'expire'])]
+    public MaxVisitsAction $maxVisitsAction = MaxVisitsAction::Expire;
+
     /** @var Collection<int, Report> */
     #[ORM\OneToMany(
         targetEntity: Report::class,
@@ -99,7 +113,15 @@ class Link
     }
 
     /**
-     * Serializes the link for the API.
+     * Tells whether the link has run out of visits.
+     */
+    public function hasReachedMaxVisits(): bool
+    {
+        return $this->maxVisits !== null && $this->visits >= $this->maxVisits;
+    }
+
+    /**
+     * Serializes the link for the API, its options grouped as in the request body creating it.
      * The API key appears only in the response creating the link, the one request that knows its clear value.
      *
      * @return array<string, mixed>
@@ -110,14 +132,20 @@ class Link
             'id' => $this->id,
             'url' => $this->url,
             'slug' => $this->slug,
-            'apiKey' => $this->apiKey?->plainKey,
             'enabled' => $this->enabled,
             'trusted' => $this->trusted,
             'reported' => $this->hasPendingReports(),
+            'options' => [
+                'passwordProtected' => $this->password !== null,
+                'expiresAt' => $this->expiresAt,
+                'visits' => $this->visits,
+                'maxVisits' => $this->maxVisits,
+                'maxVisitsAction' => $this->maxVisitsAction->value,
+                'apiKey' => $this->apiKey?->plainKey
+            ],
             'createdAt' => $this->createdAt,
             'updatedAt' => $this->updatedAt,
-            'visitedAt' => $this->visitedAt,
-            'expiresAt' => $this->expiresAt
+            'visitedAt' => $this->visitedAt
         ];
     }
 }

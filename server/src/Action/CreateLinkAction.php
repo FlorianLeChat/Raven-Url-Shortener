@@ -2,7 +2,6 @@
 
 namespace App\Action;
 
-use Exception;
 use App\Kernel;
 use Random\RandomException;
 use Psr\Log\LoggerInterface;
@@ -33,7 +32,7 @@ final class CreateLinkAction extends AbstractController
      * Creates a link from the request body and answers it with a 201 status.
      * When the CAPTCHA is enabled, it first checks its solution, with CaptchaVerifier.
      * Validation, URL reachability and slug uniqueness errors are raised by CreateLinkService.
-     * @throws UniqueConstraintViolationException|ORMException|RandomException|Exception
+     * @throws UniqueConstraintViolationException|ORMException|RandomException
      */
     #[Route('/link', methods: ['POST'])]
     public function createLink(Request $request): JsonResponse

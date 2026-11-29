@@ -5,10 +5,14 @@ namespace App\Tests\Action;
 use DateTimeImmutable;
 use App\Domain\Entity\Link;
 use App\Tests\TestHelperTrait;
+use App\Domain\Enum\MaxVisitsAction;
 use Doctrine\ORM\EntityManagerInterface;
+use App\Domain\Service\GetLinkDetailsService;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpKernel\Exception\GoneHttpException;
 
 /**
  * Tests of `GET /v1/link/{id|slug}`.
@@ -42,6 +46,85 @@ final class GetLinkDetailsActionTest extends WebTestCase
             '{"code":410,"message":"The specified shortcut link has expired."}',
             $this->client->getResponse()->getContent()
         );
+    }
+
+    public function testGetLinkDetailsWithVisitLimit(): void
+    {
+        $this->setVisitLimit('test5', MaxVisitsAction::Expire);
+
+        $this->client->request('GET', '/v1/link/test5', server: ['HTTP_Authorization' => 'Password haha']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+
+        $this->client->request('GET', '/v1/link/test5', server: ['HTTP_Authorization' => 'Bearer test_admin_api_key']);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(0, $this->getResponseOptions()['visits']);
+
+        $this->client->request('GET', '/v1/link/test5', server: ['HTTP_Authorization' => 'Password password123']);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(1, $this->getResponseOptions()['visits']);
+        self::assertGreaterThanOrEqual(new DateTimeImmutable('today'), $this->getVisitedAt('test5'));
+
+        $this->client->request('GET', '/v1/link/test5', server: ['HTTP_Authorization' => 'Password password123']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_GONE);
+        self::assertJsonStringEqualsJsonString(
+            '{"code":410,"message":"The specified shortcut link has reached its maximum number of visits."}',
+            $this->client->getResponse()->getContent()
+        );
+    }
+
+    public function testGetLinkDetailsWithVisitLimitDeletion(): void
+    {
+        $this->setVisitLimit('test1', MaxVisitsAction::Delete);
+
+        $this->client->request('GET', '/v1/link/test1');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(1, $this->getResponseOptions()['visits']);
+
+        $this->client->request('GET', '/v1/link/test1');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
+    public function testGetLinkDetailsWithConcurrentLastVisit(): void
+    {
+        $link = $this->setVisitLimit('test1', MaxVisitsAction::Expire);
+
+        $connection = self::getContainer()->get(EntityManagerInterface::class)->getConnection();
+        $connection->executeStatement('UPDATE link SET visits = 1');
+
+        $this->expectException(GoneHttpException::class);
+
+        self::getContainer()->get(GetLinkDetailsService::class)->getLinkDetails(new Request(), $link);
+    }
+
+    /**
+     * Gives the link a limit of one visit, none counted yet, and a last visit two days ago.
+     */
+    private function setVisitLimit(string $slug, MaxVisitsAction $action): Link
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $link = $entityManager->getRepository(Link::class)->findOneBy(['slug' => $slug]);
+        $link->maxVisits = 1;
+        $link->maxVisitsAction = $action;
+        $link->visitedAt = new DateTimeImmutable('-2 days');
+        $entityManager->flush();
+
+        return $link;
+    }
+
+    /**
+     * Reads the options of the link in the last response.
+     *
+     * @return array<string, mixed>
+     */
+    private function getResponseOptions(): array
+    {
+        return json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR)['options'];
     }
 
     public function testGetLinkDetailsWithNoUrl(): void
@@ -148,14 +231,14 @@ final class GetLinkDetailsActionTest extends WebTestCase
     }
 
     /**
-     * Reads the last visit date of `test1` from the database.
+     * Reads the last visit date of a link from the database.
      */
-    private function getVisitedAt(): ?DateTimeImmutable
+    private function getVisitedAt(string $slug = 'test1'): ?DateTimeImmutable
     {
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $entityManager->clear();
 
-        return $entityManager->getRepository(Link::class)->findOneBy(['slug' => 'test1'])->visitedAt;
+        return $entityManager->getRepository(Link::class)->findOneBy(['slug' => $slug])->visitedAt;
     }
 
     public function testGetLinkDetailsWithValidPassword(): void

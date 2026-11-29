@@ -28,22 +28,23 @@ info:
         ```shell
         curl -X POST https://api.url.florian-dev.fr/v1/link \
             -H "Content-Type: application/json" \
-            -d '{"url": "https://www.example.org/a/very/long/path", "api-management": true}'
+            -d '{"url": "https://www.example.org/a/very/long/path", "options": {"apiManagement": true}}'
         ```
 
         # Authentication
 
         The `Authorization` HTTP header carries different secrets, depending on the endpoint:
 
-        - **API key** (`Authorization: Bearer <key>`): created with the link when `api-management` is
-          `true`, and returned only once, in the response creating the link. Store it: it cannot be read
+        - **API key** (`Authorization: Bearer <key>`): created with the link when `options.apiManagement`
+          is `true`, and returned only once, in the response creating the link. Store it: it cannot be read
           again. It is required to update or delete the link.
         - **Link password** (`Authorization: Password <password>`): required to read the details of a link
           protected by a password.
         - **Administrator API key** (`Authorization: Bearer <key>`): required by the administrator endpoints,
           such as the review of a report, whether the API is private or public. Sent to any endpoint, it
           replaces the private API key, the password and the API key of a link, skips the CAPTCHA and is not
-          counted by the rate limiter. A link locked by a pending report still waits for its review.
+          counted by the rate limiter or by the visit limit of a link. A link locked by a pending report still
+          waits for its review.
           An administrator endpoint checks this key before looking for the resource: without it, the answer
           is `401` or `403`, never `404`.
 
@@ -275,13 +276,15 @@ paths:
             operationId: createLink
             summary: 'Create a new short link'
             description: |
-                Create a new short link, with optional custom slug, password and expiration date.
+                Create a new short link, with an optional custom slug. The `options` object holds the password,
+                the expiration date, the visit limit and the API management of the link. A form body sends
+                them as `options[password]`, `options[maxVisits]`...
 
                 Before saving the link, the API requests the target URL: it must answer with a `200` status,
                 following at most one redirection. A target protected by a firewall or a bot challenge
                 is accepted. Private network addresses are refused.
 
-                When `api-management` is `true`, the response holds the `apiKey` managing the link.
+                When `options.apiManagement` is `true`, the response holds the `options.apiKey` managing the link.
                 **It is returned only in this response**: store it to update or delete the link later.
 
                 When the CAPTCHA is enabled, a solved challenge is also required in the `captcha` field.
@@ -306,15 +309,8 @@ paths:
                                     $ref: '#/components/schemas/LinkUrl'
                                 slug:
                                     $ref: '#/components/schemas/LinkSlug'
-                                password:
-                                    $ref: '#/components/schemas/LinkPassword'
-                                expiration:
-                                    $ref: '#/components/schemas/LinkExpiration'
-                                api-management:
-                                    type: boolean
-                                    default: false
-                                    description: >-
-                                        Generates an API key to manage the link, returned only in this response.
+                                options:
+                                    $ref: '#/components/schemas/LinkOptionsInput'
                                 captcha:
                                     $ref: '#/components/schemas/CaptchaSolution'
                         examples:
@@ -331,14 +327,23 @@ paths:
                                 summary: 'Password and expiration date'
                                 value:
                                     url: 'https://www.example.org/a/very/long/path'
-                                    password: 'correct horse battery staple'
-                                    expiration: '2027-06-30T23:59:59+02:00'
+                                    options:
+                                        password: 'correct horse battery staple'
+                                        expiresAt: '2027-06-30T23:59:59+02:00'
+                            visitLimit:
+                                summary: 'Deleted after 10 visits'
+                                value:
+                                    url: 'https://www.example.org/a/very/long/path'
+                                    options:
+                                        maxVisits: 10
+                                        maxVisitsAction: delete
                             managed:
                                 summary: 'With an API key to manage the link'
                                 value:
                                     url: 'https://www.example.org/a/very/long/path'
                                     slug: my-link
-                                    api-management: true
+                                    options:
+                                        apiManagement: true
             responses:
                 '201':
                     description: 'Link created successfully'
@@ -353,34 +358,44 @@ paths:
                                         id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d9
                                         url: 'https://www.example.org/a/very/long/path'
                                         slug: FMQKolPRcGo6K
-                                        apiKey: null
                                         enabled: true
                                         trusted: false
                                         reported: false
+                                        options:
+                                            passwordProtected: false
+                                            expiresAt: null
+                                            visits: 0
+                                            maxVisits: 10
+                                            maxVisitsAction: delete
+                                            apiKey: null
                                         createdAt:
                                             date: '2026-11-28 09:06:10.154645'
                                             timezone_type: 3
                                             timezone: Europe/Paris
                                         updatedAt: null
                                         visitedAt: null
-                                        expiresAt: null
                                 managed:
                                     summary: 'Link with its API key'
                                     value:
                                         id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d9
                                         url: 'https://www.example.org/a/very/long/path'
                                         slug: my-link
-                                        apiKey: kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s=
                                         enabled: true
                                         trusted: false
                                         reported: false
+                                        options:
+                                            passwordProtected: false
+                                            expiresAt: null
+                                            visits: 0
+                                            maxVisits: null
+                                            maxVisitsAction: expire
+                                            apiKey: kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s=
                                         createdAt:
                                             date: '2026-11-28 09:06:10.154645'
                                             timezone_type: 3
                                             timezone: Europe/Paris
                                         updatedAt: null
                                         visitedAt: null
-                                        expiresAt: null
                 '400':
                     $ref: '#/components/responses/ValidationFailed'
                 '429':
@@ -401,13 +416,18 @@ paths:
                 Get the details of a short link by its UUID or its custom slug. Call it before redirecting
                 a visitor to the target URL.
 
-                - An expired link returns `410`, even with the right password.
+                - An expired link, or one out of visits, returns `410`, even with the right password.
                 - A link protected by a password requires the `Authorization: Password <password>` header.
                 - A disabled or reported link is still returned: check `enabled` and `reported`
                   before redirecting.
 
-                The request records the visit, at most once a day. The `visitedAt` field of the response
-                holds the date of the visit before this one.
+                The request records the visit, at most once a day, or at each counted visit on a link with
+                a visit limit. The `visitedAt` field of the response holds the date of the visit before this one.
+
+                On a link with a visit limit, every request passing the password check counts a visit, except
+                those of an administrator; `options.visits` includes the visit of the request. The request taking
+                the last visit still gets the link. Then, depending on `options.maxVisitsAction`, the link returns
+                `410` until its owner raises the limit (`expire`), or is deleted at once and returns `404` (`delete`).
             security:
                 -   {}
                 -   PasswordAuth: []
@@ -432,10 +452,19 @@ paths:
                                 id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d9
                                 url: 'https://www.example.org/a/very/long/path'
                                 slug: my-link
-                                apiKey: null
                                 enabled: true
                                 trusted: false
                                 reported: false
+                                options:
+                                    passwordProtected: true
+                                    expiresAt:
+                                        date: '2027-06-30 23:59:59.000000'
+                                        timezone_type: 3
+                                        timezone: Europe/Paris
+                                    visits: 4
+                                    maxVisits: 10
+                                    maxVisitsAction: expire
+                                    apiKey: null
                                 createdAt:
                                     date: '2026-11-28 09:06:10.154645'
                                     timezone_type: 3
@@ -443,10 +472,6 @@ paths:
                                 updatedAt: null
                                 visitedAt:
                                     date: '2026-11-29 18:42:03.512908'
-                                    timezone_type: 3
-                                    timezone: Europe/Paris
-                                expiresAt:
-                                    date: '2027-06-30 23:59:59.000000'
                                     timezone_type: 3
                                     timezone: Europe/Paris
                 '400':
@@ -491,14 +516,22 @@ paths:
                 '404':
                     $ref: '#/components/responses/LinkNotFound'
                 '410':
-                    description: 'Link expired'
+                    description: 'Link expired or out of visits'
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                            example:
-                                code: 410
-                                message: 'The specified shortcut link has expired.'
+                            examples:
+                                expired:
+                                    summary: 'Expiration date passed'
+                                    value:
+                                        code: 410
+                                        message: 'The specified shortcut link has expired.'
+                                outOfVisits:
+                                    summary: 'Visit limit reached'
+                                    value:
+                                        code: 410
+                                        message: 'The specified shortcut link has reached its maximum number of visits.'
                 '429':
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
@@ -510,12 +543,13 @@ paths:
             summary: 'Update several fields of a short link'
             description: |
                 Update several fields of a short link at once, by its UUID or its custom slug.
-                A field left out keeps its current value; an empty `password` or `expiration`
-                removes the option.
+                A field or option left out keeps its current value; an empty `options.password`,
+                `options.expiresAt` or `options.maxVisits` removes the option.
 
                 The target URL is checked again, as on creation. A disabled or reported link cannot be updated.
+                Raising `options.maxVisits` above `options.visits` reopens a link out of visits.
 
-                Setting `api-management` to `false` deletes the API key: **the link can then never be
+                Setting `options.apiManagement` to `false` deletes the API key: **the link can then never be
                 updated or deleted again**.
             security:
                 -   ApiKeyAuth: []
@@ -539,15 +573,8 @@ paths:
                                     $ref: '#/components/schemas/LinkUrl'
                                 slug:
                                     $ref: '#/components/schemas/LinkSlug'
-                                password:
-                                    $ref: '#/components/schemas/LinkPassword'
-                                expiration:
-                                    $ref: '#/components/schemas/LinkExpiration'
-                                api-management:
-                                    type: boolean
-                                    default: true
-                                    description: >-
-                                        Set to false to delete the API key: the link can then no longer be managed.
+                                options:
+                                    $ref: '#/components/schemas/LinkOptionsInput'
                         examples:
                             target:
                                 summary: 'New target URL and slug'
@@ -555,14 +582,17 @@ paths:
                                     url: 'https://www.example.org/new/path'
                                     slug: my-new-link
                             removeOptions:
-                                summary: 'Remove the password and the expiration date'
+                                summary: 'Remove the password, the expiration date and the visit limit'
                                 value:
-                                    password: ''
-                                    expiration: ''
+                                    options:
+                                        password: ''
+                                        expiresAt: ''
+                                        maxVisits: ''
                             release:
                                 summary: 'Delete the API key for good'
                                 value:
-                                    api-management: false
+                                    options:
+                                        apiManagement: false
             responses:
                 '200':
                     $ref: '#/components/responses/LinkUpdated'
@@ -584,8 +614,8 @@ paths:
             operationId: patchLink
             summary: 'Update one field of a short link'
             description: |
-                Update a single field of a short link, by its UUID or its custom slug.
-                Unlike the `PUT` request, the expiration date field is named `expiresAt`.
+                Update a single field of a short link, by its UUID or its custom slug. The options are named
+                as in the `options` object of the `PUT` request; this request cannot remove them.
 
                 The target URL is checked again, as on creation. A disabled or reported link cannot be updated.
                 An unknown `field` returns `400` without `errors`.
@@ -617,6 +647,7 @@ paths:
                                         - slug
                                         - password
                                         - expiresAt
+                                        - maxVisits
                                     description: 'The field to update.'
                                 value:
                                     type: string
@@ -643,6 +674,11 @@ paths:
                                 value:
                                     field: expiresAt
                                     value: '2027-06-30T23:59:59+02:00'
+                            maxVisits:
+                                summary: 'New visit limit'
+                                value:
+                                    field: maxVisits
+                                    value: '50'
             responses:
                 '200':
                     $ref: '#/components/responses/LinkUpdated'
@@ -753,17 +789,22 @@ paths:
                                     id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d9
                                     url: 'https://www.example.org/a/very/long/path'
                                     slug: my-link
-                                    apiKey: null
                                     enabled: true
                                     trusted: false
                                     reported: true
+                                    options:
+                                        passwordProtected: false
+                                        expiresAt: null
+                                        visits: 0
+                                        maxVisits: null
+                                        maxVisitsAction: expire
+                                        apiKey: null
                                     createdAt:
                                         date: '2026-11-28 09:06:10.154645'
                                         timezone_type: 3
                                         timezone: Europe/Paris
                                     updatedAt: null
                                     visitedAt: null
-                                    expiresAt: null
                                 reason: 'This link leads to a phishing page.'
                                 email: jane.doe@example.org
                                 status: pending
@@ -911,17 +952,22 @@ paths:
                                     id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d9
                                     url: 'https://www.example.org/a/very/long/path'
                                     slug: my-link
-                                    apiKey: null
                                     enabled: false
                                     trusted: false
                                     reported: false
+                                    options:
+                                        passwordProtected: false
+                                        expiresAt: null
+                                        visits: 0
+                                        maxVisits: null
+                                        maxVisitsAction: expire
+                                        apiKey: null
                                     createdAt:
                                         date: '2026-11-28 09:06:10.154645'
                                         timezone_type: 3
                                         timezone: Europe/Paris
                                     updatedAt: null
                                     visitedAt: null
-                                    expiresAt: null
                                 reason: 'This link leads to a phishing page.'
                                 email: jane.doe@example.org
                                 status: accepted
@@ -988,7 +1034,7 @@ paths:
                 in the `X-Api-Key` header. Reserved to the administrators.
 
                 The response holds the clear value of the key in `key`, returned only once: the server stores
-                its SHA-256 hash and can never disclose it again. A key without `expiration` never expires.
+                its SHA-256 hash and can never disclose it again. A key without `expiresAt` never expires.
             security:
                 -   AdminApiKeyAuth: []
             x-codeSamples:
@@ -1015,7 +1061,7 @@ paths:
                                     $ref: '#/components/schemas/AccessKeyCapabilities'
                                 allowedOrigins:
                                     $ref: '#/components/schemas/AccessKeyAllowedOrigins'
-                                expiration:
+                                expiresAt:
                                     type: string
                                     description: >-
                                         The expiration date of the key, between tomorrow and one year from now.
@@ -1029,7 +1075,7 @@ paths:
                                 - trusted_links
                             allowedOrigins:
                                 - 'https://partner.example.org'
-                            expiration: '2027-06-30T23:59:59+02:00'
+                            expiresAt: '2027-06-30T23:59:59+02:00'
             responses:
                 '201':
                     description: 'Access key created successfully'
@@ -1309,10 +1355,16 @@ components:
                         id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d9
                         url: 'https://www.example.org/new/path'
                         slug: my-new-link
-                        apiKey: null
                         enabled: true
                         trusted: false
                         reported: false
+                        options:
+                            passwordProtected: false
+                            expiresAt: null
+                            visits: 0
+                            maxVisits: null
+                            maxVisitsAction: expire
+                            apiKey: null
                         createdAt:
                             date: '2026-11-28 09:06:10.154645'
                             timezone_type: 3
@@ -1322,7 +1374,6 @@ components:
                             timezone_type: 3
                             timezone: Europe/Paris
                         visitedAt: null
-                        expiresAt: null
         ValidationFailed:
             description: 'Data validation failed'
             content:
@@ -1397,6 +1448,36 @@ components:
                                         -   code: INVALID_DATE_ERROR
                                             value: 'next blue moon'
                                             message: 'This value is not a valid date.'
+                        invalidMaxVisits:
+                            summary: 'Visit limit not an integer'
+                            value:
+                                code: 400
+                                message: 'An error occurred during data validation.'
+                                errors:
+                                    maxVisits:
+                                        -   code: INVALID_TYPE_ERROR
+                                            value: 'many'
+                                            message: 'This value should be of type int.'
+                        maxVisitsOutOfRange:
+                            summary: 'Visit limit out of range'
+                            value:
+                                code: 400
+                                message: 'An error occurred during data validation.'
+                                errors:
+                                    maxVisits:
+                                        -   code: NOT_IN_RANGE_ERROR
+                                            value: 0
+                                            message: 'This value should be between 1 and 1000000.'
+                        invalidMaxVisitsAction:
+                            summary: 'Unknown action once the visit limit is reached'
+                            value:
+                                code: 400
+                                message: 'An error occurred during data validation.'
+                                errors:
+                                    maxVisitsAction:
+                                        -   code: NO_SUCH_CHOICE_ERROR
+                                            value: 'archive'
+                                            message: 'The value you selected is not a valid choice.'
                         reasonTooShort:
                             summary: 'Report reason too short'
                             value:
@@ -1590,14 +1671,13 @@ components:
                 - id
                 - url
                 - slug
-                - apiKey
                 - enabled
                 - trusted
                 - reported
+                - options
                 - createdAt
                 - updatedAt
                 - visitedAt
-                - expiresAt
             properties:
                 id:
                     type: string
@@ -1608,12 +1688,6 @@ components:
                     $ref: '#/components/schemas/LinkUrl'
                 slug:
                     $ref: '#/components/schemas/LinkSlug'
-                apiKey:
-                    type: string
-                    nullable: true
-                    title: 'The API key of the link, returned only when the link is created'
-                    description: >-
-                        32 random bytes encoded in base64. Always `null` in the other responses.
                 enabled:
                     type: boolean
                     title: 'The activation state of the link'
@@ -1631,6 +1705,8 @@ components:
                     description: >-
                         True when at least one report of the link waits for an administrator.
                         A reported link cannot be updated or deleted.
+                options:
+                    $ref: '#/components/schemas/LinkOptions'
                 createdAt:
                     allOf:
                         -   $ref: '#/components/schemas/DateTime'
@@ -1644,11 +1720,86 @@ components:
                         -   $ref: '#/components/schemas/NullableDateTime'
                     title: 'The last visit date of the link'
                     description: >-
-                        Recorded at most once a day. A `GET` request returns the visit before its own.
+                        Recorded at most once a day, or at each counted visit on a link with a visit limit.
+                        A `GET` request returns the visit before its own.
+        LinkOptions:
+            type: object
+            title: 'The options of the link'
+            required:
+                - passwordProtected
+                - expiresAt
+                - visits
+                - maxVisits
+                - maxVisitsAction
+                - apiKey
+            properties:
+                passwordProtected:
+                    type: boolean
+                    title: 'Whether a password protects the link'
                 expiresAt:
                     allOf:
                         -   $ref: '#/components/schemas/NullableDateTime'
                     title: 'The expiration date of the link'
+                visits:
+                    type: integer
+                    minimum: 0
+                    title: 'The visits counted against the visit limit'
+                    description: >-
+                        Only the visits of a link with a visit limit are counted: always `0` for a link without one.
+                maxVisits:
+                    type: integer
+                    nullable: true
+                    minimum: 1
+                    maximum: 1000000
+                    title: 'The visit limit of the link, or null when it has none'
+                maxVisitsAction:
+                    $ref: '#/components/schemas/LinkMaxVisitsAction'
+                apiKey:
+                    type: string
+                    nullable: true
+                    title: 'The API key of the link, returned only when the link is created'
+                    description: >-
+                        32 random bytes encoded in base64. Always `null` in the other responses.
+        LinkOptionsInput:
+            type: object
+            description: >-
+                The options of the link. On an update, an option left out keeps its current value.
+            properties:
+                password:
+                    $ref: '#/components/schemas/LinkPassword'
+                expiresAt:
+                    $ref: '#/components/schemas/LinkExpiration'
+                maxVisits:
+                    oneOf:
+                        -   $ref: '#/components/schemas/LinkMaxVisits'
+                        -   type: string
+                            enum:
+                                - ''
+                    description: 'The visit limit of the link. An empty string means no limit.'
+                maxVisitsAction:
+                    $ref: '#/components/schemas/LinkMaxVisitsAction'
+                apiManagement:
+                    type: boolean
+                    description: >-
+                        On creation, generates an API key to manage the link, returned only in that response
+                        (`false` by default). On an update, `false` deletes the API key for good, while `true` keeps
+                        the current key but never creates one.
+        LinkMaxVisits:
+            type: integer
+            minimum: 1
+            maximum: 1000000
+            description: 'The number of visits after which the link is expired or deleted.'
+            example: 10
+        LinkMaxVisitsAction:
+            type: string
+            enum:
+                - expire
+                - delete
+            default: expire
+            description: >-
+                What happens once the visit limit is reached: `expire` keeps the link, returning `410` until its
+                owner raises the limit; `delete` deletes it right after the last visit.
+            example: expire
         LinkUrl:
             type: string
             format: uri

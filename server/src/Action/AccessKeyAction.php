@@ -52,7 +52,7 @@ final class AccessKeyAction extends AbstractController
     }
 
     /**
-     * Creates a key from the `name`, `capabilities` and optional `allowedOrigins` and `expiration`
+     * Creates a key from the `name`, `capabilities` and optional `allowedOrigins` and `expiresAt`
      *  of the request body, and answers it with its clear value and a 201 status.
      * @throws RandomException|UniqueConstraintViolationException|ORMException|InvalidArgumentException
      */
@@ -66,7 +66,7 @@ final class AccessKeyAction extends AbstractController
             $payload->getString('name'),
             $this->getStringList($request, 'capabilities'),
             $this->getStringList($request, 'allowedOrigins'),
-            $payload->getString('expiration')
+            $payload->getString('expiresAt')
         );
 
         return new JsonResponse($accessKey->toArray(), Response::HTTP_CREATED);

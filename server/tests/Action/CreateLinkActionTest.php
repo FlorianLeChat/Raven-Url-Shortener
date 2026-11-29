@@ -82,7 +82,7 @@ final class CreateLinkActionTest extends WebTestCase
     {
         $this->client->request('POST', '/v1/link', [
             'url' => 'https://www.google.com/',
-            'expiration' => '2023-10-01T00:00:00+00:00'
+            'options' => ['expiresAt' => '2023-10-01T00:00:00+00:00']
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
@@ -95,7 +95,7 @@ final class CreateLinkActionTest extends WebTestCase
 
         $this->client->request('POST', '/v1/link', [
             'url' => 'https://www.google.com/',
-            'expiration' => '2034-10-01T00:00:00+00:00'
+            'options' => ['expiresAt' => '2034-10-01T00:00:00+00:00']
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
@@ -107,7 +107,7 @@ final class CreateLinkActionTest extends WebTestCase
 
         $this->client->request('POST', '/v1/link', [
             'url' => 'https://www.google.com/',
-            'expiration' => 'not a date'
+            'options' => ['expiresAt' => 'not a date']
         ], server: ['HTTP_ACCEPT_LANGUAGE' => 'fr']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
@@ -119,6 +119,26 @@ final class CreateLinkActionTest extends WebTestCase
 
         self::assertSame('INVALID_DATE_ERROR', $violation['code']);
         self::assertSame('Cette valeur n\'est pas une date valide.', $violation['message']);
+    }
+
+    public function testCreateLinkWithInvalidVisitLimit(): void
+    {
+        $invalidOptions = [
+            'INVALID_TYPE_ERROR' => ['maxVisits' => 'many'],
+            'NOT_IN_RANGE_ERROR' => ['maxVisits' => '0'],
+            'NO_SUCH_CHOICE_ERROR' => ['maxVisits' => '10', 'maxVisitsAction' => 'archive']
+        ];
+
+        foreach ($invalidOptions as $code => $options) {
+            $this->client->request('POST', '/v1/link', ['url' => 'https://www.google.com/', 'options' => $options]);
+
+            self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+            self::assertStringContainsString($code, $this->client->getResponse()->getContent());
+        }
+
+        $this->client->request('POST', '/v1/link', ['url' => 'https://www.google.com/', 'options' => 'none']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
     }
 
     public function testCreateLinkWithUnreachableUrl(): void
@@ -140,14 +160,24 @@ final class CreateLinkActionTest extends WebTestCase
     {
         $date = new DateTime('+1 week');
 
-        $this->client->request('POST', '/v1/link', [
+        $this->client->request('POST', '/v1/link', content: json_encode([
             'url' => 'https://www.google.com/',
             'slug' => 'custom-slug',
-            'expiration' => $date->format(DateTimeInterface::RFC3339)
-        ]);
+            'options' => [
+                'expiresAt' => $date->format(DateTimeInterface::RFC3339),
+                'maxVisits' => 5,
+                'maxVisitsAction' => 'delete'
+            ]
+        ], JSON_THROW_ON_ERROR));
 
         self::assertResponseIsSuccessful();
-        self::assertJson($this->client->getResponse()->getContent());
+
+        $options = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR)['options'];
+
+        self::assertFalse($options['passwordProtected']);
+        self::assertSame(0, $options['visits']);
+        self::assertSame(5, $options['maxVisits']);
+        self::assertSame('delete', $options['maxVisitsAction']);
     }
 
     public function testCreateLinkWithoutApiManagement(): void
@@ -160,36 +190,47 @@ final class CreateLinkActionTest extends WebTestCase
 
         $content = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
 
-        self::assertNull($content['apiKey']);
+        self::assertNull($content['options']['apiKey']);
     }
 
     public function testCreateLinkWithApiManagement(): void
     {
         $this->client->request('POST', '/v1/link', [
             'url' => 'https://www.google.com/',
-            'api-management' => 'true'
+            'options' => ['apiManagement' => 'true']
         ]);
 
         self::assertResponseIsSuccessful();
 
         $content = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        $apiKey = $content['options']['apiKey'];
 
-        self::assertMatchesRegularExpression(self::API_KEY_PATTERN, $content['apiKey']);
+        self::assertMatchesRegularExpression(self::API_KEY_PATTERN, $apiKey);
 
         $this->client->request('GET', '/v1/link/' . $content['id']);
 
         self::assertResponseIsSuccessful();
-        self::assertNull(json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR)['apiKey']);
+        self::assertNull($this->getResponseApiKey());
 
         $this->client->request('PATCH', '/v1/link/' . $content['id'], server: [
-            'HTTP_Authorization' => 'Bearer ' . $content['apiKey']
+            'HTTP_Authorization' => 'Bearer ' . $apiKey
         ], content: json_encode([
             'field' => 'slug',
             'value' => 'managed-slug'
         ], JSON_THROW_ON_ERROR));
 
         self::assertResponseIsSuccessful();
-        self::assertNull(json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR)['apiKey']);
+        self::assertNull($this->getResponseApiKey());
+    }
+
+    /**
+     * Reads the API key of the link in the last response.
+     */
+    private function getResponseApiKey(): ?string
+    {
+        $content = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+
+        return $content['options']['apiKey'];
     }
 
     public function testCreateLinkWithFailedUrl(): void
@@ -226,7 +267,7 @@ final class CreateLinkActionTest extends WebTestCase
         $this->client->request('POST', '/v1/link', [
             'url' => 'https://www.google.com/',
             'slug' => 'protected-slug',
-            'password' => 'password123'
+            'options' => ['password' => 'password123']
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
