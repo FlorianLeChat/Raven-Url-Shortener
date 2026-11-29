@@ -10,8 +10,5 @@ use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
  * @see https://symfony.com/doc/current/routing.html
  */
 return static function (RoutingConfigurator $routes): void {
-    $routes->import(
-        ['path' => '../src/Action/', 'namespace' => 'App\Action'],
-        'attribute',
-    );
+    $routes->import('routing.controllers');
 };

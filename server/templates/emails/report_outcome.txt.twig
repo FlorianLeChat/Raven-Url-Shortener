@@ -1,0 +1,19 @@
+{% extends 'emails/layout.txt.twig' %}
+
+{% block status %}{{ ('report.' ~ status ~ '.status')|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block heading %}{{ ('report.' ~ status ~ '.heading')|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block facts -%}
+{%- set decision = ('report.' ~ status ~ '.decision')|trans({}, 'emails', locale) -%}
+{{ 'report.field.link'|trans({}, 'emails', locale) }}{{ colon }}{{ slug }}
+{{ 'report.field.reported'|trans({}, 'emails', locale) }}{{ colon }}{{ reported_on }}
+{{ 'report.field.reviewed'|trans({}, 'emails', locale) }}{{ colon }}{{ reviewed_on }}
+{{ 'report.field.decision'|trans({}, 'emails', locale) }}{{ colon }}{{ decision }}
+{%- endblock %}
+
+{% block content %}{{ ('report.' ~ status ~ '.body')|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block next %}{{ ('report.' ~ status ~ '.next')|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block footer %}{{ 'report.footer'|trans({}, 'emails', locale) }}{% endblock %}

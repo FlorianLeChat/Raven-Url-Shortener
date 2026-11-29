@@ -1,0 +1,26 @@
+{#
+ # Daily summary sent to the administrator. Variable: `count`, the number of reports waiting for a review.
+ #}
+{% extends 'emails/layout.html.twig' %}
+
+{% block tone %}pending{% endblock %}
+
+{% block status %}{{ 'summary.status'|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block heading %}{{ subject }}{% endblock %}
+
+{% block facts %}
+    {% include 'emails/_fact.html.twig' with {
+        label: 'summary.field.list'|trans({}, 'emails', locale),
+        value: 'php bin/console app:report list', code: true
+    } only %}
+    {% include 'emails/_fact.html.twig' with {
+        label: 'summary.field.review'|trans({}, 'emails', locale),
+        value: 'php bin/console app:report review <id> <accepted|rejected>', code: true
+    } only %}
+    {% include 'emails/_fact.html.twig' with {
+        label: 'summary.field.api'|trans({}, 'emails', locale), value: 'PATCH /v1/report/{id}', code: true
+    } only %}
+{% endblock %}
+
+{% block footer %}{{ 'summary.footer'|trans({}, 'emails', locale) }}{% endblock %}

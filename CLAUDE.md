@@ -74,6 +74,12 @@ PhpStorm also runs EA Extended and SonarLint inspections. Code must be free of t
 - A nullable `$ref` is written `allOf` with a nullable schema, such as `NullableDateTime`: OpenAPI 3.0 ignores the siblings of a `$ref`.
 - Check it from `server/` with `npx @redocly/cli@2.78.0 lint openapi.yaml`: no error allowed. The Docker build runs the same lint.
 
+## Product and design records
+
+- `docs/PRODUCT.md` holds the product truth (users, purpose, positioning, constraints, brand commitments) and `docs/DESIGN.md` the visual system (tokens, components, rules), with its sidecar `.impeccable/design.json`. Impeccable reads both before any design work.
+- **Every business change updates `docs/PRODUCT.md`, and every design change updates `docs/DESIGN.md`, in the same commit**: a new audience or workflow, a feature, a product constraint, a token, a component or a visual rule. Create the file through Impeccable (`init` for PRODUCT.md, `document` for DESIGN.md) when it does not exist yet.
+- Impeccable resolves these records from the repository root: a `--target` inside `server/` or `client/` makes that folder the project root, where it finds neither file.
+
 ## Client
 
 - Every text shown to the user goes through next-intl: add the key to `client/locales/en.json` **and** `client/locales/fr.json`, in the same place in both files, and never hardcode a sentence in a component. New words that trip the spell checker go in `client/.cspell.json`.

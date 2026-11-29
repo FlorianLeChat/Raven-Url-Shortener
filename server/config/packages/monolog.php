@@ -68,7 +68,7 @@ return App::config([
                     'subject' => 'An Error Occurred! %%message%%',
                     'enabled' => env('SMTP_ENABLED')->bool(),
                     'to_email' => ['%env(SMTP_USERNAME)%'],
-                    'from_email' => '%env(SMTP_USERNAME)%',
+                    'from_email' => '%app.mailer_sender%',
                     'formatter' => 'monolog.formatter.html',
                     'content_type' => 'text/html',
                 ],

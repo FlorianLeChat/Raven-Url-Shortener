@@ -6,10 +6,12 @@ use App\Tests\TestHelperTrait;
 use Symfony\Component\Mime\Email;
 use Doctrine\ORM\EntityRepository;
 use Doctrine\ORM\EntityManagerInterface;
+use App\Infrastructure\Mailer\EmailRenderer;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Console\Command\Command;
 use App\Infrastructure\Command\UserReportSummary;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Mailer\Exception\TransportException;
@@ -33,7 +35,13 @@ final class UserReportSummaryTest extends KernelTestCase
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->method('getRepository')->willReturn($repository);
 
-        return new UserReportSummary(true, 'admin@domain.com', $mailer, $entityManager);
+        /** @var EmailRenderer $renderer */
+        $renderer = self::getContainer()->get(EmailRenderer::class);
+
+        /** @var TranslatorInterface $translator */
+        $translator = self::getContainer()->get(TranslatorInterface::class);
+
+        return new UserReportSummary(true, 'admin@domain.com', 'en', $mailer, $renderer, $translator, $entityManager);
     }
 
     public function testExecuteWithSmtpDisabled(): void
@@ -71,9 +79,10 @@ final class UserReportSummaryTest extends KernelTestCase
     {
         $mailer = $this->createMock(MailerInterface::class);
         $mailer->expects($this->once())->method('send')->with(self::callback(
-            static fn (Email $email): bool => $email->getSubject() === 'Report summary'
+            static fn (Email $email): bool => $email->getSubject() === '2 reports to review'
                 && $email->getTo()[0]->getAddress() === 'admin@domain.com'
-                && $email->getTextBody() === 'There are 2 report(s) to review.'
+                && str_contains((string) $email->getHtmlBody(), '>2 reports to review</h1>')
+                && str_contains((string) $email->getTextBody(), 'app:report review <id> <accepted|rejected>')
         ));
 
         $tester = new CommandTester($this->createCommand(2, $mailer));

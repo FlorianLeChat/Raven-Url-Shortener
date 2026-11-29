@@ -7,17 +7,19 @@ use App\Domain\Enum\ReportStatus;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\Address;
 use Doctrine\ORM\EntityManagerInterface;
+use App\Infrastructure\Mailer\EmailRenderer;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 /**
- * Daily task emailing the administrator the number of reports waiting for a review.
+ * Daily task emailing the administrator the number of reports waiting for a review, in the default locale of the API.
  */
 #[AsPeriodicTask('1 day', from: 'midnight')]
 #[AsCommand('app:reports-summary', 'Creates a summary of user reports and sends it by email.')]
@@ -26,11 +28,15 @@ final class UserReportSummary extends Command
     /**
      * @param bool $isSmtpEnabled Whether emails can be sent (`SMTP_ENABLED`).
      * @param string $smtpUsername Address receiving the summary, which is also the SMTP account (`SMTP_USERNAME`).
+     * @param string $locale Language of the summary (`kernel.default_locale`).
      */
     public function __construct(
         private readonly bool $isSmtpEnabled,
         private readonly string $smtpUsername,
+        private readonly string $locale,
         private readonly MailerInterface $mailer,
+        private readonly EmailRenderer $renderer,
+        private readonly TranslatorInterface $translator,
         private readonly EntityManagerInterface $entityManager
     ) {
         parent::__construct();
@@ -41,10 +47,12 @@ final class UserReportSummary extends Command
      */
     private function createEmail(int $count): Email
     {
-        return (new Email())
-            ->to(new Address($this->smtpUsername))
-            ->text(sprintf('There are %d report(s) to review.', $count))
-            ->subject('Report summary');
+        $subject = $this->translator->trans('summary.subject', ['%count%' => $count], 'emails', $this->locale);
+
+        return $this->renderer->create(new Address($this->smtpUsername), $subject, 'reports_summary', [
+            'count' => $count,
+            'locale' => $this->locale
+        ]);
     }
 
     /**

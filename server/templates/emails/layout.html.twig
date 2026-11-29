@@ -1,0 +1,128 @@
+{#
+ # Layout of the HTML emails, set as a receipt: a letterhead with the raven mark, a status pill and a heading that
+ #  give the outcome at a glance, a table of facts that prove it, then the explanation and the next step. The footer
+ #  says why the recipient receives the email and links to the website when `site_url` is set.
+ # Tables and inline styles keep it readable in the clients that ignore `<style>` (Outlook desktop, some webmails);
+ #  the `<style>` element only adds the dark theme and the narrow screens. The mark is the `raven.png` inline part
+ #  attached by EmailRenderer, never a remote image.
+ # Blocks: `status`, `tone` (`success`, `danger` or `pending`), `heading`, `facts` (rows of
+ #  `_fact.html.twig`), `content`, `next` and `footer`. Variables: `locale`, `subject` and `site_url`.
+ #}
+{%- set sans = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" -%}
+{%- set tones = {
+    success: 'background-color: #dcfce7; color: #166534;',
+    danger: 'background-color: #fee2e2; color: #991b1b;',
+    pending: 'background-color: #fef3c7; color: #92400e;'
+} -%}
+{%- set tone = block('tone')|trim -%}
+<!DOCTYPE html>
+<html lang="{{ locale }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="supported-color-schemes" content="light dark">
+    <title>{{ subject }}</title>
+    <style>
+        :root { color-scheme: light dark; }
+
+        @media (prefers-color-scheme: dark) {
+            .page { background-color: #09090b !important; }
+            .sheet { background-color: #18181b !important; border-color: #27272a !important; }
+            .ink { color: #fafafa !important; }
+            .body { color: #d4d4d8 !important; }
+            .muted { color: #a1a1aa !important; }
+            .rule { border-color: #27272a !important; }
+            .token { background-color: #27272a !important; color: #fafafa !important; }
+            .link { color: #60a5fa !important; }
+            .tone-success { background-color: #14532d !important; color: #bbf7d0 !important; }
+            .tone-danger { background-color: #7f1d1d !important; color: #fecaca !important; }
+            .tone-pending { background-color: #78350f !important; color: #fde68a !important; }
+        }
+
+        @media (max-width: 620px) {
+            .sheet-cell { padding: 24px 20px !important; }
+            .heading { font-size: 22px !important; }
+            .fact-label, .fact-value { display: block !important; width: 100% !important; box-sizing: border-box; }
+            .fact-label { padding-bottom: 2px !important; }
+            .fact-value { padding-top: 0 !important; border-top: 0 !important; text-align: left !important; }
+        }
+    </style>
+</head>
+<body class="page" style="margin: 0; padding: 0; background-color: #f4f4f5;">
+    <table role="presentation" class="page" width="100%" cellpadding="0" cellspacing="0"
+        style="background-color: #f4f4f5;">
+        <tr>
+            <td align="center" style="padding: 32px 12px; font-family: {{ sans }};">
+                <table role="presentation" class="sheet" width="100%" cellpadding="0" cellspacing="0"
+                    style="max-width: 560px; background-color: #ffffff; border: 1px solid #e4e4e7;
+                    border-radius: 12px;">
+                    <tr>
+                        <td class="sheet-cell" style="padding: 32px 36px;">
+                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                                <tr>
+                                    <td width="40" style="padding: 0 12px 20px 0; vertical-align: middle;">
+                                        <img src="cid:raven.png" width="40" height="40" alt=""
+                                            style="display: block; border: 0; border-radius: 10px;">
+                                    </td>
+                                    <td class="ink" style="padding: 0 0 20px; vertical-align: middle; color: #18181b;
+                                        font-size: 16px; font-weight: 700; letter-spacing: -0.01em;">
+                                        Raven Url Shortener
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td colspan="2" class="rule" style="border-top: 1px solid #e4e4e7;
+                                        font-size: 0; line-height: 0;">&nbsp;</td>
+                                </tr>
+                            </table>
+                            <p style="margin: 28px 0 12px;">
+                                <span class="tone-{{ tone }}" style="display: inline-block; padding: 4px 10px;
+                                    border-radius: 999px; font-size: 13px; font-weight: 600; line-height: 1.4;
+                                    {{ tones[tone] }}">
+                                    {%- block status %}{% endblock -%}
+                                </span>
+                            </p>
+                            <h1 class="heading ink" style="margin: 0 0 20px; color: #18181b; font-size: 24px;
+                                font-weight: 700; line-height: 1.25; letter-spacing: -0.01em;">
+                                {%- block heading %}{% endblock -%}
+                            </h1>
+                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+                                style="margin: 0; font-size: 15px; line-height: 1.4;">
+                                {% block facts %}{% endblock %}
+                            </table>
+                            {% block content %}{% endblock %}
+                            {% if block('next') is defined and block('next')|trim is not empty %}
+                                <h2 class="ink" style="margin: 24px 0 6px; color: #18181b; font-size: 15px;
+                                    font-weight: 600; line-height: 1.4;">
+                                    {{- 'layout.next'|trans({}, 'emails', locale) -}}
+                                </h2>
+                                <p class="body" style="margin: 0; color: #3f3f46; font-size: 16px; line-height: 1.6;">
+                                    {%- block next %}{% endblock -%}
+                                </p>
+                            {% endif %}
+                        </td>
+                    </tr>
+                </table>
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width: 560px;">
+                    <tr>
+                        <td class="muted" style="padding: 20px 24px 0; color: #52525b; font-size: 13px;
+                            line-height: 1.6; text-align: center;">
+                            <p style="margin: 0 0 6px;">{% block footer %}{% endblock %}</p>
+                            <p style="margin: 0;">
+                                {{- 'layout.automatic'|trans({}, 'emails', locale) -}}
+                                {%- if site_url is not empty %}
+                                    <br>
+                                    <a class="link" href="{{ site_url }}" style="color: #0058c2;
+                                        text-decoration: underline;">
+                                        {{- site_url|split('://')|last|trim('/') -}}
+                                    </a>
+                                {%- endif -%}
+                            </p>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>

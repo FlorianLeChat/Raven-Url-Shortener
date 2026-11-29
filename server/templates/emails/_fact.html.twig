@@ -1,0 +1,29 @@
+{#
+ # One fact of the table of `layout.html.twig`. Variables: `label`, `value` and `code`, true to set the value as
+ #  a code token (a slug, a command).
+ # A plain value sits right of its label, as on a receipt, and stacks under it on narrow screens. A code value
+ #  always stacks, left-aligned: a long slug or command neither fits beside its label nor reads as an amount.
+ #}
+{%- set code = code|default(false) -%}
+{%- set rule = 'border-top: 1px solid #e4e4e7;' -%}
+{%- if code -%}
+<tr>
+    <td colspan="2" class="muted rule" style="padding: 10px 0 4px; {{ rule }} color: #52525b;">{{ label }}</td>
+</tr>
+<tr>
+    <td colspan="2" class="ink" style="padding: 0 0 10px; color: #18181b;">
+        <code class="token" style="padding: 2px 6px; border-radius: 4px; background-color: #f4f4f5;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px;
+            overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone;">
+            {{- value -}}
+        </code>
+    </td>
+</tr>
+{%- else -%}
+<tr>
+    <td class="muted rule fact-label" style="padding: 10px 16px 10px 0; {{ rule }} color: #52525b;
+        vertical-align: top; white-space: nowrap;">{{ label }}</td>
+    <td class="ink rule fact-value" style="padding: 10px 0; {{ rule }} color: #18181b; font-weight: 500;
+        font-variant-numeric: tabular-nums; text-align: right; vertical-align: top;">{{ value }}</td>
+</tr>
+{%- endif -%}

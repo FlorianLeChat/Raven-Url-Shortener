@@ -1,0 +1,14 @@
+{% extends 'emails/layout.txt.twig' %}
+
+{% block status %}{{ 'summary.status'|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block heading %}{{ subject }}{% endblock %}
+
+{% block facts -%}
+{%- set console = 'php bin/console app:report' -%}
+{{ 'summary.field.list'|trans({}, 'emails', locale) }}{{ colon }}{{ console }} list
+{{ 'summary.field.review'|trans({}, 'emails', locale) }}{{ colon }}{{ console }} review <id> <accepted|rejected>
+{{ 'summary.field.api'|trans({}, 'emails', locale) }}{{ colon }}PATCH /v1/report/{id}
+{%- endblock %}
+
+{% block footer %}{{ 'summary.footer'|trans({}, 'emails', locale) }}{% endblock %}
