@@ -5,6 +5,7 @@ namespace App\Infrastructure\Command;
 use DateTime;
 use App\Domain\Entity\Link;
 use Doctrine\DBAL\Types\Types;
+use App\Domain\Enum\MaxVisitsAction;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Exception\ORMException;
 use Symfony\Component\Console\Command\Command;
@@ -17,7 +18,8 @@ use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 
 /**
- * Daily task deleting the links expired for more than a day or left unvisited for more than a year.
+ * Daily task deleting the links expired for more than a day, left unvisited for more than a year,
+ *  or out of visits when their creator chose to delete them then.
  */
 #[AsPeriodicTask('1 day', from: 'midnight')]
 #[AsCommand('app:shortcut-cleanup', 'Deletes expired shortcut links from the database.')]
@@ -33,17 +35,26 @@ final class OutdatedShortcutCleanup extends Command
     }
 
     /**
-     * Finds the links expired for more than a day or last visited more than a year ago.
+     * Finds the links expired for more than a day or last visited more than a year ago, and those out of visits
+     *  whose creator chose `delete`: a visit deletes them as it takes the last one, but an update lowering the limit
+     *  below the visits already counted does not.
      *
      * @return Link[]
      */
     private function getExpiredLinks(): array
     {
         $query = $this->repository->createQueryBuilder('link');
+        $isOutOfVisits = $query->expr()->andX(
+            $query->expr()->gte('link.visits', 'link.maxVisits'),
+            $query->expr()->eq('link.maxVisitsAction', ':deleteAction')
+        );
+
         $query->where($query->expr()->lte('link.expiresAt', ':oneDayAgo'))
             ->orWhere($query->expr()->lte('link.visitedAt', ':oneYearAgo'))
+            ->orWhere($isOutOfVisits)
             ->setParameter('oneDayAgo', new DateTime('-1 day'), Types::DATETIME_MUTABLE)
-            ->setParameter('oneYearAgo', new DateTime('-1 year'), Types::DATETIME_MUTABLE);
+            ->setParameter('oneYearAgo', new DateTime('-1 year'), Types::DATETIME_MUTABLE)
+            ->setParameter('deleteAction', MaxVisitsAction::Delete->value);
 
         /** @var Link[] */
         return $query->getQuery()->getResult();

@@ -80,7 +80,7 @@ final class AccessKeyActionTest extends WebTestCase
             'name' => '  Partner  ',
             'capabilities' => ['trusted_links', 'captcha_bypass'],
             'allowedOrigins' => [' https://Partner.example.com:8443/ '],
-            'expiration' => '+1 month'
+            'expiresAt' => '+1 month'
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
@@ -103,7 +103,7 @@ final class AccessKeyActionTest extends WebTestCase
 
     public function testCreateAccessKeyWithInvalidData(): void
     {
-        $this->requestAsAdmin('POST', '/v1/access-key', ['name' => 'Partner', 'expiration' => 'not a date']);
+        $this->requestAsAdmin('POST', '/v1/access-key', ['name' => 'Partner', 'expiresAt' => 'not a date']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
         self::assertStringContainsString('INVALID_DATE_ERROR', (string) $this->client->getResponse()->getContent());
@@ -112,7 +112,7 @@ final class AccessKeyActionTest extends WebTestCase
             'name' => ' ',
             'capabilities' => ['admin', 42],
             'allowedOrigins' => ['https://partner.example.com/path'],
-            'expiration' => '+2 years'
+            'expiresAt' => '+2 years'
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);

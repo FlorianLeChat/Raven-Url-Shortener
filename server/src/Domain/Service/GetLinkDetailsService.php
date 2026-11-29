@@ -5,7 +5,9 @@ namespace App\Domain\Service;
 use App\Kernel;
 use DateTimeImmutable;
 use App\Domain\Entity\Link;
+use Doctrine\DBAL\Exception;
 use App\Domain\Factory\LinkFactory;
+use App\Domain\Enum\MaxVisitsAction;
 use Doctrine\ORM\Exception\ORMException;
 use Symfony\Component\HttpFoundation\Request;
 use App\Domain\Service\Abstract\BaseLinkService;
@@ -87,7 +89,7 @@ final class GetLinkDetailsService extends BaseLinkService
     }
 
     /**
-     * @throws GoneHttpException When the expiration date of the link has passed.
+     * @throws GoneHttpException When the expiration date of the link has passed, or its visit limit is reached.
      */
     private function checkExpiration(Link $link): void
     {
@@ -99,13 +101,40 @@ final class GetLinkDetailsService extends BaseLinkService
         if ($isExpired) {
             throw new GoneHttpException($this->translator->trans('expired', domain: 'link'));
         }
+
+        if ($link->hasReachedMaxVisits()) {
+            throw new GoneHttpException($this->translator->trans('max_visits_reached', domain: 'link'));
+        }
+    }
+
+    /**
+     * Counts the visit and stamps the visit date in a single conditional update (see LinkRepository),
+     *  then copies the new count to the entity for the response.
+     * @throws GoneHttpException When a concurrent visit took the last one.
+     * @throws Exception
+     */
+    private function countVisit(Link $link): void
+    {
+        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
+
+        $visits = $this->repository->incrementVisits($link);
+
+        if ($visits === null) {
+            throw new GoneHttpException($this->translator->trans('max_visits_reached', domain: 'link'));
+        }
+
+        $link->visits = $visits;
     }
 
     /**
      * Records the visit, then answers the link with its previous visit date.
      * An expired link is refused before the password check: it stays unreachable
      *  until the scheduled cleanup deletes it.
-     * @throws UniqueConstraintViolationException|ORMException
+     * The visit limit counts the visits that pass the password check, but not those of an administrator.
+     *  When the creator chose `delete`, the visit taking the last one still gets the link, deleted right after.
+     * A counted visit is written by its query alone: nothing flushes the link after it but its deletion,
+     *  or the values the entity holds would overwrite the visits counted meanwhile.
+     * @throws UniqueConstraintViolationException|ORMException|Exception
      */
     public function getLinkDetails(Request $request, Link $link): Link
     {
@@ -120,6 +149,24 @@ final class GetLinkDetailsService extends BaseLinkService
             $this->checkPassword($request, $link);
         } elseif (!$isPasswordProtected) {
             $this->checkNoPassword($request);
+        }
+
+        $isCountedVisit = $link->maxVisits !== null && !$isAdmin;
+
+        if ($isCountedVisit) {
+            $this->countVisit($link);
+        }
+
+        $isDeletedOnLastVisit = $link->hasReachedMaxVisits() && $link->maxVisitsAction === MaxVisitsAction::Delete;
+
+        if ($isDeletedOnLastVisit) {
+            $this->repository->remove($link, true);
+
+            return $link;
+        }
+
+        if ($isCountedVisit) {
+            return $link;
         }
 
         $currentDate = $link->visitedAt;

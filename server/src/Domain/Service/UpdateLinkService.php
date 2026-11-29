@@ -6,6 +6,7 @@ use Exception;
 use App\Kernel;
 use App\Domain\Entity\Link;
 use App\Domain\Factory\LinkFactory;
+use App\Domain\ValueObject\LinkOptions;
 use Doctrine\ORM\Exception\ORMException;
 use Symfony\Component\HttpFoundation\Request;
 use App\Domain\Service\Abstract\BaseLinkService;
@@ -42,6 +43,10 @@ final class UpdateLinkService extends BaseLinkService
             $this->checkExpirationFormat($value);
         }
 
+        if ($field === 'maxVisits') {
+            LinkOptions::parseMaxVisits($value, $this->translator);
+        }
+
         LinkFactory::patch($link, $field, $value);
         $this->applyAccessKeyTrust($request, $link);
 
@@ -54,10 +59,11 @@ final class UpdateLinkService extends BaseLinkService
     }
 
     /**
-     * Replaces the values of the link once the API key is checked, keeping the current value of every field left out.
-     * `api-management` set to false deletes the API key: the link can then no longer be managed, for good.
+     * Replaces the values of the link once the API key is checked, keeping the current value of every field
+     *  and option left out (see LinkOptions).
+     * `options.apiManagement` set to false deletes the API key: the link can then no longer be managed, for good.
      * A disabled or reported link cannot be updated.
-     * @throws UniqueConstraintViolationException|ORMException|Exception
+     * @throws UniqueConstraintViolationException|ORMException
      */
     public function replaceLink(Request $request, Link $link): Link
     {
@@ -71,26 +77,13 @@ final class UpdateLinkService extends BaseLinkService
 
         $url = $payload->getString('url', $link->url);
         $slug = $payload->getString('slug', $link->slug);
-        $expiration = $payload->getString('expiration', $link->expiresAt?->format('Y-m-d H:i:s') ?? '');
-        $apiManagement = $payload->getBoolean('api-management', true);
+        $options = LinkOptions::fromRequest($request, $this->translator, $link);
 
         if ($link->slug !== $slug) {
             $this->checkSlug($slug);
         }
 
-        $this->checkExpirationFormat($expiration);
-
-        $options = [
-            'url' => $url,
-            'slug' => $slug,
-            'expiration' => $expiration
-        ];
-
-        if ($payload->has('password')) {
-            $options['password'] = $payload->getString('password');
-        }
-
-        LinkFactory::update($link, $options);
+        LinkFactory::update($link, $url, $slug, $options);
         $this->applyAccessKeyTrust($request, $link);
 
         $this->validateLink($link);
@@ -98,7 +91,7 @@ final class UpdateLinkService extends BaseLinkService
 
         $apiKey = $link->apiKey;
 
-        if (!$apiManagement && $apiKey !== null) {
+        if (!$options->apiManagement && $apiKey !== null) {
             $this->entityManager->remove($apiKey);
             $link->apiKey = null;
         }

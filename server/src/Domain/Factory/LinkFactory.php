@@ -5,12 +5,14 @@ namespace App\Domain\Factory;
 use Exception;
 use DateTimeImmutable;
 use App\Domain\Entity\Link;
+use App\Domain\ValueObject\LinkOptions;
 use App\Infrastructure\Security\TrustedDomains;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
  * Creates and updates links from the values received by the API.
  * Passwords are hashed and the trust flag is recomputed from the URL each time it changes.
+ * API keys are left to the services: deleting one needs the entity manager.
  */
 final class LinkFactory
 {
@@ -25,6 +27,23 @@ final class LinkFactory
     private static function parseExpiration(string $expiration): DateTimeImmutable
     {
         return new DateTimeImmutable($expiration);
+    }
+
+    /**
+     * Writes the options on the link. A password left out keeps the current hash: hashing it again would lock
+     *  the link. An empty password removes it.
+     */
+    private static function applyOptions(Link $link, LinkOptions $options): void
+    {
+        $password = $options->password;
+
+        if ($password !== null) {
+            $link->password = $password !== '' ? self::hashPassword($password) : null;
+        }
+
+        $link->expiresAt = $options->expiresAt;
+        $link->maxVisits = $options->maxVisits;
+        $link->maxVisitsAction = $options->maxVisitsAction;
     }
 
     /**
@@ -44,71 +63,38 @@ final class LinkFactory
     }
 
     /**
-     * Creates a link. An empty password or expiration date leaves the option off.
-     *
-     * @param array{
-     *  url: string,
-     *  slug: string,
-     *  password?: string|null,
-     *  expiration?: string|null,
-     * } $options
-     * @throws Exception
+     * Creates a link with its options.
      */
-    public static function create(array $options): Link
+    public static function create(string $url, string $slug, LinkOptions $options): Link
     {
-        $url = $options['url'];
-
-        $password = $options['password'] ?? null;
-        $password = !empty($password) ? self::hashPassword($password) : null;
-
-        $expiration = $options['expiration'] ?? null;
-        $expiration = !empty($expiration) ? self::parseExpiration($expiration) : null;
-
         $link = new Link();
         $link->url = $url;
-        $link->slug = $options['slug'];
+        $link->slug = $slug;
         $link->trusted = TrustedDomains::isTrusted($url);
-        $link->password = $password;
-        $link->expiresAt = $expiration;
+
+        self::applyOptions($link, $options);
 
         return $link;
     }
 
     /**
-     * Replaces every value of the link. An empty password or expiration date removes the option.
-     * A password left out keeps the current hash: hashing it again would lock the link.
-     *
-     * @param array{
-     *  url: string,
-     *  slug: string,
-     *  password?: string|null,
-     *  expiration?: string|null,
-     * } $options
-     * @throws Exception
+     * Replaces every value of the link with the given ones.
      */
-    public static function update(Link $link, array $options): Link
+    public static function update(Link $link, string $url, string $slug, LinkOptions $options): Link
     {
-        $url = $options['url'];
-
-        $expiration = $options['expiration'] ?? null;
-        $expiration = !empty($expiration) ? self::parseExpiration($expiration) : null;
-
-        if (array_key_exists('password', $options)) {
-            $password = $options['password'];
-            $link->password = !empty($password) ? self::hashPassword($password) : null;
-        }
-
         $link->url = $url;
-        $link->slug = $options['slug'];
+        $link->slug = $slug;
         $link->trusted = TrustedDomains::isTrusted($url);
         $link->updatedAt = new DateTimeImmutable();
-        $link->expiresAt = $expiration;
+
+        self::applyOptions($link, $options);
 
         return $link;
     }
 
     /**
-     * Updates a single field of the link: `url`, `slug`, `password` or `expiresAt`.
+     * Updates a single field of the link: `url`, `slug`, `password`, `expiresAt` or `maxVisits`.
+     * The services check the format of a date or a number beforehand.
      * @throws BadRequestHttpException When the field cannot be updated this way.
      * @throws Exception
      */
@@ -132,6 +118,10 @@ final class LinkFactory
 
             case 'expiresAt':
                 $link->expiresAt = self::parseExpiration($value);
+                break;
+
+            case 'maxVisits':
+                $link->maxVisits = (int) $value;
                 break;
 
             default:

@@ -41,7 +41,14 @@ final class EntityTest extends TestCase
         self::assertSame($date, $data['updatedAt']);
         self::assertFalse($data['enabled']);
         self::assertFalse($data['reported']);
-        self::assertNull($data['apiKey']);
+        self::assertNull($data['options']['apiKey']);
+        self::assertSame('expire', $data['options']['maxVisitsAction']);
+        self::assertFalse($link->hasReachedMaxVisits());
+
+        $link->maxVisits = 2;
+        $link->visits = 2;
+
+        self::assertTrue($link->hasReachedMaxVisits());
     }
 
     public function testLinkDisclosesOnlyPlainApiKey(): void
@@ -52,11 +59,11 @@ final class EntityTest extends TestCase
         $apiKey->link = $link;
         $link->apiKey = $apiKey;
 
-        self::assertNull($link->toArray()['apiKey']);
+        self::assertNull($link->toArray()['options']['apiKey']);
 
         $apiKey->plainKey = 'key';
 
-        self::assertSame('key', $link->toArray()['apiKey']);
+        self::assertSame('key', $link->toArray()['options']['apiKey']);
     }
 
     public function testApiKey(): void

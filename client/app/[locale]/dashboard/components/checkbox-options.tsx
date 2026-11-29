@@ -1,5 +1,5 @@
 //
-// Composant des options de sécurité du formulaire.
+// Checkbox options of the form, grouped by category in an accordion.
 //
 
 "use client";
@@ -10,10 +10,10 @@ import { Chip, Alert, Checkbox, Accordion, AccordionItem } from "@heroui/react";
 
 export default function CheckboxOptions()
 {
-	// Déclaration des variables d'état.
+	// State variables.
 	const messages = useTranslations( "dashboard.categories" );
 
-	// Affichage du rendu HTML du composant.
+	// HTML rendering of the component.
 	return (
 		<Accordion
 			as="ul"
@@ -22,7 +22,7 @@ export default function CheckboxOptions()
 			isDisabled={process.env.NEXT_PUBLIC_ENV === "production"}
 			keepContentMounted
 		>
-			{/* Protection et sécurité */}
+			{/* Protection and security */}
 			<AccordionItem
 				key="1"
 				title={messages( "security.title" )}
@@ -41,7 +41,7 @@ export default function CheckboxOptions()
 					description={messages( "security.warning_description" )}
 				/>
 
-				{/* Sécurisation par mot de passe */}
+				{/* Password protection */}
 				<Checkbox
 					name="password-protection"
 					value="true"
@@ -63,7 +63,7 @@ export default function CheckboxOptions()
 					</div>
 				</Checkbox>
 
-				{/* Accès via un serveur proxy */}
+				{/* Access through a proxy server */}
 				<Checkbox
 					name="proxy-server"
 					value="true"
@@ -77,9 +77,9 @@ export default function CheckboxOptions()
 					</small>
 				</Checkbox>
 
-				{/* Gestion via API */}
+				{/* Management through the API */}
 				<Checkbox
-					name="api-management"
+					name="options[apiManagement]"
 					value="true"
 					className="m-0 mb-2 inline-flex items-center justify-start gap-2 rounded-lg border-2 border-transparent p-4 hover:bg-content2 data-[selected=true]:border-primary"
 					aria-label={messages( "security.options.api.label" )}
@@ -100,7 +100,7 @@ export default function CheckboxOptions()
 				</Checkbox>
 			</AccordionItem>
 
-			{/* Suivi et statistiques */}
+			{/* Tracking and statistics */}
 			<AccordionItem
 				key="2"
 				title={messages( "statistics.title" )}
@@ -119,7 +119,7 @@ export default function CheckboxOptions()
 					description={messages( "statistics.warning_description" )}
 				/>
 
-				{/* Comptage du nombre d'accès */}
+				{/* Visit count */}
 				<Checkbox
 					name="clicks-views"
 					value="true"
@@ -133,7 +133,7 @@ export default function CheckboxOptions()
 					</small>
 				</Checkbox>
 
-				{/* Récupération des données des visiteurs */}
+				{/* Visitor data collection */}
 				<Checkbox
 					name="client-data"
 					value="true"
@@ -148,7 +148,7 @@ export default function CheckboxOptions()
 				</Checkbox>
 			</AccordionItem>
 
-			{/* Performance et optimisation */}
+			{/* Performance and optimization */}
 			<AccordionItem
 				key="3"
 				title={messages( "performance.title" )}
@@ -161,7 +161,7 @@ export default function CheckboxOptions()
 				aria-label={messages( "performance.title" )}
 				startContent={<Zap className="mr-1 text-warning" />}
 			>
-				{/* Mise en cache de la page */}
+				{/* Page caching */}
 				<Checkbox
 					name="cache-page"
 					value="true"

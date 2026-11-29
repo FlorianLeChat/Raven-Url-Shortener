@@ -105,6 +105,16 @@ final class UpdateLinkActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
         self::assertStringContainsString('INVALID_DATE_ERROR', $this->client->getResponse()->getContent());
+
+        $this->client->request('PATCH', '/v1/link/0196cb17-b0f8-7e9c-b381-ef17aa05f3d9', server: [
+            'HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='
+        ], content: json_encode([
+            'field' => 'maxVisits',
+            'value' => 'many'
+        ], JSON_THROW_ON_ERROR));
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString('INVALID_TYPE_ERROR', $this->client->getResponse()->getContent());
     }
 
     public function testPatchLinkWithDuplicatedSlug(): void
@@ -137,6 +147,26 @@ final class UpdateLinkActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
         self::assertStringContainsString('"trusted":true', $this->client->getResponse()->getContent());
+
+        $this->client->request('PATCH', '/v1/link/0196cb17-b0f8-7e9c-b381-ef17aa05f3d9', server: [
+            'HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='
+        ], content: json_encode([
+            'field' => 'maxVisits',
+            'value' => '10'
+        ], JSON_THROW_ON_ERROR));
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertSame(10, $this->getResponseOptions()['maxVisits']);
+    }
+
+    /**
+     * Reads the options of the link in the last response.
+     *
+     * @return array<string, mixed>
+     */
+    private function getResponseOptions(): array
+    {
+        return json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR)['options'];
     }
 
     public function testPutLinkWithMissingApiKey(): void
@@ -231,14 +261,28 @@ final class UpdateLinkActionTest extends WebTestCase
     {
         $server = ['HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='];
 
-        $this->client->request('PUT', '/v1/link/test1', ['password' => 'secret123'], server: $server);
+        $this->client->request('PUT', '/v1/link/test1', ['options' => [
+            'password' => 'secret123',
+            'maxVisits' => '3',
+            'maxVisitsAction' => 'delete'
+        ]], server: $server);
 
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
 
         $this->client->request('PUT', '/v1/link/test1', ['url' => 'https://www.google.com/'], server: $server);
 
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
-        self::assertJson($this->client->getResponse()->getContent());
+
+        $options = $this->getResponseOptions();
+
+        self::assertTrue($options['passwordProtected']);
+        self::assertSame(3, $options['maxVisits']);
+        self::assertSame('delete', $options['maxVisitsAction']);
+
+        $this->client->request('PUT', '/v1/link/test1', ['options' => ['maxVisits' => '']], server: $server);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertNull($this->getResponseOptions()['maxVisits']);
 
         $this->client->request('GET', '/v1/link/test1', server: ['HTTP_Authorization' => 'Password secret123']);
 
@@ -249,7 +293,7 @@ final class UpdateLinkActionTest extends WebTestCase
     {
         $server = ['HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='];
 
-        $this->client->request('PUT', '/v1/link/test1', ['api-management' => 'false'], server: $server);
+        $this->client->request('PUT', '/v1/link/test1', ['options' => ['apiManagement' => 'false']], server: $server);
 
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
 

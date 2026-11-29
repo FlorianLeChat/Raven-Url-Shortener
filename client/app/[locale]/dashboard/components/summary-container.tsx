@@ -56,12 +56,12 @@ export default function SummaryContainer( {
 
 	const copyApiKey = async () =>
 	{
-		if ( !details.apiKey )
+		if ( !details.options.apiKey )
 		{
 			return;
 		}
 
-		await navigator.clipboard.writeText( details.apiKey );
+		await navigator.clipboard.writeText( details.options.apiKey );
 
 		addToast( {
 			title: messages( "api_key.title" ),
@@ -181,7 +181,7 @@ export default function SummaryContainer( {
 					type="button"
 					variant="flat"
 					onPress={copyApiKey}
-					isDisabled={!details.apiKey}
+					isDisabled={!details.options.apiKey}
 					className="max-sm:min-w-16"
 					startContent={<Terminal />}
 					data-umami-event="Copy API key to manage shortened link"

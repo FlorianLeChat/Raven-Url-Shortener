@@ -1,5 +1,5 @@
 //
-// Composant des options de saisie du formulaire.
+// Text fields of the form: the URL to shorten, its slug and its expiration date.
 //
 
 "use client";
@@ -15,19 +15,19 @@ const SlugValidation = lazy( () => import( "./slug-validation" ) );
 
 export default function InputOptions()
 {
-	// Déclaration des constantes.
+	// Constants.
 	const dateNow = now( getLocalTimeZone() ); // https://github.com/heroui-inc/heroui/discussions/4711
 	const minTime = dateNow.add( { days: 1 } );
 	const maxTime = dateNow.add( { years: 1 } );
 
-	// Déclaration des variables d'état.
+	// State variables.
 	const messages = useTranslations( "dashboard" );
 	const serverData = useContext( ServerContext );
 
-	// Affichage du rendu HTML du composant.
+	// HTML rendering of the component.
 	return (
 		<ul className="flex flex-col gap-5 md:mr-4 lg:w-1/2">
-			{/* Lien à raccourcir */}
+			{/* Link to shorten */}
 			<Input
 				as="li"
 				size="lg"
@@ -50,14 +50,14 @@ export default function InputOptions()
 				startContent={<Link2 className="mr-1" />}
 			/>
 
-			{/* Slug personnalisé */}
+			{/* Custom slug */}
 			<SlugValidation />
 
-			{/* Date de publication */}
+			{/* Expiration date */}
 			<DatePicker
 				as="li"
 				size="lg"
-				name="expiration"
+				name="options[expiresAt]"
 				label={messages( "expiration_label" )}
 				minValue={minTime as unknown as DateValue}
 				maxValue={maxTime as unknown as DateValue}

@@ -1,53 +1,63 @@
 //
-// Interface des propriétés pour les informations d'un lien raccourci.
+// Details of a shortened link, as answered by the PHP back-end.
 //
+interface PhpDate
+{
+	date: string;
+	timezone_type: number;
+	timezone: string;
+}
+
 export interface LinkProperties
 {
-	// Identifiant unique.
+	// Unique identifier.
 	id: string;
 
-	// URL d'origine du lien.
+	// Original URL of the link.
 	url: string;
 
-	// Slug personnalisé du lien.
+	// Custom slug of the link.
 	slug: string;
 
-	// État d'activation du lien.
+	// Activation state of the link.
 	enabled: boolean;
 
-	// État de signalement du lien.
+	// Report state of the link.
 	reported: boolean;
 
-	// État de confiance du lien.
+	// Trust state of the link.
 	trusted: boolean;
 
-	// Code QR du lien.
+	// Options chosen by the creator of the link.
+	options: {
+		// Whether a password protects the link.
+		passwordProtected: boolean;
+
+		// Expiration date of the link.
+		expiresAt: PhpDate | null;
+
+		// Visits counted against the visit limit.
+		visits: number;
+
+		// Visit limit of the link.
+		maxVisits: number | null;
+
+		// What happens once the visit limit is reached.
+		maxVisitsAction: "expire" | "delete";
+
+		// API key of the link, only in the response creating it.
+		apiKey: string | null;
+	};
+
+	// QR code of the link.
 	qrCode: string | null | undefined;
 
-	// Clé API associée au lien.
-	apiKey: string | null | undefined;
+	// Date of the last visit of the link.
+	visitedAt: PhpDate;
 
-	// Date d'expiration du lien.
-	expiration: string | null | undefined;
+	// Creation date of the link.
+	createdAt: PhpDate;
 
-	// Date de la dernière visite du lien.
-	visitedAt: {
-		date: string;
-		timezone_type: number;
-		timezone: string;
-	};
-
-	// Date de création du lien.
-	createdAt: {
-		date: string;
-		timezone_type: number;
-		timezone: string;
-	};
-
-	// Date de dernière mise à jour du lien.
-	updatedAt?: {
-		date: string;
-		timezone_type: number;
-		timezone: string;
-	};
+	// Date of the last update of the link.
+	updatedAt?: PhpDate;
 }
