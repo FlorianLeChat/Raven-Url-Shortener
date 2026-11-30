@@ -9,6 +9,8 @@ use App\Domain\Factory\LinkFactory;
 use App\Domain\ValueObject\LinkOptions;
 use Doctrine\ORM\Exception\ORMException;
 use App\Domain\Factory\LinkApiKeyFactory;
+use App\Domain\Factory\LinkWebhookFactory;
+use App\Domain\Factory\LinkMqttBrokerFactory;
 use Symfony\Component\HttpFoundation\Request;
 use App\Domain\Service\Abstract\BaseLinkService;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -38,7 +40,8 @@ final class CreateLinkService extends BaseLinkService
 
     /**
      * Creates, validates and saves the link with the `options` of the request body (see LinkOptions),
-     *  with an API key when `options.apiManagement` is set.
+     *  with an API key when `options.apiManagement` is set, and a webhook or an MQTT broker when
+     *  `options.webhookUrl` or `options.mqttUrl` is also given.
      * The slug is random when none is given. An access key granting `trusted_links` marks the link as trusted.
      * @throws RandomException|UniqueConstraintViolationException|ORMException
      */
@@ -60,9 +63,13 @@ final class CreateLinkService extends BaseLinkService
             $link->apiKey = LinkApiKeyFactory::create($link);
         }
 
+        LinkWebhookFactory::apply($link, $options);
+        LinkMqttBrokerFactory::apply($link, $options->mqtt);
+
         $this->validateLink($link);
         $this->checkUrl($link->url);
         $this->checkSlug($link->slug);
+        $this->checkEventDestinations($link);
 
         $this->repository->save($link, true);
 

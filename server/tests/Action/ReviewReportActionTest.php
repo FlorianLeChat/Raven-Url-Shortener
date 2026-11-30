@@ -99,6 +99,11 @@ final class ReviewReportActionTest extends WebTestCase
         self::assertTrue($report['link']['enabled']);
         self::assertTrue($report['link']['trusted']);
         self::assertFalse($report['link']['reported']);
+        self::assertSame(['link.report_reviewed', 'link.trusted'], self::getWebhookEvents(self::OPERATOR_WEBHOOK));
+        self::assertSame(
+            ['report' => $report['id'], 'status' => 'rejected'],
+            self::getWebhookRequests(self::OPERATOR_WEBHOOK)[0]['body']['data']
+        );
 
         $content = $this->reviewFixtureReport(['status' => 'accepted']);
 

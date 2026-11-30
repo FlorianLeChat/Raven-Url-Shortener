@@ -5,11 +5,13 @@ namespace App\Domain\Service;
 use App\Kernel;
 use Psr\Log\LoggerInterface;
 use App\Domain\Entity\Report;
+use App\Domain\Enum\LinkEvent;
 use App\Domain\Enum\ReportStatus;
 use App\Domain\Factory\ReportFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Exception\ORMException;
 use App\Infrastructure\Mailer\ReportReviewMailer;
+use App\Infrastructure\Notifier\LinkEventNotifier;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use App\Infrastructure\Exception\DataValidationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -29,6 +31,7 @@ final readonly class ReviewReportService
     public function __construct(
         private LoggerInterface $logger,
         private ReportReviewMailer $mailer,
+        private LinkEventNotifier $notifier,
         private TranslatorInterface $translator,
         private EntityManagerInterface $entityManager
     ) {
@@ -75,7 +78,8 @@ final readonly class ReviewReportService
      * Accepts or rejects a pending report. An accepted report disables its link; a rejected one releases it
      *  once no other report is pending, and `trusted` then prevents any further report.
      * The reporter who left an email address receives the outcome once the response is sent, or once the console
-     *  command ends (see ReportReviewMailer).
+     *  command ends (see ReportReviewMailer). The link sends `link.report_reviewed` with the decision,
+     *  and `link.trusted` when the review made it trusted.
      * Called by the API (see ReviewReportAction) and the console (see ReportCommand).
      * @throws DataValidationException When `status` is neither `accepted` nor `rejected`.
      * @throws ConflictHttpException When the report has already been reviewed.
@@ -87,10 +91,21 @@ final readonly class ReviewReportService
 
         $this->checkPending($report);
 
+        $link = $report->link;
+        $wasTrusted = $link->trusted;
+
         ReportFactory::review($report, $this->getReviewStatus($status), $trusted);
 
         $this->entityManager->flush();
         $this->mailer->queueOutcome($report);
+        $this->notifier->notify(LinkEvent::ReportReviewed, $link, [
+            'report' => $report->id,
+            'status' => $report->status->value
+        ]);
+
+        if (!$wasTrusted && $link->trusted) {
+            $this->notifier->notify(LinkEvent::Trusted, $link);
+        }
 
         return $report;
     }

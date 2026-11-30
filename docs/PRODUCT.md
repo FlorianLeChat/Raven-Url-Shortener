@@ -24,6 +24,7 @@ A self-hosted shortener that puts security and privacy first: data hosted in Eur
 
 - The front-end (Next.js) and the API (Symfony) are separate applications; every feature lands in the API first.
 - The API sends automated emails: the outcome of a report review to the reporter (English or French, from the language of the report request), the daily summary of pending reports to the administrator, and error alerts to the administrator in production.
+- The API sends the events of the links (visit, visit limit reached, update, deletion, upcoming and passed expiration, trust, report, review) to an operator webhook and an MQTT broker, such as a Node-RED flow, and to the webhook a link creator sets on their own link. The events go out once the response is sent and are never retried.
 
 ## Capabilities and Constraints
 
@@ -31,6 +32,8 @@ A self-hosted shortener that puts security and privacy first: data hosted in Eur
 - The target URL of a reported link never becomes a clickable link in an email; the link is named by its slug only.
 - Every text shown to a user exists in English and French.
 - A link creator groups the options of a link in one place: a password, an expiration date, a visit limit and an API key to manage the link later. Once the visit limit is reached, the link either expires (its owner can raise the limit to reopen it) or is deleted, as its creator chose. Only the visits passing the password check count, never those of the administrator.
+- A link creator who manages their link through the API can set a webhook and an MQTT broker on it, each with its own events. The broker uses TLS, must resolve to public addresses, and must accept a verification event before it is saved; its password is never shown again. The webhook uses HTTPS, never reaches the private network, must answer a verification request with its challenge before it is saved so no one can point it at someone else's address, is signed with a secret shown once, receives a limited number of requests per minute, and stops after repeated failures until its owner updates or tests it; the broker follows the same limit and failure rule. The creator never learns that their link was reported, only the outcome of the review, so the author of an abusive link cannot move it ahead of the review.
+- An event describes the link and the moment, never the visitor: no IP address, no user agent. A creator subscribed to the visits learns when their link is visited, nothing about who visited it.
 - The link creation and report forms can require a CAPTCHA, a proof of work solved by the browser without a third-party service. The operator enables it on its own, whether the API is private or public; scripts skip it with an access key.
 
 ## Brand Commitments

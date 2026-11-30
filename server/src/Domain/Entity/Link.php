@@ -88,6 +88,7 @@ class Link
         cascade: ["persist", "remove"],
         orphanRemoval: true
     )]
+    #[Assert\Valid]
     public ?LinkApiKey $apiKey = null;
 
     /**
@@ -122,9 +123,22 @@ class Link
 
     /**
      * Serializes the link for the API, its options grouped as in the request body creating it.
-     * The API key appears only in the response creating the link, the one request that knows its clear value.
+     * The API key appears only in the response creating the link, the one request that knows its clear value,
+     *  and the webhook secret only in the response of the request that generated it.
+     *  The password of the MQTT broker never appears.
      *
-     * @return array<string, mixed>
+     * @return array{
+     *     id: Uuid,
+     *     url: string,
+     *     slug: string,
+     *     enabled: bool,
+     *     trusted: bool,
+     *     reported: bool,
+     *     options: array<string, mixed>,
+     *     createdAt: DateTimeImmutable,
+     *     updatedAt: DateTimeImmutable|null,
+     *     visitedAt: DateTimeImmutable|null
+     * }
      */
     public function toArray(): array
     {
@@ -141,7 +155,9 @@ class Link
                 'visits' => $this->visits,
                 'maxVisits' => $this->maxVisits,
                 'maxVisitsAction' => $this->maxVisitsAction->value,
-                'apiKey' => $this->apiKey?->plainKey
+                'apiKey' => $this->apiKey?->plainKey,
+                'webhook' => $this->apiKey?->webhook?->toArray(),
+                'mqtt' => $this->apiKey?->mqttBroker?->toArray()
             ],
             'createdAt' => $this->createdAt,
             'updatedAt' => $this->updatedAt,

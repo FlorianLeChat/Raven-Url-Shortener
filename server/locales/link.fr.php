@@ -1,12 +1,12 @@
 <?php
 
 return [
-    'unreachable_url' => 'L\'URL spécifiée est inaccessible.',
     'disabled' => 'Le lien raccourci spécifié a été désactivé par son propriétaire ou par un administrateur.',
     'expired' => 'Le lien raccourci spécifié a expiré.',
     'max_visits_reached' => 'Le lien raccourci spécifié a atteint son nombre maximal de visites.',
-    'reported' => 'Le lien raccourci spécifié a été signalé par un ou plusieurs utilisateurs. Ce lien doit être vérifié par un administrateur pour être de nouveau accessible.',
-    'password.missing' => 'Le lien raccourci spécifié est protégé par un mot de passe. Veuillez fournir le fournir dans l\'en-tête HTTP « Authorization ».',
     'password.invalid' => 'Le mot de passe que vous avez fourni pour le lien raccourci est invalide. Veuillez le vérifier et réessayer.',
-    'password.unexpected' => 'Le lien raccourci spécifié n\'est pas protégé par un mot de passe. Veuillez retirer l\'en-tête HTTP « Authorization ».'
+    'password.missing' => 'Le lien raccourci spécifié est protégé par un mot de passe. Veuillez fournir le fournir dans l\'en-tête HTTP « Authorization ».',
+    'password.unexpected' => 'Le lien raccourci spécifié n\'est pas protégé par un mot de passe. Veuillez retirer l\'en-tête HTTP « Authorization ».',
+    'reported' => 'Le lien raccourci spécifié a été signalé par un ou plusieurs utilisateurs. Ce lien doit être vérifié par un administrateur pour être de nouveau accessible.',
+    'unreachable_url' => 'L\'URL spécifiée est inaccessible.'
 ];

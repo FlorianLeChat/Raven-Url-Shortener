@@ -7,12 +7,15 @@ use Doctrine\DBAL\Types\Types;
 use Symfony\Component\Uid\Uuid;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Types\UuidType;
+use Symfony\Component\Validator\Constraints as Assert;
 use App\Infrastructure\Repository\LinkApiKeyRepository;
 
 /**
  * Key granting access to the management API of a single link.
  * Only its SHA-256 hash is stored: the clear value is known to the request that created it, then lost.
  * It expires three months after its creation and is rotated by the `app:api-keys-rotation` command.
+ * The webhook and the MQTT broker of the link belong to its key: they are managed through the key,
+ *  and go away with it.
  */
 #[ORM\Entity(repositoryClass: LinkApiKeyRepository::class)]
 class LinkApiKey
@@ -33,6 +36,31 @@ class LinkApiKey
      *  a key read from the database has none.
      */
     public ?string $plainKey = null;
+
+    /**
+     * Owning side of the relation, so the webhook is loaded only when read: Doctrine loads the inverse side
+     *  of a one-to-one relation with every key. A webhook dropped from its key is deleted.
+     */
+    #[ORM\OneToOne(
+        targetEntity: LinkWebhook::class,
+        cascade: ["persist", "remove"],
+        orphanRemoval: true
+    )]
+    #[ORM\JoinColumn(nullable: true)]
+    #[Assert\Valid]
+    public ?LinkWebhook $webhook = null;
+
+    /**
+     * Owning side of the relation, like the webhook.
+     */
+    #[ORM\OneToOne(
+        targetEntity: LinkMqttBroker::class,
+        cascade: ["persist", "remove"],
+        orphanRemoval: true
+    )]
+    #[ORM\JoinColumn(nullable: true)]
+    #[Assert\Valid]
+    public ?LinkMqttBroker $mqttBroker = null;
 
     #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE)]
     public private(set) DateTimeImmutable $createdAt;

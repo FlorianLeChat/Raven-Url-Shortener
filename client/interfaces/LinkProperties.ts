@@ -47,6 +47,21 @@ export interface LinkProperties
 
 		// API key of the link, only in the response creating it.
 		apiKey: string | null;
+
+		// Webhook receiving the events of the link.
+		webhook: {
+			// HTTPS address of the webhook.
+			url: string;
+
+			// Events the webhook receives.
+			events: string[];
+
+			// Whether the webhook still receives the events.
+			enabled: boolean;
+
+			// Secret signing the events, only in the response that generated it.
+			secret: string | null;
+		} | null;
 	};
 
 	// QR code of the link.

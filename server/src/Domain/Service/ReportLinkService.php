@@ -6,11 +6,13 @@ use App\Kernel;
 use App\Domain\Entity\Link;
 use Psr\Log\LoggerInterface;
 use App\Domain\Entity\Report;
+use App\Domain\Enum\LinkEvent;
 use App\Domain\Enum\ReportStatus;
 use App\Domain\Factory\ReportFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Exception\ORMException;
 use Symfony\Component\HttpFoundation\Request;
+use App\Infrastructure\Notifier\LinkEventNotifier;
 use App\Infrastructure\Repository\ReportRepository;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use App\Infrastructure\Exception\DataValidationException;
@@ -31,6 +33,7 @@ final readonly class ReportLinkService
     public function __construct(
         private LoggerInterface $logger,
         private ValidatorInterface $validator,
+        private LinkEventNotifier $notifier,
         private TranslatorInterface $translator,
         private EntityManagerInterface $entityManager
     ) {
@@ -107,6 +110,7 @@ final readonly class ReportLinkService
     /**
      * Validates and saves the report. The email address is optional; when given, it can report the link once.
      * The request locale, negotiated from `Accept-Language`, is the language of the review outcome email.
+     * `link.reported` reaches the operator only, with the reason but never the email address of the reporter.
      * @throws UniqueConstraintViolationException|ORMException
      */
     public function createReport(Request $request, Link $link): Report
@@ -130,6 +134,7 @@ final readonly class ReportLinkService
         }
 
         $this->repository->save($report, true);
+        $this->notifier->notify(LinkEvent::Reported, $link, ['report' => $report->id, 'reason' => $report->reason]);
 
         return $report;
     }

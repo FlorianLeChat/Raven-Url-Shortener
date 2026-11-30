@@ -6,6 +6,7 @@ use App\Kernel;
 use DateTimeImmutable;
 use App\Domain\Entity\Link;
 use Doctrine\DBAL\Exception;
+use App\Domain\Enum\LinkEvent;
 use App\Domain\Factory\LinkFactory;
 use App\Domain\Enum\MaxVisitsAction;
 use Doctrine\ORM\Exception\ORMException;
@@ -127,10 +128,30 @@ final class GetLinkDetailsService extends BaseLinkService
     }
 
     /**
+     * Queues `link.visited`, then `link.max_visits_reached` when this visit took the last one,
+     *  and `link.deleted` when the creator chose to delete the link then.
+     */
+    private function notifyVisit(Link $link, bool $isCountedVisit, bool $isDeletedOnLastVisit): void
+    {
+        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
+
+        $this->notifier->notify(LinkEvent::Visited, $link);
+
+        if ($isCountedVisit && $link->hasReachedMaxVisits()) {
+            $this->notifier->notify(LinkEvent::MaxVisitsReached, $link, ['action' => $link->maxVisitsAction->value]);
+        }
+
+        if ($isDeletedOnLastVisit) {
+            $this->notifier->notify(LinkEvent::Deleted, $link, ['reason' => 'max_visits']);
+        }
+    }
+
+    /**
      * Records the visit, then answers the link with its previous visit date.
      * An expired link is refused before the password check: it stays unreachable
      *  until the scheduled cleanup deletes it.
-     * The visit limit counts the visits that pass the password check, but not those of an administrator.
+     * The visit limit counts the visits that pass the password check, but not those of an administrator,
+     *  which send no event either.
      *  When the creator chose `delete`, the visit taking the last one still gets the link, deleted right after.
      * A counted visit is written by its query alone: nothing flushes the link after it but its deletion,
      *  or the values the entity holds would overwrite the visits counted meanwhile.
@@ -158,6 +179,10 @@ final class GetLinkDetailsService extends BaseLinkService
         }
 
         $isDeletedOnLastVisit = $link->hasReachedMaxVisits() && $link->maxVisitsAction === MaxVisitsAction::Delete;
+
+        if (!$isAdmin) {
+            $this->notifyVisit($link, $isCountedVisit, $isDeletedOnLastVisit);
+        }
 
         if ($isDeletedOnLastVisit) {
             $this->repository->remove($link, true);

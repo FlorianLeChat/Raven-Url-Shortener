@@ -102,7 +102,7 @@ final class OriginListenerTest extends TestCase
         $this->expectException(AccessDeniedHttpException::class);
         $this->expectExceptionMessage('invalid_api_key');
 
-        $this->dispatch($this->createListener(false), ['X-Api-Key' => self::API_KEY]);
+        $this->dispatch($this->createListener(false), ['X-RVN-Api-Key' => self::API_KEY]);
     }
 
     public function testPublicApiAllowsEveryOrigin(): void
@@ -111,7 +111,7 @@ final class OriginListenerTest extends TestCase
 
         self::assertSame('*', $response->headers->get('Access-Control-Allow-Origin'));
         self::assertSame(
-            'Content-Type, Authorization, X-Api-Key',
+            'Content-Type, Authorization, X-RVN-Api-Key',
             $response->headers->get('Access-Control-Allow-Headers')
         );
     }
@@ -128,7 +128,7 @@ final class OriginListenerTest extends TestCase
     {
         $response = $this->dispatch($this->createListener(true), [
             'Origin' => self::ALLOWED_ORIGIN,
-            'X-Api-Key' => self::API_KEY
+            'X-RVN-Api-Key' => self::API_KEY
         ]);
 
         $adminResponse = $this->dispatch(
@@ -152,14 +152,14 @@ final class OriginListenerTest extends TestCase
         $this->expectException(AccessDeniedHttpException::class);
         $this->expectExceptionMessage('invalid_api_key');
 
-        $this->dispatch($listener, ['Origin' => self::ALLOWED_ORIGIN, 'X-Api-Key' => self::API_KEY]);
+        $this->dispatch($listener, ['Origin' => self::ALLOWED_ORIGIN, 'X-RVN-Api-Key' => self::API_KEY]);
     }
 
     public function testPrivateApiOnLinkCredentialsRoute(): void
     {
         $response = $this->dispatch(
             $this->createListener(true),
-            ['Origin' => self::ALLOWED_ORIGIN, 'X-Api-Key' => self::API_KEY, 'Authorization' => 'Bearer link-key'],
+            ['Origin' => self::ALLOWED_ORIGIN, 'X-RVN-Api-Key' => self::API_KEY, 'Authorization' => 'Bearer link-key'],
             'PATCH',
             attributes: [OriginListener::CREDENTIALS_ROUTE => OriginListener::LINK_API_KEY]
         );
@@ -186,12 +186,12 @@ final class OriginListenerTest extends TestCase
 
         $scriptResponse = $this->dispatch(
             $this->createListener(true),
-            ['X-Api-Key' => 'access-key'],
+            ['X-RVN-Api-Key' => 'access-key'],
             attributes: $privateAccess
         );
         $browserResponse = $this->dispatch(
             $this->createListener(true),
-            ['Origin' => $keyOrigin, 'X-Api-Key' => 'access-key'],
+            ['Origin' => $keyOrigin, 'X-RVN-Api-Key' => 'access-key'],
             attributes: $privateAccess
         );
         $preflightResponse = $this->dispatch(
@@ -211,7 +211,7 @@ final class OriginListenerTest extends TestCase
 
         $this->dispatch(
             $this->createListener(true),
-            ['Origin' => self::ALLOWED_ORIGIN, 'X-Api-Key' => 'access-key'],
+            ['Origin' => self::ALLOWED_ORIGIN, 'X-RVN-Api-Key' => 'access-key'],
             attributes: [AccessKeyListener::CAPABILITIES => [AccessKeyCapability::TrustedLinks->value]]
         );
     }
@@ -223,7 +223,7 @@ final class OriginListenerTest extends TestCase
 
         $this->dispatch(
             $this->createListener(true),
-            ['Origin' => 'https://other.com', 'X-Api-Key' => 'access-key'],
+            ['Origin' => 'https://other.com', 'X-RVN-Api-Key' => 'access-key'],
             attributes: [AccessKeyListener::CAPABILITIES => [AccessKeyCapability::PrivateApi->value]]
         );
     }
@@ -232,7 +232,7 @@ final class OriginListenerTest extends TestCase
     {
         $response = $this->dispatch($this->createListener(true, ['*']), [
             'Origin' => 'https://other.com',
-            'X-Api-Key' => self::API_KEY
+            'X-RVN-Api-Key' => self::API_KEY
         ]);
 
         self::assertSame('*', $response->headers->get('Access-Control-Allow-Origin'));
@@ -245,7 +245,7 @@ final class OriginListenerTest extends TestCase
 
         $this->dispatch($this->createListener(true), [
             'Origin' => 'https://other.com',
-            'X-Api-Key' => self::API_KEY
+            'X-RVN-Api-Key' => self::API_KEY
         ]);
     }
 
@@ -270,7 +270,7 @@ final class OriginListenerTest extends TestCase
 
         $this->dispatch($this->createListener(true, logger: $logger), [
             'Origin' => self::ALLOWED_ORIGIN,
-            'X-Api-Key' => 'wrong-key'
+            'X-RVN-Api-Key' => 'wrong-key'
         ]);
     }
 }

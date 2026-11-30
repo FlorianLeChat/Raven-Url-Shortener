@@ -48,11 +48,11 @@ info:
           An administrator endpoint checks this key before looking for the resource: without it, the answer
           is `401` or `403`, never `404`.
 
-        The **private API key** travels in its own header, `X-Api-Key: <key>`. When the server runs as
+        The **private API key** travels in its own header, `X-RVN-Api-Key: <key>`. When the server runs as
         a private API with a key, every request must send it from an allowed origin, beside the secret
         of the endpoint, unless it sends the administrator API key.
 
-        The `X-Api-Key` header can carry an **access key** instead: an administrator creates it with
+        The `X-RVN-Api-Key` header can carry an **access key** instead: an administrator creates it with
         `POST /v1/access-key`, or the `app:access-key` console command on the server, and hands it to a trusted
         person. Each key grants its own capabilities:
 
@@ -64,7 +64,7 @@ info:
         - `trusted_links`: the links created or updated with the key are trusted, and cannot be reported.
 
         An access key never opens the administrator endpoints. Once expired or revoked, it is refused like
-        an unknown value: the API answers `403` to any `X-Api-Key` header holding neither the private API key
+        an unknown value: the API answers `403` to any `X-RVN-Api-Key` header holding neither the private API key
         nor an active access key, whether the API is private or public.
 
         An endpoint answers `400` to an `Authorization` header it does not read, unless it carries the
@@ -97,9 +97,85 @@ info:
         are not counted.
 
         - `Retry-After`: seconds to wait before the next request;
-        - `X-RateLimit-Limit`: number of requests allowed in the window;
-        - `X-RateLimit-Remaining`: number of requests left in the window;
-        - `X-RateLimit-Reset`: Unix timestamp when the window resets.
+        - `X-RVN-RateLimit-Limit`: number of requests allowed in the window;
+        - `X-RVN-RateLimit-Remaining`: number of requests left in the window;
+        - `X-RVN-RateLimit-Reset`: Unix timestamp when the window resets.
+
+        # Webhooks and MQTT
+
+        The API sends an event when something happens to a link. The operator of the server can receive every
+        event of every link on its own webhook and on an MQTT broker. A link creator can receive the events
+        of their own link: set `options.webhookUrl`, with `options.apiManagement`, and pick the events
+        in `options.webhookEvents`.
+
+        | Event | Sent when | `data` |
+        | --- | --- | --- |
+        | `link.visited` | a visit gets the link (never an administrator visit) | `{}` |
+        | `link.max_visits_reached` | a visit takes the last one allowed | `{"action": "expire" or "delete"}` |
+        | `link.updated` | the owner updates the link | `{"fields": ["url", "options.maxVisits", ...]}` |
+        | `link.deleted` | the link is deleted | `{"reason": "owner", "admin", "cleanup" or "max_visits"}` |
+        | `link.expiring` | the link expires within a day | `{}` |
+        | `link.expired` | the expiration date has passed | `{}` |
+        | `link.trusted` | an update or a review makes the link trusted | `{}` |
+        | `link.reported` | someone reports the link (operator only) | `{"report": "<id>", "reason": "..."}` |
+        | `link.report_reviewed` | an administrator reviews a report | `{"report": "<id>", "status": "..."}` |
+        | `link.ping` | a destination of the link is verified or tested | `{"challenge": "..."}` or `{}` |
+
+        The expiration events are checked every hour. The events of a request are sent once its response
+        is sent: a slow endpoint never delays the API, and a failed request is not retried.
+
+        A webhook receives a `POST` request with this JSON body. The link is described as in the API responses,
+        without its API key, its webhook and its MQTT broker; nothing describes the visitor. `occurredAt`
+        is an ISO 8601 date.
+
+        ```json
+        {"id": "019ad0f2-...", "event": "link.visited", "occurredAt": "2026-11-29T10:15:00+01:00",
+         "link": {"id": "0196cb17-...", "slug": "my-link", ...}, "data": {}}
+        ```
+
+        Each request carries these headers:
+
+        - `X-RVN-Event`: the event name;
+        - `X-RVN-Delivery`: the `id` of the event, the same for every destination, to drop a duplicate;
+        - `X-RVN-Timestamp`: the Unix timestamp of the request;
+        - `X-RVN-Signature`: `sha256=` followed by the hexadecimal HMAC-SHA256 of `<X-RVN-Timestamp>.<body>`,
+          keyed with the secret of the webhook. Compare it in constant time, and refuse a timestamp older than
+          a few minutes to stop a replayed request.
+
+        ```javascript
+        const expected = "sha256=" + crypto.createHmac("sha256", secret)
+            .update(`${timestamp}.${rawBody}`).digest("hex");
+        ```
+
+        The webhook of a link must use HTTPS and may not point to a private network address. It gets 3 seconds
+        to answer with a 2xx status and follows no redirection. It receives at most **${RATE_LIMIT_WEBHOOK}**
+        requests per minute (0 means no limit): the events beyond are dropped. After 5 failed requests in a row,
+        it stops receiving events until its owner updates it or a test request succeeds.
+
+        Before the webhook of a link is saved, with a new link or a new URL, the API sends it `link.ping` with
+        a random `data.challenge`. The endpoint must answer within 3 seconds with a 2xx status and the challenge
+        as its whole body, surrounding spaces aside: it proves it accepts the events, so a link cannot send them
+        to someone else's address. Otherwise the request fails with `WEBHOOK_VERIFICATION_ERROR` on the
+        `webhookUrl` field, and the link is not saved.
+
+        ```javascript
+        if (event.event === "link.ping" && event.data.challenge) {
+            response.type("text/plain").send(event.data.challenge);
+        }
+        ```
+
+        A link creator can also receive the events on their own MQTT broker: set `options.mqttUrl`
+        (`mqtts://host:port`, 8883 by default), `options.mqttTopic`, and the optional `options.mqttUsername`,
+        `options.mqttPassword` and `options.mqttEvents`. Each event is published on `<topic>/<event>`, such as
+        `home/raven/visited`, with the same JSON body, a quality of service of 1 and no retained message.
+        The connection always uses TLS and checks the certificate of the broker, whose host must resolve
+        to public addresses only. Before the broker is saved, with a new URL, topic or credential, the API
+        publishes `link.ping` on it: the broker must accept the connection and acknowledge the event within
+        3 seconds, otherwise the request fails with `MQTT_VERIFICATION_ERROR` on the `mqttUrl` field.
+        The broker shares the limit and the failure rule of the webhook, counted apart.
+
+        On the MQTT broker of the operator, each event is published on `<prefix>/link/<id>/<event>`, such as
+        `raven/link/0196cb17-.../visited`.
 
         # Dates
 
@@ -128,7 +204,7 @@ tags:
             accepts or rejects the report.
     -   name: Access key
         description: >-
-            Keys an administrator hands to trusted people, sent in the `X-Api-Key` header, each with its own
+            Keys an administrator hands to trusted people, sent in the `X-RVN-Api-Key` header, each with its own
             capabilities. Reserved to the administrators.
 paths:
     /:
@@ -277,8 +353,8 @@ paths:
             summary: 'Create a new short link'
             description: |
                 Create a new short link, with an optional custom slug. The `options` object holds the password,
-                the expiration date, the visit limit and the API management of the link. A form body sends
-                them as `options[password]`, `options[maxVisits]`...
+                the expiration date, the visit limit, the API management, the webhook and the MQTT broker of the link.
+                A form body sends them as `options[password]`, `options[maxVisits]`...
 
                 Before saving the link, the API requests the target URL: it must answer with a `200` status,
                 following at most one redirection. A target protected by a firewall or a bot challenge
@@ -286,6 +362,8 @@ paths:
 
                 When `options.apiManagement` is `true`, the response holds the `options.apiKey` managing the link.
                 **It is returned only in this response**: store it to update or delete the link later.
+                The same goes for `options.webhook.secret`, signing the events sent to `options.webhookUrl`,
+                which must first answer a verification request with its challenge (see the Webhooks and MQTT section).
 
                 When the CAPTCHA is enabled, a solved challenge is also required in the `captcha` field.
             security: []
@@ -344,6 +422,17 @@ paths:
                                     slug: my-link
                                     options:
                                         apiManagement: true
+                            webhook:
+                                summary: 'With a webhook receiving the visits and the deletion'
+                                value:
+                                    url: 'https://www.example.org/a/very/long/path'
+                                    slug: my-link
+                                    options:
+                                        apiManagement: true
+                                        webhookUrl: 'https://hooks.example.org/raven'
+                                        webhookEvents:
+                                            - link.visited
+                                            - link.deleted
             responses:
                 '201':
                     description: 'Link created successfully'
@@ -368,6 +457,8 @@ paths:
                                             maxVisits: 10
                                             maxVisitsAction: delete
                                             apiKey: null
+                                            webhook: null
+                                            mqtt: null
                                         createdAt:
                                             date: '2026-11-28 09:06:10.154645'
                                             timezone_type: 3
@@ -375,7 +466,7 @@ paths:
                                         updatedAt: null
                                         visitedAt: null
                                 managed:
-                                    summary: 'Link with its API key'
+                                    summary: 'Link with its API key and its webhook'
                                     value:
                                         id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d9
                                         url: 'https://www.example.org/a/very/long/path'
@@ -390,6 +481,14 @@ paths:
                                             maxVisits: null
                                             maxVisitsAction: expire
                                             apiKey: kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s=
+                                            webhook:
+                                                url: 'https://hooks.example.org/raven'
+                                                events:
+                                                    - link.visited
+                                                    - link.deleted
+                                                enabled: true
+                                                secret: Zx8yW6vU4tS2rQ0pO9nM7lK5jI3hG1fE8dC6bA4zY2x=
+                                            mqtt: null
                                         createdAt:
                                             date: '2026-11-28 09:06:10.154645'
                                             timezone_type: 3
@@ -428,6 +527,9 @@ paths:
                 those of an administrator; `options.visits` includes the visit of the request. The request taking
                 the last visit still gets the link. Then, depending on `options.maxVisitsAction`, the link returns
                 `410` until its owner raises the limit (`expire`), or is deleted at once and returns `404` (`delete`).
+
+                A visit sends `link.visited`, then `link.max_visits_reached` and `link.deleted` when it applies.
+                An administrator visit sends no event.
             security:
                 -   {}
                 -   PasswordAuth: []
@@ -465,6 +567,8 @@ paths:
                                     maxVisits: 10
                                     maxVisitsAction: expire
                                     apiKey: null
+                                    webhook: null
+                                    mqtt: null
                                 createdAt:
                                     date: '2026-11-28 09:06:10.154645'
                                     timezone_type: 3
@@ -549,8 +653,13 @@ paths:
                 The target URL is checked again, as on creation. A disabled or reported link cannot be updated.
                 Raising `options.maxVisits` above `options.visits` reopens a link out of visits.
 
-                Setting `options.apiManagement` to `false` deletes the API key: **the link can then never be
-                updated or deleted again**.
+                Setting `options.apiManagement` to `false` deletes the API key, the webhook and the MQTT broker:
+                **the link can then never be updated or deleted again**. A new `options.webhookUrl` returns a new
+                `options.webhook.secret`, only in this response; an empty one deletes the webhook, and an empty
+                `options.mqttUrl` deletes the broker. Updating a destination enables it again.
+
+                The update sends `link.updated` with the fields that changed, and `link.trusted` when the link
+                becomes trusted.
             security:
                 -   ApiKeyAuth: []
                 -   AdminApiKeyAuth: []
@@ -593,6 +702,17 @@ paths:
                                 value:
                                     options:
                                         apiManagement: false
+                            webhookEvents:
+                                summary: 'Receive only the deletion on the current webhook'
+                                value:
+                                    options:
+                                        webhookEvents:
+                                            - link.deleted
+                            removeWebhook:
+                                summary: 'Delete the webhook'
+                                value:
+                                    options:
+                                        webhookUrl: ''
             responses:
                 '200':
                     $ref: '#/components/responses/LinkUpdated'
@@ -618,7 +738,8 @@ paths:
                 as in the `options` object of the `PUT` request; this request cannot remove them.
 
                 The target URL is checked again, as on creation. A disabled or reported link cannot be updated.
-                An unknown `field` returns `400` without `errors`.
+                An unknown `field` returns `400` without `errors`. The update sends `link.updated`, and
+                `link.trusted` when the link becomes trusted.
             security:
                 -   ApiKeyAuth: []
                 -   AdminApiKeyAuth: []
@@ -700,8 +821,8 @@ paths:
             operationId: deleteLink
             summary: 'Delete a short link'
             description: >-
-                Delete a short link by its UUID or its custom slug, with its reports and its API key.
-                A disabled or reported link cannot be deleted.
+                Delete a short link by its UUID or its custom slug, with its reports, its API key and its webhook,
+                which receives `link.deleted` first. A disabled or reported link cannot be deleted.
             security:
                 -   ApiKeyAuth: []
                 -   AdminApiKeyAuth: []
@@ -714,6 +835,167 @@ paths:
             responses:
                 '204':
                     description: 'Link deleted successfully'
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    $ref: '#/components/responses/ManagementForbidden'
+                '404':
+                    $ref: '#/components/responses/LinkNotFound'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+    /v1/link/{link}/webhook/test:
+        parameters:
+            -   $ref: '#/components/parameters/Link'
+        post:
+            tags:
+                - Link
+            operationId: testLinkWebhook
+            summary: 'Send a test event to the webhook of a short link'
+            description: |
+                Send `link.ping` to the webhook of a short link at once, whether the webhook is enabled or not,
+                to check that the endpoint receives and verifies the events (see the Webhooks and MQTT section).
+                The response tells whether the endpoint answered with a 2xx status. Such an answer enables
+                a disabled webhook again; a failed test does not count against it.
+
+                The test counts against the limit of **${RATE_LIMIT_WEBHOOK}** requests per minute of the webhook.
+                A disabled or reported link cannot be tested.
+            security:
+                -   ApiKeyAuth: []
+                -   AdminApiKeyAuth: []
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl -X POST https://api.url.florian-dev.fr/v1/link/my-link/webhook/test \
+                            -H "Authorization: Bearer kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s="
+            responses:
+                '200':
+                    description: 'Test event sent'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                required:
+                                    - delivered
+                                    - statusCode
+                                    - webhook
+                                properties:
+                                    delivered:
+                                        type: boolean
+                                        description: 'Whether the endpoint answered with a 2xx status.'
+                                    statusCode:
+                                        type: integer
+                                        nullable: true
+                                        description: >-
+                                            The status code of the endpoint, or null when it could not be reached.
+                                    webhook:
+                                        $ref: '#/components/schemas/NullableLinkWebhook'
+                            examples:
+                                delivered:
+                                    summary: 'Endpoint reached'
+                                    value:
+                                        delivered: true
+                                        statusCode: 200
+                                        webhook:
+                                            url: 'https://hooks.example.org/raven'
+                                            events:
+                                                - link.visited
+                                                - link.deleted
+                                            enabled: true
+                                            secret: null
+                                unreachable:
+                                    summary: 'Endpoint unreachable'
+                                    value:
+                                        delivered: false
+                                        statusCode: null
+                                        webhook:
+                                            url: 'https://hooks.example.org/raven'
+                                            events:
+                                                - link.visited
+                                                - link.deleted
+                                            enabled: true
+                                            secret: null
+                '400':
+                    description: 'Link without webhook'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                code: 400
+                                message: 'The specified shortcut link has no webhook.'
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    $ref: '#/components/responses/ManagementForbidden'
+                '404':
+                    $ref: '#/components/responses/LinkNotFound'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+    /v1/link/{link}/mqtt/test:
+        parameters:
+            -   $ref: '#/components/parameters/Link'
+        post:
+            tags:
+                - Link
+            operationId: testLinkMqtt
+            summary: 'Send a test event to the MQTT broker of a short link'
+            description: |
+                Publish `link.ping` on the MQTT broker of a short link at once, whether the broker is enabled or not,
+                to check that it receives the events (see the Webhooks and MQTT section). The response tells whether
+                the broker acknowledged it. Such an answer enables a disabled broker again; a failed test does not
+                count against it.
+
+                The test counts against the limit of **${RATE_LIMIT_WEBHOOK}** events per minute of the broker.
+                A disabled or reported link cannot be tested.
+            security:
+                -   ApiKeyAuth: []
+                -   AdminApiKeyAuth: []
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl -X POST https://api.url.florian-dev.fr/v1/link/my-link/mqtt/test \
+                            -H "Authorization: Bearer kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s="
+            responses:
+                '200':
+                    description: 'Test event published'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                required:
+                                    - delivered
+                                    - mqtt
+                                properties:
+                                    delivered:
+                                        type: boolean
+                                        description: 'Whether the broker accepted and acknowledged the event.'
+                                    mqtt:
+                                        $ref: '#/components/schemas/NullableLinkMqttBroker'
+                            example:
+                                delivered: true
+                                mqtt:
+                                    url: 'mqtts://mqtt.example.org:8883'
+                                    topic: home/raven
+                                    username: raven
+                                    events:
+                                        - link.visited
+                                        - link.deleted
+                                    enabled: true
+                '400':
+                    description: 'Link without MQTT broker'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                code: 400
+                                message: 'The specified shortcut link has no MQTT broker.'
                 '401':
                     $ref: '#/components/responses/ApiKeyMissing'
                 '403':
@@ -743,6 +1025,8 @@ paths:
                 - The reporter who leaves an email address receives the outcome of the review, in the language
                   of the `Accept-Language` header of this request (`en` or `fr`).
                 - When the CAPTCHA is enabled, a solved challenge is also required in the `captcha` field.
+                - The report sends `link.reported` to the operator only, never to the destinations of the link,
+                  and never with the email address of the reporter.
             security: []
             x-codeSamples:
                 -   lang: Shell
@@ -799,6 +1083,8 @@ paths:
                                         maxVisits: null
                                         maxVisitsAction: expire
                                         apiKey: null
+                                        webhook: null
+                                        mqtt: null
                                     createdAt:
                                         date: '2026-11-28 09:06:10.154645'
                                         timezone_type: 3
@@ -843,12 +1129,12 @@ paths:
                     headers:
                         Retry-After:
                             $ref: '#/components/headers/Retry-After'
-                        X-RateLimit-Limit:
-                            $ref: '#/components/headers/X-RateLimit-Limit'
-                        X-RateLimit-Remaining:
-                            $ref: '#/components/headers/X-RateLimit-Remaining'
-                        X-RateLimit-Reset:
-                            $ref: '#/components/headers/X-RateLimit-Reset'
+                        X-RVN-RateLimit-Limit:
+                            $ref: '#/components/headers/X-RVN-RateLimit-Limit'
+                        X-RVN-RateLimit-Remaining:
+                            $ref: '#/components/headers/X-RVN-RateLimit-Remaining'
+                        X-RVN-RateLimit-Reset:
+                            $ref: '#/components/headers/X-RVN-RateLimit-Reset'
                     content:
                         application/json:
                             schema:
@@ -900,6 +1186,8 @@ paths:
                 Each report is reviewed once: a report already accepted or rejected returns `409`.
                 When the reporter left an email address, they receive the outcome in the language of their report,
                 once the response is sent. A failure to send this email does not fail the review.
+                The review sends `link.report_reviewed` with the decision, and `link.trusted` when the link
+                becomes trusted.
             security:
                 -   AdminApiKeyAuth: []
             x-codeSamples:
@@ -962,6 +1250,8 @@ paths:
                                         maxVisits: null
                                         maxVisitsAction: expire
                                         apiKey: null
+                                        webhook: null
+                                        mqtt: null
                                     createdAt:
                                         date: '2026-11-28 09:06:10.154645'
                                         timezone_type: 3
@@ -1031,7 +1321,7 @@ paths:
             summary: 'Create an access key'
             description: |
                 Create an access key granting the chosen capabilities, to hand to a trusted person who sends it
-                in the `X-Api-Key` header. Reserved to the administrators.
+                in the `X-RVN-Api-Key` header. Reserved to the administrators.
 
                 The response holds the clear value of the key in `key`, returned only once: the server stores
                 its SHA-256 hash and can never disclose it again. A key without `expiresAt` never expires.
@@ -1329,17 +1619,17 @@ components:
             schema:
                 type: integer
             example: 42
-        X-RateLimit-Limit:
+        X-RVN-RateLimit-Limit:
             description: 'Number of requests allowed in the window.'
             schema:
                 type: integer
             example: 30
-        X-RateLimit-Remaining:
+        X-RVN-RateLimit-Remaining:
             description: 'Number of requests left in the window.'
             schema:
                 type: integer
             example: 0
-        X-RateLimit-Reset:
+        X-RVN-RateLimit-Reset:
             description: 'Unix timestamp when the window resets.'
             schema:
                 type: integer
@@ -1365,6 +1655,8 @@ components:
                             maxVisits: null
                             maxVisitsAction: expire
                             apiKey: null
+                            webhook: null
+                            mqtt: null
                         createdAt:
                             date: '2026-11-28 09:06:10.154645'
                             timezone_type: 3
@@ -1586,12 +1878,12 @@ components:
             headers:
                 Retry-After:
                     $ref: '#/components/headers/Retry-After'
-                X-RateLimit-Limit:
-                    $ref: '#/components/headers/X-RateLimit-Limit'
-                X-RateLimit-Remaining:
-                    $ref: '#/components/headers/X-RateLimit-Remaining'
-                X-RateLimit-Reset:
-                    $ref: '#/components/headers/X-RateLimit-Reset'
+                X-RVN-RateLimit-Limit:
+                    $ref: '#/components/headers/X-RVN-RateLimit-Limit'
+                X-RVN-RateLimit-Remaining:
+                    $ref: '#/components/headers/X-RVN-RateLimit-Remaining'
+                X-RVN-RateLimit-Reset:
+                    $ref: '#/components/headers/X-RVN-RateLimit-Reset'
             content:
                 application/json:
                     schema:
@@ -1732,6 +2024,8 @@ components:
                 - maxVisits
                 - maxVisitsAction
                 - apiKey
+                - webhook
+                - mqtt
             properties:
                 passwordProtected:
                     type: boolean
@@ -1760,6 +2054,114 @@ components:
                     title: 'The API key of the link, returned only when the link is created'
                     description: >-
                         32 random bytes encoded in base64. Always `null` in the other responses.
+                webhook:
+                    allOf:
+                        -   $ref: '#/components/schemas/NullableLinkWebhook'
+                    title: 'The webhook receiving the events of the link, or null when it has none'
+                mqtt:
+                    allOf:
+                        -   $ref: '#/components/schemas/NullableLinkMqttBroker'
+                    title: 'The MQTT broker receiving the events of the link, or null when it has none'
+        NullableLinkWebhook:
+            type: object
+            nullable: true
+            description: 'The webhook of a link (see the Webhooks and MQTT section).'
+            required:
+                - url
+                - events
+                - enabled
+                - secret
+            properties:
+                url:
+                    $ref: '#/components/schemas/LinkWebhookUrl'
+                events:
+                    $ref: '#/components/schemas/LinkWebhookEvents'
+                enabled:
+                    type: boolean
+                    title: 'Whether the webhook receives the events'
+                    description: >-
+                        False once 5 requests in a row have failed. Updating the webhook, or a test request
+                        answered with a 2xx status, enables it again.
+                secret:
+                    type: string
+                    nullable: true
+                    title: 'The secret signing the requests, returned only by the request that generated it'
+                    description: >-
+                        32 random bytes encoded in base64, generated with the webhook and again with each new URL.
+                        Always `null` in the other responses.
+        LinkWebhookUrl:
+            type: string
+            format: uri
+            maxLength: 2048
+            pattern: '^https://'
+            description: >-
+                The HTTPS URL receiving the events of the link, with a top-level domain. Private network addresses
+                are refused when the request is sent. An empty string deletes the webhook.
+            example: 'https://hooks.example.org/raven'
+        LinkMqttUrl:
+            type: string
+            format: uri
+            maxLength: 2048
+            pattern: '^mqtts://'
+            description: >-
+                The URL of the MQTT broker over TLS, with a top-level domain and an optional port (8883 by default).
+            example: 'mqtts://mqtt.example.org:8883'
+        LinkMqttTopic:
+            type: string
+            maxLength: 255
+            pattern: '^[^$+#][^+#]*$'
+            description: >-
+                The topic the events are published under, as `<topic>/<event>`: no wildcard (`+`, `#`),
+                and not starting with `$`.
+            example: home/raven
+        NullableLinkMqttBroker:
+            type: object
+            nullable: true
+            description: 'The MQTT broker of a link (see the Webhooks and MQTT section), without its password.'
+            required:
+                - url
+                - topic
+                - username
+                - events
+                - enabled
+            properties:
+                url:
+                    $ref: '#/components/schemas/LinkMqttUrl'
+                topic:
+                    $ref: '#/components/schemas/LinkMqttTopic'
+                username:
+                    type: string
+                    nullable: true
+                    title: 'The username of the broker'
+                events:
+                    $ref: '#/components/schemas/LinkWebhookEvents'
+                enabled:
+                    type: boolean
+                    title: 'Whether the broker receives the events'
+                    description: >-
+                        False once 5 publications in a row have failed. Updating the broker, or a test answered
+                        with an acknowledgment, enables it again.
+        LinkWebhookEvents:
+            type: array
+            uniqueItems: true
+            description: >-
+                The events a destination of the link receives, the webhook or the MQTT broker. `link.reported`
+                is reserved to the operator, and `link.ping` is only sent to verify or test the destination.
+                An empty list, or a destination created without it, receives every event below.
+            items:
+                type: string
+                enum:
+                    - link.visited
+                    - link.max_visits_reached
+                    - link.updated
+                    - link.deleted
+                    - link.expiring
+                    - link.expired
+                    - link.trusted
+                    - link.report_reviewed
+            example:
+                - link.visited
+                - link.deleted
         LinkOptionsInput:
             type: object
             description: >-
@@ -1782,8 +2184,48 @@ components:
                     type: boolean
                     description: >-
                         On creation, generates an API key to manage the link, returned only in that response
-                        (`false` by default). On an update, `false` deletes the API key for good, while `true` keeps
-                        the current key but never creates one.
+                        (`false` by default). On an update, `false` deletes the API key, the webhook and the MQTT broker
+                        for good, while `true` keeps the current key but never creates one.
+                webhookUrl:
+                    oneOf:
+                        -   $ref: '#/components/schemas/LinkWebhookUrl'
+                        -   type: string
+                            enum:
+                                - ''
+                    description: >-
+                        The URL of the webhook receiving the events of the link, which requires `apiManagement`:
+                        the error `API_MANAGEMENT_REQUIRED_ERROR` otherwise. A new URL generates a new secret,
+                        returned only in that response, once the endpoint answered the verification `link.ping` with its
+                        challenge (`WEBHOOK_VERIFICATION_ERROR` otherwise, see the Webhooks and MQTT section).
+                        An empty string deletes the webhook. A malformed URL is reported under the `apiKey.webhook.url`
+                        field.
+                webhookEvents:
+                    $ref: '#/components/schemas/LinkWebhookEvents'
+                mqttUrl:
+                    oneOf:
+                        -   $ref: '#/components/schemas/LinkMqttUrl'
+                        -   type: string
+                            enum:
+                                - ''
+                    description: >-
+                        The URL of the MQTT broker receiving the events of the link, which requires `apiManagement`
+                        and a `mqttTopic`. The broker must accept the verification `link.ping`
+                        (`MQTT_VERIFICATION_ERROR` otherwise, see the Webhooks and MQTT section).
+                        An empty string deletes the broker.
+                        A malformed URL or topic is reported under the `apiKey.mqttBroker.url` or
+                        `apiKey.mqttBroker.topic` field.
+                mqttTopic:
+                    $ref: '#/components/schemas/LinkMqttTopic'
+                mqttUsername:
+                    type: string
+                    maxLength: 255
+                    description: 'The username of the broker. An empty string removes it.'
+                mqttPassword:
+                    type: string
+                    maxLength: 255
+                    description: 'The password of the broker, never returned. An empty string removes it.'
+                mqttEvents:
+                    $ref: '#/components/schemas/LinkWebhookEvents'
         LinkMaxVisits:
             type: integer
             minimum: 1
@@ -1898,7 +2340,7 @@ components:
                     nullable: true
                     title: 'The clear value of the access key, returned only when the key is created'
                     description: >-
-                        32 random bytes encoded in base64, to send in the `X-Api-Key` header.
+                        32 random bytes encoded in base64, to send in the `X-RVN-Api-Key` header.
                         Always `null` in the other responses.
                 capabilities:
                     $ref: '#/components/schemas/AccessKeyCapabilities'
@@ -2040,7 +2482,8 @@ components:
                         `UNREACHABLE_URL_ERROR`, `DUPLICATE_SLUG_ERROR`, `REGEX_FAILED_ERROR`, `TOO_SHORT_ERROR`,
                         `TOO_LONG_ERROR`, `NOT_IN_RANGE_ERROR`, `INVALID_DATE_ERROR`, `INVALID_FORMAT_ERROR`,
                         `UNDELIVERABLE_ERROR`, `NO_SUCH_CHOICE_ERROR`, `TOO_FEW_ERROR`, `TOO_MANY_ERROR`,
-                        `CAPTCHA_MISSING_ERROR` or `CAPTCHA_INVALID_ERROR`.
+                        `CAPTCHA_MISSING_ERROR`, `CAPTCHA_INVALID_ERROR`, `API_MANAGEMENT_REQUIRED_ERROR`,
+                        `WEBHOOK_VERIFICATION_ERROR` or `MQTT_VERIFICATION_ERROR`.
                 value:
                     description: 'The rejected value.'
                 message:

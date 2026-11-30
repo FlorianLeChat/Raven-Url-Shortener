@@ -65,8 +65,8 @@ final class AccessKeyListenerTest extends KernelTestCase
 
     public function testAccessKeyOrigins(): void
     {
-        $fullKey = ['X-Api-Key' => 'ysvT1q67SCh7h+jAqC/gbrISbIMsuCBONZL4sK8/Urs='];
-        $trustedKey = ['X-Api-Key' => '91NknkOqck0+Jv0/7NUBBfixUKEjPwfY4ADVG4EmJpw='];
+        $fullKey = ['X-RVN-Api-Key' => 'ysvT1q67SCh7h+jAqC/gbrISbIMsuCBONZL4sK8/Urs='];
+        $trustedKey = ['X-RVN-Api-Key' => '91NknkOqck0+Jv0/7NUBBfixUKEjPwfY4ADVG4EmJpw='];
 
         self::assertSame(['https://full.example.com'], $this->getAllowedOrigins('GET', $fullKey));
         self::assertSame([], $this->getAllowedOrigins('GET', $trustedKey));

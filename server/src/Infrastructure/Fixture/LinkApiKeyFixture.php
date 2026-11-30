@@ -4,7 +4,10 @@ namespace App\Infrastructure\Fixture;
 
 use DateTimeImmutable;
 use App\Domain\Entity\Link;
+use App\Domain\Enum\LinkEvent;
 use App\Domain\Entity\LinkApiKey;
+use App\Domain\Entity\LinkWebhook;
+use App\Domain\Entity\LinkMqttBroker;
 use Doctrine\Persistence\ObjectManager;
 use App\Infrastructure\Security\SecretKey;
 use Doctrine\Bundle\FixturesBundle\Fixture;
@@ -12,6 +15,7 @@ use Doctrine\Common\DataFixtures\DependentFixtureInterface;
 
 /**
  * API keys of the test links, all of them long expired. Tests send the clear values hashed here.
+ * The key of `link1` holds a webhook and an MQTT broker subscribed to every event a creator can pick.
  */
 final class LinkApiKeyFixture extends Fixture implements DependentFixtureInterface
 {
@@ -24,7 +28,35 @@ final class LinkApiKeyFixture extends Fixture implements DependentFixtureInterfa
     }
 
     /**
-     * Key of `link1`, the link every successful update and deletion goes through.
+     * Webhook of `link1`, whose host answers every request with a 200 status, signing with `webhook_secret`.
+     */
+    private function createWebhook(): LinkWebhook
+    {
+        $webhook = new LinkWebhook();
+        $webhook->url = 'https://webhook.example.com/link1';
+        $webhook->secret = 'webhook_secret';
+        $webhook->events = LinkEvent::toValues([]);
+
+        return $webhook;
+    }
+
+    /**
+     * MQTT broker of `link1`, on the `raven/test1` topic.
+     */
+    private function createMqttBroker(): LinkMqttBroker
+    {
+        $broker = new LinkMqttBroker();
+        $broker->url = 'mqtts://broker.example.com';
+        $broker->topic = 'raven/test1';
+        $broker->username = 'user';
+        $broker->password = 'password';
+        $broker->events = LinkEvent::toValues([]);
+
+        return $broker;
+    }
+
+    /**
+     * Key of `link1`, the link every successful update and deletion goes through, with its webhook and its broker.
      */
     private function createApiKeyWithoutIssue(): LinkApiKey
     {
@@ -32,6 +64,8 @@ final class LinkApiKeyFixture extends Fixture implements DependentFixtureInterfa
         $apiKey->key = SecretKey::hash('7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28=');
         $apiKey->link = $this->getReference("link1", Link::class);
         $apiKey->expiresAt = $this->getExpiresAt();
+        $apiKey->webhook = $this->createWebhook();
+        $apiKey->mqttBroker = $this->createMqttBroker();
 
         return $apiKey;
     }

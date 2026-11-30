@@ -18,6 +18,11 @@
 		<server name="KERNEL_CLASS" value="App\Kernel" />
 		<server name="SHELL_VERBOSITY" value="-1" />
 		<server name="ADMIN_API_KEY" value="test_admin_api_key" force="true" />
+		<server name="ADMIN_WEBHOOK_ENABLED" value="true" force="true" />
+		<server name="ADMIN_WEBHOOK_URL" value="https://operator.example.com/webhook" force="true" />
+		<server name="ADMIN_WEBHOOK_SECRET" value="operator_secret" force="true" />
+		<server name="ADMIN_MQTT_ENABLED" value="true" force="true" />
+		<server name="RATE_LIMIT_WEBHOOK" value="5" force="true" />
 		<server name="DOCTRINE_DEPRECATIONS" value="trigger" force="true" />
 	</php>
 

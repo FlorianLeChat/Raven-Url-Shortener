@@ -54,6 +54,7 @@ PhpStorm also runs EA Extended and SonarLint inspections. Code must be free of t
 - Clarity over shortcuts: extract a long expression or a complex condition into a named constant, a named boolean beats a clever condition. A regular expression lives in a named constant, never inline inside a call.
 - `use` and `import` statements are ordered as a staircase by line length, shortest first. A statement spanning several lines counts as a whole and sinks to the bottom. Equal lengths keep their order. A blank line starts a new staircase. The same rule applies to dependency lists in `composer.json` and `package.json`.
 - Write the straight apostrophe `'` and three dots `...`, never `’` or `…`.
+- Translation keys are sorted alphabetically (plain byte order, as `strcmp`), at every nesting level and in every locale: `server/locales/*.php` and `client/locales/*.json`. A new key goes to its sorted place, never at the end.
 - Code identifiers are in English.
 - A suppression comment (`@SuppressWarnings`, `eslint-disable`, `@ts-ignore`, `@ts-expect-error`), or a rule switched off in a config to the same end, is only allowed when a third-party API imposes the name. Otherwise, change the code the warning describes.
 - `npm run format` (Prettier) rewrites every file it disagrees with: use it only on a file you rewrote, not on a small edit.
@@ -82,7 +83,7 @@ PhpStorm also runs EA Extended and SonarLint inspections. Code must be free of t
 
 ## Client
 
-- Every text shown to the user goes through next-intl: add the key to `client/locales/en.json` **and** `client/locales/fr.json`, in the same place in both files, and never hardcode a sentence in a component. New words that trip the spell checker go in `client/.cspell.json`.
+- Every text shown to the user goes through next-intl: add the key to `client/locales/en.json` **and** `client/locales/fr.json`, at its alphabetical place in both files, and never hardcode a sentence in a component. New words that trip the spell checker go in `client/.cspell.json`.
 - Components live in a `components/` folder next to the route that uses them, with a kebab-case filename (`consent-cookie.tsx`). Split a component when a section gains its own responsibility or the file grows long.
 - Use the element that carries the meaning (`<main>`, `<nav>`, `<section>`, `<footer>`, `<time>`, `<ul>`...), `<button>` for actions and `<a>` for navigation. Every interactive control without visible text needs an `aria-label`, and the keyboard reaches everything the pointer does.
 - Absolute internal paths that Next.js does not prefix by itself (cookie paths, HeroUI `Link` with `isExternal`, the manifest, `new URL()` in `proxy.ts`) must include `NEXT_PUBLIC_BASE_PATH`, since the test environment is served from `/url`.
