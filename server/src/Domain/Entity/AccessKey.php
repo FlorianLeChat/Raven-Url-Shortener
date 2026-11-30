@@ -12,7 +12,7 @@ use App\Infrastructure\Repository\AccessKeyRepository;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Key an administrator hands to a trusted person, sent in the `X-Api-Key` header instead of sharing
+ * Key an administrator hands to a trusted person, sent in the `X-RVN-Api-Key` header instead of sharing
  *  `PRIVATE_API_KEY` or `ADMIN_API_KEY`. Each key grants its own capabilities (see AccessKeyCapability).
  * Only its SHA-256 hash is stored: the clear value is known to the request that created it, then lost.
  * A key stops working once it expires or is revoked; a revoked key stays listed to keep track of it.

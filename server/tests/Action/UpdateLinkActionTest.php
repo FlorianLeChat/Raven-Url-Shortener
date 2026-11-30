@@ -3,6 +3,9 @@
 namespace App\Tests\Action;
 
 use App\Tests\TestHelperTrait;
+use App\Domain\Entity\LinkWebhook;
+use App\Domain\Entity\LinkMqttBroker;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -139,7 +142,7 @@ final class UpdateLinkActionTest extends WebTestCase
     {
         $this->client->request('PATCH', '/v1/link/0196cb17-b0f8-7e9c-b381-ef17aa05f3d9', server: [
             'HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28=',
-            'HTTP_X_API_KEY' => '91NknkOqck0+Jv0/7NUBBfixUKEjPwfY4ADVG4EmJpw='
+            'HTTP_X_RVN_API_KEY' => '91NknkOqck0+Jv0/7NUBBfixUKEjPwfY4ADVG4EmJpw='
         ], content: json_encode([
             'field' => 'url',
             'value' => 'https://raven.example.com/'
@@ -147,6 +150,8 @@ final class UpdateLinkActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
         self::assertStringContainsString('"trusted":true', $this->client->getResponse()->getContent());
+        self::assertSame(['link.updated', 'link.trusted'], self::getWebhookEvents(self::LINK_WEBHOOK));
+        self::assertSame(['fields' => ['url']], self::getWebhookRequests(self::LINK_WEBHOOK)[0]['body']['data']);
 
         $this->client->request('PATCH', '/v1/link/0196cb17-b0f8-7e9c-b381-ef17aa05f3d9', server: [
             'HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='
@@ -268,6 +273,10 @@ final class UpdateLinkActionTest extends WebTestCase
         ]], server: $server);
 
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertSame(
+            ['fields' => ['trusted', 'options.maxVisits', 'options.maxVisitsAction', 'options.password']],
+            self::getWebhookRequests(self::LINK_WEBHOOK)[0]['body']['data']
+        );
 
         $this->client->request('PUT', '/v1/link/test1', ['url' => 'https://www.google.com/'], server: $server);
 
@@ -296,9 +305,96 @@ final class UpdateLinkActionTest extends WebTestCase
         $this->client->request('PUT', '/v1/link/test1', ['options' => ['apiManagement' => 'false']], server: $server);
 
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertSame(0, $this->countWebhooks());
+        self::assertSame(0, $this->countBrokers());
 
         $this->client->request('PUT', '/v1/link/test1', server: $server);
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+    }
+
+    public function testPutLinkWithWebhook(): void
+    {
+        $server = ['HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='];
+
+        $this->client->request('PUT', '/v1/link/test1', content: json_encode([
+            'options' => ['webhookEvents' => ['link.deleted']]
+        ], JSON_THROW_ON_ERROR), server: $server);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertSame(['link.deleted'], $this->getResponseOptions()['webhook']['events']);
+        self::assertNull($this->getResponseOptions()['webhook']['secret']);
+        self::assertSame([], self::getWebhookEvents(self::LINK_WEBHOOK));
+
+        $this->client->request('PUT', '/v1/link/test1', [
+            'options' => ['webhookUrl' => 'https://webhook.example.com/moved']
+        ], server: $server);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertNotNull($this->getResponseOptions()['webhook']['secret']);
+        self::assertSame(
+            ['fields' => ['options.webhook']],
+            self::getWebhookRequests(self::OPERATOR_WEBHOOK)[0]['body']['data']
+        );
+
+        $this->client->request('PUT', '/v1/link/test1', ['options' => ['webhookUrl' => '']], server: $server);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertNull($this->getResponseOptions()['webhook']);
+        self::assertSame(0, $this->countWebhooks());
+    }
+
+    public function testPutLinkWithMqttBroker(): void
+    {
+        $server = ['HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='];
+
+        $this->client->request('PUT', '/v1/link/test1', content: json_encode([
+            'options' => ['mqttEvents' => ['link.deleted']]
+        ], JSON_THROW_ON_ERROR), server: $server);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertSame(['link.deleted'], $this->getResponseOptions()['mqtt']['events']);
+        self::assertSame([], self::getMqttTopics(self::LINK_BROKER));
+
+        $this->client->request('PUT', '/v1/link/test1', [
+            'options' => ['mqttUsername' => '', 'mqttPassword' => 'new-password']
+        ], server: $server);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertNull($this->getResponseOptions()['mqtt']['username']);
+        self::assertSame(['raven/test1/ping'], self::getMqttTopics(self::LINK_BROKER));
+        self::assertContains(
+            'options.mqtt',
+            self::getWebhookRequests(self::OPERATOR_WEBHOOK)[0]['body']['data']['fields']
+        );
+
+        $this->client->request('PUT', '/v1/link/test1', ['options' => ['mqttUrl' => '']], server: $server);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertNull($this->getResponseOptions()['mqtt']);
+        self::assertSame(0, $this->countBrokers());
+
+        $this->client->request('PUT', '/v1/link/test1', [
+            'options' => ['mqttUrl' => 'mqtts://other-broker.example.com', 'mqttTopic' => 'other']
+        ], server: $server);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertSame('other', $this->getResponseOptions()['mqtt']['topic']);
+    }
+
+    /**
+     * Counts the MQTT brokers left in the database.
+     */
+    private function countBrokers(): int
+    {
+        return self::getContainer()->get(EntityManagerInterface::class)->getRepository(LinkMqttBroker::class)->count();
+    }
+
+    /**
+     * Counts the webhooks left in the database.
+     */
+    private function countWebhooks(): int
+    {
+        return self::getContainer()->get(EntityManagerInterface::class)->getRepository(LinkWebhook::class)->count();
     }
 }

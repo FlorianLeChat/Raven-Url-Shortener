@@ -5,6 +5,8 @@ namespace App\Tests\Action;
 use DateTime;
 use DateTimeInterface;
 use App\Tests\TestHelperTrait;
+use App\Tests\Mock\MqttClientSpy;
+use App\Tests\Mock\DnsRecordResolver;
 use App\Tests\Mock\HttpClientResponseFactory;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -221,6 +223,121 @@ final class CreateLinkActionTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertNull($this->getResponseApiKey());
+    }
+
+    public function testCreateLinkWithWebhook(): void
+    {
+        $invalidOptions = [
+            'API_MANAGEMENT_REQUIRED_ERROR' => ['webhookUrl' => 'https://webhook.example.com'],
+            'NO_SUCH_CHOICE_ERROR' => ['apiManagement' => true, 'webhookEvents' => ['link.reported', ['nested']]],
+            'INVALID_URL_ERROR' => ['apiManagement' => true, 'webhookUrl' => 'http://webhook.example.com']
+        ];
+
+        $deafHosts = [
+            HttpClientResponseFactory::NO_ECHO_HOST,
+            HttpClientResponseFactory::LARGE_ANSWER_HOST,
+            HttpClientResponseFactory::UNREACHABLE_HOST
+        ];
+
+        foreach ($deafHosts as $host) {
+            $this->client->request('POST', '/v1/link', content: json_encode([
+                'url' => 'https://www.google.com/',
+                'options' => [
+                    'apiManagement' => true,
+                    'webhookUrl' => 'https://' . $host . '/hook'
+                ]
+            ], JSON_THROW_ON_ERROR));
+
+            self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+            self::assertStringContainsString(
+                '"webhookUrl":[{"code":"WEBHOOK_VERIFICATION_ERROR"',
+                $this->client->getResponse()->getContent()
+            );
+        }
+
+        foreach ($invalidOptions as $code => $options) {
+            $this->client->request('POST', '/v1/link', content: json_encode([
+                'url' => 'https://www.google.com/',
+                'options' => $options
+            ], JSON_THROW_ON_ERROR));
+
+            self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+            self::assertStringContainsString($code, $this->client->getResponse()->getContent());
+        }
+
+        $this->client->request('POST', '/v1/link', content: json_encode([
+            'url' => 'https://www.google.com/',
+            'options' => ['apiManagement' => true, 'webhookUrl' => ' https://webhook.example.com/new ']
+        ], JSON_THROW_ON_ERROR));
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $content = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        $webhook = $content['options']['webhook'];
+
+        self::assertSame('https://webhook.example.com/new', $webhook['url']);
+        self::assertNotContains('link.reported', $webhook['events']);
+        self::assertCount(8, $webhook['events']);
+        self::assertTrue($webhook['enabled']);
+        self::assertMatchesRegularExpression(self::API_KEY_PATTERN, $webhook['secret']);
+        self::assertSame(['link.ping'], self::getWebhookEvents('https://webhook.example.com/new'));
+
+        $this->client->request('GET', '/v1/link/' . $content['id']);
+
+        $content = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+
+        self::assertNull($content['options']['webhook']['secret']);
+    }
+
+    public function testCreateLinkWithMqttBroker(): void
+    {
+        $managed = ['apiManagement' => true, 'mqttTopic' => 'home/raven'];
+        $verificationError = '"mqttUrl":[{"code":"MQTT_VERIFICATION_ERROR"';
+        $invalidOptions = [
+            ['API_MANAGEMENT_REQUIRED_ERROR', ['mqttUrl' => 'mqtts://broker.example.com']],
+            ['"mqttEvents":[{"code":"NO_SUCH_CHOICE_ERROR"', ['mqttEvents' => ['link.ping']] + $managed],
+            [
+                '"apiKey.mqttBroker.url":[{"code":"INVALID_URL_ERROR"',
+                ['mqttUrl' => 'mqtt://broker.example.com'] + $managed
+            ],
+            ['"apiKey.mqttBroker.topic":[{"code":"REGEX_FAILED_ERROR"', [
+                'apiManagement' => true,
+                'mqttUrl' => 'mqtts://broker.example.com',
+                'mqttTopic' => 'home/#'
+            ]],
+            [$verificationError, ['mqttUrl' => 'mqtts://' . DnsRecordResolver::PRIVATE_HOST] + $managed],
+            [$verificationError, ['mqttUrl' => 'mqtts://' . MqttClientSpy::UNREACHABLE_HOST] + $managed]
+        ];
+
+        foreach ($invalidOptions as [$error, $options]) {
+            $this->client->request('POST', '/v1/link', content: json_encode([
+                'url' => 'https://www.google.com/',
+                'options' => $options
+            ], JSON_THROW_ON_ERROR));
+
+            self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+            self::assertStringContainsString($error, $this->client->getResponse()->getContent());
+        }
+
+        $this->client->request('POST', '/v1/link', content: json_encode([
+            'url' => 'https://www.google.com/',
+            'options' => [
+                'mqttUrl' => 'mqtts://new-broker.example.com:8884',
+                'mqttPassword' => 'secret'
+            ] + $managed
+        ], JSON_THROW_ON_ERROR));
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $content = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        $broker = $content['options']['mqtt'];
+
+        self::assertSame('mqtts://new-broker.example.com:8884', $broker['url']);
+        self::assertSame('home/raven', $broker['topic']);
+        self::assertNull($broker['username']);
+        self::assertCount(8, $broker['events']);
+        self::assertArrayNotHasKey('password', $broker);
+        self::assertSame(['home/raven/ping'], self::getMqttTopics('new-broker.example.com'));
     }
 
     /**

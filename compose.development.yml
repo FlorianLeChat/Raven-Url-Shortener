@@ -17,6 +17,14 @@ services:
             timeout: 5s
             start_period: 30s
 
+    mosquitto:
+        image: eclipse-mosquitto:2
+        command: mosquitto -c /mosquitto-no-auth.conf
+        environment:
+            TZ: ${TZ}
+        ports:
+            - "1883:1883"
+
     database:
         image: postgres:18
         volumes:

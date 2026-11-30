@@ -9,8 +9,8 @@ use App\Domain\Enum\AccessKeyCapability;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Infrastructure\Security\SecretKey;
 use Symfony\Component\HttpFoundation\Request;
-use App\Infrastructure\Validator\ExpirationDate;
 use App\Infrastructure\Repository\LinkRepository;
+use App\Infrastructure\Notifier\LinkEventNotifier;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -49,6 +49,7 @@ abstract class BaseLinkService
         protected readonly ValidatorInterface $validator,
         protected readonly TranslatorInterface $translator,
         protected readonly HttpClientInterface $httpClient,
+        protected readonly LinkEventNotifier $notifier,
         protected readonly EntityManagerInterface $entityManager,
     ) {
         $this->repository = $this->entityManager->getRepository(Link::class);
@@ -158,6 +159,41 @@ abstract class BaseLinkService
     }
 
     /**
+     * Makes sure the new or changed destinations of the link accept its events before the link is saved:
+     *  the webhook answers the verification ping with its challenge, and the MQTT broker accepts the connection
+     *  and acknowledges the ping. A link therefore cannot turn the API against someone else's address.
+     * @throws DataValidationException When a destination failed its check, with a violation per destination.
+     */
+    protected function checkEventDestinations(Link $link): void
+    {
+        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
+
+        $errors = [];
+        $webhook = $link->apiKey?->webhook;
+        $broker = $link->apiKey?->mqttBroker;
+
+        if ($webhook !== null && $webhook->isSecretNew && !$this->notifier->verify($link, $webhook)) {
+            $errors['webhookUrl'][] = [
+                'code' => 'WEBHOOK_VERIFICATION_ERROR',
+                'value' => $webhook->url,
+                'message' => $this->translator->trans('verification_failed', domain: 'webhook')
+            ];
+        }
+
+        if ($broker !== null && $broker->isChanged && !$this->notifier->verifyMqtt($link, $broker)) {
+            $errors['mqttUrl'][] = [
+                'code' => 'MQTT_VERIFICATION_ERROR',
+                'value' => $broker->url,
+                'message' => $this->translator->trans('mqtt_verification_failed', domain: 'webhook')
+            ];
+        }
+
+        if ($errors !== []) {
+            throw new DataValidationException($errors);
+        }
+    }
+
+    /**
      * @throws DataValidationException When another link already uses the slug.
      */
     protected function checkSlug(string $slug): void
@@ -176,17 +212,6 @@ abstract class BaseLinkService
 
             throw new DataValidationException($errors);
         }
-    }
-
-    /**
-     * Makes sure the expiration date can be parsed before the link is built with it (see ExpirationDate).
-     * @throws DataValidationException When DateTimeImmutable does not understand the date.
-     */
-    protected function checkExpirationFormat(string $expiration): void
-    {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
-        ExpirationDate::parse($expiration, $this->translator);
     }
 
     /**

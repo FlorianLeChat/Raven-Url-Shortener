@@ -113,9 +113,9 @@ final class LimiterListenerTest extends TestCase
             $headers = $exception->getHeaders();
 
             self::assertSame('too_many_requests', $exception->getMessage());
-            self::assertSame(1, $headers['X-RateLimit-Limit']);
-            self::assertSame(0, $headers['X-RateLimit-Remaining']);
-            self::assertArrayHasKey('X-RateLimit-Reset', $headers);
+            self::assertSame(1, $headers['X-RVN-RateLimit-Limit']);
+            self::assertSame(0, $headers['X-RVN-RateLimit-Remaining']);
+            self::assertArrayHasKey('X-RVN-RateLimit-Reset', $headers);
             self::assertArrayHasKey('Retry-After', $headers);
         }
     }

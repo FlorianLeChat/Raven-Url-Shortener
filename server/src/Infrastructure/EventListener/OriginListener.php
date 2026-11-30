@@ -14,8 +14,8 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
  * Adds the CORS headers to every response and, for a private API, restricts its access
- *  to the allowed origins (or the local network) sending the private API key in the `X-Api-Key` header.
- * The `X-Api-Key` header may instead carry an access key (see AccessKeyListener): one granting the `private_api`
+ *  to the allowed origins (or the local network) sending the private API key in the `X-RVN-Api-Key` header.
+ * The `X-RVN-Api-Key` header may instead carry an access key (see AccessKeyListener): one granting the `private_api`
  *  capability replaces the private API key, and accepts the scripts sending no origin and the browser origins
  *  the key declares. Any other value is refused.
  * The `Authorization` header carries the secrets of the routes: the API key or the password of a link,
@@ -87,7 +87,7 @@ final readonly class OriginListener
     }
 
     /**
-     * Checks the `X-Api-Key` header: when sent, it must hold `PRIVATE_API_KEY` (compared in constant time)
+     * Checks the `X-RVN-Api-Key` header: when sent, it must hold `PRIVATE_API_KEY` (compared in constant time)
      *  or an access key AccessKeyListener recognized. An API reading a private API key also requires one,
      *  except from an administrator or with an access key granting the `private_api` capability.
      * The log only says whether a key was sent: a refused value can be a mistyped real key.
@@ -127,8 +127,10 @@ final readonly class OriginListener
             $response->setVary('Origin', false);
         }
 
+        $allowedHeaders = 'Content-Type, Authorization, ' . AccessKeyListener::API_KEY_HEADER;
+
         $response->headers->set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-        $response->headers->set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Api-Key');
+        $response->headers->set('Access-Control-Allow-Headers', $allowedHeaders);
     }
 
     /**

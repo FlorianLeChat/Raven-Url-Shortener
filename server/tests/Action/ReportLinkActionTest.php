@@ -114,5 +114,11 @@ final class ReportLinkActionTest extends WebTestCase
         self::assertSame('pending', $content['status']);
         self::assertTrue($content['link']['reported']);
         self::assertSame('fr', $report?->locale);
+        self::assertSame([], self::getWebhookEvents(self::LINK_WEBHOOK));
+
+        $event = self::getWebhookRequests(self::OPERATOR_WEBHOOK)[0]['body'];
+
+        self::assertSame('link.reported', $event['event']);
+        self::assertSame(['report' => $content['id'], 'reason' => 'Inappropriate content'], $event['data']);
     }
 }

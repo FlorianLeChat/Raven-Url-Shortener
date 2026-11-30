@@ -51,7 +51,7 @@ final readonly class LimiterListener
 
     /**
      * Consumes a token for the client IP address. IP addresses are anonymized in the logs.
-     * @throws TooManyRequestsHttpException When the limit is reached, with the `X-RateLimit-*` headers.
+     * @throws TooManyRequestsHttpException When the limit is reached, with the `X-RVN-RateLimit-*` headers.
      */
     private function consumeLimiter(Request $request, RateLimiterFactoryInterface $limiter): void
     {
@@ -69,9 +69,9 @@ final readonly class LimiterListener
             $this->logger->warning('Rate limit exceeded for {ip}', ['ip' => $anonymizedIpAddress]);
 
             throw new TooManyRequestsHttpException($retryAfter, $errorMessage, headers: [
-                'X-RateLimit-Reset' => $limit->getRetryAfter()->getTimestamp(),
-                'X-RateLimit-Limit' => $limit->getLimit(),
-                'X-RateLimit-Remaining' => $limit->getRemainingTokens()
+                'X-RVN-RateLimit-Reset' => $limit->getRetryAfter()->getTimestamp(),
+                'X-RVN-RateLimit-Limit' => $limit->getLimit(),
+                'X-RVN-RateLimit-Remaining' => $limit->getRemainingTokens()
             ]);
         }
 

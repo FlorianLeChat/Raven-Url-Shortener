@@ -4,6 +4,7 @@ namespace App\Infrastructure\Command;
 
 use DateTime;
 use App\Domain\Entity\Link;
+use App\Domain\Enum\LinkEvent;
 use Doctrine\DBAL\Types\Types;
 use App\Domain\Enum\MaxVisitsAction;
 use Doctrine\ORM\EntityManagerInterface;
@@ -12,6 +13,7 @@ use Symfony\Component\Console\Command\Command;
 use App\Infrastructure\Repository\LinkRepository;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Console\Attribute\AsCommand;
+use App\Infrastructure\Notifier\LinkEventNotifier;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
@@ -19,7 +21,8 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 
 /**
  * Daily task deleting the links expired for more than a day, left unvisited for more than a year,
- *  or out of visits when their creator chose to delete them then.
+ *  or out of visits when their creator chose to delete them then. Each deletion sends `link.deleted`
+ *  once the command ends (see LinkEventNotifier).
  */
 #[AsPeriodicTask('1 day', from: 'midnight')]
 #[AsCommand('app:shortcut-cleanup', 'Deletes expired shortcut links from the database.')]
@@ -27,8 +30,10 @@ final class OutdatedShortcutCleanup extends Command
 {
     private readonly LinkRepository $repository;
 
-    public function __construct(private readonly EntityManagerInterface $entityManager)
-    {
+    public function __construct(
+        private readonly LinkEventNotifier $notifier,
+        private readonly EntityManagerInterface $entityManager
+    ) {
         $this->repository = $this->entityManager->getRepository(Link::class);
 
         parent::__construct();
@@ -61,7 +66,7 @@ final class OutdatedShortcutCleanup extends Command
     }
 
     /**
-     * Schedules the deletion of the link, without flushing it yet.
+     * Queues the deletion event and schedules the deletion of the link, without flushing it yet.
      */
     private function deleteExpiredLink(SymfonyStyle $io, Link $link): void
     {
@@ -71,6 +76,7 @@ final class OutdatedShortcutCleanup extends Command
             $link->id
         ));
 
+        $this->notifier->notify(LinkEvent::Deleted, $link, ['reason' => 'cleanup']);
         $this->entityManager->remove($link);
     }
 

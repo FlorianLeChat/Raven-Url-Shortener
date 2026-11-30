@@ -101,5 +101,14 @@ final class DeleteLinkActionTest extends WebTestCase
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        self::assertSame(['link.deleted'], self::getWebhookEvents(self::LINK_WEBHOOK));
+        self::assertSame(['reason' => 'owner'], self::getWebhookRequests(self::LINK_WEBHOOK)[0]['body']['data']);
+
+        $this->client->request('DELETE', '/v1/link/test4', server: [
+            'HTTP_Authorization' => 'Bearer test_admin_api_key'
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        self::assertSame(['reason' => 'admin'], self::getWebhookRequests(self::OPERATOR_WEBHOOK)[0]['body']['data']);
     }
 }

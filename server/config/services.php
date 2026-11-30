@@ -6,12 +6,19 @@ namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
 use App\Action\ServerIndexAction;
 use App\Tests\Mock\DnsRecordResolver;
+use App\Tests\Mock\MqttClientSpyFactory;
+use App\Infrastructure\Notifier\MqttTarget;
 use App\Infrastructure\Mailer\EmailRenderer;
 use App\Tests\Mock\HttpClientResponseFactory;
+use App\Infrastructure\Notifier\WebhookSender;
+use App\Infrastructure\Notifier\MqttPublisher;
 use App\Infrastructure\Security\CaptchaVerifier;
 use App\Infrastructure\Mailer\ReportReviewMailer;
 use App\Infrastructure\Command\UserReportSummary;
+use App\Infrastructure\Notifier\MqttClientFactory;
+use App\Infrastructure\Notifier\LinkEventNotifier;
 use App\Infrastructure\EventListener\OriginListener;
+use App\Infrastructure\Notifier\LinkDestinationGuard;
 use App\Infrastructure\EventListener\LimiterListener;
 use App\Infrastructure\EventListener\AccessKeyListener;
 use App\Infrastructure\EventListener\ExceptionListener;
@@ -58,6 +65,39 @@ return static function (ContainerConfigurator $container): void {
         ->tag('kernel.event_listener', ['event' => 'kernel.terminate', 'method' => 'sendQueuedOutcomes'])
         ->tag('kernel.event_listener', ['event' => 'console.terminate', 'method' => 'sendQueuedOutcomes']);
 
+    $services->set(LinkEventNotifier::class)
+        ->bind('bool $isWebhookEnabled', '%env(bool:ADMIN_WEBHOOK_ENABLED)%')
+        ->bind('string $operatorUrl', '%env(string:ADMIN_WEBHOOK_URL)%')
+        ->bind('string $operatorSecret', '%env(string:ADMIN_WEBHOOK_SECRET)%')
+        ->bind('array $operatorEvents', '%env(csv:ADMIN_WEBHOOK_EVENTS)%')
+        ->bind('array $mqttEvents', '%env(csv:ADMIN_MQTT_EVENTS)%')
+        ->tag('kernel.event_listener', ['event' => 'kernel.terminate', 'method' => 'sendQueuedEvents'])
+        ->tag('kernel.event_listener', ['event' => 'console.terminate', 'method' => 'sendQueuedEvents']);
+
+    $services->set(WebhookSender::class)
+        ->arg('$operatorHttpClient', service('http_client.transport'));
+
+    $services->set(LinkDestinationGuard::class)
+        ->bind('int $rateLimit', '%env(int:RATE_LIMIT_WEBHOOK)%');
+
+    $services->set('app.operator_mqtt_target', MqttTarget::class)
+        ->factory([MqttTarget::class, 'forOperator'])
+        ->args([
+            '%env(string:ADMIN_MQTT_HOST)%',
+            '%env(int:ADMIN_MQTT_PORT)%',
+            '%env(string:ADMIN_MQTT_USERNAME)%',
+            '%env(string:ADMIN_MQTT_PASSWORD)%',
+            '%env(bool:ADMIN_MQTT_TLS)%',
+            '%env(string:ADMIN_MQTT_TLS_CA_FILE)%',
+            '%env(string:ADMIN_MQTT_TOPIC_PREFIX)%',
+            '%env(int:ADMIN_MQTT_QOS)%',
+            '%env(bool:ADMIN_MQTT_RETAIN)%'
+        ]);
+
+    $services->set(MqttPublisher::class)
+        ->bind('bool $isEnabled', '%env(bool:ADMIN_MQTT_ENABLED)%')
+        ->bind(MqttTarget::class . ' $operatorTarget', service('app.operator_mqtt_target'));
+
     $services->set(AdminApiKeyListener::class)
         ->bind('string $adminApiKey', '%env(string:ADMIN_API_KEY)%')
         ->tag('kernel.event_listener', ['event' => 'kernel.request', 'method' => 'onKernelRequest', 'priority' => 128]);
@@ -89,8 +129,9 @@ return static function (ContainerConfigurator $container): void {
         ->tag('kernel.event_listener', ['event' => 'kernel.request', 'method' => 'onKernelRequest', 'priority' => 20]);
 
     if ($container->env() === 'test') {
-        $services->set(HttpClientResponseFactory::class);
+        $services->set(HttpClientResponseFactory::class)->public();
         $services->set(DNSGetRecordWrapper::class, DnsRecordResolver::class);
+        $services->set(MqttClientFactory::class, MqttClientSpyFactory::class)->public();
     } else {
         $services->set(DNSGetRecordWrapper::class);
 

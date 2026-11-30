@@ -1,281 +1,281 @@
 {
+	"consentModal": {
+		"acceptAllBtn": "Tout accepter",
+		"acceptNecessaryBtn": "Tout refuser",
+		"description": "Notre site Internet utilise des cookies de suivi pour comprendre comment vous interagissez avec lui. Le suivi ne sera activé que si vous l'acceptez explicitement.",
+		"footer": "<a href=\"/legal\" target=\"blank\">Mentions légales</a>",
+		"showPreferencesBtn": "Gérer les préférences",
+		"title": "Voulez-vous un cookie ? 🍪"
+	},
+	"dashboard": {
+		"categories": {
+			"experimental_label": "Expérimental",
+			"performance": {
+				"description": "Ces paramètres permettent <warning>d'accélérer</warning> la vitesse de chargement de votre lien et <warning>d'améliorer</warning> l'expérience utilisateur.",
+				"options": {
+					"cache": {
+						"description": "Lors de la création de votre lien, la page cible sera mise en cache et sera servie pour les visiteurs, ce qui permettra d'accélérer le chargement de la page.",
+						"label": "Mise en cache de la page"
+					}
+				},
+				"title": "Performance et optimisation"
+			},
+			"recommended_label": "Recommandé",
+			"security": {
+				"description": "Ces paramètres vous permettent de sécuriser l'accès à votre lien pour <danger>vous</danger> et <danger>vos visiteurs</danger>.",
+				"options": {
+					"api": {
+						"description": "La gestion de votre lien pourra être effectuée à distance à l'aide d'une interface de programmation d'applications (API), vous permettant ainsi de contrôler son accès, ses paramètres et d'accéder à ses statistiques.",
+						"label": "Activer la gestion via une API"
+					},
+					"password": {
+						"description": "Les visiteurs devront saisir un mot de passe que vous aurez défini pour accéder à votre lien. Cette mesure permet de sécuriser votre lien et de prévenir tout accès non autorisé.",
+						"label": "Activer la protection par mot de passe"
+					},
+					"proxy": {
+						"description": "L'accès à votre lien passera par un serveur passerelle, ce qui permettra de contourner les restrictions de certains réseaux tout en protégeant votre adresse IP contre le suivi de votre activité en ligne.",
+						"label": "Acheminer via un serveur mandataire (proxy)"
+					}
+				},
+				"title": "Protection et sécurité",
+				"warning_description": "Certains paramètres peuvent rendre votre lien inaccessible. Veuillez les configurer avec précaution.",
+				"warning_label": "Attention requise"
+			},
+			"statistics": {
+				"description": "Ces paramètres permettent de <success>suivre</success> les performances de votre lien et d'en <success>analyser</success> son audience.",
+				"options": {
+					"access_count": {
+						"description": "Le nombre d'accès sera enregistré et affiché dans les statistiques de gestion de votre lien, vous permettant ainsi de suivre sa popularité et son audience.",
+						"label": "Compter le nombre d'accès"
+					},
+					"visitor_data": {
+						"description": "Les données des navigateurs des visiteurs seront collectées et affichées dans les statistiques de gestion de votre lien, vous offrant une analyse détaillée de leur activité.",
+						"label": "Collecter les données des visiteurs"
+					}
+				},
+				"title": "Statistiques et suivi",
+				"warning_description": "En fonction de votre position géographique, certains paramètres peuvent déclencher l'acceptation de consentements supplémentaires lors de l'accès au lien par vos visiteurs.",
+				"warning_label": "Note importante"
+			}
+		},
+		"description": "Vous pouvez dès à présent façonner le comportement de votre lien raccourci en le personnalisant selon vos besoins et vos envies.",
+		"expiration_description": "Votre lien sera automatiquement <strong>désactivé</strong> et <strong>supprimé</strong> après cette date. Le fuseau horaire actuellement utilisé est <strong>{offset}</strong> ({timezone}).",
+		"expiration_label": "Date d'expiration",
+		"hint": "Vous pourrez à tout moment modifier l'ensemble des paramètres de votre lien, même après sa création.",
+		"slug_description": "Un slug est une chaîne de caractères qui identifie de <strong>manière unique</strong> une ressource sur Internet. Vous avez la possibilité de personnaliser le slug de votre lien pour le rendre plus facile à mémoriser.",
+		"slug_label": "Slug personnalisé",
+		"steps": {
+			"creation_request": "Requête de création du raccourci...",
+			"generate_challenge": "Génération d'un défi CAPTCHA...",
+			"solve_challenge": "Résolution du défi CAPTCHA...",
+			"summary_redirect": "Redirection vers le récapitulatif..."
+		},
+		"submit_button": "Créer un nouveau raccourci",
+		"subtitle": "Votre lien n'attend que vous.",
+		"title": "À vous de jouer !",
+		"url_description": "Votre lien doit commencer par <strong>http://</strong> ou <strong>https://</strong> et doit être accessible publiquement. Les autres protocoles sont ignorés pour des raisons de sécurité.",
+		"url_label": "Lien Internet à raccourcir"
+	},
+	"errors": {
+		"captcha": {
+			"check_failed": "La vérification du CAPTCHA a échouée. Veuillez réessayer."
+		},
+		"check_error": "Erreur lors de la vérification",
+		"consent_missing": "Consentement requis",
+		"consent_required": "Vous devez accepter les mentions légales pour utiliser notre service.",
+		"creation_error": "Erreur lors de la création",
+		"generic_unknown": "Une erreur inconnue s'est produite lors du traitement de votre demande. Veuillez réessayer.",
+		"link": {
+			"creation_failed": "La création du lien a échouée. Vérifiez les informations saisies et réessayez.",
+			"fetch_failed": "La récupération des informations du lien a échouée. Veuillez réessayer.",
+			"missing_or_invalid": "L'identifiant unique du lien est manquant ou invalide. Veuillez réessayer."
+		},
+		"redirection": {
+			"disabled": {
+				"description": "Le lien raccourci que vous avez demandé a été désactivé par son propriétaire ou par un administrateur. Veuillez contacter le propriétaire pour plus d'informations.",
+				"title": "Lien désactivé"
+			},
+			"not-found": {
+				"description": "Le lien raccourci que vous avez demandé est introuvable. Vérifiez son orthographe et réessayez.",
+				"title": "Lien introuvable"
+			},
+			"reported": {
+				"description": "Le lien raccourci que vous avez demandé a été signalé par un utilisateur. Il est actuellement en cours d'examen par un administrateur.",
+				"title": "Lien signalé"
+			}
+		},
+		"report": {
+			"send_failed": "L'envoi du signalement pour ce lien raccourci a échoué. Vérifiez les informations saisies et réessayez.",
+			"undeliverable_email": "Le domaine de votre adresse électronique ne peut pas recevoir de courrier. Vérifiez son orthographe ou laissez le champ vide."
+		},
+		"slug": {
+			"already_used": "Le slug personnalisé que vous avez choisi est déjà utilisé par un autre lien. Veuillez en choisir un autre.",
+			"check_failed": "La vérification du slug personnalisé a échouée. Veuillez réessayer.",
+			"missing_or_invalid": "Le slug personnalisé est manquant ou invalide. Veuillez réessayer."
+		}
+	},
+	"footer": {
+		"captcha_protected": "Ce site est protégé par <a>ALTCHA</a>, une alternative en source libre, gratuite et respectueuse de la vie privée à reCAPTCHA.",
+		"made_with_love": "Fait avec ❤️ par",
+		"rights_reserved": "Tous droits réservés",
+		"version": "Version {version}"
+	},
+	"header": {
+		"dashboard": "Tableau de bord",
+		"home": "Accueil",
+		"legal": "Mentions légales",
+		"manager": "Gestionnaire de lien",
+		"redirection": "Redirection",
+		"summary": "Résumé"
+	},
 	"index": {
-		"title": "Vous êtes sur",
+		"consent": {
+			"accept": "Accepter et continuer",
+			"button": "Consulter nos mentions légales",
+			"description": "L'utilisation de ce service est soumise à l'acceptation des mentions légales.",
+			"refuse": "Refuser et fermer",
+			"title": "Acceptation des mentions légales"
+		},
 		"description": "Un raccourcisseur de liens Internet simple, sécurisé et entièrement personnalisable, conçu pour protéger votre confidentialité.",
 		"features": {
+			"description_1": "Toutes les données transmises entre votre navigateur et nos serveurs sont chiffrées pour garantir une sécurité maximale.",
+			"description_2": "L'interface est conçue pour être simple et ergonomique pour tous les utilisateurs, même pour vos grands-parents.",
+			"description_3": "Vos données sont stockées sur des serveurs basés en Europe conformément au RGPD pour garantir une intégrité et une confidentialité totale.",
+			"description_4": "Nos serveurs sont prévus pour garantir une performance optimale et une disponibilité maximale pour tous les utilisateurs.",
+			"description_5": "Notre service propose une grande variétés d'options de personnalisation lors de la création des raccourcis vers vos liens Internet.",
+			"description_6": "Notre API est ouverte à tous les développeurs qui souhaitent intégrer notre service dans leurs applications.",
 			"title": "<h1>Vous allez</h1> <pink>adorer</pink> <h1>notre service</h1>.",
 			"title_1": "Sécurisé de bout en bout",
 			"title_2": "Interface ergonomique",
 			"title_3": "Respect de la vie privée",
 			"title_4": "Haute performance",
 			"title_5": "Personnalisation multiple",
-			"title_6": "Ouvert aux développeurs",
-			"description_1": "Toutes les données transmises entre votre navigateur et nos serveurs sont chiffrées pour garantir une sécurité maximale.",
-			"description_2": "L'interface est conçue pour être simple et ergonomique pour tous les utilisateurs, même pour vos grands-parents.",
-			"description_3": "Vos données sont stockées sur des serveurs basés en Europe conformément au RGPD pour garantir une intégrité et une confidentialité totale.",
-			"description_4": "Nos serveurs sont prévus pour garantir une performance optimale et une disponibilité maximale pour tous les utilisateurs.",
-			"description_5": "Notre service propose une grande variétés d'options de personnalisation lors de la création des raccourcis vers vos liens Internet.",
-			"description_6": "Notre API est ouverte à tous les développeurs qui souhaitent intégrer notre service dans leurs applications."
-		},
-		"consent": {
-			"title": "Acceptation des mentions légales",
-			"description": "L'utilisation de ce service est soumise à l'acceptation des mentions légales.",
-			"button": "Consulter nos mentions légales",
-			"accept": "Accepter et continuer",
-			"refuse": "Refuser et fermer"
+			"title_6": "Ouvert aux développeurs"
 		},
 		"ready": {
-			"title": "<h1>Prêt à</h1> <green>commencer</green> <h1>?</h1>",
-			"button": "Allons-y !"
-		}
+			"button": "Allons-y !",
+			"title": "<h1>Prêt à</h1> <green>commencer</green> <h1>?</h1>"
+		},
+		"title": "Vous êtes sur"
 	},
-	"header": {
-		"home": "Accueil",
-		"dashboard": "Tableau de bord",
-		"summary": "Résumé",
-		"redirection": "Redirection",
-		"manager": "Gestionnaire de lien",
-		"legal": "Mentions légales"
+	"legal": {
+		"description": "Les mentions légales sont des informations obligatoires que nous devons vous fournir pour garantir la transparence et la sécurité de notre service.",
+		"subtitle": "Voici nos mentions légales.",
+		"title": "Zone sérieuse ici"
 	},
 	"navigation": {
-		"home": "Page d'accueil",
 		"cookies": "Cookies",
-		"light_theme": "Thème clair",
 		"dark_theme": "Thème sombre",
+		"home": "Page d'accueil",
 		"legal": "Mentions légales",
+		"light_theme": "Thème clair",
 		"support": "Supporter le projet"
 	},
-	"dashboard": {
-		"title": "À vous de jouer !",
-		"subtitle": "Votre lien n'attend que vous.",
-		"description": "Vous pouvez dès à présent façonner le comportement de votre lien raccourci en le personnalisant selon vos besoins et vos envies.",
-		"hint": "Vous pourrez à tout moment modifier l'ensemble des paramètres de votre lien, même après sa création.",
-		"url_label": "Lien Internet à raccourcir",
-		"url_description": "Votre lien doit commencer par <strong>http://</strong> ou <strong>https://</strong> et doit être accessible publiquement. Les autres protocoles sont ignorés pour des raisons de sécurité.",
-		"slug_label": "Slug personnalisé",
-		"slug_description": "Un slug est une chaîne de caractères qui identifie de <strong>manière unique</strong> une ressource sur Internet. Vous avez la possibilité de personnaliser le slug de votre lien pour le rendre plus facile à mémoriser.",
-		"expiration_label": "Date d'expiration",
-		"expiration_description": "Votre lien sera automatiquement <strong>désactivé</strong> et <strong>supprimé</strong> après cette date. Le fuseau horaire actuellement utilisé est <strong>{offset}</strong> ({timezone}).",
-		"submit_button": "Créer un nouveau raccourci",
-		"steps": {
-			"generate_challenge": "Génération d'un défi CAPTCHA...",
-			"solve_challenge": "Résolution du défi CAPTCHA...",
-			"creation_request": "Requête de création du raccourci...",
-			"summary_redirect": "Redirection vers le récapitulatif..."
-		},
-		"categories": {
-			"recommended_label": "Recommandé",
-			"experimental_label": "Expérimental",
-			"security": {
-				"title": "Protection et sécurité",
-				"description": "Ces paramètres vous permettent de sécuriser l'accès à votre lien pour <danger>vous</danger> et <danger>vos visiteurs</danger>.",
-				"warning_label": "Attention requise",
-				"warning_description": "Certains paramètres peuvent rendre votre lien inaccessible. Veuillez les configurer avec précaution.",
-				"options": {
-					"password": {
-						"label": "Activer la protection par mot de passe",
-						"description": "Les visiteurs devront saisir un mot de passe que vous aurez défini pour accéder à votre lien. Cette mesure permet de sécuriser votre lien et de prévenir tout accès non autorisé."
-					},
-					"proxy": {
-						"label": "Acheminer via un serveur mandataire (proxy)",
-						"description": "L'accès à votre lien passera par un serveur passerelle, ce qui permettra de contourner les restrictions de certains réseaux tout en protégeant votre adresse IP contre le suivi de votre activité en ligne."
-					},
-					"api": {
-						"label": "Activer la gestion via une API",
-						"description": "La gestion de votre lien pourra être effectuée à distance à l'aide d'une interface de programmation d'applications (API), vous permettant ainsi de contrôler son accès, ses paramètres et d'accéder à ses statistiques."
-					}
-				}
+	"preferencesModal": {
+		"acceptAllBtn": "Tout accepter",
+		"acceptNecessaryBtn": "Tout refuser",
+		"closeIconLabel": "Fermer",
+		"savePreferencesBtn": "Sauvegarder les préférences",
+		"sections": [
+			{
+				"description": "Nous utilisons des cookies pour assurer les fonctionnalités de base du site Internet et pour améliorer votre expérience en ligne.",
+				"title": "Utilisation des cookies 📢"
 			},
-			"statistics": {
-				"title": "Statistiques et suivi",
-				"description": "Ces paramètres permettent de <success>suivre</success> les performances de votre lien et d'en <success>analyser</success> son audience.",
-				"warning_label": "Note importante",
-				"warning_description": "En fonction de votre position géographique, certains paramètres peuvent déclencher l'acceptation de consentements supplémentaires lors de l'accès au lien par vos visiteurs.",
-				"options": {
-					"access_count": {
-						"label": "Compter le nombre d'accès",
-						"description": "Le nombre d'accès sera enregistré et affiché dans les statistiques de gestion de votre lien, vous permettant ainsi de suivre sa popularité et son audience."
-					},
-					"visitor_data": {
-						"label": "Collecter les données des visiteurs",
-						"description": "Les données des navigateurs des visiteurs seront collectées et affichées dans les statistiques de gestion de votre lien, vous offrant une analyse détaillée de leur activité."
+			{
+				"cookieTable": {
+					"body": [
+						{
+							"description": "Cookie mis en place par <a href=\"https://cookieconsent.orestbida.com/\" target=\"_blank\">Cookie Consent</a>.",
+							"domain": "Cookie Consent",
+							"expiration": "Expire après 6 mois.",
+							"name": "NEXT_COOKIE"
+						},
+						{
+							"description": "Cookie mis en place par <a href=\"https://next-intl-docs.vercel.app/\" target=\"_blank\">Next Intl</a>.",
+							"domain": "Next Intl",
+							"expiration": "Expire à la fin de la session.",
+							"name": "NEXT_LOCALE"
+						},
+						{
+							"description": "Cookie mis en place par le site Internet.",
+							"domain": "Site Internet",
+							"expiration": "Expire après 1 an.",
+							"name": "NEXT_REDIRECTION"
+						}
+					],
+					"headers": {
+						"description": "Description",
+						"domain": "Service",
+						"expiration": "Expiration",
+						"name": "Nom"
 					}
-				}
+				},
+				"description": "Ces cookies sont essentiels au bon fonctionnement du site Internet. Sans ces cookies, le site ne fonctionnerait pas correctement.",
+				"linkedCategory": "necessary",
+				"title": "Cookies strictement nécessaires"
 			},
-			"performance": {
-				"title": "Performance et optimisation",
-				"description": "Ces paramètres permettent <warning>d'accélérer</warning> la vitesse de chargement de votre lien et <warning>d'améliorer</warning> l'expérience utilisateur.",
-				"options": {
-					"cache": {
-						"label": "Mise en cache de la page",
-						"description": "Lors de la création de votre lien, la page cible sera mise en cache et sera servie pour les visiteurs, ce qui permettra d'accélérer le chargement de la page."
-					}
-				}
+			{
+				"description": "Pour toute question relative à notre politique en matière de cookies et à vos choix, veuillez nous contacter via le support du site.",
+				"title": "Plus d'informations"
 			}
-		}
-	},
-	"summary": {
-		"title": "Merci !",
-		"subtitle": "Votre lien est prêt pour être distribué.",
-		"description": "Vous retrouverez ci-dessous un récapitulatif des informations, des paramètres et des actions possibles pour votre lien raccourci.",
-		"hint": "Votre lien raccourci a été créé le {createDate}{isUpdated, select, true { et mis à jour le {updateDate}} other {}}.",
-		"qr_code": "Code QR de votre lien raccourci",
-		"back_to_dashboard": "Retour au tableau de bord",
-		"access_to_link": "Accéder au lien raccourci",
-		"download_qr_code": "Télécharger le code QR",
-		"copy_api_key": "Copier la clé API",
-		"links_label": "Liens à votre disposition",
-		"links_description": "Ces liens Internet sont disponibles pour toute la durée de vie de votre lien raccourci.<br></br>Les liens qui n'ont pas été visités pendant une année seront automatiquement supprimés.",
-		"api_key": {
-			"title": "Clé API copiée dans le presse-papiers",
-			"description": "Vous pouvez l'utiliser pour accéder à l'API de gestion de votre lien raccourci. Assurez-vous de la conserver en lieu sûr."
-		},
-		"actions": {
-			"title": "Actions disponibles",
-			"wip": "Ces options sont en cours de développement. Elles seront disponibles prochainement.",
-			"administration": "Administration",
-			"statistics": "Statistiques",
-			"regenerate": "Régénérer",
-			"remove": "Supprimer"
-		}
+		],
+		"title": "Préférences en matière de cookies"
 	},
 	"redirect": {
-		"title": "Une seconde...",
-		"subtitle": "Vous allez être redirigé vers la page demandée.",
+		"accept": {
+			"all_url_description": "Vous acceptez la redirection pour tous les liens et vous ne serez plus notifié à l'avenir",
+			"all_url_title": "... et ne plus demander pour tous les liens",
+			"default": "Accepter la redirection...",
+			"only_once_description": "Vous acceptez la redirection uniquement cette fois-ci et vous serez notifié à nouveau la prochaine fois",
+			"only_once_title": "... uniquement cette fois-ci (par défaut)",
+			"only_this_url_description": "Vous acceptez la redirection uniquement pour ce lien et vous ne serez plus notifié à l'avenir",
+			"only_this_url_title": "... et ne plus demander pour ce lien",
+			"options": "Options de redirection"
+		},
 		"description": "Veuillez noter que vous allez être redirigé vers une autre page Web en dehors de Raven Url Shortener. <strong>Cette page n'est pas hébergée par nos soins et nous ne sommes pas responsables de son contenu</strong>.",
 		"hint": "Ce lien raccourci a été créé le {createDate}{isUpdated, select, true { et mis à jour le {updateDate}} other {}}.",
 		"redirection": "Vous allez être redirigé vers :",
-		"accept": {
-			"default": "Accepter la redirection...",
-			"options": "Options de redirection",
-			"only_once_title": "... uniquement cette fois-ci (par défaut)",
-			"only_once_description": "Vous acceptez la redirection uniquement cette fois-ci et vous serez notifié à nouveau la prochaine fois",
-			"only_this_url_title": "... et ne plus demander pour ce lien",
-			"only_this_url_description": "Vous acceptez la redirection uniquement pour ce lien et vous ne serez plus notifié à l'avenir",
-			"all_url_title": "... et ne plus demander pour tous les liens",
-			"all_url_description": "Vous acceptez la redirection pour tous les liens et vous ne serez plus notifié à l'avenir"
-		},
 		"report": {
-			"default": "Signaler ce lien raccourci",
-			"success_title": "Signalement envoyé",
-			"success_description": "Le signalement pour ce lien raccourci a été envoyé avec succès. Nous allons examiner votre demande et prendre les mesures nécessaires.",
-			"warning_label": "Attention requise",
-			"warning_description": "Tout signalement abusif ou non fondé peut entraîner un blocage de votre adresse IP.",
-			"reason_label": "Raison du signalement",
-			"reason_description": "Saisissez une description pour expliquer la raison de votre signalement. Cette information sera transmise à l'administrateur du site Internet pour évaluation.",
-			"reason_placeholder": "Ce lien contient des photos de ratons-laveurs...",
-			"email_label": "Adresse électronique (facultatif)",
-			"email_description": "Si vous souhaitez être informé de la suite donnée à votre signalement, saisissez votre adresse électronique. Celle-ci sera enregistrée temporairement, ne sera pas partagée à des tiers et sera supprimée une fois le signalement traité.",
-			"email_placeholder": "prenom.nom@domaine.fr",
 			"consent_label": "J'accepte le traitement de mon adresse électronique",
-			"submit_button": "Envoyer le signalement"
-		}
-	},
-	"legal": {
-		"title": "Zone sérieuse ici",
-		"subtitle": "Voici nos mentions légales.",
-		"description": "Les mentions légales sont des informations obligatoires que nous devons vous fournir pour garantir la transparence et la sécurité de notre service."
-	},
-	"footer": {
-		"version": "Version {version}",
-		"made_with_love": "Fait avec ❤️ par",
-		"rights_reserved": "Tous droits réservés",
-		"captcha_protected": "Ce site est protégé par <a>ALTCHA</a>, une alternative en source libre, gratuite et respectueuse de la vie privée à reCAPTCHA."
-	},
-	"errors": {
-		"captcha": {
-			"check_failed": "La vérification du CAPTCHA a échouée. Veuillez réessayer."
+			"default": "Signaler ce lien raccourci",
+			"email_description": "Si vous souhaitez être informé de la suite donnée à votre signalement, saisissez votre adresse électronique. Celle-ci sera enregistrée temporairement, ne sera pas partagée à des tiers et sera supprimée une fois le signalement traité.",
+			"email_label": "Adresse électronique (facultatif)",
+			"email_placeholder": "prenom.nom@domaine.fr",
+			"reason_description": "Saisissez une description pour expliquer la raison de votre signalement. Cette information sera transmise à l'administrateur du site Internet pour évaluation.",
+			"reason_label": "Raison du signalement",
+			"reason_placeholder": "Ce lien contient des photos de ratons-laveurs...",
+			"submit_button": "Envoyer le signalement",
+			"success_description": "Le signalement pour ce lien raccourci a été envoyé avec succès. Nous allons examiner votre demande et prendre les mesures nécessaires.",
+			"success_title": "Signalement envoyé",
+			"warning_description": "Tout signalement abusif ou non fondé peut entraîner un blocage de votre adresse IP.",
+			"warning_label": "Attention requise"
 		},
-		"slug": {
-			"missing_or_invalid": "Le slug personnalisé est manquant ou invalide. Veuillez réessayer.",
-			"check_failed": "La vérification du slug personnalisé a échouée. Veuillez réessayer.",
-			"already_used": "Le slug personnalisé que vous avez choisi est déjà utilisé par un autre lien. Veuillez en choisir un autre."
-		},
-		"link": {
-			"missing_or_invalid": "L'identifiant unique du lien est manquant ou invalide. Veuillez réessayer.",
-			"fetch_failed": "La récupération des informations du lien a échouée. Veuillez réessayer.",
-			"creation_failed": "La création du lien a échouée. Vérifiez les informations saisies et réessayez."
-		},
-		"report": {
-			"send_failed": "L'envoi du signalement pour ce lien raccourci a échoué. Vérifiez les informations saisies et réessayez.",
-			"undeliverable_email": "Le domaine de votre adresse électronique ne peut pas recevoir de courrier. Vérifiez son orthographe ou laissez le champ vide."
-		},
-		"redirection": {
-			"not-found": {
-				"title": "Lien introuvable",
-				"description": "Le lien raccourci que vous avez demandé est introuvable. Vérifiez son orthographe et réessayez."
-			},
-			"disabled": {
-				"title": "Lien désactivé",
-				"description": "Le lien raccourci que vous avez demandé a été désactivé par son propriétaire ou par un administrateur. Veuillez contacter le propriétaire pour plus d'informations."
-			},
-			"reported": {
-				"title": "Lien signalé",
-				"description": "Le lien raccourci que vous avez demandé a été signalé par un utilisateur. Il est actuellement en cours d'examen par un administrateur."
-			}
-		},
-		"check_error": "Erreur lors de la vérification",
-		"creation_error": "Erreur lors de la création",
-		"consent_missing": "Consentement requis",
-		"consent_required": "Vous devez accepter les mentions légales pour utiliser notre service.",
-		"generic_unknown": "Une erreur inconnue s'est produite lors du traitement de votre demande. Veuillez réessayer."
+		"subtitle": "Vous allez être redirigé vers la page demandée.",
+		"title": "Une seconde..."
 	},
-	"consentModal": {
-		"title": "Voulez-vous un cookie ? 🍪",
-		"footer": "<a href=\"/legal\" target=\"blank\">Mentions légales</a>",
-		"description": "Notre site Internet utilise des cookies de suivi pour comprendre comment vous interagissez avec lui. Le suivi ne sera activé que si vous l'acceptez explicitement.",
-		"acceptAllBtn": "Tout accepter",
-		"acceptNecessaryBtn": "Tout refuser",
-		"showPreferencesBtn": "Gérer les préférences"
-	},
-	"preferencesModal": {
-		"title": "Préférences en matière de cookies",
-		"acceptAllBtn": "Tout accepter",
-		"acceptNecessaryBtn": "Tout refuser",
-		"savePreferencesBtn": "Sauvegarder les préférences",
-		"closeIconLabel": "Fermer",
-		"sections": [
-			{
-				"title": "Utilisation des cookies 📢",
-				"description": "Nous utilisons des cookies pour assurer les fonctionnalités de base du site Internet et pour améliorer votre expérience en ligne."
-			},
-			{
-				"title": "Cookies strictement nécessaires",
-				"description": "Ces cookies sont essentiels au bon fonctionnement du site Internet. Sans ces cookies, le site ne fonctionnerait pas correctement.",
-				"linkedCategory": "necessary",
-				"cookieTable": {
-					"headers": {
-						"name": "Nom",
-						"domain": "Service",
-						"description": "Description",
-						"expiration": "Expiration"
-					},
-					"body": [
-						{
-							"name": "NEXT_COOKIE",
-							"domain": "Cookie Consent",
-							"description": "Cookie mis en place par <a href=\"https://cookieconsent.orestbida.com/\" target=\"_blank\">Cookie Consent</a>.",
-							"expiration": "Expire après 6 mois."
-						},
-						{
-							"name": "NEXT_LOCALE",
-							"domain": "Next Intl",
-							"description": "Cookie mis en place par <a href=\"https://next-intl-docs.vercel.app/\" target=\"_blank\">Next Intl</a>.",
-							"expiration": "Expire à la fin de la session."
-						},
-						{
-							"name": "NEXT_REDIRECTION",
-							"domain": "Site Internet",
-							"description": "Cookie mis en place par le site Internet.",
-							"expiration": "Expire après 1 an."
-						}
-					]
-				}
-			},
-			{
-				"title": "Plus d'informations",
-				"description": "Pour toute question relative à notre politique en matière de cookies et à vos choix, veuillez nous contacter via le support du site."
-			}
-		]
+	"summary": {
+		"access_to_link": "Accéder au lien raccourci",
+		"actions": {
+			"administration": "Administration",
+			"regenerate": "Régénérer",
+			"remove": "Supprimer",
+			"statistics": "Statistiques",
+			"title": "Actions disponibles",
+			"wip": "Ces options sont en cours de développement. Elles seront disponibles prochainement."
+		},
+		"api_key": {
+			"description": "Vous pouvez l'utiliser pour accéder à l'API de gestion de votre lien raccourci. Assurez-vous de la conserver en lieu sûr.",
+			"title": "Clé API copiée dans le presse-papiers"
+		},
+		"back_to_dashboard": "Retour au tableau de bord",
+		"copy_api_key": "Copier la clé API",
+		"description": "Vous retrouverez ci-dessous un récapitulatif des informations, des paramètres et des actions possibles pour votre lien raccourci.",
+		"download_qr_code": "Télécharger le code QR",
+		"hint": "Votre lien raccourci a été créé le {createDate}{isUpdated, select, true { et mis à jour le {updateDate}} other {}}.",
+		"links_description": "Ces liens Internet sont disponibles pour toute la durée de vie de votre lien raccourci.<br></br>Les liens qui n'ont pas été visités pendant une année seront automatiquement supprimés.",
+		"links_label": "Liens à votre disposition",
+		"qr_code": "Code QR de votre lien raccourci",
+		"subtitle": "Votre lien est prêt pour être distribué.",
+		"title": "Merci !"
 	}
 }

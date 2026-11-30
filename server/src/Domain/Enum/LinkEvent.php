@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Domain\Enum;
+
+/**
+ * Event sent to the webhooks and the MQTT broker when something happens to a link (see LinkEventNotifier).
+ * The operator receives every event of every link, unless `ADMIN_WEBHOOK_EVENTS` or `ADMIN_MQTT_EVENTS` narrows them.
+ *  A link creator picks among the events of their own link, except `link.reported`: warning the author
+ *  of an abusive link of a report would let them move it before the review.
+ *  `link.ping` is only sent to a destination of a link creator, to verify or test it.
+ */
+enum LinkEvent: string
+{
+    case Visited = 'link.visited';
+    case MaxVisitsReached = 'link.max_visits_reached';
+    case Updated = 'link.updated';
+    case Deleted = 'link.deleted';
+    case Expiring = 'link.expiring';
+    case Expired = 'link.expired';
+    case Trusted = 'link.trusted';
+    case Reported = 'link.reported';
+    case ReportReviewed = 'link.report_reviewed';
+    case Ping = 'link.ping';
+
+    /**
+     * Events a link creator can subscribe the webhook of their link to.
+     *
+     * @return self[]
+     */
+    public static function ownerEvents(): array
+    {
+        return array_values(array_filter(
+            self::cases(),
+            static fn (self $event): bool => $event !== self::Reported && $event !== self::Ping
+        ));
+    }
+
+    /**
+     * Turns the events into their values, every event a creator can pick when none is given.
+     *
+     * @param self[] $events
+     * @return string[]
+     */
+    public static function toValues(array $events): array
+    {
+        $events = $events === [] ? self::ownerEvents() : $events;
+
+        return array_values(array_unique(array_map(static fn (self $event): string => $event->value, $events)));
+    }
+
+    /**
+     * Last segment of the MQTT topic of the event: `visited` for `link.visited`.
+     */
+    public function topicName(): string
+    {
+        return substr($this->value, strlen('link.'));
+    }
+}

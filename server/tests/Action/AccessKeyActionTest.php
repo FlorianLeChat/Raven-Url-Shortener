@@ -11,7 +11,7 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
  * Tests of `POST /v1/access-key`, `GET /v1/access-key` and `DELETE /v1/access-key/{id}`,
- *  and of the access keys sent in the `X-Api-Key` header.
+ *  and of the access keys sent in the `X-RVN-Api-Key` header.
  */
 final class AccessKeyActionTest extends WebTestCase
 {
@@ -61,14 +61,14 @@ final class AccessKeyActionTest extends WebTestCase
     }
 
     /**
-     * Creates a link with the access key in the `X-Api-Key` header, and answers the response body.
+     * Creates a link with the access key in the `X-RVN-Api-Key` header, and answers the response body.
      *
      * @return array<mixed>
      */
     private function createLinkWithAccessKey(string $accessKey): array
     {
         $this->client->request('POST', '/v1/link', ['url' => 'https://raven.example.com/'], server: [
-            'HTTP_X_API_KEY' => $accessKey
+            'HTTP_X_RVN_API_KEY' => $accessKey
         ]);
 
         return $this->getResponseBody();
@@ -131,7 +131,7 @@ final class AccessKeyActionTest extends WebTestCase
 
     public function testAccessKeyNeverOpensAdministratorRoutes(): void
     {
-        $this->client->request('GET', '/v1/access-key', server: ['HTTP_X_API_KEY' => self::FULL_KEY]);
+        $this->client->request('GET', '/v1/access-key', server: ['HTTP_X_RVN_API_KEY' => self::FULL_KEY]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
 
@@ -140,7 +140,7 @@ final class AccessKeyActionTest extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
 
         $this->client->request('GET', '/v1/access-key', server: [
-            'HTTP_X_API_KEY' => self::FULL_KEY,
+            'HTTP_X_RVN_API_KEY' => self::FULL_KEY,
             'HTTP_Authorization' => 'Bearer ' . self::FULL_KEY
         ]);
 

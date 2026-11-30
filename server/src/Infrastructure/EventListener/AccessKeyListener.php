@@ -10,7 +10,7 @@ use App\Infrastructure\Security\AccessKeyCache;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 
 /**
- * Recognizes an active access key in the `X-Api-Key` header and marks the request with its capabilities
+ * Recognizes an active access key in the `X-RVN-Api-Key` header and marks the request with its capabilities
  *  in the `CAPABILITIES` attribute, read by the checks they relax: OriginListener (private API), LimiterListener,
  *  CaptchaVerifier and the link services (trusted links). A key granting `private_api` also gives its browser
  *  origins in the `ALLOWED_ORIGINS` attribute, read by OriginListener.
@@ -26,7 +26,7 @@ final readonly class AccessKeyListener
 {
     public const string CAPABILITIES = '_access_key_capabilities';
     public const string ALLOWED_ORIGINS = '_access_key_origins';
-    public const string API_KEY_HEADER = 'X-Api-Key';
+    public const string API_KEY_HEADER = 'X-RVN-Api-Key';
 
     /**
      * @param string $privateApiKey The private API key, compared in constant time before any lookup.

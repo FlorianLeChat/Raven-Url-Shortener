@@ -60,6 +60,7 @@ final class GetLinkDetailsActionTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSame(0, $this->getResponseOptions()['visits']);
+        self::assertSame([], self::getWebhookEvents(self::OPERATOR_WEBHOOK));
 
         $this->client->request('GET', '/v1/link/test5', server: ['HTTP_Authorization' => 'Password password123']);
 
@@ -84,6 +85,22 @@ final class GetLinkDetailsActionTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSame(1, $this->getResponseOptions()['visits']);
+
+        $events = ['link.visited', 'link.max_visits_reached', 'link.deleted'];
+        $requests = self::getWebhookRequests(self::LINK_WEBHOOK);
+
+        self::assertSame($events, self::getWebhookEvents(self::OPERATOR_WEBHOOK));
+        self::assertSame($events, self::getWebhookEvents(self::LINK_WEBHOOK));
+        self::assertSame(['action' => 'delete'], $requests[1]['body']['data']);
+        self::assertSame(['reason' => 'max_visits'], $requests[2]['body']['data']);
+        self::assertSame(
+            ['visited', 'max_visits_reached', 'deleted'],
+            array_map(static fn (string $topic): string => basename($topic), self::getMqttTopics())
+        );
+        self::assertSame(
+            ['raven/test1/visited', 'raven/test1/max_visits_reached', 'raven/test1/deleted'],
+            self::getMqttTopics(self::LINK_BROKER)
+        );
 
         $this->client->request('GET', '/v1/link/test1');
 
@@ -196,10 +213,21 @@ final class GetLinkDetailsActionTest extends WebTestCase
             $this->client->getResponse()->getContent()
         );
 
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->getRepository(Link::class)->findOneBy(['slug' => 'test1'])->apiKey->webhook->failures = 3;
+        $entityManager->flush();
+
         $this->client->request('GET', '/v1/link/0196cb17-b0f8-7e9c-b381-ef17aa05f3d9');
 
         self::assertResponseIsSuccessful();
         self::assertJson($this->client->getResponse()->getContent());
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->clear();
+
+        $link = $entityManager->getRepository(Link::class)->findOneBy(['slug' => 'test1']);
+
+        self::assertSame(0, $link->apiKey->webhook->failures);
     }
 
     public function testGetLinkDetailsWithValidSlug(): void
@@ -212,12 +240,43 @@ final class GetLinkDetailsActionTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertJson($this->client->getResponse()->getContent());
         self::assertEquals($today, $this->getVisitedAt());
+        self::assertSignedVisit(self::LINK_WEBHOOK, 'webhook_secret');
+        self::assertSignedVisit(self::OPERATOR_WEBHOOK, 'operator_secret');
+        self::assertSame(
+            ['raven/link/0196cb17-b0f8-7e9c-b381-ef17aa05f3d9/visited'],
+            self::getMqttTopics()
+        );
 
         $this->setVisitedAt(new DateTimeImmutable('-2 days'));
         $this->client->request('GET', '/v1/link/test1');
 
         self::assertResponseIsSuccessful();
         self::assertGreaterThanOrEqual($today, $this->getVisitedAt());
+    }
+
+    /**
+     * Checks the webhook received `link.visited` for `test1`, signed with the secret over the timestamp and the body,
+     *  and that the body describes neither the API key nor the webhook of the link.
+     */
+    private static function assertSignedVisit(string $url, string $secret): void
+    {
+        $request = self::getWebhookRequests($url)[0];
+        $headers = [];
+
+        foreach ($request['headers'] as $line) {
+            [$name, $value] = explode(': ', $line, 2);
+            $headers[strtolower($name)] = $value;
+        }
+
+        $body = json_encode($request['body'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $signature = hash_hmac('sha256', $headers['x-rvn-timestamp'] . '.' . $body, $secret);
+
+        self::assertSame('link.visited', $headers['x-rvn-event']);
+        self::assertSame($request['body']['id'], $headers['x-rvn-delivery']);
+        self::assertSame('sha256=' . $signature, $headers['x-rvn-signature']);
+        self::assertSame('test1', $request['body']['link']['slug']);
+        self::assertArrayNotHasKey('apiKey', $request['body']['link']['options']);
+        self::assertArrayNotHasKey('webhook', $request['body']['link']['options']);
     }
 
     /**
