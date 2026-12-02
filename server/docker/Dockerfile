@@ -1,6 +1,6 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
-FROM dunglas/frankenphp:1-php8.4 AS base
+FROM dunglas/frankenphp:1-php8.4@sha256:61ea4bb945e3a85826e28df012cbcea3ef7f0d73c993f6c700b872e99c0f9f4b AS base
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends tzdata && \
@@ -18,7 +18,7 @@ RUN install-php-extensions zip pdo_pgsql redis intl xdebug bcmath excimer @compo
     echo "xdebug.start_with_request=yes" >> "$PHP_INI_DIR/conf.d/docker-php-ext-xdebug.ini" && \
     echo "xdebug.client_host=host.docker.internal" >> "$PHP_INI_DIR/conf.d/docker-php-ext-xdebug.ini"
 
-COPY --from=ghcr.io/symfony-cli/symfony-cli:latest /usr/local/bin/symfony /usr/local/bin/symfony
+COPY --from=ghcr.io/symfony-cli/symfony-cli:latest@sha256:b909812000a45095a511feb1ef7426466d1bc04be3cb9a37bd78bc380093f1a1 /usr/local/bin/symfony /usr/local/bin/symfony
 
 COPY --chown=www-data:www-data . .
 
@@ -37,7 +37,7 @@ RUN install-php-extensions \
 
 COPY --chown=www-data:www-data composer.json composer.lock ./
 
-RUN --mount=type=bind,from=composer:2,source=/usr/bin/composer,target=/usr/local/bin/composer \
+RUN --mount=type=bind,from=composer:2@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365,source=/usr/bin/composer,target=/usr/local/bin/composer \
     --mount=type=cache,target=/tmp/composer-cache \
     COMPOSER_CACHE_DIR=/tmp/composer-cache composer install \
         --no-dev \
@@ -50,7 +50,7 @@ RUN --mount=type=bind,from=composer:2,source=/usr/bin/composer,target=/usr/local
 COPY docker/configuration/Caddyfile /etc/frankenphp/Caddyfile
 COPY --chown=www-data:www-data . .
 
-RUN --mount=type=bind,from=composer:2,source=/usr/bin/composer,target=/usr/local/bin/composer \
+RUN --mount=type=bind,from=composer:2@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365,source=/usr/bin/composer,target=/usr/local/bin/composer \
     composer dump-autoload --no-dev --no-scripts --classmap-authoritative && \
     composer dump-env prod && \
     composer run-script --no-dev post-install-cmd && \
@@ -71,7 +71,7 @@ RUN --mount=type=bind,from=composer:2,source=/usr/bin/composer,target=/usr/local
       'opcache.max_accelerated_files = 20000' \
     > "$PHP_INI_DIR/conf.d/zz-custom.ini"
 
-FROM node:22-alpine AS documentation
+FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS documentation
 
 WORKDIR /documentation
 
