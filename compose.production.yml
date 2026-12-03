@@ -3,7 +3,7 @@ name: raven-url-shortener-${ENV_NAME}
 services:
     cache:
         init: true
-        image: valkey/valkey:8
+        image: valkey/valkey:8@sha256:5032c4dd7abe08d6fd9382054608183e2bf1f7e3895ef619b8784698454325f7
         restart: unless-stopped
         command: >
             --requirepass ${CACHE_PASSWORD}
@@ -29,7 +29,7 @@ services:
 
     database:
         init: true
-        image: postgres:18
+        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
         restart: unless-stopped
         volumes:
             - postgres_data:/var/lib/postgresql/18/docker
@@ -54,7 +54,7 @@ services:
 
     proxy:
         init: true
-        image: varnish:8-alpine
+        image: varnish:8-alpine@sha256:1b39ddb86b460d9c80fbe7a92de6167ebafd4bb58d5b098a02f963d6efd7902e
         restart: unless-stopped
         volumes:
             - ./varnish.vcl:/etc/varnish/default.vcl:ro
