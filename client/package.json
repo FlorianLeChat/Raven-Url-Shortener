@@ -55,7 +55,7 @@
         "@commitlint/config-conventional": "~20.0"
     },
     "engines": {
-        "node": ">=22.0",
+        "node": ">=24.0",
         "npm": ">=10.5"
     },
     "scripts": {

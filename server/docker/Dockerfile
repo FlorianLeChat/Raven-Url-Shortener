@@ -71,7 +71,7 @@ RUN --mount=type=bind,from=composer:2@sha256:5b2137f112f939a92788ceb5e55f54859d9
       'opcache.max_accelerated_files = 20000' \
     > "$PHP_INI_DIR/conf.d/zz-custom.ini"
 
-FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS documentation
+FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS documentation
 
 WORKDIR /documentation
 
