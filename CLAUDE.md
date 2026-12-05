@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Raven Url Shortener is a URL shortener split into two applications: a Next.js 16 front-end in `client/` (TypeScript, React 19, HeroUI, Tailwind CSS, next-intl) and a Symfony 7.4 REST API in `server/` (PHP 8.4+, Doctrine, PostgreSQL, Valkey). In production, Varnish sits in front of the client, and the server image ships the OpenAPI documentation as a static page built with Redocly CLI and served at `/docs`. The code is hosted on a private GitLab instance; GitHub is a mirror.
+Raven Url Shortener is a URL shortener split into two applications: a Next.js 16 front-end in `legacy/` (TypeScript, React 19, HeroUI, Tailwind CSS, next-intl) and a Symfony 7.4 REST API in `server/` (PHP 8.4+, Doctrine, PostgreSQL, Valkey). In production, Varnish sits in front of the client, and the server image ships the OpenAPI documentation as a static page built with Redocly CLI and served at `/docs`. The code is hosted on a private GitLab instance; GitHub is a mirror.
 
 ## Environment
 
@@ -14,7 +14,7 @@ Raven Url Shortener is a URL shortener split into two applications: a Next.js 16
 The Husky hooks (`.husky/`) run these; run them before committing and fix every error:
 
 ```
-# client/
+# legacy/
 npx eslint --fix <files>
 npm run check-spell -- --no-must-find-files
 npm run build
@@ -63,7 +63,7 @@ PhpStorm also runs EA Extended and SonarLint inspections. Code must be free of t
 
 - Follow `.editorconfig`: LF line endings and lines of 120 characters at most. Keep the indentation style of the file you edit.
 - Server: PSR-12, checked by PHP CS Fixer (`server/.php-cs-fixer.dist.php`). Use type casts (`(int)`) rather than `intval()`.
-- Client, checked by ESLint and `@stylistic` (`client/eslint.config.mjs`), so write it by hand rather than discover it through a failed commit:
+- Client, checked by ESLint and `@stylistic` (`legacy/eslint.config.mjs`), so write it by hand rather than discover it through a failed commit:
   - tab indentation, double quotes, semicolons always, no trailing comma, and **no final newline** (`eol-last: never`, unlike `.editorconfig`);
   - Allman braces (opening brace on its own line);
   - spaces inside parentheses, brackets, computed properties and template placeholders: `foo( bar )`, `[ "a", "b" ]`, `record[ key ]`, `` `${ value }` ``;
@@ -72,7 +72,7 @@ PhpStorm also runs EA Extended and SonarLint inspections. Code must be free of t
 - Clarity over shortcuts: extract a long expression or a complex condition into a named constant, a named boolean beats a clever condition. A regular expression lives in a named constant, never inline inside a call.
 - `use` and `import` statements are ordered as a staircase by line length, shortest first. A statement spanning several lines counts as a whole and sinks to the bottom. Equal lengths keep their order. A blank line starts a new staircase. The same rule applies to dependency lists in `composer.json` and `package.json`.
 - Write the straight apostrophe `'` and three dots `...`, never `’` or `…`.
-- Translation keys are sorted alphabetically (plain byte order, as `strcmp`), at every nesting level and in every locale: `server/locales/*.php` and `client/locales/*.json`. A new key goes to its sorted place, never at the end.
+- Translation keys are sorted alphabetically (plain byte order, as `strcmp`), at every nesting level and in every locale: `server/locales/*.php` and `legacy/locales/*.json`. A new key goes to its sorted place, never at the end.
 - Code identifiers are in English.
 - A suppression comment (`@SuppressWarnings`, `eslint-disable`, `@ts-ignore`, `@ts-expect-error`), or a rule switched off in a config to the same end, is only allowed when a third-party API imposes the name. Otherwise, change the code the warning describes.
 - `npm run format` (Prettier) rewrites every file it disagrees with: use it only on a file you rewrote, not on a small edit.
@@ -97,11 +97,11 @@ PhpStorm also runs EA Extended and SonarLint inspections. Code must be free of t
 
 - `docs/PRODUCT.md` holds the product truth (users, purpose, positioning, constraints, brand commitments) and `docs/DESIGN.md` the visual system (tokens, components, rules), with its sidecar `.impeccable/design.json`. Impeccable reads both before any design work.
 - **Every business change updates `docs/PRODUCT.md`, and every design change updates `docs/DESIGN.md`, in the same commit**: a new audience or workflow, a feature, a product constraint, a token, a component or a visual rule. Create the file through Impeccable (`init` for PRODUCT.md, `document` for DESIGN.md) when it does not exist yet.
-- Impeccable resolves these records from the repository root: a `--target` inside `server/` or `client/` makes that folder the project root, where it finds neither file.
+- Impeccable resolves these records from the repository root: a `--target` inside `server/`, `client/` or `legacy/` makes that folder the project root, where it finds neither file.
 
 ## Client
 
-- Every text shown to the user goes through next-intl: add the key to `client/locales/en.json` **and** `client/locales/fr.json`, at its alphabetical place in both files, and never hardcode a sentence in a component. New words that trip the spell checker go in `client/.cspell.json`.
+- Every text shown to the user goes through next-intl: add the key to `legacy/locales/en.json` **and** `legacy/locales/fr.json`, at its alphabetical place in both files, and never hardcode a sentence in a component. New words that trip the spell checker go in `legacy/.cspell.json`.
 - Components live in a `components/` folder next to the route that uses them, with a kebab-case filename (`consent-cookie.tsx`). Split a component when a section gains its own responsibility or the file grows long.
 - Use the element that carries the meaning (`<main>`, `<nav>`, `<section>`, `<footer>`, `<time>`, `<ul>`...), `<button>` for actions and `<a>` for navigation. Every interactive control without visible text needs an `aria-label`, and the keyboard reaches everything the pointer does.
 - Absolute internal paths that Next.js does not prefix by itself (cookie paths, HeroUI `Link` with `isExternal`, the manifest, `new URL()` in `proxy.ts`) must include `NEXT_PUBLIC_BASE_PATH`, since the test environment is served from `/url`.

@@ -1,19 +1,19 @@
+import globals from "globals";
 import eslint from "@eslint/js";
 import tslint from "typescript-eslint";
-import globals from "globals";
-import jsxA11y from "eslint-plugin-jsx-a11y";
-import stylistic from "@stylistic/eslint-plugin";
 import { defineConfig } from "eslint/config";
+import sveltelint from "eslint-plugin-svelte";
+import stylistic from "@stylistic/eslint-plugin";
 
 export default defineConfig(
 	{
-		ignores: [ ".next/*", "next-env.d.ts" ]
+		ignores: [ "**/app.d.ts", ".svelte-kit/**", "build/**", "src/lib/locales/**" ]
 	},
 	eslint.configs.recommended,
 	tslint.configs.strict,
 	tslint.configs.stylistic,
-	jsxA11y.flatConfigs.strict,
 	stylistic.configs.recommended,
+	sveltelint.configs.recommended,
 	{
 		plugins: {
 			"@stylistic": stylistic
@@ -24,11 +24,12 @@ export default defineConfig(
 				...globals.browser
 			},
 			parserOptions: {
-				project: [ "./tsconfig.json" ]
+				parser: tslint.parser,
+				projectService: true,
+				extraFileExtensions: [ ".svelte" ]
 			}
 		},
 		rules: {
-			// Règles de base
 			"no-shadow": "off",
 			"camelcase": [
 				"error",
@@ -45,9 +46,7 @@ export default defineConfig(
 					props: false
 				}
 			],
-			"no-underscore-dangle": "error",
 
-			// Règles de style
 			"@stylistic/semi": [ "error", "always" ],
 			"@stylistic/indent": [
 				"error",
@@ -84,25 +83,9 @@ export default defineConfig(
 					dynamicImports: "never"
 				}
 			],
-			"@stylistic/object-curly-newline": [
-				"error",
-				{
-					ImportDeclaration: {
-						minProperties: 0
-					}
-				}
-			],
 			"@stylistic/comma-style": [ "error", "last" ],
-			"@stylistic/space-in-parens": [ "error", "always" ],
-			"@stylistic/jsx-indent-props": [ "error", "tab" ],
-			"@stylistic/multiline-ternary": [
-				"error",
-				"always-multiline",
-				{
-					ignoreJSX: true
-				}
-			],
-			"@stylistic/array-bracket-spacing": [ "error", "always" ],
+			"@stylistic/space-in-parens": "off",
+			"@stylistic/linebreak-style": [ "error", "unix" ],
 			"@stylistic/template-curly-spacing": [ "error", "always" ],
 			"@stylistic/member-delimiter-style": [
 				"error",
@@ -118,7 +101,17 @@ export default defineConfig(
 				}
 			],
 			"@stylistic/computed-property-spacing": [ "error", "always" ],
-			"@stylistic/jsx-one-expression-per-line": "off"
+			"@stylistic/list-style": [
+				"error",
+				{
+					overrides: {
+						"()": { singleLine: { spacing: "always" } },
+						"[]": { singleLine: { spacing: "always" } }
+					}
+				}
+			],
+
+			"@typescript-eslint/consistent-type-definitions": [ "error", "type" ]
 		}
 	}
 );

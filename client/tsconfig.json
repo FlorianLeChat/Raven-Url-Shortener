@@ -1,29 +1,17 @@
 {
-    "exclude": ["node_modules"],
-    "include": [
-        "next-env.d.ts",
-        "**/*.config.*",
-        "**/*.ts",
-        "**/*.tsx",
-        ".next/types/**/*.ts",
-        ".next/dev/types/**/*.ts"
-    ],
+    "extends": "$app/tsconfig",
+    "include": ["src", "tests", "*.config.*"],
+    "exclude": ["src/service-worker"],
     "compilerOptions": {
         "lib": ["dom", "dom.iterable", "esnext"],
-        "jsx": "react-jsx",
-        "paths": {
-            "@/*": ["./*"],
-            "@/app/*": ["./app/[locale]/*"],
-            "@/images/*": ["./public/assets/images/*"],
-            "@/components/*": ["./app/[locale]/components/*"]
-        },
         "noEmit": true,
         "strict": true,
         "target": "esnext",
         "module": "esnext",
         "allowJs": true,
         "checkJs": true,
-        "plugins": [{ "name": "next" }],
+        "composite": true,
+        "sourceMap": true,
         "incremental": true,
         "skipLibCheck": true,
         "noImplicitAny": true,

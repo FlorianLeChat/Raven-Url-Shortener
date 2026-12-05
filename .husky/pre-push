@@ -1,4 +1,4 @@
-cd client
+cd legacy
 npm run check-spell -- --no-must-find-files
 npm run build
 cd ../server

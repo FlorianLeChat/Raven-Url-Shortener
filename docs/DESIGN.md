@@ -149,7 +149,7 @@ components:
 Scope: the HTML and plain-text emails the API sends (the outcome of a report review to the reporter, the daily
 summary of pending reports to the administrator). Source: `server/templates/emails/`,
 texts in `server/locales/emails.*.php`.
-The web front-end (`client/`, Next.js and HeroUI, dark theme, Inter, primary #0072f5) is a separate surface and is
+The web front-end (`legacy/`, Next.js and HeroUI, dark theme, Inter, primary #0072f5) is a separate surface and is
 not documented here. The emails borrow only its face (Inter, first in the stack) and a darker, accessible shade of
 its blue.
 
