@@ -5,7 +5,7 @@ Raven Url Shortener is a URL shortener split into two applications: a Next.js 16
 ## Environment
 
 - Local PHP is Windows PHP 8.5 with no coverage driver (no Xdebug, no PCOV). Docker is not installed. GitLab CI (`.gitlab/.gitlab-ci.yml`) runs PHP 8.4 with Xdebug and is the reference for coverage.
-- The server `test` environment uses SQLite (`server/var/data.db`) and loads `.env` only, never `.env.local`.
+- `ENVIRONMENT` (`server/.env`) names the deployment: `production` and `test` run the Symfony `prod` environment, `development` the `dev` one. The tests use `phpunit`, the Symfony `test` environment: SQLite (`server/var/data.db`), loading `.env` and the values of `phpunit.xml` (the test `ENCRYPTION_KEY`), never `.env.local`.
 - The client reads its `.env` at build time: `NEXT_PUBLIC_*` variables are baked into the Docker image, so each deployment environment needs its own client image.
 - Never run `composer update` or `composer require` without `--no-plugins`: Symfony Flex then applies recipes and creates or rewrites files (`compose.yaml`, `.env.*`, `config/bundles.php`, `<env>` variables in `phpunit.xml`, auto-scripts in `composer.json`...). To refresh only the lock hash, run `composer update --lock --no-plugins`.
 
@@ -26,7 +26,7 @@ vendor/bin/phpmd analyze --format=ansi src
 vendor/bin/phpunit
 ```
 
-Before `phpunit`, rebuild the test database from `server/`: delete `var/data.db`, recreate it empty, then run `php bin/console --env=test doctrine:schema:create --no-interaction` and `php bin/console --env=test doctrine:fixtures:load --no-interaction`.
+Before `phpunit`, rebuild the test database from `server/`: delete `var/data.db`, recreate it empty, then run `php bin/console --env=phpunit doctrine:schema:create --no-interaction`; the tests load the fixtures themselves.
 
 PhpStorm also runs EA Extended and SonarLint inspections. Code must be free of their warnings: unused imports, redundant `static` in a `final` class, polymorphic calls on an interface, non-complementary `??` operands.
 
@@ -40,6 +40,14 @@ PhpStorm also runs EA Extended and SonarLint inspections. Code must be free of t
 - Add tests sparingly: before writing a new test method, extend the one that already reaches the same state. A test that only proves the framework works, or repeats the case above it, is deleted rather than kept for the count.
 - Assertions are called as `self::assertX()`. Mock builders stay on `$this` (`$this->once()`, `$this->exactly()`, `$this->createMock()`). In a `final` class, use `self::` instead of `static::`.
 - The client has no automated tests: check a front-end change with `npm run build` and, when it affects the UI, in the browser.
+
+## Logging
+
+- The server writes one daily file in `server/logs/` (31 days), on the `app` channel, at the level of `LOG_LEVEL`: `info` in production, `debug` to diagnose. `RequestLogSubscriber` writes one summary line per request (`info` below 400, `warning` for 4xx, `error` for 5xx) and, at `debug`, the sanitized request and response bodies; `QueryLogMiddleware` writes the SQL log. Do not add per-method trace lines.
+- Levels: `debug` for detail, `info` for a normal event, `warning` for a refused or failed input or an unreachable third party, `error` for a failure of the API, `critical` for what must wake the administrator (it sends an email in production).
+- `LogSanitizer` is the only way into the context of a record: pass every value through `LogSanitizer::value()` or `LogSanitizer::text()`. It masks secrets by key, partially masks email addresses and hides URL query strings.
+- Every record of a request carries `extra.request_id`, the identifier returned in `X-RVN-Request-Id` and in the `requestId` of the error bodies; a console command carries `extra.run_id`. The credential of the request (`extra.credential`, `extra.credential_status`) comes from `Credential::record()`.
+- Never log a key, a password, a secret, a hash, a full email address, a full IP address (anonymize it with `IpUtils::anonymize()`) or the path and query of an outbound URL (log its host).
 
 ## Code style
 
@@ -97,10 +105,12 @@ PhpStorm also runs EA Extended and SonarLint inspections. Code must be free of t
   - comments that fail the rules above;
   - accessibility regressions on anything touched;
   - tests the change made redundant.
-- A large change (new feature, new endpoint, new dependency, change to the Docker images, the CI or the proxy) ends with a read-only security and performance audit, reported in the reply with `file:line` and severity, even when nothing is wrong:
-  - security: user-supplied URLs reaching a redirect, an `href` or a `src`; validation and size limits on API input; who can read the secrets (`PRIVATE_API_KEY`, `ADMIN_API_KEY`, `CAPTCHA_HMAC`, database and cache passwords); new third-party scripts or origins; `npm audit --omit=dev` and `composer audit`;
-  - performance: Doctrine queries run in loops, missing cache on hot read paths, what Varnish can no longer cache, bundle size from `npm run build`;
-  - method: prove a finding through the real code path (a PHPUnit test, the build, a request), not on a copy of the logic. Each finding states its severity and whether it is proven or only suspected.
+- Every new development (feature, endpoint, dependency, change to the Docker images, the CI or the proxy) ends with a read-only audit on three axes, reported in the reply with `file:line`, severity and whether each finding is proven or suspected, even when nothing is wrong:
+  - security: user-supplied URLs reaching a redirect, an `href` or a `src`; validation and size limits on API input; secrets and who can read them; personal data in the logs; new third-party scripts or origins; `composer audit` and `npm audit --omit=dev`;
+  - performance: Doctrine queries run in loops or on every read, missing indexes, outbound I/O inside a request, missing cache on hot read paths, what Varnish can no longer cache, bundle size from `npm run build`;
+  - technical quality: dead code, duplication, strict types, test coverage, consistency with `openapi.yaml`, `docs/PRODUCT.md` and `docs/DESIGN.md`;
+  - method: prove a finding through the real code path (a PHPUnit test, the build, a request, a measurement), not on a copy of the logic.
+- A full audit of a whole application is recorded in `docs/audits/<date>-<scope>.md`, with its follow-up in a worklog next to it.
 - Fix what the change introduced. Report the rest instead of widening the change; a fix found by the audit is a commit of its own.
 
 ## Commits

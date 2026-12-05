@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Infrastructure\Logging;
+
+use stdClass;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Uid\Uuid;
+use App\Infrastructure\Logging\LogSanitizer;
+use App\Infrastructure\Logging\PersonalDataMasker;
+
+/**
+ * Tests of LogSanitizer and PersonalDataMasker.
+ */
+final class LogSanitizerTest extends TestCase
+{
+    public function testValue(): void
+    {
+        $uuid = Uuid::v7();
+
+        $sanitized = LogSanitizer::value([
+            'password' => 'hunter2',
+            'X-RVN-Api-Key' => ['secret-key'],
+            'key' => 'abc',
+            'keyboard' => 'kept',
+            'passwordProtected' => true,
+            'emptyToken' => '',
+            'reporterEmail' => 'johndoe.reporter@domain.com',
+            'nested' => ['webhookSecret' => 'whsec', 'count' => 3, 'enabled' => true, 'missing' => null],
+            'id' => $uuid,
+            'object' => new stdClass()
+        ]);
+
+        self::assertSame([
+            'password' => '***',
+            'X-RVN-Api-Key' => '***',
+            'key' => '***',
+            'keyboard' => 'kept',
+            'passwordProtected' => true,
+            'emptyToken' => '',
+            'reporterEmail' => 'john******rter@domain.com',
+            'nested' => ['webhookSecret' => '***', 'count' => 3, 'enabled' => true, 'missing' => null],
+            'id' => $uuid->toRfc4122(),
+            'object' => 'stdClass'
+        ], $sanitized);
+    }
+
+    public function testText(): void
+    {
+        $uuid = Uuid::v7();
+        $text = "Reported by jane@domain.com\n  on https://example.com/hook?token=abc#top";
+
+        self::assertSame(
+            'Reported by j***@domain.com on https://example.com/hook?***#top',
+            LogSanitizer::text($text)
+        );
+        self::assertSame($uuid->toRfc4122(), LogSanitizer::text($uuid->toBinary()));
+        self::assertSame('0xff00', LogSanitizer::text("\xff\x00"));
+        self::assertSame(str_repeat('a', 4000) . '...[truncated]', LogSanitizer::text(str_repeat('a', 4001)));
+    }
+
+    public function testBody(): void
+    {
+        self::assertSame(
+            '{"url":"https://example.com/?***","options":{"password":"***"}}',
+            LogSanitizer::body('{"url": "https://example.com/?a=1", "options": {"password": "secret"}}')
+        );
+        self::assertSame('plain text', LogSanitizer::body("plain\ntext"));
+        self::assertSame('42', LogSanitizer::body('42'));
+        self::assertSame('***', PersonalDataMasker::maskEmail('not an address'));
+    }
+}

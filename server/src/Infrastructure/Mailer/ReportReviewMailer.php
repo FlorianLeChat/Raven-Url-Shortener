@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Infrastructure\Mailer;
 
 use DateTimeImmutable;
@@ -9,7 +11,12 @@ use App\Domain\Entity\Report;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mailer\MailerInterface;
+use App\Infrastructure\Messenger\SendReportOutcome;
+use App\Infrastructure\Repository\ReportRepository;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+use Symfony\Component\Messenger\Exception\ExceptionInterface;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 /**
@@ -17,9 +24,10 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
  * The email is the `report_outcome` template pair (see EmailRenderer), whose texts are the `report.<status>.*` keys
  *  of the `emails` translation domain.
  * The email names the link by its slug only: the target URL of an accepted report must not become a clickable link.
- * Outcomes are queued during the request and sent on `kernel.terminate` (see `config/services.php`), once FrankenPHP
- *  has sent the response: a slow SMTP server no longer delays the administrator. A review from the console
- *  (see ReportCommand) sends them on `console.terminate`.
+ * Outcomes are queued during the request and handed to Messenger on `kernel.terminate` (see `config/services.php`),
+ *  once FrankenPHP has sent the response; a review from the console (see ReportCommand) hands them
+ *  on `console.terminate`. The `worker` service sends them, and tries a failed email again (see sendOutcome()):
+ *  a slow SMTP server holds neither the administrator nor the FrankenPHP worker.
  */
 final class ReportReviewMailer
 {
@@ -36,7 +44,9 @@ final class ReportReviewMailer
         private readonly LoggerInterface $logger,
         private readonly MailerInterface $mailer,
         private readonly EmailRenderer $renderer,
-        private readonly TranslatorInterface $translator
+        private readonly TranslatorInterface $translator,
+        private readonly MessageBusInterface $bus,
+        private readonly ReportRepository $repository
     ) {
     }
 
@@ -69,30 +79,6 @@ final class ReportReviewMailer
     }
 
     /**
-     * Sends the outcome when SMTP is enabled.
-     * A transport failure is logged without failing the review, which is already saved.
-     */
-    private function sendOutcome(Report $report, string $address): void
-    {
-        if (!$this->isSmtpEnabled) {
-            $this->logger->warning('SMTP is disabled: the outcome of report {id} is not emailed.', [
-                'id' => $report->id->toRfc4122()
-            ]);
-
-            return;
-        }
-
-        try {
-            $this->mailer->send($this->createEmail($report, $address));
-        } catch (TransportExceptionInterface $exception) {
-            $this->logger->error('Failed to email the outcome of report {id}: {message}', [
-                'id' => $report->id->toRfc4122(),
-                'message' => $exception->getMessage()
-            ]);
-        }
-    }
-
-    /**
      * Queues the outcome of a reviewed report, when the reporter left an email address.
      */
     public function queueOutcome(Report $report): void
@@ -103,15 +89,42 @@ final class ReportReviewMailer
     }
 
     /**
-     * Sends the queued outcomes and empties the queue, which a FrankenPHP worker keeps between requests.
+     * Hands the queued outcomes to Messenger when SMTP is enabled, and empties the queue, which a FrankenPHP worker
+     *  keeps between requests.
+     * @throws ExceptionInterface When the queue cannot be reached.
      */
-    public function sendQueuedOutcomes(): void
+    public function dispatchQueuedOutcomes(): void
     {
         $reports = $this->queuedReports;
         $this->queuedReports = [];
 
         foreach ($reports as $report) {
-            $this->sendOutcome($report, (string) $report->email);
+            if (!$this->isSmtpEnabled) {
+                $this->logger->warning('SMTP is disabled: the outcome of report {id} is not emailed.', [
+                    'id' => $report->id->toRfc4122()
+                ]);
+
+                continue;
+            }
+
+            $this->bus->dispatch(new SendReportOutcome($report->id));
+        }
+    }
+
+    /**
+     * Sends the outcome of the report, read again from the database: a report deleted with its link meanwhile
+     *  is not emailed. A transport failure leaves the handler, so the retry strategy of the `async` transport
+     *  tries the email again; after the last attempt, Messenger moves the message to the `failed` queue, without
+     *  failing the review, which is already saved.
+     * @throws TransportExceptionInterface When the SMTP server refuses or cannot be reached.
+     */
+    #[AsMessageHandler]
+    public function sendOutcome(SendReportOutcome $outcome): void
+    {
+        $report = $this->repository->find($outcome->reportId);
+
+        if ($report?->email !== null) {
+            $this->mailer->send($this->createEmail($report, $report->email));
         }
     }
 }

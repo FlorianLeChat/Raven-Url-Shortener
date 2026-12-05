@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Infrastructure\Command;
 
 use App\Domain\Entity\Report;
@@ -21,7 +23,7 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 /**
  * Daily task emailing the administrator the number of reports waiting for a review, in the default locale of the API.
  */
-#[AsPeriodicTask('1 day', from: 'midnight')]
+#[AsPeriodicTask('1 day', from: 'midnight', schedule: 'raven')]
 #[AsCommand('app:reports-summary', 'Creates a summary of user reports and sends it by email.')]
 final class UserReportSummary extends Command
 {

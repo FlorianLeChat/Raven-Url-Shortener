@@ -1,7 +1,3 @@
-//
-// Composant de validation du slug personnalisé.
-//
-
 "use client";
 
 import debounce from "lodash/debounce";
@@ -15,14 +11,23 @@ type SlugCheckResponse = ErrorProperties | {
 	available: boolean;
 };
 
+/**
+ * Pattern of a custom slug, the one the API routes accept: letters and digits, in groups joined by single dashes.
+ */
+const SLUG_PATTERN = "^[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*$";
+
+/**
+ * Field of the custom slug, telling as the user types whether another link already uses it.
+ */
 export default function SlugValidation()
 {
-	// Déclaration des variables d'état.
 	const messages = useTranslations();
 	const serverData = useContext( ServerContext );
 	const [ isAvailable, setIsAvailable ] = useState( true );
 
-	// Vérification de la disponibilité du slug personnalisé auprès du back-end PHP.
+	/**
+	 * Asks the API whether the slug is still available.
+	 */
 	const checkSlug = async ( slug: string ) =>
 	{
 		const data = new FormData();
@@ -65,17 +70,17 @@ export default function SlugValidation()
 		}
 	};
 
-	// Mise à jour de la validation du slug.
+	/**
+	 * Checks the typed slug once the user stops typing for half a second; an empty field is always valid.
+	 */
 	const updateSlugValidation = debounce( async ( value: string ) =>
 	{
-		// Vérification de la validité du slug personnalisé.
 		if ( !value )
 		{
 			setIsAvailable( true );
 			return;
 		}
 
-		// Requête de vérification de la disponibilité du slug.
 		const validationCheck = await checkSlug( value );
 
 		if ( !validationCheck.state || "message" in validationCheck )
@@ -92,7 +97,6 @@ export default function SlugValidation()
 		setIsAvailable( validationCheck.available );
 	}, 500 );
 
-	// Affichage du rendu HTML du composant.
 	return (
 		<Input
 			as="li"
@@ -100,7 +104,7 @@ export default function SlugValidation()
 			name="slug"
 			label={messages( "dashboard.slug_label" )}
 			onClear={() => setIsAvailable( true )}
-			pattern="^[a-zA-Z0-9\-]+$"
+			pattern={SLUG_PATTERN}
 			maxLength={50}
 			isInvalid={isAvailable ? undefined : true}
 			isClearable

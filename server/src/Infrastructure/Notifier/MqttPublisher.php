@@ -1,16 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Infrastructure\Notifier;
 
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Stopwatch\Stopwatch;
+use App\Infrastructure\Logging\LogSanitizer;
 use App\Infrastructure\Security\PublicHostChecker;
 use PhpMqtt\Client\Exceptions\MqttClientException;
 
 /**
  * Publishes the events of the links on MQTT brokers: the broker of the operator (see MqttTarget::forOperator())
- *  and those of the link creators. The events of a request share one connection per broker, opened once
- *  the response is sent (see LinkEventNotifier). With a quality of service above 0, the client waits
- *  up to 3 seconds for the broker to acknowledge them. A failure is logged and never retried.
+ *  and those of the link creators. The events of a request share one connection per broker, opened by the worker
+ *  (see LinkEventDeliveryHandler). With a quality of service above 0, the client waits up to 3 seconds
+ *  for the broker to acknowledge them. Each failed attempt is logged at `warning`, a publication at `debug`,
+ *  with its duration. The logs name the host of the broker only.
  * The broker of a link must resolve to public addresses only (see PublicHostChecker).
  */
 final readonly class MqttPublisher
@@ -20,7 +25,6 @@ final readonly class MqttPublisher
      */
     public function __construct(
         private bool $isEnabled,
-        private MqttTarget $operatorTarget,
         private LoggerInterface $logger,
         private MqttClientFactory $clientFactory,
         private PublicHostChecker $hostChecker
@@ -33,18 +37,6 @@ final readonly class MqttPublisher
     public function isEnabled(): bool
     {
         return $this->isEnabled;
-    }
-
-    /**
-     * Publishes the events on the broker of the operator, when it is enabled.
-     *
-     * @param LinkEventMessage[] $messages
-     */
-    public function publishToOperator(array $messages): void
-    {
-        if ($this->isEnabled) {
-            $this->publish($this->operatorTarget, $messages);
-        }
     }
 
     /**
@@ -65,6 +57,8 @@ final readonly class MqttPublisher
             return false;
         }
 
+        $timer = new Stopwatch(true)->start('mqtt');
+
         try {
             $client = $this->clientFactory->create($target->host, $target->port);
             $client->connect($target->settings, true);
@@ -81,14 +75,21 @@ final readonly class MqttPublisher
 
             $client->disconnect();
         } catch (MqttClientException $exception) {
-            $this->logger->error('Failed to publish {count} event(s) on the MQTT broker {host}: {message}', [
+            $this->logger->warning('Failed to publish {count} event(s) on the MQTT broker {host}: {message}', [
                 'count' => count($messages),
                 'host' => $target->host,
-                'message' => $exception->getMessage()
+                'message' => LogSanitizer::text($exception->getMessage()),
+                'duration_ms' => $timer->getDuration()
             ]);
 
             return false;
         }
+
+        $this->logger->debug('Published {count} event(s) on the MQTT broker {host}.', [
+            'count' => count($messages),
+            'host' => $target->host,
+            'duration_ms' => $timer->getDuration()
+        ]);
 
         return true;
     }

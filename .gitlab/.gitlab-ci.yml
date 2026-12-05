@@ -112,10 +112,11 @@ test:phpunit:
         - composer install --prefer-dist --no-progress --no-interaction --no-scripts
         - mkdir var
         - touch var/data.db
-        - php bin/console --env=test doctrine:schema:create --no-interaction
-        - php bin/console --env=test doctrine:fixtures:load --no-interaction
+        - php bin/console --env=phpunit doctrine:schema:create --no-interaction
     script:
-        - vendor/bin/phpunit -c phpunit.xml --coverage-text --coverage-clover=coverage.xml --colors=never --log-junit phpunit-report.xml
+        - vendor/bin/phpunit -c phpunit.xml --coverage-text=coverage.txt --coverage-clover=coverage.xml --colors=never --log-junit phpunit-report.xml
+        - cat coverage.txt
+        - grep -Eq '^\s*Lines:\s*100\.00%' coverage.txt || (echo "Line coverage of src/ is below 100%." && exit 1)
     coverage: '/^\s*Lines:\s*\d+.\d+\%/'
     artifacts:
         when: always
@@ -134,20 +135,21 @@ test:phpunit:
         - export FRONTEND_URL="${CI_ENVIRONMENT_URL%/}"
         - export BASE_PATH="$(echo "$FRONTEND_URL" | sed -E 's|^[a-z]+://[^/]*||')"
         - apk add --no-cache zip
+        - echo "VERSION=${VERSION}" > .env.docker
+        - echo "ENVIRONMENT=${CI_ENVIRONMENT_NAME}" >> .env.docker
+        - echo "FRONTEND_URL=${FRONTEND_URL}" >> .env.docker
         - mv $CLIENT_ENV_FILE client/.env
         - echo "" >> client/.env
         - echo "NEXT_PUBLIC_VERSION=${VERSION}" >> client/.env
         - echo "NEXT_PUBLIC_BASE_PATH=${BASE_PATH}" >> client/.env
+        - echo "" >> server/.env
+        - cat .env.docker >> server/.env
+        - grep -E '^RATE_LIMIT_' $SERVER_ENV_FILE >> server/.env || true
         - cp client/.env .env
         - echo "" >> .env
-        - mv $SERVER_ENV_FILE server/.env
-        - echo "" >> server/.env
-        - echo "VERSION=${VERSION}" >> server/.env
-        - echo "FRONTEND_URL=${FRONTEND_URL}" >> server/.env
-        - cat server/.env >> .env
+        - cat $SERVER_ENV_FILE >> .env
         - echo "" >> .env
-        - echo "VERSION=${VERSION}" >> .env
-        - echo "ENV_NAME=${CI_ENVIRONMENT_NAME}" >> .env
+        - cat .env.docker >> .env
     script:
         - mv client/docker/configuration/varnish.vcl varnish.vcl
         - mv compose.production.yml compose.yml

@@ -1,0 +1,202 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\Logging;
+
+use Monolog\Level;
+use Monolog\Logger;
+use Random\RandomException;
+use Symfony\Component\Stopwatch\Stopwatch;
+use Symfony\Component\HttpFoundation\IpUtils;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Component\Stopwatch\StopwatchEvent;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
+use Symfony\Component\HttpKernel\Event\ExceptionEvent;
+use Symfony\Component\HttpKernel\Event\TerminateEvent;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+
+/**
+ * Logs each request of the API on one summary line, written once the response is sent: method, path, query, status,
+ *  `duration_ms` and anonymized IP address, at `info` below 400, `warning` for a 4xx status and `error` for a 5xx.
+ *  An exception gets its own `✗` line before the JSON error replaces it (see ExceptionListener).
+ * At the `debug` level, a `→` line describes the request before the action (user agent, sanitized headers and body)
+ *  and a `←` line the sanitized response body; both are built only when a handler takes `debug` records.
+ * The Docker health check (`GET /`) and the CORS preflight requests (`OPTIONS`) are not logged. Every request still
+ *  gets its identifier (see RequestIdentifier), returned in the `X-RVN-Request-Id` header.
+ * The timer of the request lives in a request attribute, not in this service, which a FrankenPHP worker keeps
+ *  from one request to the next.
+ */
+final readonly class RequestLogSubscriber implements EventSubscriberInterface
+{
+    /**
+     * Timer of the request, started when the request arrives.
+     */
+    private const string TIMER = '_request_timer';
+
+    public function __construct(#[Autowire(service: 'logger')] private Logger $logger)
+    {
+    }
+
+    public static function getSubscribedEvents(): array
+    {
+        return [
+            KernelEvents::REQUEST => ['onRequest', 4096],
+            KernelEvents::EXCEPTION => ['onException', 64],
+            KernelEvents::RESPONSE => ['onResponse', -1024],
+            KernelEvents::TERMINATE => ['onTerminate', 1024]
+        ];
+    }
+
+    /**
+     * Tells whether the request is left out of the logs: the health check and the CORS preflight requests.
+     */
+    private static function isSkipped(Request $request): bool
+    {
+        $isHealthCheck = $request->getMethod() === 'GET' && $request->getPathInfo() === '/';
+
+        return $isHealthCheck || $request->getMethod() === 'OPTIONS';
+    }
+
+    /**
+     * Context shared by the lines of a request: what was called and from where, the IP address anonymized.
+     *
+     * @return array<string, mixed>
+     */
+    private static function describe(Request $request): array
+    {
+        $ipAddress = $request->getClientIp();
+
+        return [
+            'method' => $request->getMethod(),
+            'path' => LogSanitizer::text($request->getPathInfo()),
+            'query' => LogSanitizer::value($request->query->all()),
+            'ip' => $ipAddress !== null ? IpUtils::anonymize($ipAddress) : null
+        ];
+    }
+
+    /**
+     * Milliseconds since the start of the request, null when it was never started here.
+     */
+    private static function getDuration(Request $request): ?float
+    {
+        $timer = $request->attributes->get(self::TIMER);
+
+        return $timer instanceof StopwatchEvent ? $timer->getDuration() : null;
+    }
+
+    /**
+     * Level of the summary line, from the status of the response.
+     */
+    private static function getLevel(int $statusCode): Level
+    {
+        return match (true) {
+            $statusCode >= 500 => Level::Error,
+            $statusCode >= 400 => Level::Warning,
+            default => Level::Info
+        };
+    }
+
+    /**
+     * Draws the identifier of the request, starts its timer and, at the `debug` level, writes the `→` line.
+     * @throws RandomException When the system has no source of randomness.
+     */
+    public function onRequest(RequestEvent $event): void
+    {
+        $request = $event->getRequest();
+
+        if (!$event->isMainRequest()) {
+            return;
+        }
+
+        $request->attributes->set(RequestIdentifier::ATTRIBUTE, RequestIdentifier::generate());
+        $request->attributes->set(self::TIMER, new Stopwatch(true)->start('request'));
+
+        if (self::isSkipped($request) || !$this->logger->isHandling(Level::Debug)) {
+            return;
+        }
+
+        $this->logger->debug('→ {method} {path}', self::describe($request) + [
+            'user_agent' => LogSanitizer::text($request->headers->get('User-Agent') ?? ''),
+            'headers' => LogSanitizer::value($request->headers->all()),
+            'body' => LogSanitizer::body($request->getContent())
+        ]);
+    }
+
+    /**
+     * Writes the `✗` line of an exception: `error` for a server error, `warning` for an HTTP error.
+     */
+    public function onException(ExceptionEvent $event): void
+    {
+        $request = $event->getRequest();
+        $exception = $event->getThrowable();
+
+        if (!$event->isMainRequest() || self::isSkipped($request)) {
+            return;
+        }
+
+        $isHttpError = $exception instanceof HttpExceptionInterface && $exception->getStatusCode() < 500;
+
+        $this->logger->log($isHttpError ? Level::Warning : Level::Error, '✗ {method} {path}: {exception}', [
+            'exception' => $exception::class,
+            'message' => LogSanitizer::text($exception->getMessage()),
+            'file' => $exception->getFile(),
+            'line' => $exception->getLine(),
+            'duration_ms' => self::getDuration($request)
+        ] + self::describe($request));
+    }
+
+    /**
+     * Returns the identifier of the request in the `X-RVN-Request-Id` header, error responses included.
+     */
+    public function onResponse(ResponseEvent $event): void
+    {
+        $requestId = RequestIdentifier::fromRequest($event->getRequest());
+
+        if ($event->isMainRequest() && $requestId !== null) {
+            $event->getResponse()->headers->set(RequestIdentifier::HEADER, $requestId);
+        }
+    }
+
+    /**
+     * Writes the summary line once the response is sent, then, at the `debug` level, the `←` line.
+     */
+    public function onTerminate(TerminateEvent $event): void
+    {
+        $request = $event->getRequest();
+        $response = $event->getResponse();
+
+        if (self::isSkipped($request)) {
+            return;
+        }
+
+        $statusCode = $response->getStatusCode();
+
+        $this->logger->log(self::getLevel($statusCode), '{method} {path} {status} ({duration_ms} ms)', [
+            'status' => $statusCode,
+            'duration_ms' => self::getDuration($request)
+        ] + self::describe($request));
+
+        if ($this->logger->isHandling(Level::Debug)) {
+            $this->logger->debug('← {method} {path} {status}', [
+                'status' => $statusCode,
+                'body' => self::readBody($response)
+            ] + self::describe($request));
+        }
+    }
+
+    /**
+     * Sanitized body of the response, empty for a streamed or binary one.
+     */
+    private static function readBody(Response $response): string
+    {
+        $content = $response->getContent();
+
+        return is_string($content) ? LogSanitizer::body($content) : '';
+    }
+}

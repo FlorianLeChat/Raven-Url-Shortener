@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domain\Factory;
 
 use Exception;
@@ -11,12 +13,13 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
  * Creates and updates links from the values received by the API.
- * Passwords are hashed and the trust flag is recomputed from the URL each time it changes.
+ * Passwords are hashed with bcrypt at cost 13, about a quarter of a second, and the trust flag is recomputed
+ *  from the URL each time it changes.
  * API keys are left to the services: deleting one needs the entity manager.
  */
 final class LinkFactory
 {
-    private const int HASH_COST = 15;
+    private const int HASH_COST = 13;
 
     private const string HASH_ALGORITHM = PASSWORD_BCRYPT;
 
@@ -52,6 +55,15 @@ final class LinkFactory
     public static function hashPassword(string $password): string
     {
         return password_hash($password, self::HASH_ALGORITHM, ['cost' => self::HASH_COST]);
+    }
+
+    /**
+     * Tells whether a stored hash was made with another algorithm or cost than the current ones,
+     *  so the next successful password check writes it again (see GetLinkDetailsService).
+     */
+    public static function needsRehash(string $hashedPassword): bool
+    {
+        return password_needs_rehash($hashedPassword, self::HASH_ALGORITHM, ['cost' => self::HASH_COST]);
     }
 
     /**
@@ -94,7 +106,8 @@ final class LinkFactory
 
     /**
      * Updates a single field of the link: `url`, `slug`, `password`, `expiresAt` or `maxVisits`.
-     * The services check the format of a date or a number beforehand.
+     * The services check the format of a date or a number beforehand. An empty value removes the password,
+     *  the expiration date or the visit limit, as on a full update.
      * @throws BadRequestHttpException When the field cannot be updated this way.
      * @throws Exception
      */
@@ -113,15 +126,15 @@ final class LinkFactory
                 break;
 
             case 'password':
-                $link->password = self::hashPassword($value);
+                $link->password = $value !== '' ? self::hashPassword($value) : null;
                 break;
 
             case 'expiresAt':
-                $link->expiresAt = self::parseExpiration($value);
+                $link->expiresAt = $value !== '' ? self::parseExpiration($value) : null;
                 break;
 
             case 'maxVisits':
-                $link->maxVisits = (int) $value;
+                $link->maxVisits = $value !== '' ? (int) $value : null;
                 break;
 
             default:

@@ -1,14 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Action;
 
-use App\Kernel;
 use App\Domain\Entity\Link;
-use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use App\Infrastructure\Notifier\WebhookSender;
+use Symfony\Bridge\Doctrine\Attribute\MapEntity;
+use App\Infrastructure\Repository\LinkRepository;
 use App\Domain\Service\TestLinkDestinationService;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use App\Infrastructure\EventListener\OriginListener;
@@ -28,7 +30,6 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 final class TestLinkDestinationAction extends AbstractController
 {
     public function __construct(
-        private readonly LoggerInterface $logger,
         private readonly TestLinkDestinationService $service
     ) {
     }
@@ -37,12 +38,11 @@ final class TestLinkDestinationAction extends AbstractController
      * Sends `link.ping` to the webhook and answers whether the endpoint accepted it, with its status code
      *  and the webhook, enabled again by a successful ping.
      */
-    #[Route('/link/{id:link}/webhook/test', requirements: ['id' => Requirement::UUID_V7], methods: ['POST'])]
-    #[Route('/link/{slug:link}/webhook/test', requirements: ['slug' => Requirement::ASCII_SLUG], methods: ['POST'])]
-    public function testWebhook(Request $request, Link $link): JsonResponse
-    {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
+    #[Route('/link/{identifier}/webhook/test', requirements: ['identifier' => Requirement::ASCII_SLUG], methods: ['POST'])]
+    public function testWebhook(
+        Request $request,
+        #[MapEntity(expr: LinkRepository::FIND_BY_IDENTIFIER)] Link $link
+    ): JsonResponse {
         $statusCode = $this->service->testWebhook($request, $link);
 
         return new JsonResponse([
@@ -56,12 +56,11 @@ final class TestLinkDestinationAction extends AbstractController
      * Publishes `link.ping` on the MQTT broker and answers whether the broker acknowledged it, with the broker,
      *  enabled again by a successful ping.
      */
-    #[Route('/link/{id:link}/mqtt/test', requirements: ['id' => Requirement::UUID_V7], methods: ['POST'])]
-    #[Route('/link/{slug:link}/mqtt/test', requirements: ['slug' => Requirement::ASCII_SLUG], methods: ['POST'])]
-    public function testMqtt(Request $request, Link $link): JsonResponse
-    {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
+    #[Route('/link/{identifier}/mqtt/test', requirements: ['identifier' => Requirement::ASCII_SLUG], methods: ['POST'])]
+    public function testMqtt(
+        Request $request,
+        #[MapEntity(expr: LinkRepository::FIND_BY_IDENTIFIER)] Link $link
+    ): JsonResponse {
         $isDelivered = $this->service->testMqtt($request, $link);
 
         return new JsonResponse([

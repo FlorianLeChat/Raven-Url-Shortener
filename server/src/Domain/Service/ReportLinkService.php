@@ -1,16 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domain\Service;
 
-use App\Kernel;
 use App\Domain\Entity\Link;
-use Psr\Log\LoggerInterface;
 use App\Domain\Entity\Report;
 use App\Domain\Enum\LinkEvent;
 use App\Domain\Enum\ReportStatus;
 use App\Domain\Factory\ReportFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Exception\ORMException;
+use App\Action\Request\ReportLinkRequest;
 use Symfony\Component\HttpFoundation\Request;
 use App\Infrastructure\Notifier\LinkEventNotifier;
 use App\Infrastructure\Repository\ReportRepository;
@@ -19,11 +20,11 @@ use App\Infrastructure\Exception\DataValidationException;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 /**
- * Files the report of a visitor against a link.
+ * Files the report of a visitor against a link. A trusted link can be reported like any other:
+ *  a trusted domain can still host a harmful page.
  */
 final readonly class ReportLinkService
 {
@@ -31,7 +32,6 @@ final readonly class ReportLinkService
     private ReportRepository $repository;
 
     public function __construct(
-        private LoggerInterface $logger,
         private ValidatorInterface $validator,
         private LinkEventNotifier $notifier,
         private TranslatorInterface $translator,
@@ -46,8 +46,6 @@ final readonly class ReportLinkService
      */
     private function validateReport(Report $report): void
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $errors = [];
         $violations = $this->validator->validate($report);
 
@@ -69,24 +67,10 @@ final readonly class ReportLinkService
      */
     private function checkReportExists(Link $link, string $email): void
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $result = $this->repository->findOneBy(['link' => $link, 'email' => $email]);
 
         if (!empty($result)) {
             throw new ConflictHttpException($this->translator->trans('duplicated', domain: 'report'));
-        }
-    }
-
-    /**
-     * @throws AccessDeniedHttpException When the link targets a trusted domain.
-     */
-    private function checkTrustedLink(Link $link): void
-    {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
-        if ($link->trusted) {
-            throw new AccessDeniedHttpException($this->translator->trans('trusted_link', domain: 'report'));
         }
     }
 
@@ -96,8 +80,6 @@ final readonly class ReportLinkService
      */
     private function checkMaximumReports(Link $link): void
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $reports = $this->repository->count(['link' => $link, 'status' => ReportStatus::Pending]);
 
         if ($reports >= self::MAX_REPORTS_PER_LINK) {
@@ -113,19 +95,12 @@ final readonly class ReportLinkService
      * `link.reported` reaches the operator only, with the reason but never the email address of the reporter.
      * @throws UniqueConstraintViolationException|ORMException
      */
-    public function createReport(Request $request, Link $link): Report
+    public function createReport(Request $request, Link $link, ReportLinkRequest $input): Report
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
-        $this->checkTrustedLink($link);
         $this->checkMaximumReports($link);
 
-        $payload = $request->getPayload();
-
-        $email = $payload->getString('email') ?: null;
-        $reason = $payload->getString('reason');
-
-        $report = ReportFactory::create($link, $reason, $email, $request->getLocale());
+        $email = $input->email !== '' ? $input->email : null;
+        $report = ReportFactory::create($link, $input->reason, $email, $request->getLocale());
 
         $this->validateReport($report);
 

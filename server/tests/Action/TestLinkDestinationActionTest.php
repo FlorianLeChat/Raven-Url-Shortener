@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Action;
 
 use App\Domain\Entity\Link;
@@ -60,7 +62,7 @@ final class TestLinkDestinationActionTest extends WebTestCase
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
-        self::assertJsonStringEqualsJsonString(
+        self::assertErrorBody(
             '{"code":400,"message":"The specified shortcut link has no webhook."}',
             $this->client->getResponse()->getContent()
         );
@@ -131,7 +133,7 @@ final class TestLinkDestinationActionTest extends WebTestCase
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
-        self::assertJsonStringEqualsJsonString(
+        self::assertErrorBody(
             '{"code":400,"message":"The specified shortcut link has no MQTT broker."}',
             $this->client->getResponse()->getContent()
         );

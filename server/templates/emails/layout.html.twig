@@ -5,8 +5,10 @@
  # Tables and inline styles keep it readable in the clients that ignore `<style>` (Outlook desktop, some webmails);
  #  the `<style>` element only adds the dark theme and the narrow screens. The mark is the `raven.png` inline part
  #  attached by EmailRenderer, never a remote image.
+ # Outside production, a neutral banner above the letterhead names the deployment that sent the email.
  # Blocks: `status`, `tone` (`success`, `danger` or `pending`), `heading`, `facts` (rows of
- #  `_fact.html.twig`), `content`, `next` and `footer`. Variables: `locale`, `subject` and `site_url`.
+ #  `_fact.html.twig`), `content`, `next` and `footer`. Variables: `locale`, `subject`, `site_url` and `environment`
+ #  (empty in production).
  #}
 {%- set sans = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" -%}
 {%- set tones = {
@@ -59,6 +61,14 @@
                     border-radius: 12px;">
                     <tr>
                         <td class="sheet-cell" style="padding: 32px 36px;">
+                            {% if environment is not empty %}
+                                <p class="token" style="margin: 0 0 20px; padding: 8px 12px; border-radius: 4px;
+                                    background-color: #f4f4f5; color: #18181b; font-size: 13px; font-weight: 600;
+                                    line-height: 1.4;">
+                                    {{- 'layout.environment'|trans({'%environment%': environment}, 'emails',
+                                        locale) -}}
+                                </p>
+                            {% endif %}
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                                 <tr>
                                     <td width="40" style="padding: 0 12px 20px 0; vertical-align: middle;">

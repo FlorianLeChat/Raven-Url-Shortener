@@ -3,6 +3,7 @@
 return [
     'layout.automatic' => 'Ce courriel a été envoyé automatiquement par Raven Url Shortener.',
     'layout.colon' => ' : ',
+    'layout.environment' => "Ce courriel provient de l'environnement %environment%.",
     'layout.next' => 'Prochaine étape',
     'report.accepted.body' => "Merci d'avoir signalé ce lien. Un administrateur a examiné votre signalement "
         . 'et a désactivé le lien : il ne mène plus à sa cible.',

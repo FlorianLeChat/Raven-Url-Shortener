@@ -136,6 +136,12 @@ components:
   footer-link:
     textColor: "{colors.link-blue}"
     typography: "{typography.small}"
+  environment-banner:
+    backgroundColor: "{colors.field}"
+    textColor: "{colors.ink}"
+    typography: "{typography.label}"
+    rounded: "{rounded.token}"
+    padding: "8px 12px"
 ---
 
 # Design System: Raven Url Shortener emails
@@ -166,6 +172,7 @@ webmails that strip `<style>` still show a correct light receipt. The `<style>` 
 narrow-screen stacking. No web font loads and no remote image is requested.
 
 **Key Characteristics:**
+- Outside production, a neutral environment banner above the letterhead names the deployment.
 - White sheet (max 560px, 12px corners, 1px hairline border) centred on a zinc field.
 - Letterhead: 40px raven mark tile and the name, closed by a hairline.
 - Status pill and headline state the outcome before any prose.
@@ -257,9 +264,10 @@ The `<style>` element holds only the `prefers-color-scheme: dark` overrides and 
 both with `!important` against the inline values. A client that strips `<style>` must still render a correct light
 receipt.
 
-**The Same Order In Plain Text Rule.** The plain-text part follows the HTML order: "Headline (status)", the facts as
-`Label: value` lines, the consequence, "Next step: ...", a `---` rule, the footer reason, the automatic-sending line
-and the site URL. Sections are separated by one empty line; empty sections are dropped.
+**The Same Order In Plain Text Rule.** The plain-text part follows the HTML order: the environment banner outside
+production, "Headline (status)", the facts as `Label: value` lines, the consequence, "Next step: ...", a `---` rule,
+the footer reason, the automatic-sending line and the site URL. Sections are separated by one empty line; empty
+sections are dropped.
 
 ## Elevation & Depth
 
@@ -277,6 +285,14 @@ of inline `<span>` elements: the sheet then has square corners and the pill beco
 cleanly; no shape carries meaning on its own.
 
 ## Components
+
+### Environment Banner
+- **Structure:** a paragraph at the top of the sheet, 20px above the letterhead, rendered only when the `environment`
+  variable is set (every deployment but the production): "This email comes from the test environment."
+  (`layout.environment`). The subject of the email starts with `[TEST]` or `[DEV]` in the same deployments.
+- **Style:** field background (dark-rule in dark mode, through the `token` class), ink text, label type, token
+  corners, 8px 12px padding. Zinc only: the deployment is not an outcome, so it takes no status tone.
+- **Plain text:** the same sentence opens the plain-text part, as its first section.
 
 ### Letterhead
 - **Structure:** a two-cell row: the raven mark (`cid:raven.png`, a 128px PNG shown at 40px, rounded mark corners,
@@ -321,6 +337,7 @@ cleanly; no shape carries meaning on its own.
 - **Don't** make a reported URL clickable; name the link by its slug.
 - **Don't** use #0072f5 for text on white.
 - **Don't** add a coloured header band, a hero image, a call-to-action button or a second link.
-- **Don't** add a kicker or eyebrow label above the headline; the status pill is the only element above it.
+- **Don't** add a kicker or eyebrow label above the headline; the status pill is the only element between the
+  letterhead and the headline.
 - **Don't** add shadows or gradients, or rely on `border-radius` or span padding to carry meaning (Outlook drops
   both).

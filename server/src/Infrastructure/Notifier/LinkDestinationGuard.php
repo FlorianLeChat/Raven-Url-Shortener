@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Infrastructure\Notifier;
 
 use Symfony\Component\Uid\Uuid;
@@ -12,6 +14,10 @@ use Symfony\Component\RateLimiter\Exception\RateLimitExceededException;
  * Each destination receives at most `RATE_LIMIT_WEBHOOK` events a minute, whatever `RATE_LIMIT_ENABLED` says:
  *  the limit protects the endpoint, which may belong to someone else than the link creator. A failure counts
  *  against the destination, disabled after `MAX_FAILURES` failures in a row (see LinkEventSubscription).
+ * Each destination also gets 10 seconds of delivery a minute, retries included: an endpoint that answers slowly
+ *  without failing would otherwise hold a worker for up to 3 seconds on each of its events, and a few of them
+ *  would delay the deliveries of every link. The last delivery of the minute may overrun the budget by its timeout.
+ * The limit fails open like the API limits (see LimiterListener).
  */
 final readonly class LinkDestinationGuard
 {
@@ -21,6 +27,7 @@ final readonly class LinkDestinationGuard
     public function __construct(
         private int $rateLimit,
         private RateLimiterFactoryInterface $linkWebhookLimiter,
+        private RateLimiterFactoryInterface $deliveryTimeLimiter,
         private LinkEventFailureCounter $failureCounter
     ) {
     }
@@ -48,6 +55,29 @@ final readonly class LinkDestinationGuard
         }
 
         return true;
+    }
+
+    /**
+     * Tells whether the destination has delivery time left in the current minute.
+     */
+    public function hasDeliveryTime(Uuid $destinationId): bool
+    {
+        $limiter = $this->deliveryTimeLimiter->create($destinationId->toRfc4122());
+
+        return $limiter->consume(0)->getRemainingTokens() > 0;
+    }
+
+    /**
+     * Spends the time of a delivery from the budget of the destination, down to zero at most.
+     */
+    public function spendDeliveryTime(Uuid $destinationId, float $milliseconds): void
+    {
+        $limiter = $this->deliveryTimeLimiter->create($destinationId->toRfc4122());
+        $spentTime = min((int) ceil($milliseconds), $limiter->consume(0)->getRemainingTokens());
+
+        if ($spentTime > 0) {
+            $limiter->consume($spentTime);
+        }
     }
 
     /**

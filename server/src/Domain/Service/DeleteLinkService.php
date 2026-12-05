@@ -1,8 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domain\Service;
 
-use App\Kernel;
 use App\Domain\Entity\Link;
 use App\Domain\Enum\LinkEvent;
 use Doctrine\ORM\Exception\ORMException;
@@ -23,8 +24,6 @@ final class DeleteLinkService extends BaseLinkService
      */
     public function deleteLink(Request $request, Link $link): Link
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $this->checkApiKey($link, $request);
         $this->checkEnabled($link);
         $this->checkForReports($link);

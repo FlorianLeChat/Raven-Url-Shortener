@@ -6,6 +6,7 @@ return [
     'max_visits_reached' => 'Le lien raccourci spécifié a atteint son nombre maximal de visites.',
     'password.invalid' => 'Le mot de passe que vous avez fourni pour le lien raccourci est invalide. Veuillez le vérifier et réessayer.',
     'password.missing' => 'Le lien raccourci spécifié est protégé par un mot de passe. Veuillez fournir le fournir dans l\'en-tête HTTP « Authorization ».',
+    'password.too_many_attempts' => 'Trop de mots de passe erronés ont été envoyés pour le lien raccourci spécifié. Veuillez réessayer plus tard.',
     'password.unexpected' => 'Le lien raccourci spécifié n\'est pas protégé par un mot de passe. Veuillez retirer l\'en-tête HTTP « Authorization ».',
     'reported' => 'Le lien raccourci spécifié a été signalé par un ou plusieurs utilisateurs. Ce lien doit être vérifié par un administrateur pour être de nouveau accessible.',
     'unreachable_url' => 'L\'URL spécifiée est inaccessible.'

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Action;
 
 use App\Tests\TestHelperTrait;
@@ -41,7 +43,7 @@ final class AccessKeyActionTest extends WebTestCase
      */
     private function requestAsAdmin(string $method, string $uri, array $body = []): void
     {
-        $this->client->request($method, $uri, server: self::ADMIN_HEADERS, content: json_encode(
+        $this->client->request($method, $uri, server: self::ADMIN_HEADERS + self::JSON_HEADERS, content: json_encode(
             $body,
             JSON_THROW_ON_ERROR
         ));
@@ -108,9 +110,14 @@ final class AccessKeyActionTest extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
         self::assertStringContainsString('INVALID_DATE_ERROR', (string) $this->client->getResponse()->getContent());
 
+        $this->requestAsAdmin('POST', '/v1/access-key', ['name' => 'Partner', 'capabilities' => ['trusted_links', 42]]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertSame('INVALID_TYPE_ERROR', $this->getResponseBody()['errors']['capabilities'][0]['code']);
+
         $this->requestAsAdmin('POST', '/v1/access-key', [
             'name' => ' ',
-            'capabilities' => ['admin', 42],
+            'capabilities' => ['admin'],
             'allowedOrigins' => ['https://partner.example.com/path'],
             'expiresAt' => '+2 years'
         ]);
@@ -178,7 +185,7 @@ final class AccessKeyActionTest extends WebTestCase
         $this->requestAsAdmin('DELETE', $uri);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
-        self::assertJsonStringEqualsJsonString(
+        self::assertErrorBody(
             '{"code":409,"message":"This access key has already been revoked."}',
             (string) $this->client->getResponse()->getContent()
         );

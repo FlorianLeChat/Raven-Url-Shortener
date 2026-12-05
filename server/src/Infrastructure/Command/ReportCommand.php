@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Infrastructure\Command;
 
+use Doctrine\DBAL\Exception;
 use App\Domain\Entity\Report;
 use Symfony\Component\Uid\Uuid;
 use App\Domain\Enum\ReportStatus;
@@ -66,7 +69,7 @@ final class ReportCommand extends Command
                 'trusted',
                 't',
                 InputOption::VALUE_NONE,
-                'Marks the link of a rejected report as trusted, so it cannot be reported again'
+                'Marks the link of a rejected report as trusted, so it skips the warning page'
             );
     }
 
@@ -109,7 +112,7 @@ final class ReportCommand extends Command
 
     /**
      * Records the decision on the report reached by its UUID.
-     * @throws UniqueConstraintViolationException|ORMException
+     * @throws UniqueConstraintViolationException|ORMException|Exception
      */
     private function review(InputInterface $input, SymfonyStyle $io): int
     {
@@ -152,7 +155,7 @@ final class ReportCommand extends Command
 
     /**
      * Runs the action given as first argument.
-     * @throws UniqueConstraintViolationException|ORMException
+     * @throws UniqueConstraintViolationException|ORMException|Exception
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {

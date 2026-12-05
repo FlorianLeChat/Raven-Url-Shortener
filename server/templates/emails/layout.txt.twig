@@ -1,7 +1,8 @@
 {#
  # Plain-text part of the emails, for the clients that do not show HTML: the same blocks as `layout.html.twig`,
  #  with the facts as `Label: value` lines. The non-empty sections are joined by one empty line, which keeps the
- #  spacing independent of the line breaks Twig removes after its tags.
+ #  spacing independent of the line breaks Twig removes after its tags. Outside production, the first section names
+ #  the deployment that sent the email.
  #}
 {%- set colon = 'layout.colon'|trans({}, 'emails', locale) -%}
 {%- set next = block('next') is defined ? block('next')|trim : '' -%}
@@ -10,6 +11,7 @@
     'layout.automatic'|trans({}, 'emails', locale) ~ (site_url is not empty ? "\n" ~ site_url : '')
 ] -%}
 {%- set sections = [
+    environment is not empty ? 'layout.environment'|trans({'%environment%': environment}, 'emails', locale) : '',
     block('heading')|trim ~ ' (' ~ block('status')|trim ~ ')',
     block('facts')|trim,
     block('content') is defined ? block('content')|trim : '',

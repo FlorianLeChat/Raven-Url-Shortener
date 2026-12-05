@@ -6,5 +6,6 @@ return [
     'invalid_origin' => 'Access to the service is denied because the request\'s origin domain is not allowed according to the security policy.',
     'not_found' => 'The requested resource was not found.',
     'too_many_requests' => 'Too many requests made for the current IP address. See response headers for more information.',
-    'unexpected_authorization' => 'This endpoint does not read the "Authorization" HTTP header. Please remove it.'
+    'unexpected_authorization' => 'This endpoint does not read the "Authorization" HTTP header. Please remove it.',
+    'unsupported_media_type' => 'The request body must be sent with the "Content-Type: application/json" HTTP header.'
 ];

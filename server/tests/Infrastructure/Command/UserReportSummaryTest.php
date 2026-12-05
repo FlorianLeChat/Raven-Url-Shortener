@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Infrastructure\Command;
 
 use App\Tests\TestHelperTrait;
@@ -29,10 +31,10 @@ final class UserReportSummaryTest extends KernelTestCase
      */
     private function createCommand(int $reports, MailerInterface $mailer): UserReportSummary
     {
-        $repository = $this->createMock(EntityRepository::class);
+        $repository = $this->createStub(EntityRepository::class);
         $repository->method('count')->willReturn($reports);
 
-        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager = $this->createStub(EntityManagerInterface::class);
         $entityManager->method('getRepository')->willReturn($repository);
 
         /** @var EmailRenderer $renderer */
@@ -79,7 +81,7 @@ final class UserReportSummaryTest extends KernelTestCase
     {
         $mailer = $this->createMock(MailerInterface::class);
         $mailer->expects($this->once())->method('send')->with(self::callback(
-            static fn (Email $email): bool => $email->getSubject() === '2 reports to review'
+            static fn (Email $email): bool => $email->getSubject() === '[DEV] 2 reports to review'
                 && $email->getTo()[0]->getAddress() === 'admin@domain.com'
                 && str_contains((string) $email->getHtmlBody(), '>2 reports to review</h1>')
                 && str_contains((string) $email->getTextBody(), 'app:report review <id> <accepted|rejected>')
@@ -94,7 +96,7 @@ final class UserReportSummaryTest extends KernelTestCase
 
     public function testExecuteWithMailerFailure(): void
     {
-        $mailer = $this->createMock(MailerInterface::class);
+        $mailer = $this->createStub(MailerInterface::class);
         $mailer->method('send')->willThrowException(new TransportException('Connection refused'));
 
         $tester = new CommandTester($this->createCommand(1, $mailer));

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domain\Factory;
 
 use DateTimeImmutable;
@@ -13,7 +15,7 @@ use App\Domain\Enum\ReportStatus;
 final class ReportFactory
 {
     /**
-     * Creates a pending report on the link, before its validation.
+     * Creates a pending report on the link, before its validation, and marks the link as reported.
      */
     public static function create(Link $link, string $reason, ?string $email = null, string $locale = 'en'): Report
     {
@@ -22,13 +24,14 @@ final class ReportFactory
         $report->email = $email;
         $report->reason = $reason;
         $report->locale = $locale;
+        $link->reported = true;
 
         return $report;
     }
 
     /**
      * Closes the report with the decision of the administrator and applies it to the link:
-     *  an accepted report disables the link, a rejected one can mark it as trusted so it cannot be reported again.
+     *  an accepted report disables the link, a rejected one can mark it as trusted so it skips the warning page.
      */
     public static function review(Report $report, ReportStatus $status, bool $trusted = false): Report
     {

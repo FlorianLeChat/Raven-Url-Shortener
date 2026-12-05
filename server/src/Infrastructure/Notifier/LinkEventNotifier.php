@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Infrastructure\Notifier;
 
 use App\Domain\Entity\Link;
@@ -7,7 +9,12 @@ use Psr\Log\LoggerInterface;
 use App\Domain\Enum\LinkEvent;
 use Symfony\Component\Uid\Uuid;
 use App\Domain\Entity\LinkWebhook;
+use App\Infrastructure\Deployment;
 use App\Domain\Entity\LinkMqttBroker;
+use App\Infrastructure\Messenger\DeliverLinkEvent;
+use App\Infrastructure\Messenger\PublishLinkEvents;
+use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Exception\ExceptionInterface;
 use Symfony\Component\RateLimiter\Exception\RateLimitExceededException;
 
 /**
@@ -15,8 +22,10 @@ use Symfony\Component\RateLimiter\Exception\RateLimitExceededException;
  *  and its MQTT broker (`ADMIN_MQTT_*`) receive every event of every link unless `ADMIN_WEBHOOK_EVENTS`
  *  or `ADMIN_MQTT_EVENTS` narrows them, and the webhook and the MQTT broker of a link receive the events
  *  its owner subscribed them to, within the limits of LinkDestinationGuard.
- * Events are queued during the request and sent on `kernel.terminate` (see `config/services.php`), once the response
- *  is sent: a slow endpoint never delays the visitor. The scheduled tasks send theirs on `console.terminate`.
+ * Events are queued during the request and handed to Messenger on `kernel.terminate` (see `config/services.php`),
+ *  once the response is sent; the scheduled tasks hand theirs on `console.terminate`. The `worker` service delivers
+ *  them (see LinkEventDeliveryHandler): a slow endpoint holds neither the visitor nor the FrankenPHP worker.
+ *  The limit of a destination is consumed here, when the event happens, so the retries of a delivery never use it.
  */
 final class LinkEventNotifier
 {
@@ -29,20 +38,21 @@ final class LinkEventNotifier
     /**
      * @param bool $isWebhookEnabled Whether the operator enabled its webhook (`ADMIN_WEBHOOK_ENABLED`).
      * @param string $operatorUrl `ADMIN_WEBHOOK_URL`, empty when the operator has no webhook.
-     * @param string $operatorSecret `ADMIN_WEBHOOK_SECRET`, signing the requests of the operator webhook.
      * @param string[] $operatorEvents `ADMIN_WEBHOOK_EVENTS`, empty for every event.
      * @param string[] $mqttEvents `ADMIN_MQTT_EVENTS`, empty for every event.
+     * @param Deployment $deployment Deployment and version of the API, told in every event.
      */
     public function __construct(
         private readonly bool $isWebhookEnabled,
         private readonly string $operatorUrl,
-        private readonly string $operatorSecret,
         private readonly array $operatorEvents,
         private readonly array $mqttEvents,
+        private readonly Deployment $deployment,
         private readonly LoggerInterface $logger,
         private readonly MqttPublisher $mqttPublisher,
         private readonly WebhookSender $webhookSender,
-        private readonly LinkDestinationGuard $guard
+        private readonly LinkDestinationGuard $guard,
+        private readonly MessageBusInterface $bus
     ) {
     }
 
@@ -65,36 +75,31 @@ final class LinkEventNotifier
     }
 
     /**
-     * Sends the event to the webhook of a link within its limit, and counts the outcome against it.
+     * Describes the event of the link as it is now, from this deployment and version of the API.
+     *
+     * @param array<string, mixed> $data
      */
-    private function sendToWebhook(Uuid $webhookId, WebhookTarget $target, LinkEventMessage $message): void
+    private function createMessage(LinkEvent $event, Link $link, array $data = []): LinkEventMessage
+    {
+        return LinkEventMessage::create($event, $link, $this->deployment->environment, $this->deployment->version, $data);
+    }
+
+    /**
+     * Queues the delivery of the event to the webhook of a link, within its limit.
+     * @throws ExceptionInterface When the queue cannot be reached.
+     */
+    private function dispatchToWebhook(Uuid $webhookId, WebhookTarget $target, LinkEventMessage $message): void
     {
         if (!$this->guard->tryConsume($webhookId)) {
-            $this->logger->warning('Webhook {url} rate limited: {event} is dropped.', [
-                'url' => $target->url,
+            $this->logger->warning('Webhook {host} rate limited: {event} is dropped.', [
+                'host' => $target->getHost(),
                 'event' => $message->event->value
             ]);
 
             return;
         }
 
-        $isSuccessful = WebhookSender::isSuccessful($this->webhookSender->send($target, $message));
-
-        $this->guard->recordOutcome(LinkWebhook::class, $webhookId, $target->failures, $isSuccessful);
-    }
-
-    /**
-     * Publishes the events of each link broker over one connection, and counts the outcome against it.
-     *
-     * @param array<string, array{Uuid, MqttTarget, LinkEventMessage[]}> $brokers
-     */
-    private function publishToBrokers(array $brokers): void
-    {
-        foreach ($brokers as [$brokerId, $target, $messages]) {
-            $isSuccessful = $this->mqttPublisher->publish($target, $messages);
-
-            $this->guard->recordOutcome(LinkMqttBroker::class, $brokerId, $target->failures, $isSuccessful);
-        }
+        $this->bus->dispatch(new DeliverLinkEvent($target, $message));
     }
 
     /**
@@ -117,7 +122,7 @@ final class LinkEventNotifier
             return;
         }
 
-        $this->queue[] = [LinkEventMessage::create($event, $link, $data), $webhookTarget, $mqttTarget];
+        $this->queue[] = [$this->createMessage($event, $link, $data), $webhookTarget, $mqttTarget];
     }
 
     /**
@@ -129,7 +134,7 @@ final class LinkEventNotifier
     public function verify(Link $link, LinkWebhook $webhook): bool
     {
         $challenge = Uuid::v4()->toRfc4122();
-        $message = LinkEventMessage::create(LinkEvent::Ping, $link, ['challenge' => $challenge]);
+        $message = $this->createMessage(LinkEvent::Ping, $link, ['challenge' => $challenge]);
 
         return $this->webhookSender->verify(WebhookTarget::fromWebhook($webhook), $message, $challenge);
     }
@@ -141,7 +146,7 @@ final class LinkEventNotifier
      */
     public function verifyMqtt(Link $link, LinkMqttBroker $broker): bool
     {
-        $message = LinkEventMessage::create(LinkEvent::Ping, $link);
+        $message = $this->createMessage(LinkEvent::Ping, $link);
 
         return $this->mqttPublisher->publish(MqttTarget::fromBroker($broker), [$message]);
     }
@@ -157,7 +162,7 @@ final class LinkEventNotifier
     {
         $this->guard->consume($webhook->id);
 
-        $message = LinkEventMessage::create(LinkEvent::Ping, $link);
+        $message = $this->createMessage(LinkEvent::Ping, $link);
         $statusCode = $this->webhookSender->send(WebhookTarget::fromWebhook($webhook), $message);
 
         if (WebhookSender::isSuccessful($statusCode)) {
@@ -178,7 +183,7 @@ final class LinkEventNotifier
     {
         $this->guard->consume($broker->id);
 
-        $message = LinkEventMessage::create(LinkEvent::Ping, $link);
+        $message = $this->createMessage(LinkEvent::Ping, $link);
         $isDelivered = $this->mqttPublisher->publish(MqttTarget::fromBroker($broker), [$message]);
 
         if ($isDelivered) {
@@ -190,10 +195,12 @@ final class LinkEventNotifier
     }
 
     /**
-     * Sends the queued events and empties the queue, which a FrankenPHP worker keeps between requests.
-     *  The webhook requests go first, then one MQTT connection per broker.
+     * Queues the delivery of the queued events and empties the queue, which a FrankenPHP worker keeps between
+     *  requests: one message per event and webhook, and one per MQTT broker holding all the events of the request,
+     *  published over a single connection.
+     * @throws ExceptionInterface When the queue cannot be reached.
      */
-    public function sendQueuedEvents(): void
+    public function dispatchQueuedEvents(): void
     {
         $queue = $this->queue;
         $this->queue = [];
@@ -202,26 +209,31 @@ final class LinkEventNotifier
 
         foreach ($queue as [$message, $webhookTarget, $mqttTarget]) {
             if ($this->hasOperatorWebhook() && self::isSubscribed($this->operatorEvents, $message->event)) {
-                $this->webhookSender->send(new WebhookTarget($this->operatorUrl, $this->operatorSecret), $message);
+                $this->bus->dispatch(new DeliverLinkEvent(null, $message));
             }
 
             if ($webhookTarget?->webhookId !== null) {
-                $this->sendToWebhook($webhookTarget->webhookId, $webhookTarget, $message);
+                $this->dispatchToWebhook($webhookTarget->webhookId, $webhookTarget, $message);
             }
 
-            if (self::isSubscribed($this->mqttEvents, $message->event)) {
+            if ($this->mqttPublisher->isEnabled() && self::isSubscribed($this->mqttEvents, $message->event)) {
                 $operatorMessages[] = $message;
             }
 
             $brokerId = $mqttTarget?->brokerId;
 
             if ($brokerId !== null && $this->guard->tryConsume($brokerId)) {
-                $brokers[$brokerId->toRfc4122()] ??= [$brokerId, $mqttTarget, []];
-                $brokers[$brokerId->toRfc4122()][2][] = $message;
+                $brokers[$brokerId->toRfc4122()] ??= [$mqttTarget, []];
+                $brokers[$brokerId->toRfc4122()][1][] = $message;
             }
         }
 
-        $this->mqttPublisher->publishToOperator($operatorMessages);
-        $this->publishToBrokers($brokers);
+        if ($operatorMessages !== []) {
+            $this->bus->dispatch(new PublishLinkEvents(null, $operatorMessages));
+        }
+
+        foreach ($brokers as [$brokerTarget, $messages]) {
+            $this->bus->dispatch(new PublishLinkEvents($brokerTarget, $messages));
+        }
     }
 }

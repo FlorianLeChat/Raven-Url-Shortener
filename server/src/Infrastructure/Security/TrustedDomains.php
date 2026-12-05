@@ -1,9 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Infrastructure\Security;
 
 /**
- * Domains considered safe: their links skip the warning page and cannot be reported.
+ * Domains considered safe: their links skip the warning page, and visitors can still report them.
  */
 final class TrustedDomains
 {

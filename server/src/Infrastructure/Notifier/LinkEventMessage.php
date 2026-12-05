@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Infrastructure\Notifier;
 
 use DateTimeImmutable;
@@ -18,11 +20,15 @@ final readonly class LinkEventMessage
 {
     /**
      * @param Uuid $id Identifier of the event, the same for every destination, so a receiver can drop a duplicate.
+     * @param string $environment Deployment the event comes from (`ENVIRONMENT`), such as `production`.
+     * @param string $version Version of the API that sent the event (`VERSION`).
      * @param array<string, mixed> $link
      * @param array<string, mixed> $data Details of the event, such as the fields an update changed.
      */
     public function __construct(
         public Uuid $id,
+        public string $environment,
+        public string $version,
         public LinkEvent $event,
         public DateTimeImmutable $occurredAt,
         public Uuid $linkId,
@@ -32,16 +38,21 @@ final readonly class LinkEventMessage
     }
 
     /**
-     * Describes the event of the link as it is now.
+     * Describes the event of the link as it is now, sent from the given deployment and version of the API.
      *
      * @param array<string, mixed> $data
      */
-    public static function create(LinkEvent $event, Link $link, array $data = []): self
-    {
+    public static function create(
+        LinkEvent $event,
+        Link $link,
+        string $environment,
+        string $version,
+        array $data = []
+    ): self {
         $values = $link->toArray();
         unset($values['options']['apiKey'], $values['options']['webhook'], $values['options']['mqtt']);
 
-        return new self(Uuid::v7(), $event, new DateTimeImmutable(), $link->id, $values, $data);
+        return new self(Uuid::v7(), $environment, $version, $event, new DateTimeImmutable(), $link->id, $values, $data);
     }
 
     /**
@@ -51,6 +62,8 @@ final readonly class LinkEventMessage
     {
         return (string) json_encode([
             'id' => $this->id,
+            'environment' => $this->environment,
+            'version' => $this->version,
             'event' => $this->event->value,
             'occurredAt' => $this->occurredAt->format(DateTimeInterface::ATOM),
             'link' => $this->link,

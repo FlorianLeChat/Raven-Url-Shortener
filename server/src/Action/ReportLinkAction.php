@@ -1,18 +1,22 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Action;
 
-use App\Kernel;
 use App\Domain\Entity\Link;
-use Psr\Log\LoggerInterface;
 use Doctrine\ORM\Exception\ORMException;
 use App\Domain\Service\ReportLinkService;
+use App\Action\Request\ReportLinkRequest;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use App\Infrastructure\Security\CaptchaVerifier;
+use Symfony\Bridge\Doctrine\Attribute\MapEntity;
+use App\Infrastructure\Repository\LinkRepository;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Requirement\Requirement;
+use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 
@@ -23,7 +27,6 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 final class ReportLinkAction extends AbstractController
 {
     public function __construct(
-        private readonly LoggerInterface $logger,
         private readonly CaptchaVerifier $captcha,
         private readonly ReportLinkService $service
     ) {
@@ -34,15 +37,15 @@ final class ReportLinkAction extends AbstractController
      * When the CAPTCHA is enabled, it first checks its solution, with CaptchaVerifier.
      * @throws UniqueConstraintViolationException|ORMException
      */
-    #[Route('/link/{id:link}/report', requirements: ['id' => Requirement::UUID_V7], methods: ['POST'])]
-    #[Route('/link/{slug:link}/report', requirements: ['slug' => Requirement::ASCII_SLUG], methods: ['POST'])]
-    public function createReport(Request $request, Link $link): JsonResponse
-    {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
+    #[Route('/link/{identifier}/report', requirements: ['identifier' => Requirement::ASCII_SLUG], methods: ['POST'])]
+    public function createReport(
+        Request $request,
+        #[MapEntity(expr: LinkRepository::FIND_BY_IDENTIFIER)] Link $link,
+        #[MapRequestPayload(validationFailedStatusCode: 400)] ReportLinkRequest $input = new ReportLinkRequest()
+    ): JsonResponse {
         $this->captcha->verifyRequest($request);
 
-        $report = $this->service->createReport($request, $link);
+        $report = $this->service->createReport($request, $link, $input);
 
         return new JsonResponse($report->toArray(), Response::HTTP_CREATED);
     }

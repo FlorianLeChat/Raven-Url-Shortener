@@ -1,9 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Action;
 
+use App\Domain\Entity\Link;
 use App\Domain\Entity\Report;
 use App\Tests\TestHelperTrait;
+use App\Domain\Factory\ReportFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -41,7 +45,7 @@ final class ReviewReportActionTest extends WebTestCase
         $report = $entityManager->getRepository(Report::class)->findOneBy(['email' => 'johndoe@domain.com']);
         $headers = $apiKey === null ? [] : ['HTTP_AUTHORIZATION' => 'Bearer ' . $apiKey];
 
-        $this->client->request('PATCH', '/v1/report/' . $report?->id, $body, server: $headers);
+        $this->client->request('PATCH', '/v1/report/' . $report?->id, $body, server: $headers + self::FORM_HEADERS);
 
         return (string) $this->client->getResponse()->getContent();
     }
@@ -52,12 +56,12 @@ final class ReviewReportActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
         self::assertResponseHeaderSame('WWW-Authenticate', 'Bearer');
-        self::assertJsonStringEqualsJsonString('{"code":401,"message":"The API key is missing. Please provide it in the \"Authorization\" HTTP header."}', $content);
+        self::assertErrorBody('{"code":401,"message":"The API key is missing. Please provide it in the \"Authorization\" HTTP header."}', $content);
 
         $content = $this->reviewFixtureReport(['status' => 'accepted'], 'wrong_key');
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
-        self::assertJsonStringEqualsJsonString('{"code":403,"message":"The provided API key is invalid. Please check it and try again."}', $content);
+        self::assertErrorBody('{"code":403,"message":"The provided API key is invalid. Please check it and try again."}', $content);
 
         $this->client->request('PATCH', '/v1/report/0196cb20-1c4a-7d3e-9f21-5a8b7c6d4e3f', ['status' => 'accepted']);
 
@@ -71,10 +75,36 @@ final class ReviewReportActionTest extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
         self::assertStringContainsString('"status":[{"code":"NO_SUCH_CHOICE_ERROR","value":"pending"', $content);
         self::assertStringContainsString('The value you selected is not a valid choice.', $content);
+
+        /** @var EntityManagerInterface $entityManager */
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $report = $entityManager->getRepository(Report::class)->findOneBy(['email' => 'johndoe@domain.com']);
+
+        $this->client->request('PATCH', '/v1/report/' . $report?->id, server: [
+            'HTTP_AUTHORIZATION' => 'Bearer ' . self::ADMIN_API_KEY
+        ], content: '{"status":"accepted"}');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNSUPPORTED_MEDIA_TYPE);
+        self::assertErrorBody(
+            '{"code":415,"message":"The request body must be sent with the \"Content-Type: application/json\" HTTP header."}',
+            (string) $this->client->getResponse()->getContent()
+        );
+
+        $content = $this->reviewFixtureReport(['status' => 'accepted', 'trusted' => 'maybe']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString('"trusted":[{"code":"INVALID_TYPE_ERROR"', $content);
     }
 
     public function testAcceptReport(): void
     {
+        /** @var EntityManagerInterface $entityManager */
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $link = $entityManager->getRepository(Link::class)->findOneBy(['slug' => 'test3']);
+
+        $entityManager->persist(ReportFactory::create($link, 'Phishing'));
+        $entityManager->flush();
+
         $content = $this->reviewFixtureReport(['status' => 'accepted']);
 
         self::assertResponseIsSuccessful();
@@ -84,7 +114,7 @@ final class ReviewReportActionTest extends WebTestCase
         self::assertSame('accepted', $report['status']);
         self::assertNotNull($report['reviewedAt']);
         self::assertFalse($report['link']['enabled']);
-        self::assertFalse($report['link']['reported']);
+        self::assertTrue($report['link']['reported']);
     }
 
     public function testRejectReportOnce(): void
@@ -108,6 +138,17 @@ final class ReviewReportActionTest extends WebTestCase
         $content = $this->reviewFixtureReport(['status' => 'accepted']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
-        self::assertJsonStringEqualsJsonString('{"code":409,"message":"This report has already been reviewed by an administrator."}', $content);
+        self::assertErrorBody('{"code":409,"message":"This report has already been reviewed by an administrator."}', $content);
+
+        $this->client->request('DELETE', '/v1/link/test3', server: [
+            'HTTP_AUTHORIZATION' => 'Bearer ' . self::ADMIN_API_KEY
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+
+        /** @var EntityManagerInterface $entityManager */
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+
+        self::assertSame(0, $entityManager->getRepository(Report::class)->count());
     }
 }

@@ -24,6 +24,10 @@
         -X-Powered-By
     }
 
+    request_body {
+        max_size 64KB
+    }
+
     php_server {
         resolve_root_symlink false
 

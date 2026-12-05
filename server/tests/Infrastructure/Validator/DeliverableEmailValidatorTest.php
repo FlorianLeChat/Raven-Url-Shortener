@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Infrastructure\Validator;
 
 use App\Tests\Mock\DnsRecordResolver;

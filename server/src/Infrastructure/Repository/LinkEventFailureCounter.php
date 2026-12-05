@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Infrastructure\Repository;
 
 use Symfony\Component\Uid\Uuid;
@@ -8,8 +10,9 @@ use Symfony\Bridge\Doctrine\Types\UuidType;
 
 /**
  * Counts the failures in a row of the destinations of the link creators: the webhooks and the MQTT brokers.
- * The count is written by its own query, never by a flush: the events go out once the response is sent,
- *  when a flush would also write the values a visit leaves on its link (see GetLinkDetailsService).
+ * The count is written by its own query, never by a flush: a test of a destination runs during a request, where
+ *  a flush would also write whatever else the request changed, and the worker that delivers the events
+ *  (see LinkEventDeliveryHandler) holds a copy of the destination, not the entity.
  * A destination deleted meanwhile is left alone.
  */
 final readonly class LinkEventFailureCounter

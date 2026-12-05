@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Infrastructure\EventListener;
 
 use Psr\Log\NullLogger;
@@ -238,6 +240,17 @@ final class OriginListenerTest extends TestCase
         self::assertSame('*', $response->headers->get('Access-Control-Allow-Origin'));
     }
 
+    public function testPrivateApiWithoutAllowedOrigins(): void
+    {
+        $response = $this->dispatch($this->createListener(true, []), [
+            'Origin' => 'https://other.com',
+            'X-RVN-Api-Key' => self::API_KEY
+        ], ipAddress: self::PRIVATE_IP);
+
+        self::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode());
+        self::assertFalse($response->headers->has('Access-Control-Allow-Origin'));
+    }
+
     public function testPrivateApiWithUnauthorizedOrigin(): void
     {
         $this->expectException(AccessDeniedHttpException::class);
@@ -263,7 +276,7 @@ final class OriginListenerTest extends TestCase
         $this->expectExceptionMessage('invalid_api_key');
 
         $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects($this->once())->method('error')->with(
+        $logger->expects($this->once())->method('warning')->with(
             self::logicalNot(self::stringContains('wrong-key')),
             ['apiKey' => 'an invalid']
         );

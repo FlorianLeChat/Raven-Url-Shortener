@@ -1,19 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Action;
 
 use Exception;
-use App\Kernel;
 use App\Domain\Entity\Link;
-use Psr\Log\LoggerInterface;
 use Doctrine\ORM\Exception\ORMException;
+use App\Action\Request\PatchLinkRequest;
 use App\Domain\Service\UpdateLinkService;
+use App\Action\Request\ReplaceLinkRequest;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Bridge\Doctrine\Attribute\MapEntity;
+use App\Infrastructure\Repository\LinkRepository;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use App\Infrastructure\EventListener\OriginListener;
 use Symfony\Component\Routing\Requirement\Requirement;
+use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 
@@ -29,7 +34,6 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 final class UpdateLinkAction extends AbstractController
 {
     public function __construct(
-        private readonly LoggerInterface $logger,
         private readonly UpdateLinkService $service
     ) {
     }
@@ -38,13 +42,13 @@ final class UpdateLinkAction extends AbstractController
      * Updates the single field named by `field` with `value`.
      * @throws UniqueConstraintViolationException|ORMException|Exception
      */
-    #[Route('/link/{id:link}', requirements: ['id' => Requirement::UUID_V7], methods: ['PATCH'])]
-    #[Route('/link/{slug:link}', requirements: ['slug' => Requirement::ASCII_SLUG], methods: ['PATCH'])]
-    public function patchLink(Request $request, Link $link): JsonResponse
-    {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
-        $updatedLink = $this->service->patchLink($request, $link);
+    #[Route('/link/{identifier}', requirements: ['identifier' => Requirement::ASCII_SLUG], methods: ['PATCH'])]
+    public function patchLink(
+        Request $request,
+        #[MapEntity(expr: LinkRepository::FIND_BY_IDENTIFIER)] Link $link,
+        #[MapRequestPayload(validationFailedStatusCode: 400)] PatchLinkRequest $input = new PatchLinkRequest()
+    ): JsonResponse {
+        $updatedLink = $this->service->patchLink($request, $link, $input);
 
         return new JsonResponse($updatedLink->toArray(), Response::HTTP_OK);
     }
@@ -53,13 +57,13 @@ final class UpdateLinkAction extends AbstractController
      * Replaces the link with the request body, keeping the current value of every field left out.
      * @throws UniqueConstraintViolationException|ORMException|Exception
      */
-    #[Route('/link/{id:link}', requirements: ['id' => Requirement::UUID_V7], methods: ['PUT'])]
-    #[Route('/link/{slug:link}', requirements: ['slug' => Requirement::ASCII_SLUG], methods: ['PUT'])]
-    public function replaceLink(Request $request, Link $link): JsonResponse
-    {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
-        $updatedLink = $this->service->replaceLink($request, $link);
+    #[Route('/link/{identifier}', requirements: ['identifier' => Requirement::ASCII_SLUG], methods: ['PUT'])]
+    public function replaceLink(
+        Request $request,
+        #[MapEntity(expr: LinkRepository::FIND_BY_IDENTIFIER)] Link $link,
+        #[MapRequestPayload(validationFailedStatusCode: 400)] ReplaceLinkRequest $input = new ReplaceLinkRequest()
+    ): JsonResponse {
+        $updatedLink = $this->service->replaceLink($request, $link, $input);
 
         return new JsonResponse($updatedLink->toArray(), Response::HTTP_OK);
     }

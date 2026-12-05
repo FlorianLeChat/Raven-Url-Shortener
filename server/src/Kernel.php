@@ -1,8 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App;
 
 use LogicException;
+use App\Infrastructure\Security\SecretBox;
+use App\Infrastructure\Doctrine\EncryptedStringType;
 use Symfony\Component\HttpKernel\Kernel as BaseKernel;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 
@@ -14,24 +18,21 @@ final class Kernel extends BaseKernel
     use MicroKernelTrait;
 
     /**
-     * Trace written at the start of each method, at the debug level: production only keeps info and above.
-     */
-    public const string LOG_FUNCTION = '> file %s - namespace %s - function %s - line %s';
-
-    /**
-     * Boots the kernel, checks the CAPTCHA settings, then sets the default time zone of PHP
-     *  from the `TZ` environment variable.
+     * Boots the kernel, checks the CAPTCHA settings, hands the encryption key to EncryptedStringType,
+     *  then sets the default time zone of PHP from the `TZ` environment variable.
      * `getenv()` only reads the real environment of the process, not the `.env` file loaded by Symfony:
-     *  the Docker services therefore receive `TZ` from Compose.
-     * @throws LogicException When the CAPTCHA is enabled without `CAPTCHA_HMAC`.
+     *  the Docker services therefore receive `TZ` from Compose. Without it, the time zone is `Europe/Paris`,
+     *  the default of `.env`, so the logs of every process share one offset.
+     * @throws LogicException When the CAPTCHA is enabled without `CAPTCHA_HMAC`, or `ENCRYPTION_KEY` is invalid.
      */
     public function boot(): void
     {
         parent::boot();
 
         $this->checkCaptchaKey();
+        $this->checkEncryptionKey();
 
-        date_default_timezone_set(getenv('TZ') ?: 'America/New_York');
+        date_default_timezone_set(getenv('TZ') ?: 'Europe/Paris');
     }
 
     /**
@@ -47,6 +48,50 @@ final class Kernel extends BaseKernel
         if ($isEnabled && $isMissingKey) {
             throw new LogicException('CAPTCHA_HMAC must be set when the CAPTCHA is enabled.');
         }
+    }
+
+    /**
+     * Refuses to start with an `ENCRYPTION_KEY` that is not 32 bytes encoded in base64, then hands its box
+     *  to EncryptedStringType. An empty key lets the kernel boot, as the Docker build does to warm the cache
+     *  without any secret: the link secrets then cannot be stored, and `app:link-secrets-encrypt`, run by
+     *  the `migration` service, stops the deployment.
+     * @throws LogicException When `ENCRYPTION_KEY` is set but is not 32 bytes encoded in base64.
+     */
+    private function checkEncryptionKey(): void
+    {
+        $encodedKey = $this->getContainer()->getParameter('app.encryption_key');
+
+        if ($encodedKey === '') {
+            EncryptedStringType::useSecretBox(null);
+
+            return;
+        }
+
+        $key = (string) base64_decode($encodedKey, true);
+
+        if (strlen($key) !== SODIUM_CRYPTO_SECRETBOX_KEYBYTES) {
+            throw new LogicException('ENCRYPTION_KEY must be 32 random bytes encoded in base64.');
+        }
+
+        EncryptedStringType::useSecretBox(new SecretBox($key));
+    }
+
+    /**
+     * Gives the Symfony environment of a value of `ENVIRONMENT`, read by `public/index.php` and `bin/console`.
+     * Every deployment, the test one included, runs the `prod` environment; `phpunit` is the value of the
+     *  automated tests, the only one that runs the `test` environment (SQLite, mocked HTTP client).
+     * @throws LogicException When the value is none of `production`, `test`, `development` or `phpunit`.
+     */
+    public static function symfonyEnvironment(string $environment): string
+    {
+        return match ($environment) {
+            'production', 'test' => 'prod',
+            'development' => 'dev',
+            'phpunit' => 'test',
+            default => throw new LogicException(
+                'ENVIRONMENT must be production, test, development or phpunit, not "' . $environment . '".'
+            )
+        };
     }
 
     /**

@@ -1,4 +1,4 @@
-name: raven-url-shortener-${ENV_NAME}
+name: raven-url-shortener-${ENVIRONMENT}
 
 services:
     cache:
@@ -83,7 +83,7 @@ services:
     client:
         init: true
         user: "${UID:-1000}:${GID:-1000}"
-        image: registry.florian-dev.fr:443/floriantrayon/raven-url-shortener/ui:${VERSION:-latest}-${ENV_NAME}
+        image: registry.florian-dev.fr:443/floriantrayon/raven-url-shortener/ui:${VERSION:-latest}-${ENVIRONMENT}
         restart: unless-stopped
         command: npm run start
         cap_drop:
@@ -109,20 +109,28 @@ services:
         build:
             target: production
             context: ./client
+            cache_to:
+                - "type=registry,mode=max,\
+                  ref=registry.florian-dev.fr:443/floriantrayon/raven-url-shortener/ui:buildcache-${ENVIRONMENT}"
+            cache_from:
+                - "type=registry,\
+                  ref=registry.florian-dev.fr:443/floriantrayon/raven-url-shortener/ui:buildcache-${ENVIRONMENT}"
             dockerfile: ./docker/Dockerfile
 
     migration:
         init: true
         user: "${UID:-1000}:${GID:-1000}"
-        image: registry.florian-dev.fr:443/floriantrayon/raven-url-shortener/api:${VERSION:-latest}-${ENV_NAME}
+        image: registry.florian-dev.fr:443/floriantrayon/raven-url-shortener/api:${VERSION:-latest}-${ENVIRONMENT}
         restart: "no"
         command: >
             sh -c "/usr/local/bin/php bin/console doctrine:database:create --no-interaction --if-not-exists
-            && /usr/local/bin/php bin/console doctrine:migrations:migrate --no-interaction"
+            && /usr/local/bin/php bin/console doctrine:migrations:migrate --no-interaction
+            && /usr/local/bin/php bin/console app:link-secrets-encrypt --no-interaction"
         volumes:
             - ./logs:/var/www/html/logs
         cap_drop:
             - ALL
+        env_file: .env
         environment:
             TZ: ${TZ}
         depends_on:
@@ -140,13 +148,14 @@ services:
     scheduler:
         init: true
         user: "${UID:-1000}:${GID:-1000}"
-        image: registry.florian-dev.fr:443/floriantrayon/raven-url-shortener/api:${VERSION:-latest}-${ENV_NAME}
+        image: registry.florian-dev.fr:443/floriantrayon/raven-url-shortener/api:${VERSION:-latest}-${ENVIRONMENT}
         restart: unless-stopped
-        command: /usr/local/bin/php bin/console messenger:consume scheduler_default --time-limit=3600 --memory-limit=96M
+        command: /usr/local/bin/php bin/console messenger:consume scheduler_raven --time-limit=3600 --memory-limit=96M
         volumes:
             - ./logs:/var/www/html/logs
         cap_drop:
             - ALL
+        env_file: .env
         environment:
             TZ: ${TZ}
         depends_on:
@@ -157,7 +166,7 @@ services:
         security_opt:
             - no-new-privileges=true
         healthcheck:
-            test: ["CMD-SHELL", "find /tmp/scheduler.heartbeat -mmin -2 | grep -q ."]
+            test: ["CMD-SHELL", "find /tmp/worker.heartbeat -mmin -2 | grep -q ."]
             retries: 3
             timeout: 5s
             start_period: 30s
@@ -168,16 +177,50 @@ services:
                     cpus: "0.5"
                     memory: 128M
 
+    worker:
+        init: true
+        user: "${UID:-1000}:${GID:-1000}"
+        image: registry.florian-dev.fr:443/floriantrayon/raven-url-shortener/api:${VERSION:-latest}-${ENVIRONMENT}
+        restart: unless-stopped
+        command: /usr/local/bin/php bin/console messenger:consume async --sleep=0 --time-limit=3600 --memory-limit=96M
+        volumes:
+            - ./logs:/var/www/html/logs
+        cap_drop:
+            - ALL
+        env_file: .env
+        environment:
+            TZ: ${TZ}
+        depends_on:
+            cache:
+                condition: service_healthy
+            migration:
+                condition: service_completed_successfully
+        security_opt:
+            - no-new-privileges=true
+        healthcheck:
+            test: ["CMD-SHELL", "find /tmp/worker.heartbeat -mmin -2 | grep -q ."]
+            retries: 3
+            timeout: 5s
+            start_period: 30s
+        deploy:
+            replicas: 2
+            resources:
+                limits:
+                    pids: 32
+                    cpus: "0.5"
+                    memory: 128M
+
     server:
         init: true
         user: "${UID:-1000}:${GID:-1000}"
-        image: registry.florian-dev.fr:443/floriantrayon/raven-url-shortener/api:${VERSION:-latest}-${ENV_NAME}
+        image: registry.florian-dev.fr:443/floriantrayon/raven-url-shortener/api:${VERSION:-latest}-${ENVIRONMENT}
         restart: unless-stopped
         command: frankenphp run --config /etc/frankenphp/Caddyfile
         volumes:
             - ./logs:/var/www/html/logs
         cap_drop:
             - ALL
+        env_file: .env
         environment:
             TZ: ${TZ}
         depends_on:
@@ -201,6 +244,12 @@ services:
         build:
             target: production
             context: ./server
+            cache_to:
+                - "type=registry,mode=max,\
+                  ref=registry.florian-dev.fr:443/floriantrayon/raven-url-shortener/api:buildcache-${ENVIRONMENT}"
+            cache_from:
+                - "type=registry,\
+                  ref=registry.florian-dev.fr:443/floriantrayon/raven-url-shortener/api:buildcache-${ENVIRONMENT}"
             dockerfile: ./docker/Dockerfile
         ports:
             - "${API_PORT:-8080}:8080"

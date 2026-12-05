@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Infrastructure\Notifier;
 
 use App\Domain\Entity\Link;
@@ -30,20 +32,15 @@ final class MqttPublisherTest extends TestCase
         $link->url = 'https://example.com';
         $link->slug = 'example';
 
-        return LinkEventMessage::create(LinkEvent::Visited, $link);
+        return LinkEventMessage::create(LinkEvent::Visited, $link, 'test', '1.4.0');
     }
 
     /**
-     * Creates the publisher of an operator broker on the host.
+     * Creates the publisher with the MQTT clients of the factory.
      */
-    private function createPublisher(
-        string $host,
-        MqttClientSpyFactory $factory,
-        LoggerInterface $logger
-    ): MqttPublisher {
-        $target = MqttTarget::forOperator($host, 8883, 'user', 'pass', true, '/etc/ssl/ca.pem', 'raven/', 5, true);
-
-        return new MqttPublisher(true, $target, $logger, $factory, new PublicHostChecker(new DnsRecordResolver()));
+    private function createPublisher(MqttClientSpyFactory $factory, LoggerInterface $logger): MqttPublisher
+    {
+        return new MqttPublisher(true, $logger, $factory, new PublicHostChecker(new DnsRecordResolver()));
     }
 
     /**
@@ -63,8 +60,21 @@ final class MqttPublisherTest extends TestCase
         $factory = new MqttClientSpyFactory();
         $message = $this->createMessage();
 
-        $publisher = $this->createPublisher('broker.example.com', $factory, $this->createMock(LoggerInterface::class));
-        $publisher->publishToOperator([$message]);
+        $target = MqttTarget::forOperator(
+            'broker.example.com',
+            8883,
+            'user',
+            'pass',
+            true,
+            '/etc/ssl/ca.pem',
+            'raven/',
+            5,
+            true
+        );
+        $publisher = $this->createPublisher($factory, $this->createStub(LoggerInterface::class));
+
+        self::assertTrue($publisher->isEnabled());
+        self::assertTrue($publisher->publish($target, [$message]));
 
         $client = $factory->clients[0];
 
@@ -73,6 +83,7 @@ final class MqttPublisherTest extends TestCase
         self::assertSame('/etc/ssl/ca.pem', $client->settings?->getTlsCertificateAuthorityFile());
         self::assertSame('raven/link/' . $message->linkId->toRfc4122() . '/visited', $client->published[0]['topic']);
         self::assertSame(2, $client->published[0]['qos']);
+        self::assertStringContainsString('"environment":"test","version":"1.4.0"', $client->published[0]['message']);
         self::assertTrue($client->published[0]['retain']);
         self::assertSame(1, $client->loops);
         self::assertTrue($publisher->publish($this->createLinkTarget('mqtts://broker.example.com'), []));
@@ -83,13 +94,14 @@ final class MqttPublisherTest extends TestCase
     {
         $factory = new MqttClientSpyFactory();
         $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects($this->exactly(2))->method('warning');
-        $logger->expects($this->once())->method('error')->with(
-            self::stringContains('Failed to publish'),
-            self::callback(static fn (array $context): bool => $context['count'] === 1)
+        $warnings = [];
+        $logger->expects($this->exactly(3))->method('warning')->willReturnCallback(
+            static function (string $message, array $context) use (&$warnings): void {
+                $warnings[] = [$message, $context['count'] ?? null];
+            }
         );
 
-        $publisher = $this->createPublisher('mosquitto', $factory, $logger);
+        $publisher = $this->createPublisher($factory, $logger);
         $messages = [$this->createMessage()];
         $privateTarget = $this->createLinkTarget('mqtts://' . DnsRecordResolver::PRIVATE_HOST);
         $unreachableTarget = $this->createLinkTarget('mqtts://' . MqttClientSpy::UNREACHABLE_HOST);
@@ -101,5 +113,7 @@ final class MqttPublisherTest extends TestCase
         self::assertFalse($publisher->publish($this->createLinkTarget('mqtts://10.0.0.1'), $messages));
         self::assertFalse($publisher->publish($unreachableTarget, $messages));
         self::assertCount(2, $factory->clients);
+        self::assertStringContainsString('Failed to publish', $warnings[2][0]);
+        self::assertSame(1, $warnings[2][1]);
     }
 }

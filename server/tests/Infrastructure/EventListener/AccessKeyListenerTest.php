@@ -1,8 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Infrastructure\EventListener;
 
-use Psr\Log\NullLogger;
 use App\Tests\TestHelperTrait;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -30,7 +31,7 @@ final class AccessKeyListenerTest extends KernelTestCase
 
         $container->get(CacheItemPoolInterface::class)->deleteItem('access_key_origins');
 
-        $this->listener = new AccessKeyListener(true, '', new NullLogger(), $container->get(AccessKeyCache::class));
+        $this->listener = new AccessKeyListener(true, '', $container->get(AccessKeyCache::class));
     }
 
     /**

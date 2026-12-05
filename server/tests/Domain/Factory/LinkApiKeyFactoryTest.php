@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Domain\Factory;
 
 use DateTimeImmutable;
@@ -14,7 +16,7 @@ final class LinkApiKeyFactoryTest extends TestCase
 {
     public function testCreateApiKey(): void
     {
-        $apiKey = LinkApiKeyFactory::create($this->createMock(Link::class));
+        $apiKey = LinkApiKeyFactory::create(new Link());
 
         self::assertSame(44, strlen($apiKey->plainKey));
         self::assertSame(hash('sha256', $apiKey->plainKey), $apiKey->key);
@@ -25,7 +27,7 @@ final class LinkApiKeyFactoryTest extends TestCase
 
     public function testRotateApiKey(): void
     {
-        $apiKey = LinkApiKeyFactory::create($this->createMock(Link::class));
+        $apiKey = LinkApiKeyFactory::create(new Link());
         $plainKey = $apiKey->plainKey;
 
         self::assertNotEquals($apiKey->key, LinkApiKeyFactory::rotate($apiKey)->key);

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Infrastructure\Command;
 
 use DateTime;
@@ -20,14 +22,22 @@ use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 
 /**
- * Daily task deleting the links expired for more than a day, left unvisited for more than a year,
- *  or out of visits when their creator chose to delete them then. Each deletion sends `link.deleted`
+ * Daily task deleting the links expired for more than a day, left unvisited for more than a year
+ *  (a link never visited counts from its creation), or out of visits when their creator chose to delete them then. Each deletion sends `link.deleted`
  *  once the command ends (see LinkEventNotifier).
+ * The links are read and deleted by batches of BATCH_SIZE, the entity manager cleared after each one,
+ *  so the memory used does not grow with their number: a deleted link no longer matches the query,
+ *  which reads the next batch from the start.
  */
-#[AsPeriodicTask('1 day', from: 'midnight')]
+#[AsPeriodicTask('1 day', from: 'midnight', schedule: 'raven')]
 #[AsCommand('app:shortcut-cleanup', 'Deletes expired shortcut links from the database.')]
 final class OutdatedShortcutCleanup extends Command
 {
+    /**
+     * Links read, deleted and flushed at once.
+     */
+    private const int BATCH_SIZE = 100;
+
     private readonly LinkRepository $repository;
 
     public function __construct(
@@ -40,9 +50,10 @@ final class OutdatedShortcutCleanup extends Command
     }
 
     /**
-     * Finds the links expired for more than a day or last visited more than a year ago, and those out of visits
+     * Finds the links expired for more than a day or last visited, or never visited and created, more than a year
+     *  ago, and those out of visits
      *  whose creator chose `delete`: a visit deletes them as it takes the last one, but an update lowering the limit
-     *  below the visits already counted does not.
+     *  below the visits already counted does not. Reads a batch of BATCH_SIZE links at most.
      *
      * @return Link[]
      */
@@ -55,24 +66,27 @@ final class OutdatedShortcutCleanup extends Command
         );
 
         $query->where($query->expr()->lte('link.expiresAt', ':oneDayAgo'))
-            ->orWhere($query->expr()->lte('link.visitedAt', ':oneYearAgo'))
+            ->orWhere($query->expr()->lte('COALESCE(link.visitedAt, link.createdAt)', ':oneYearAgo'))
             ->orWhere($isOutOfVisits)
             ->setParameter('oneDayAgo', new DateTime('-1 day'), Types::DATETIME_MUTABLE)
             ->setParameter('oneYearAgo', new DateTime('-1 year'), Types::DATETIME_MUTABLE)
-            ->setParameter('deleteAction', MaxVisitsAction::Delete->value);
+            ->setParameter('deleteAction', MaxVisitsAction::Delete->value)
+            ->setMaxResults(self::BATCH_SIZE);
 
         /** @var Link[] */
         return $query->getQuery()->getResult();
     }
 
     /**
-     * Queues the deletion event and schedules the deletion of the link, without flushing it yet.
+     * Queues the deletion event and schedules the deletion of the link, without flushing it yet. The output names
+     *  the host of the target URL only: its path and query can carry personal data or tokens.
      */
     private function deleteExpiredLink(SymfonyStyle $io, Link $link): void
     {
         $io->text(sprintf(
-            'Deleting shortcut \'%s (%s)\'...',
-            $link->url,
+            'Deleting shortcut \'%s\' to %s (%s)...',
+            $link->slug,
+            parse_url($link->url, PHP_URL_HOST) ?: 'an unknown host',
             $link->id
         ));
 
@@ -81,7 +95,7 @@ final class OutdatedShortcutCleanup extends Command
     }
 
     /**
-     * Deletes every outdated link, then flushes them all at once.
+     * Deletes every outdated link, batch after batch, until a batch comes back short.
      * @throws UniqueConstraintViolationException|ORMException
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -89,13 +103,19 @@ final class OutdatedShortcutCleanup extends Command
         $io = new SymfonyStyle($input, $output);
         $count = 0;
 
-        foreach ($this->getExpiredLinks() as $link) {
-            $this->deleteExpiredLink($io, $link);
+        do {
+            $links = $this->getExpiredLinks();
 
-            $count++;
-        }
+            foreach ($links as $link) {
+                $this->deleteExpiredLink($io, $link);
+            }
 
-        $this->entityManager->flush();
+            $this->entityManager->flush();
+            $this->entityManager->clear();
+
+            $batchCount = count($links);
+            $count += $batchCount;
+        } while ($batchCount === self::BATCH_SIZE);
 
         $io->success(sprintf('Deleted %d expired shortcut link(s).', $count));
 

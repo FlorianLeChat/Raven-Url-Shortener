@@ -4,6 +4,5 @@ npm run build
 cd ../server
 rm -f var/data.db
 touch var/data.db
-php bin/console --env=test doctrine:schema:create --no-interaction
-php bin/console --env=test doctrine:fixtures:load --no-interaction
+php bin/console --env=phpunit doctrine:schema:create --no-interaction
 vendor/bin/phpunit

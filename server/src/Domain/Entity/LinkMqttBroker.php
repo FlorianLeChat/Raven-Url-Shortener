@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domain\Entity;
 
 use DateTimeImmutable;
@@ -7,6 +9,7 @@ use Doctrine\DBAL\Types\Types;
 use Symfony\Component\Uid\Uuid;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Types\UuidType;
+use App\Infrastructure\Doctrine\EncryptedStringType;
 use Symfony\Component\Validator\Constraints as Assert;
 use App\Infrastructure\Repository\LinkMqttBrokerRepository;
 
@@ -14,8 +17,8 @@ use App\Infrastructure\Repository\LinkMqttBrokerRepository;
  * MQTT broker where the creator of a link receives the events of the link they subscribed to (see LinkEvent),
  *  published on `<topic>/<event>`, such as `home/raven/visited`.
  * It belongs to the API key of the link, like the webhook: it needs API management, and deleting the key deletes it.
- * The connection always uses TLS. The password is stored in clear, since the API needs it to connect,
- *  and never appears in a response. Its events and failures follow LinkEventSubscription.
+ * The connection always uses TLS. The password is stored encrypted, since the API needs it back to connect
+ *  (see EncryptedStringType), and never appears in a response. Its events and failures follow LinkEventSubscription.
  */
 #[ORM\Entity(repositoryClass: LinkMqttBrokerRepository::class)]
 class LinkMqttBroker
@@ -52,7 +55,7 @@ class LinkMqttBroker
     #[Assert\Length(max: 255)]
     public ?string $username = null;
 
-    #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
+    #[ORM\Column(type: EncryptedStringType::NAME, nullable: true)]
     #[Assert\Length(max: 255)]
     public ?string $password = null;
 
