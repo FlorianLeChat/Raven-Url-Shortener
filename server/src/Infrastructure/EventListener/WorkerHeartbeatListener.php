@@ -1,15 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Infrastructure\EventListener;
 
 use Symfony\Component\Messenger\Event\WorkerRunningEvent;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
- * Reports the activity of the task scheduler: the touched file is watched
- *  by the health check of the Docker container.
+ * Reports the activity of the Messenger worker of a container, the `scheduler` service running the periodic tasks
+ *  or a `worker` service delivering the queued events and emails: the touched file, in the temporary directory
+ *  of the container, is watched by its Docker health check.
  */
-final readonly class SchedulerHeartbeatListener implements EventSubscriberInterface
+final readonly class WorkerHeartbeatListener implements EventSubscriberInterface
 {
     private string $file;
 
@@ -18,7 +21,7 @@ final readonly class SchedulerHeartbeatListener implements EventSubscriberInterf
      */
     public function __construct(?string $file = null)
     {
-        $this->file = $file ?? sys_get_temp_dir() . '/scheduler.heartbeat';
+        $this->file = $file ?? sys_get_temp_dir() . '/worker.heartbeat';
     }
 
     /**
@@ -30,7 +33,7 @@ final readonly class SchedulerHeartbeatListener implements EventSubscriberInterf
     }
 
     /**
-     * Listens to every loop of the Messenger worker running the scheduler.
+     * Listens to every loop of the Messenger worker.
      */
     public static function getSubscribedEvents(): array
     {

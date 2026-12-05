@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Infrastructure\Scheduler;
 
 use Symfony\Component\Scheduler\Schedule;
@@ -10,8 +12,8 @@ use Symfony\Component\Scheduler\ScheduleProviderInterface;
 /**
  * Schedule of the periodic tasks declared with `#[AsPeriodicTask]`.
  */
-#[AsSchedule]
-final readonly class DefaultScheduleProvider implements ScheduleProviderInterface
+#[AsSchedule('raven')]
+final readonly class RavenScheduleProvider implements ScheduleProviderInterface
 {
     public function __construct(private CacheInterface $cache)
     {

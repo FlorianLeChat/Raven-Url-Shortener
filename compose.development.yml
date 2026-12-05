@@ -66,7 +66,7 @@ services:
 
     scheduler:
         image: raven-url-shortener-backend
-        command: /usr/local/bin/php bin/console messenger:consume scheduler_default --time-limit=3600 --memory-limit=96M
+        command: /usr/local/bin/php bin/console messenger:consume scheduler_raven --time-limit=3600 --memory-limit=96M
         volumes: *server_volumes
         environment:
             TZ: ${TZ}
@@ -76,10 +76,29 @@ services:
             migration:
                 condition: service_completed_successfully
         healthcheck:
-            test: ["CMD-SHELL", "find /tmp/scheduler.heartbeat -mmin -2 | grep -q ."]
+            test: ["CMD-SHELL", "find /tmp/worker.heartbeat -mmin -2 | grep -q ."]
             retries: 3
             timeout: 5s
             start_period: 30s
+
+    worker:
+        image: raven-url-shortener-backend
+        command: /usr/local/bin/php bin/console messenger:consume async --sleep=0 --time-limit=3600 --memory-limit=96M
+        volumes: *server_volumes
+        environment:
+            TZ: ${TZ}
+        depends_on:
+            cache:
+                condition: service_healthy
+            migration:
+                condition: service_completed_successfully
+        healthcheck:
+            test: ["CMD-SHELL", "find /tmp/worker.heartbeat -mmin -2 | grep -q ."]
+            retries: 3
+            timeout: 5s
+            start_period: 30s
+        deploy:
+            replicas: 2
 
     server:
         image: raven-url-shortener-backend

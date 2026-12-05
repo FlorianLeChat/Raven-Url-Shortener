@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Infrastructure\Exception;
 
 use Symfony\Component\HttpFoundation\Response;
@@ -12,6 +14,17 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  */
 final class DataValidationException extends HttpException
 {
+    /**
+     * Parts of a property path of a request body left out of the field name: the `options.` prefix
+     *  and the index of a list item.
+     */
+    private const string PAYLOAD_PATH_PATTERN = '/^options\.|\[\d+\]$/';
+
+    /**
+     * Code of a value whose type the serializer refused.
+     */
+    private const string INVALID_TYPE_CODE = 'INVALID_TYPE_ERROR';
+
     /**
      * @var array<string, array<int, array<string, mixed>>>
      */
@@ -47,6 +60,30 @@ final class DataValidationException extends HttpException
         if (!empty($errors)) {
             throw new self($errors);
         }
+    }
+
+    /**
+     * Builds the error of a request body the serializer or the constraints of its object refused
+     *  (see `#[MapRequestPayload]`), with the field names of the other errors: an option is named without
+     *  its `options.` prefix, and a list without the index of its item. A value of the wrong type, which no
+     *  constraint reports, gets the code of the Symfony `Type` constraint.
+     */
+    public static function fromPayloadViolations(ConstraintViolationListInterface $violations): self
+    {
+        $errors = [];
+
+        foreach ($violations as $violation) {
+            $field = (string) preg_replace(self::PAYLOAD_PATH_PATTERN, '', $violation->getPropertyPath());
+            $constraint = $violation->getConstraint();
+
+            $errors[$field][] = [
+                'code' => $constraint?->getErrorName($violation->getCode() ?? '') ?? self::INVALID_TYPE_CODE,
+                'value' => $violation->getInvalidValue(),
+                'message' => $violation->getMessage()
+            ];
+        }
+
+        return new self($errors);
     }
 
     /**

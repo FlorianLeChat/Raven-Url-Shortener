@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Action;
 
 use DateTime;
@@ -20,6 +22,8 @@ final class CreateLinkActionTest extends WebTestCase
     use TestHelperTrait;
 
     private const string API_KEY_PATTERN = '/^.{43}=$/';
+
+    private const string RANDOM_SLUG_PATTERN = '/^[0-9a-zA-Z]{8}$/';
 
     protected KernelBrowser $client;
 
@@ -43,6 +47,11 @@ final class CreateLinkActionTest extends WebTestCase
         self::assertJson($content);
         self::assertStringStartsWith('{"code":400,"message":"An error occurred during data validation."', $content);
         self::assertStringContainsString('IS_BLANK_ERROR', $content);
+
+        $this->client->request('POST', '/v1/link', ['url' => 'https://www.google.com/' . str_repeat('a', 2026)]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString('TOO_LONG_ERROR', $this->client->getResponse()->getContent());
     }
 
     public function testCreateLinkWithAuthorization(): void
@@ -52,7 +61,7 @@ final class CreateLinkActionTest extends WebTestCase
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
-        self::assertJsonStringEqualsJsonString(
+        self::assertErrorBody(
             '{"code":400,"message":"This endpoint does not read the \\"Authorization\\" HTTP header. Please remove it."}',
             $this->client->getResponse()->getContent()
         );
@@ -78,6 +87,14 @@ final class CreateLinkActionTest extends WebTestCase
         self::assertJson($content);
         self::assertStringStartsWith('{"code":400,"message":"An error occurred during data validation."', $content);
         self::assertStringContainsString('DUPLICATE_SLUG_ERROR', $content);
+
+        $this->client->request('POST', '/v1/link', [
+            'url' => 'https://www.google.com/',
+            'slug' => 'a--b'
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString('REGEX_FAILED_ERROR', $this->client->getResponse()->getContent());
     }
 
     public function testCreateLinkWithInvalidExpirationDate(): void
@@ -128,7 +145,9 @@ final class CreateLinkActionTest extends WebTestCase
         $invalidOptions = [
             'INVALID_TYPE_ERROR' => ['maxVisits' => 'many'],
             'NOT_IN_RANGE_ERROR' => ['maxVisits' => '0'],
-            'NO_SUCH_CHOICE_ERROR' => ['maxVisits' => '10', 'maxVisitsAction' => 'archive']
+            'NO_SUCH_CHOICE_ERROR' => ['maxVisits' => '10', 'maxVisitsAction' => 'archive'],
+            'TOO_SHORT_ERROR' => ['password' => 'short'],
+            'TOO_LONG_ERROR' => ['password' => str_repeat('a', 73)]
         ];
 
         foreach ($invalidOptions as $code => $options) {
@@ -155,14 +174,15 @@ final class CreateLinkActionTest extends WebTestCase
 
         self::assertJson($content);
         self::assertStringStartsWith('{"code":400,"message":"An error occurred during data validation."', $content);
-        self::assertStringContainsString('UNREACHABLE_URL_ERROR', $content);
+        self::assertStringContainsString('"code":"UNREACHABLE_URL_ERROR","value":"https:', $content);
+        self::assertStringContainsString('"message":"The specified URL is unreachable."', $content);
     }
 
     public function testCreateLinkSuccessfully(): void
     {
         $date = new DateTime('+1 week');
 
-        $this->client->request('POST', '/v1/link', content: json_encode([
+        $this->client->request('POST', '/v1/link', server: self::JSON_HEADERS, content: json_encode([
             'url' => 'https://www.google.com/',
             'slug' => 'custom-slug',
             'options' => [
@@ -193,6 +213,7 @@ final class CreateLinkActionTest extends WebTestCase
         $content = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
 
         self::assertNull($content['options']['apiKey']);
+        self::assertMatchesRegularExpression(self::RANDOM_SLUG_PATTERN, $content['slug']);
     }
 
     public function testCreateLinkWithApiManagement(): void
@@ -216,7 +237,7 @@ final class CreateLinkActionTest extends WebTestCase
 
         $this->client->request('PATCH', '/v1/link/' . $content['id'], server: [
             'HTTP_Authorization' => 'Bearer ' . $apiKey
-        ], content: json_encode([
+        ] + self::JSON_HEADERS, content: json_encode([
             'field' => 'slug',
             'value' => 'managed-slug'
         ], JSON_THROW_ON_ERROR));
@@ -240,7 +261,7 @@ final class CreateLinkActionTest extends WebTestCase
         ];
 
         foreach ($deafHosts as $host) {
-            $this->client->request('POST', '/v1/link', content: json_encode([
+            $this->client->request('POST', '/v1/link', server: self::JSON_HEADERS, content: json_encode([
                 'url' => 'https://www.google.com/',
                 'options' => [
                     'apiManagement' => true,
@@ -256,7 +277,7 @@ final class CreateLinkActionTest extends WebTestCase
         }
 
         foreach ($invalidOptions as $code => $options) {
-            $this->client->request('POST', '/v1/link', content: json_encode([
+            $this->client->request('POST', '/v1/link', server: self::JSON_HEADERS, content: json_encode([
                 'url' => 'https://www.google.com/',
                 'options' => $options
             ], JSON_THROW_ON_ERROR));
@@ -265,7 +286,7 @@ final class CreateLinkActionTest extends WebTestCase
             self::assertStringContainsString($code, $this->client->getResponse()->getContent());
         }
 
-        $this->client->request('POST', '/v1/link', content: json_encode([
+        $this->client->request('POST', '/v1/link', server: self::JSON_HEADERS, content: json_encode([
             'url' => 'https://www.google.com/',
             'options' => ['apiManagement' => true, 'webhookUrl' => ' https://webhook.example.com/new ']
         ], JSON_THROW_ON_ERROR));
@@ -310,7 +331,7 @@ final class CreateLinkActionTest extends WebTestCase
         ];
 
         foreach ($invalidOptions as [$error, $options]) {
-            $this->client->request('POST', '/v1/link', content: json_encode([
+            $this->client->request('POST', '/v1/link', server: self::JSON_HEADERS, content: json_encode([
                 'url' => 'https://www.google.com/',
                 'options' => $options
             ], JSON_THROW_ON_ERROR));
@@ -319,7 +340,7 @@ final class CreateLinkActionTest extends WebTestCase
             self::assertStringContainsString($error, $this->client->getResponse()->getContent());
         }
 
-        $this->client->request('POST', '/v1/link', content: json_encode([
+        $this->client->request('POST', '/v1/link', server: self::JSON_HEADERS, content: json_encode([
             'url' => 'https://www.google.com/',
             'options' => [
                 'mqttUrl' => 'mqtts://new-broker.example.com:8884',

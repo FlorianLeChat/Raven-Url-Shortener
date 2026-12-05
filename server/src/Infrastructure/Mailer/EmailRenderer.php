@@ -1,11 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Infrastructure\Mailer;
 
 use LogicException;
 use Twig\Environment;
 use Twig\Error\Error;
 use Symfony\Component\Mime\Email;
+use App\Infrastructure\Deployment;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Part\DataPart;
 
@@ -17,6 +20,8 @@ use Symfony\Component\Mime\Part\DataPart;
  *  reaches the transport, whichever transport it is.
  * The raven mark travels inside the message as the `raven.png` inline part: a remote image would be blocked by most
  *  clients and would tell the server who opened the email.
+ * Outside production, the subject starts with `[TEST]` or `[DEV]` and the layout opens with a banner naming the
+ *  deployment, so a test email is never taken for a real one.
  */
 final readonly class EmailRenderer
 {
@@ -27,8 +32,22 @@ final readonly class EmailRenderer
     public function __construct(
         private Environment $twig,
         private string $logoPath,
-        private string $siteUrl
+        private string $siteUrl,
+        private Deployment $deployment
     ) {
+    }
+
+    /**
+     * Prefixes the subject with the deployment when it is not the production: `[TEST]` for the test deployment,
+     *  `[DEV]` for any other.
+     */
+    private function prefixSubject(string $subject): string
+    {
+        return match ($this->deployment->environment) {
+            Deployment::PRODUCTION => $subject,
+            'test' => '[TEST] ' . $subject,
+            default => '[DEV] ' . $subject
+        };
     }
 
     /**
@@ -48,17 +67,19 @@ final readonly class EmailRenderer
 
     /**
      * @param string $template Name of the template pair, without folder nor extension.
-     * @param array<string, mixed> $context Variables of the templates, `locale` included; `subject` and `site_url`
-     *  are added.
+     * @param array<string, mixed> $context Variables of the templates, `locale` included; `subject`, `site_url`
+     *  and `environment` (empty in production) are added. The templates receive the subject without the prefix
+     *  of the deployment, which the banner already states.
      */
     public function create(Address $recipient, string $subject, string $template, array $context): Email
     {
         $context['subject'] = $subject;
         $context['site_url'] = $this->siteUrl;
+        $context['environment'] = $this->deployment->isProduction() ? '' : $this->deployment->environment;
 
         return new Email()
             ->to($recipient)
-            ->subject($subject)
+            ->subject($this->prefixSubject($subject))
             ->html($this->render(sprintf('emails/%s.html.twig', $template), $context))
             ->text($this->render(sprintf('emails/%s.txt.twig', $template), $context))
             ->addPart(DataPart::fromPath($this->logoPath, 'raven.png', 'image/png')->asInline());

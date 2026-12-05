@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Infrastructure\Command;
 
 use DateTimeImmutable;
@@ -25,7 +27,7 @@ use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
  * The cache remembers each event sent for a link and its expiration date, so none is sent twice while a new
  *  date gets its own events. The events go out once the command ends (see LinkEventNotifier).
  */
-#[AsPeriodicTask('1 hour')]
+#[AsPeriodicTask('1 hour', schedule: 'raven')]
 #[AsCommand('app:link-expiration-notice', 'Sends the expiration events of the links.')]
 final class LinkExpirationNotice extends Command
 {

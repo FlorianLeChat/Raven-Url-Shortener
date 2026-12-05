@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Infrastructure\EventListener;
 
 use Psr\Log\LoggerInterface;
 use App\Domain\Enum\AccessKeyCapability;
+use App\Infrastructure\Security\ClientKey;
 use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -12,7 +15,10 @@ use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 /**
- * Limits the number of API requests per IP address, with separate limits for reads and writes.
+ * Limits the number of API requests per client, with separate limits for reads and writes.
+ *  A client is an IPv4 address or an IPv6 /64 prefix (see ClientKey).
+ * The limits fail open: when Valkey, their only store in production, cannot be reached, the cache reads
+ *  an empty window and logs a `warning` on the `cache` channel, so the request passes.
  * Only registered in the production environment (see `config/services.php`).
  *
  * @see https://symfony.com/doc/current/rate_limiter.html#rate-limiting-in-action
@@ -50,7 +56,7 @@ final readonly class LimiterListener
     }
 
     /**
-     * Consumes a token for the client IP address. IP addresses are anonymized in the logs.
+     * Consumes a token for the client (see ClientKey). IP addresses are anonymized in the logs.
      * @throws TooManyRequestsHttpException When the limit is reached, with the `X-RVN-RateLimit-*` headers.
      */
     private function consumeLimiter(Request $request, RateLimiterFactoryInterface $limiter): void
@@ -58,7 +64,7 @@ final readonly class LimiterListener
         $ipAddress = $request->getClientIp() ?? '127.0.0.1';
         $anonymizedIpAddress = IpUtils::anonymize($ipAddress);
 
-        $limit = $limiter->create($ipAddress)->consume();
+        $limit = $limiter->create(ClientKey::fromRequest($request))->consume();
         $isRateLimited = !$limit->isAccepted();
 
         if ($isRateLimited) {

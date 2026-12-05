@@ -1,10 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Action;
 
 use DateTimeImmutable;
+use Monolog\LogRecord;
 use App\Domain\Entity\Link;
 use App\Tests\TestHelperTrait;
+use Monolog\Handler\TestHandler;
 use App\Domain\Enum\MaxVisitsAction;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Domain\Service\GetLinkDetailsService;
@@ -20,6 +24,12 @@ use Symfony\Component\HttpKernel\Exception\GoneHttpException;
 final class GetLinkDetailsActionTest extends WebTestCase
 {
     use TestHelperTrait;
+
+    /**
+     * Summary line of a request (see RequestLogSubscriber), written once the response is sent: the queries logged
+     *  after it come from the worker that delivers the events (see MessengerWorkerRunner), not from the request.
+     */
+    private const string REQUEST_SUMMARY = '{method} {path} {status} ({duration_ms} ms)';
 
     protected KernelBrowser $client;
 
@@ -42,7 +52,7 @@ final class GetLinkDetailsActionTest extends WebTestCase
         $this->client->request('GET', '/v1/link/test5');
 
         self::assertResponseStatusCodeSame(Response::HTTP_GONE);
-        self::assertJsonStringEqualsJsonString(
+        self::assertErrorBody(
             '{"code":410,"message":"The specified shortcut link has expired."}',
             $this->client->getResponse()->getContent()
         );
@@ -71,7 +81,7 @@ final class GetLinkDetailsActionTest extends WebTestCase
         $this->client->request('GET', '/v1/link/test5', server: ['HTTP_Authorization' => 'Password password123']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_GONE);
-        self::assertJsonStringEqualsJsonString(
+        self::assertErrorBody(
             '{"code":410,"message":"The specified shortcut link has reached its maximum number of visits."}',
             $this->client->getResponse()->getContent()
         );
@@ -163,7 +173,7 @@ final class GetLinkDetailsActionTest extends WebTestCase
         $this->client->request('GET', '/v1/link/slug-not-found', server: ['HTTP_ACCEPT_LANGUAGE' => 'fr']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
-        self::assertJsonStringEqualsJsonString(
+        self::assertErrorBody(
             '{"code":404,"message":"La ressource demandée est introuvable."}',
             $this->client->getResponse()->getContent()
         );
@@ -178,7 +188,7 @@ final class GetLinkDetailsActionTest extends WebTestCase
         $content = $this->client->getResponse()->getContent();
 
         self::assertJson($content);
-        self::assertJsonStringEqualsJsonString('{"code":401,"message":"The specified shortcut link is protected by a password. Please provide it in the \"Authorization\" HTTP header."}', $content);
+        self::assertErrorBody('{"code":401,"message":"The specified shortcut link is protected by a password. Please provide it in the \"Authorization\" HTTP header."}', $content);
     }
 
     public function testGetLinkDetailsWithInvalidPassword(): void
@@ -192,7 +202,27 @@ final class GetLinkDetailsActionTest extends WebTestCase
         $content = $this->client->getResponse()->getContent();
 
         self::assertJson($content);
-        self::assertJsonStringEqualsJsonString('{"code":403,"message":"The password you provided for the shortcut link is invalid. Please check it and try again."}', $content);
+        self::assertErrorBody('{"code":403,"message":"The password you provided for the shortcut link is invalid. Please check it and try again."}', $content);
+
+        for ($attempt = 2; $attempt <= 10; $attempt++) {
+            $this->client->request('GET', '/v1/link/test5', server: ['HTTP_Authorization' => 'Password haha']);
+        }
+
+        $this->client->request('GET', '/v1/link/test5', server: ['HTTP_Authorization' => 'Password password123']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+        self::assertGreaterThan(0, (int) $this->client->getResponse()->headers->get('Retry-After'));
+        self::assertErrorBody(
+            '{"code":429,"message":"Too many wrong passwords were sent for the specified shortcut link. Please try again later."}',
+            $this->client->getResponse()->getContent()
+        );
+
+        $this->client->request('GET', '/v1/link/test5', server: [
+            'HTTP_Authorization' => 'Password password123',
+            'REMOTE_ADDR' => '203.0.113.7'
+        ]);
+
+        self::assertResponseIsSuccessful();
 
         $this->client->request('GET', '/v1/link/0196cb17-b0f8-7e9c-b381-ef17aa05f3d7', server: [
             'HTTP_Authorization' => 'Bearer test_admin_api_key'
@@ -208,7 +238,7 @@ final class GetLinkDetailsActionTest extends WebTestCase
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
-        self::assertJsonStringEqualsJsonString(
+        self::assertErrorBody(
             '{"code":400,"message":"The specified shortcut link is not protected by a password. Please remove the \\"Authorization\\" HTTP header."}',
             $this->client->getResponse()->getContent()
         );
@@ -235,9 +265,22 @@ final class GetLinkDetailsActionTest extends WebTestCase
         $today = new DateTimeImmutable('today');
 
         $this->setVisitedAt($today);
+
+        $handler = new TestHandler();
+        self::getContainer()->get('logger')->pushHandler($handler);
+
         $this->client->request('GET', '/v1/link/test1');
 
+        $records = $handler->getRecords();
+        $messages = array_map(static fn (LogRecord $record): string => $record->message, $records);
+        $requestRecords = array_slice($records, 0, (int) array_search(self::REQUEST_SUMMARY, $messages, true));
+        $reads = array_filter(
+            $requestRecords,
+            static fn (LogRecord $record): bool => str_starts_with($record->context['sql'] ?? '', 'SELECT')
+        );
+
         self::assertResponseIsSuccessful();
+        self::assertCount(1, $reads);
         self::assertJson($this->client->getResponse()->getContent());
         self::assertEquals($today, $this->getVisitedAt());
         self::assertSignedVisit(self::LINK_WEBHOOK, 'webhook_secret');
@@ -309,5 +352,13 @@ final class GetLinkDetailsActionTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertJson($this->client->getResponse()->getContent());
         self::assertResponseHeaderSame('Cache-Control', 'no-cache, private');
+
+        /** @var EntityManagerInterface $entityManager */
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->clear();
+        $password = $entityManager->getRepository(Link::class)->findOneBy(['slug' => 'test5'])->password;
+
+        self::assertSame(13, password_get_info($password)['options']['cost']);
+        self::assertTrue(password_verify('password123', $password));
     }
 }

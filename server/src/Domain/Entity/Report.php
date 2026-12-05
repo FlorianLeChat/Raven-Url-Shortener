@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domain\Entity;
 
 use DateTimeImmutable;
@@ -16,16 +18,18 @@ use Symfony\Component\Validator\Constraints as Assert;
  * Report filed by a visitor against a link, with an optional email address to reach them,
  *  whose domain must be able to receive mail.
  * The locale of the report request picks the language of the email telling the reporter the outcome of the review.
+ * Its status is indexed for the daily summary of the pending reports and the report command.
  */
 #[ORM\Entity(repositoryClass: ReportRepository::class)]
+#[ORM\Index(name: 'report_status_idx', fields: ['status'])]
 class Report
 {
     #[ORM\Id]
     #[ORM\Column(type: UuidType::NAME, unique: true)]
     public private(set) Uuid $id;
 
-    #[ORM\ManyToOne(inversedBy: 'reports')]
-    #[ORM\JoinColumn(nullable: false)]
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     #[Assert\Type(type: Link::class)]
     public Link $link;
 

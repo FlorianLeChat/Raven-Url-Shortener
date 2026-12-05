@@ -1,18 +1,25 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domain\Service;
 
-use App\Kernel;
 use DateTimeImmutable;
 use App\Domain\Entity\Link;
 use Doctrine\DBAL\Exception;
 use App\Domain\Enum\LinkEvent;
 use App\Domain\Factory\LinkFactory;
 use App\Domain\Enum\MaxVisitsAction;
+use App\Infrastructure\Http\UrlChecker;
+use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Exception\ORMException;
 use Symfony\Component\HttpFoundation\Request;
 use App\Domain\Service\Abstract\BaseLinkService;
+use App\Infrastructure\Notifier\LinkEventNotifier;
+use App\Infrastructure\Security\LinkPasswordGuard;
+use Symfony\Contracts\Translation\TranslatorInterface;
 use App\Infrastructure\EventListener\AdminApiKeyListener;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Component\HttpKernel\Exception\GoneHttpException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -24,15 +31,27 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  */
 final class GetLinkDetailsService extends BaseLinkService
 {
+    public function __construct(
+        ValidatorInterface $validator,
+        TranslatorInterface $translator,
+        UrlChecker $urlChecker,
+        LinkEventNotifier $notifier,
+        EntityManagerInterface $entityManager,
+        private readonly LinkPasswordGuard $passwordGuard
+    ) {
+        parent::__construct($validator, $translator, $urlChecker, $notifier, $entityManager);
+    }
+
     /**
-     * Compares the `Authorization: Password <password>` header with the hash of the link.
+     * Compares the `Authorization: Password <password>` header with the hash of the link, within the limit
+     *  of wrong passwords of LinkPasswordGuard. A right password hashed with a former cost is hashed again
+     *  (see LinkFactory::needsRehash()) and written by LinkRepository::updatePassword().
+     *  A link with no attempt left answers `429` (see LinkPasswordGuard::verify()).
      * @throws UnauthorizedHttpException When the header is missing.
      * @throws AccessDeniedHttpException When the password does not match.
      */
     private function checkPassword(Request $request, Link $link): void
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $headerPassword = $request->headers->get('Authorization');
 
         if (empty($headerPassword)) {
@@ -41,13 +60,12 @@ final class GetLinkDetailsService extends BaseLinkService
             throw new UnauthorizedHttpException('Password', $message);
         }
 
-        /** @var string $storedPassword */
-        $storedPassword = $link->password;
         $headerPassword = str_replace('Password ', '', $headerPassword);
-        $isValidPassword = LinkFactory::verifyPassword($storedPassword, $headerPassword);
 
-        if (!$isValidPassword) {
-            throw new AccessDeniedHttpException($this->translator->trans('password.invalid', domain: 'link'));
+        $this->passwordGuard->verify($request, $link, $headerPassword);
+
+        if (LinkFactory::needsRehash((string) $link->password)) {
+            $this->repository->updatePassword($link, LinkFactory::hashPassword($headerPassword));
         }
     }
 
@@ -58,8 +76,6 @@ final class GetLinkDetailsService extends BaseLinkService
      */
     private function checkNoPassword(Request $request): void
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $headerPassword = $request->headers->get('Authorization') ?? '';
 
         if (str_starts_with($headerPassword, 'Password ')) {
@@ -75,8 +91,6 @@ final class GetLinkDetailsService extends BaseLinkService
      */
     private function saveLinkVisited(Link $link): void
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $visitedAt = $link->visitedAt;
         $isVisitedToday = $visitedAt !== null && $visitedAt >= new DateTimeImmutable('today');
 
@@ -94,8 +108,6 @@ final class GetLinkDetailsService extends BaseLinkService
      */
     private function checkExpiration(Link $link): void
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $expiresAt = $link->expiresAt;
         $isExpired = $expiresAt !== null && $expiresAt <= new DateTimeImmutable();
 
@@ -116,8 +128,6 @@ final class GetLinkDetailsService extends BaseLinkService
      */
     private function countVisit(Link $link): void
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $visits = $this->repository->incrementVisits($link);
 
         if ($visits === null) {
@@ -133,8 +143,6 @@ final class GetLinkDetailsService extends BaseLinkService
      */
     private function notifyVisit(Link $link, bool $isCountedVisit, bool $isDeletedOnLastVisit): void
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $this->notifier->notify(LinkEvent::Visited, $link);
 
         if ($isCountedVisit && $link->hasReachedMaxVisits()) {
@@ -159,8 +167,6 @@ final class GetLinkDetailsService extends BaseLinkService
      */
     public function getLinkDetails(Request $request, Link $link): Link
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $this->checkExpiration($link);
 
         $isPasswordProtected = !empty($link->password);

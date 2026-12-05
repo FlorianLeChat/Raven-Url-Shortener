@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domain\Entity;
 
 use DateTimeImmutable;
@@ -16,8 +18,10 @@ use App\Infrastructure\Repository\LinkApiKeyRepository;
  * It expires three months after its creation and is rotated by the `app:api-keys-rotation` command.
  * The webhook and the MQTT broker of the link belong to its key: they are managed through the key,
  *  and go away with it.
+ * Its expiration date is indexed for the rotation.
  */
 #[ORM\Entity(repositoryClass: LinkApiKeyRepository::class)]
+#[ORM\Index(name: 'link_api_key_expires_at_idx', fields: ['expiresAt'])]
 class LinkApiKey
 {
     #[ORM\Id]

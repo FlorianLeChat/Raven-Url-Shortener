@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Action;
 
 use App\Domain\Entity\Report;
@@ -57,7 +59,7 @@ final class ReportLinkActionTest extends WebTestCase
         $content = $this->client->getResponse()->getContent();
 
         self::assertJson($content);
-        self::assertJsonStringEqualsJsonString('{"code":409,"message":"You have already reported this shortcut link, you cannot report it again."}', $content);
+        self::assertErrorBody('{"code":409,"message":"You have already reported this shortcut link, you cannot report it again."}', $content);
     }
 
     public function testReportTrustedLink(): void
@@ -66,12 +68,7 @@ final class ReportLinkActionTest extends WebTestCase
             'reason' => 'Inappropriate content'
         ]);
 
-        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
-
-        $content = $this->client->getResponse()->getContent();
-
-        self::assertJson($content);
-        self::assertJsonStringEqualsJsonString('{"code":403,"message":"You cannot report a trusted link. If you think this link is malicious, please contact an administrator."}', $content);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
     }
 
     public function testReportMaximumReached(): void
@@ -94,7 +91,7 @@ final class ReportLinkActionTest extends WebTestCase
         $content = $this->client->getResponse()->getContent();
 
         self::assertJson($content);
-        self::assertJsonStringEqualsJsonString('{"code":429,"message":"The maximum number of reports for this link has been reached (3). It cannot be reported again."}', $content);
+        self::assertErrorBody('{"code":429,"message":"The maximum number of reports for this link has been reached (3). It cannot be reported again."}', $content);
     }
 
     public function testReportSuccessfully(): void

@@ -1,29 +1,50 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domain\ValueObject;
 
 use DateTimeImmutable;
 use App\Domain\Entity\Link;
 use App\Domain\Enum\LinkEvent;
 use App\Domain\Enum\MaxVisitsAction;
-use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\InputBag;
+use App\Action\Request\LinkOptionsRequest;
 use App\Infrastructure\Validator\ExpirationDate;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use App\Infrastructure\Exception\DataValidationException;
-use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 
 /**
- * Options a creator sets on a link, read from the `options` object of the request body: password,
- *  expiration date, visit limit, management through an API key, and the webhook and the MQTT broker receiving
- *  the events of the link (see MqttBrokerOptions).
- *  The same object serves JSON and form bodies, where options are sent as `options[maxVisits]`,
- *  so every value is accepted as a string as well.
+ * Options a creator sets on a link, read from the `options` object of the request body (see LinkOptionsRequest):
+ *  password, expiration date, visit limit, management through an API key, and the webhook and the MQTT broker
+ *  receiving the events of the link (see MqttBrokerOptions).
+ *  A form body sends them as `options[maxVisits]`, every value as text.
  * An option left out keeps the value of the link being replaced, or stays off on a new link.
  *  An empty value turns it off.
  */
 final readonly class LinkOptions
 {
+    /**
+     * Shortest password accepted, in bytes.
+     */
+    public const int PASSWORD_MIN_LENGTH = 8;
+
+    /**
+     * Longest password accepted, in bytes: the length bcrypt reads.
+     */
+    public const int PASSWORD_MAX_LENGTH = 72;
+
+    /**
+     * Message of the `validators` domain for a value too short.
+     */
+    private const string TOO_SHORT_MESSAGE = 'This value is too short. It should have {{ limit }} character or more.'
+        . '|This value is too short. It should have {{ limit }} characters or more.';
+
+    /**
+     * Message of the `validators` domain for a value too long.
+     */
+    private const string TOO_LONG_MESSAGE = 'This value is too long. It should have {{ limit }} character or less.'
+        . '|This value is too long. It should have {{ limit }} characters or less.';
+
     /**
      * The default values describe a link with every option off.
      * @param string|null $password Plain password, empty to remove it, null to keep the current one.
@@ -54,6 +75,32 @@ final readonly class LinkOptions
         string $message
     ): DataValidationException {
         return new DataValidationException([$field => [['code' => $code, 'value' => $value, 'message' => $message]]]);
+    }
+
+    /**
+     * Makes sure a new password holds 8 to 72 bytes: bcrypt ignores every byte after the 72nd.
+     *  Passwords set before this rule keep working. The violation leaves the password out of its `value`,
+     *  so the error body does not repeat it.
+     * @throws DataValidationException When the password is too short or too long.
+     */
+    public static function checkPassword(string $password, TranslatorInterface $translator): void
+    {
+        $length = strlen($password);
+        $isTooShort = $length < self::PASSWORD_MIN_LENGTH;
+        $isTooLong = $length > self::PASSWORD_MAX_LENGTH;
+
+        if (!$isTooShort && !$isTooLong) {
+            return;
+        }
+
+        $limit = $isTooShort ? self::PASSWORD_MIN_LENGTH : self::PASSWORD_MAX_LENGTH;
+        $message = $translator->trans(
+            $isTooShort ? self::TOO_SHORT_MESSAGE : self::TOO_LONG_MESSAGE,
+            ['{{ limit }}' => $limit, '%count%' => $limit],
+            'validators'
+        );
+
+        throw self::createViolation('password', $isTooShort ? 'TOO_SHORT_ERROR' : 'TOO_LONG_ERROR', '', $message);
     }
 
     /**
@@ -150,32 +197,35 @@ final readonly class LinkOptions
      * Reads the options of the request body, falling back on the values of `$link` when it replaces one.
      * API management stays on for a link holding an API key: only an explicit `false` deletes the key.
      * @throws DataValidationException When an option has an invalid format.
-     * @throws BadRequestException When `options` is not an object, or one of its values is not a scalar.
      */
-    public static function fromRequest(Request $request, TranslatorInterface $translator, ?Link $link = null): self
-    {
-        $options = new InputBag($request->getPayload()->all('options'));
+    public static function fromInput(
+        LinkOptionsRequest $options,
+        TranslatorInterface $translator,
+        ?Link $link = null
+    ): self {
+        $password = $options->getString('password');
 
-        $password = $options->has('password') ? $options->getString('password') : null;
+        if ($password !== null && $password !== '') {
+            self::checkPassword($password, $translator);
+        }
 
-        $expiresAt = $options->has('expiresAt')
-            ? ExpirationDate::parse($options->getString('expiresAt'), $translator)
-            : $link?->expiresAt;
+        $expiration = $options->getString('expiresAt');
+        $expiresAt = $expiration !== null ? ExpirationDate::parse($expiration, $translator) : $link?->expiresAt;
 
-        $maxVisits = $options->has('maxVisits')
-            ? self::parseMaxVisits($options->getString('maxVisits'), $translator)
-            : $link?->maxVisits;
+        $maxVisits = $options->getString('maxVisits');
+        $maxVisits = $maxVisits !== null ? self::parseMaxVisits($maxVisits, $translator) : $link?->maxVisits;
 
+        $action = $options->getString('maxVisitsAction');
         $currentAction = $link !== null ? $link->maxVisitsAction : MaxVisitsAction::Expire;
-        $maxVisitsAction = $options->has('maxVisitsAction')
-            ? self::parseMaxVisitsAction($options->getString('maxVisitsAction'), $translator)
-            : $currentAction;
+        $maxVisitsAction = $action !== null ? self::parseMaxVisitsAction($action, $translator) : $currentAction;
 
-        $apiManagement = $options->getBoolean('apiManagement', $link?->apiKey !== null);
+        $apiManagement = $options->has('apiManagement')
+            ? $options->apiManagement === true
+            : $link?->apiKey !== null;
 
-        $webhookUrl = $options->has('webhookUrl') ? $options->getString('webhookUrl') : null;
+        $webhookUrl = $options->getString('webhookUrl');
         $webhookEvents = $options->has('webhookEvents')
-            ? self::parseEvents($options->all('webhookEvents'), $translator, 'webhookEvents')
+            ? self::parseEvents($options->webhookEvents ?? [], $translator, 'webhookEvents')
             : null;
 
         self::checkManagement($webhookUrl, $apiManagement, $translator, 'webhookUrl');
@@ -188,7 +238,7 @@ final readonly class LinkOptions
             $apiManagement,
             $webhookUrl,
             $webhookEvents,
-            MqttBrokerOptions::fromOptions($options, $apiManagement, $translator)
+            MqttBrokerOptions::fromInput($options, $apiManagement, $translator)
         );
     }
 }

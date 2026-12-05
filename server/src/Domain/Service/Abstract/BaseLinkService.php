@@ -1,24 +1,23 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domain\Service\Abstract;
 
-use App\Kernel;
 use App\Domain\Entity\Link;
-use Psr\Log\LoggerInterface;
+use App\Infrastructure\Http\UrlChecker;
 use App\Domain\Enum\AccessKeyCapability;
 use Doctrine\ORM\EntityManagerInterface;
+use App\Infrastructure\Logging\Credential;
 use App\Infrastructure\Security\SecretKey;
 use Symfony\Component\HttpFoundation\Request;
 use App\Infrastructure\Repository\LinkRepository;
 use App\Infrastructure\Notifier\LinkEventNotifier;
-use Symfony\Contracts\HttpClient\ResponseInterface;
-use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use App\Infrastructure\EventListener\AccessKeyListener;
 use App\Infrastructure\Exception\DataValidationException;
 use App\Infrastructure\EventListener\AdminApiKeyListener;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
-use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
 
@@ -28,27 +27,12 @@ use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
  */
 abstract class BaseLinkService
 {
-    /**
-     * Options of the request checking a target URL: 5 seconds without data, 10 seconds at most in all.
-     */
-    private const array CHECK_URL_OPTIONS = [
-        'timeout' => 5,
-        'max_duration' => 10,
-        'max_redirects' => 1
-    ];
-
-    /**
-     * Bytes of the body read to recognize a firewall page (64 KiB).
-     */
-    private const int MAX_BODY_LENGTH = 65536;
-
     protected readonly LinkRepository $repository;
 
     public function __construct(
-        protected readonly LoggerInterface $logger,
         protected readonly ValidatorInterface $validator,
         protected readonly TranslatorInterface $translator,
-        protected readonly HttpClientInterface $httpClient,
+        protected readonly UrlChecker $urlChecker,
         protected readonly LinkEventNotifier $notifier,
         protected readonly EntityManagerInterface $entityManager,
     ) {
@@ -61,8 +45,6 @@ abstract class BaseLinkService
      */
     protected function validateLink(Link $link): void
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         DataValidationException::throwOnViolations($this->validator->validate($link));
     }
 
@@ -73,89 +55,18 @@ abstract class BaseLinkService
      */
     protected function applyAccessKeyTrust(Request $request, Link $link): void
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         if (AccessKeyListener::hasCapability($request, AccessKeyCapability::TrustedLinks)) {
             $link->trusted = true;
         }
     }
 
     /**
-     * Reads the start of the body, then drops the rest of the download.
-     * @throws ExceptionInterface
-     */
-    private function readBodyStart(ResponseInterface $response): string
-    {
-        $body = '';
-
-        foreach ($this->httpClient->stream($response) as $chunk) {
-            $body .= $chunk->getContent();
-
-            if (strlen($body) >= self::MAX_BODY_LENGTH) {
-                $response->cancel();
-                break;
-            }
-        }
-
-        return substr($body, 0, self::MAX_BODY_LENGTH);
-    }
-
-    /**
-     * Tells whether the target site refused the check itself (firewall, rate limiting, bot challenge)
-     *  rather than being unreachable: such a URL is accepted.
-     * Only the start of the body is searched for the challenge keywords.
-     * @throws ExceptionInterface
-     */
-    private function isBlockedRequest(string $url, ResponseInterface $response): bool
-    {
-        $content = strtolower($this->readBodyStart($response));
-        $keywords = str_contains($content, 'access denied') || str_contains($content, 'verify you are human');
-        $isBlocked = in_array($response->getStatusCode(), [403, 429], true) || $keywords;
-
-        if ($isBlocked) {
-            $this->logger->warning('Unreachable URL due to firewall or rate limiting: ' . $url);
-        }
-
-        return $isBlocked;
-    }
-
-    /**
-     * Makes sure the target URL answers, following at most one redirection.
-     * The body of a 200 response is never downloaded, and only the start of any other one is read.
-     * The HTTP client refuses private network addresses outside the test environment (see `config/services.php`).
+     * Makes sure the target URL answers (see UrlChecker).
      * @throws DataValidationException When the URL is unreachable or does not answer with a 200 status.
      */
     protected function checkUrl(string $url): void
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
-        try {
-            $errors = [];
-            $response = $this->httpClient->request('GET', $url, self::CHECK_URL_OPTIONS);
-
-            $isSuccessful = $response->getStatusCode() === 200;
-            $isFailed = !$isSuccessful && !$this->isBlockedRequest($url, $response);
-
-            $response->cancel();
-
-            if ($isFailed) {
-                $errors['url'][] = [
-                    'code' => 'UNREACHABLE_URL_ERROR',
-                    'value' => $url,
-                    'message' => $this->translator->trans('unreachable_url', domain: 'link')
-                ];
-
-                throw new DataValidationException($errors);
-            }
-        } catch (ExceptionInterface $exception) {
-            $errors['url'][] = [
-                'code' => 'UNREACHABLE_URL_ERROR',
-                'value' => $url,
-                'message' => $exception->getMessage()
-            ];
-
-            throw new DataValidationException($errors);
-        }
+        $this->urlChecker->check($url);
     }
 
     /**
@@ -166,8 +77,6 @@ abstract class BaseLinkService
      */
     protected function checkEventDestinations(Link $link): void
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $errors = [];
         $webhook = $link->apiKey?->webhook;
         $broker = $link->apiKey?->mqttBroker;
@@ -198,8 +107,6 @@ abstract class BaseLinkService
      */
     protected function checkSlug(string $slug): void
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $result = $this->repository->findOneBy(['slug' => $slug]);
 
         if (!empty($result)) {
@@ -219,8 +126,6 @@ abstract class BaseLinkService
      */
     protected function checkEnabled(Link $link): void
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         if (!$link->enabled) {
             throw new AccessDeniedHttpException($this->translator->trans('disabled', domain: 'link'));
         }
@@ -231,9 +136,7 @@ abstract class BaseLinkService
      */
     protected function checkForReports(Link $link): void
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
-        if ($link->hasPendingReports()) {
+        if ($link->reported) {
             throw new AccessDeniedHttpException($this->translator->trans('reported', domain: 'link'));
         }
     }
@@ -241,14 +144,13 @@ abstract class BaseLinkService
     /**
      * Compares the hash of the `Authorization: Bearer <key>` header with the stored hash of the API key of the link,
      *  in constant time. A link without an API key refuses every key.
-     * An administrator request manages any link without its key (see AdminApiKeyListener).
+     * An administrator request manages any link without its key (see AdminApiKeyListener). The outcome is recorded
+     *  for the logs (see Credential).
      * @throws UnauthorizedHttpException When the header is missing.
      * @throws AccessDeniedHttpException When the key is malformed or does not match.
      */
     protected function checkApiKey(Link $link, Request $request): void
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         if ($request->attributes->getBoolean(AdminApiKeyListener::IS_ADMIN)) {
             return;
         }
@@ -256,6 +158,8 @@ abstract class BaseLinkService
         $headerApiKey = $request->headers->get('Authorization');
 
         if (empty($headerApiKey)) {
+            Credential::record($request, Credential::LINK_API_KEY, false);
+
             throw new UnauthorizedHttpException('Bearer', $this->translator->trans('missing', domain: 'api_key'));
         }
 
@@ -263,6 +167,8 @@ abstract class BaseLinkService
         $storedApiKey = $link->apiKey->key ?? '';
         $isMatchingKey = hash_equals($storedApiKey, SecretKey::hash($headerApiKey));
         $isValidApiKey = SecretKey::isWellFormed($headerApiKey) && $isMatchingKey;
+
+        Credential::record($request, Credential::LINK_API_KEY, $isValidApiKey);
 
         if (!$isValidApiKey) {
             throw new AccessDeniedHttpException($this->translator->trans('invalid', domain: 'api_key'));

@@ -1,20 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Action;
 
-use App\Kernel;
 use Random\RandomException;
-use Psr\Log\LoggerInterface;
 use App\Domain\Entity\AccessKey;
 use Psr\Cache\InvalidArgumentException;
 use App\Domain\Service\AccessKeyService;
 use Doctrine\ORM\Exception\ORMException;
-use Symfony\Component\HttpFoundation\Request;
+use App\Action\Request\CreateAccessKeyRequest;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use App\Infrastructure\EventListener\OriginListener;
 use Symfony\Component\Routing\Requirement\Requirement;
+use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 
@@ -30,25 +31,8 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 final class AccessKeyAction extends AbstractController
 {
     public function __construct(
-        private readonly LoggerInterface $logger,
         private readonly AccessKeyService $service
     ) {
-    }
-
-    /**
-     * Reads a list of strings of the request body. A value that is not a string is kept as an empty string,
-     *  so a constraint of AccessKey reports it instead of a server error.
-     *
-     * @return list<string>
-     */
-    private function getStringList(Request $request, string $field): array
-    {
-        $values = $request->getPayload()->all($field);
-
-        return array_values(array_map(
-            static fn (mixed $value): string => is_string($value) ? $value : '',
-            $values
-        ));
     }
 
     /**
@@ -57,16 +41,15 @@ final class AccessKeyAction extends AbstractController
      * @throws RandomException|UniqueConstraintViolationException|ORMException|InvalidArgumentException
      */
     #[Route('/access-key', methods: ['POST'])]
-    public function createAccessKey(Request $request): JsonResponse
-    {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
-        $payload = $request->getPayload();
+    public function createAccessKey(
+        #[MapRequestPayload(validationFailedStatusCode: 400)]
+        CreateAccessKeyRequest $input = new CreateAccessKeyRequest()
+    ): JsonResponse {
         $accessKey = $this->service->createAccessKey(
-            $payload->getString('name'),
-            $this->getStringList($request, 'capabilities'),
-            $this->getStringList($request, 'allowedOrigins'),
-            $payload->getString('expiresAt')
+            $input->name,
+            $input->capabilities,
+            $input->allowedOrigins,
+            $input->expiresAt
         );
 
         return new JsonResponse($accessKey->toArray(), Response::HTTP_CREATED);
@@ -78,8 +61,6 @@ final class AccessKeyAction extends AbstractController
     #[Route('/access-key', methods: ['GET'])]
     public function listAccessKeys(): JsonResponse
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $accessKeys = $this->service->listAccessKeys();
         $serializedKeys = array_map(static fn (AccessKey $accessKey) => $accessKey->toArray(), $accessKeys);
 
@@ -93,8 +74,6 @@ final class AccessKeyAction extends AbstractController
     #[Route('/access-key/{id}', requirements: ['id' => Requirement::UUID_V7], methods: ['DELETE'])]
     public function revokeAccessKey(AccessKey $accessKey): JsonResponse
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $revokedAccessKey = $this->service->revokeAccessKey($accessKey);
 
         return new JsonResponse($revokedAccessKey->toArray(), Response::HTTP_OK);

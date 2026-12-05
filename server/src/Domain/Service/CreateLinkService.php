@@ -1,14 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domain\Service;
 
-use App\Kernel;
+use Random\Randomizer;
 use App\Domain\Entity\Link;
 use Random\RandomException;
 use App\Domain\Factory\LinkFactory;
 use App\Domain\ValueObject\LinkOptions;
 use Doctrine\ORM\Exception\ORMException;
 use App\Domain\Factory\LinkApiKeyFactory;
+use App\Action\Request\CreateLinkRequest;
 use App\Domain\Factory\LinkWebhookFactory;
 use App\Domain\Factory\LinkMqttBrokerFactory;
 use Symfony\Component\HttpFoundation\Request;
@@ -21,19 +24,33 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 final class CreateLinkService extends BaseLinkService
 {
     /**
-     * Generates a random alphanumeric slug of 5 to 20 characters.
+     * Characters of a random slug.
+     */
+    private const string SLUG_CHARACTERS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+    /**
+     * Length of a random slug: 62^8 slugs, so a draw almost never meets a slug in use.
+     */
+    private const int SLUG_LENGTH = 8;
+
+    /**
+     * Slugs drawn at most while the drawn one is in use, before checkSlug() refuses the last one.
+     */
+    private const int SLUG_DRAWS = 5;
+
+    /**
+     * Draws a random slug of SLUG_LENGTH letters and digits, again while it is in use, SLUG_DRAWS times at most.
      * @throws RandomException
      */
     private function createRandomSlug(): string
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
+        $randomizer = new Randomizer();
+        $draws = 0;
 
-        $slug = '';
-        $characters = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
-
-        for ($i = 0; $i < random_int(5, 20); $i++) {
-            $slug .= $characters[random_int(0, strlen($characters) - 1)];
-        }
+        do {
+            $slug = $randomizer->getBytesFromString(self::SLUG_CHARACTERS, self::SLUG_LENGTH);
+            $draws++;
+        } while ($draws < self::SLUG_DRAWS && $this->repository->count(['slug' => $slug]) > 0);
 
         return $slug;
     }
@@ -45,17 +62,12 @@ final class CreateLinkService extends BaseLinkService
      * The slug is random when none is given. An access key granting `trusted_links` marks the link as trusted.
      * @throws RandomException|UniqueConstraintViolationException|ORMException
      */
-    public function createLink(Request $request): Link
+    public function createLink(Request $request, CreateLinkRequest $input): Link
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
+        $slug = $input->slug ?? $this->createRandomSlug();
+        $options = LinkOptions::fromInput($input->options, $this->translator);
 
-        $payload = $request->getPayload();
-
-        $url = $payload->getString('url');
-        $slug = $payload->getString('slug', $this->createRandomSlug());
-        $options = LinkOptions::fromRequest($request, $this->translator);
-
-        $link = LinkFactory::create($url, $slug, $options);
+        $link = LinkFactory::create($input->url, $slug, $options);
 
         $this->applyAccessKeyTrust($request, $link);
 

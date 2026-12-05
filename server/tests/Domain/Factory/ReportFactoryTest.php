@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Domain\Factory;
 
 use App\Domain\Entity\Link;
@@ -14,7 +16,7 @@ final class ReportFactoryTest extends TestCase
 {
     public function testCreateUserReport(): void
     {
-        $report = ReportFactory::create($this->createMock(Link::class), 'Spam', 'test@domain.com', 'fr');
+        $report = ReportFactory::create(new Link(), 'Spam', 'test@domain.com', 'fr');
 
         self::assertSame('test@domain.com', $report->email);
         self::assertSame('Spam', $report->reason);

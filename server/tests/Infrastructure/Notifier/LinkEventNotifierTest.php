@@ -1,24 +1,27 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Infrastructure\Notifier;
 
 use App\Domain\Entity\Link;
 use Psr\Log\LoggerInterface;
 use App\Tests\TestHelperTrait;
 use App\Domain\Enum\LinkEvent;
-use App\Tests\Mock\MqttClientSpy;
-use App\Domain\Entity\LinkWebhook;
-use App\Domain\Entity\LinkMqttBroker;
+use App\Infrastructure\Deployment;
 use App\Tests\Mock\DnsRecordResolver;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Tests\Mock\MqttClientSpyFactory;
-use App\Infrastructure\Notifier\MqttTarget;
+use Symfony\Component\Messenger\Envelope;
 use App\Tests\Mock\HttpClientResponseFactory;
 use App\Infrastructure\Notifier\MqttPublisher;
 use App\Infrastructure\Notifier\WebhookSender;
 use Symfony\Component\HttpClient\MockHttpClient;
+use App\Infrastructure\Messenger\DeliverLinkEvent;
 use App\Infrastructure\Notifier\LinkEventNotifier;
 use App\Infrastructure\Security\PublicHostChecker;
+use App\Infrastructure\Messenger\PublishLinkEvents;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use App\Infrastructure\Notifier\LinkDestinationGuard;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -27,18 +30,20 @@ use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
 
 /**
  * Tests of LinkEventNotifier on the fixtures: the events the operator narrowed its destinations to,
- *  the limit of the destinations of a link and the failures counted against them.
+ *  the limit of the destinations of a link and the messages handed to Messenger.
  */
 final class LinkEventNotifierTest extends KernelTestCase
 {
     use TestHelperTrait;
 
-    private HttpClientResponseFactory $responses;
-
-    private MqttClientSpyFactory $mqttClients;
+    /**
+     * @var object[] Messages the notifier handed to Messenger, in order.
+     */
+    private array $dispatched = [];
 
     /**
-     * Creates a notifier whose destinations of a link receive one event a minute.
+     * Creates a notifier whose destinations of a link receive one event a minute, and whose messages are kept
+     *  in `$dispatched` instead of being queued.
      *
      * @param string[] $operatorEvents
      * @param string[] $mqttEvents
@@ -50,8 +55,7 @@ final class LinkEventNotifierTest extends KernelTestCase
         bool $isMqttEnabled,
         LoggerInterface $logger
     ): LinkEventNotifier {
-        $httpClient = new MockHttpClient($this->responses);
-        $operatorTarget = MqttTarget::forOperator('operator.example.com', 1883, '', '', false, '', 'raven', 0, false);
+        $httpClient = new MockHttpClient(new HttpClientResponseFactory());
         $hostChecker = new PublicHostChecker(new DnsRecordResolver());
         $limiter = new RateLimiterFactory(
             ['id' => 'link_webhook', 'policy' => 'fixed_window', 'limit' => 1, 'interval' => '1 minute'],
@@ -61,69 +65,77 @@ final class LinkEventNotifierTest extends KernelTestCase
         /** @var LinkEventFailureCounter $failureCounter */
         $failureCounter = self::getContainer()->get(LinkEventFailureCounter::class);
 
+        $bus = $this->createStub(MessageBusInterface::class);
+        $bus->method('dispatch')->willReturnCallback(function (object $message): Envelope {
+            $this->dispatched[] = $message;
+
+            return new Envelope($message);
+        });
+
         return new LinkEventNotifier(
             $operatorUrl !== '',
             $operatorUrl,
-            '',
             $operatorEvents,
             $mqttEvents,
+            new Deployment('test', '1.4.0'),
             $logger,
-            new MqttPublisher($isMqttEnabled, $operatorTarget, $logger, $this->mqttClients, $hostChecker),
+            new MqttPublisher($isMqttEnabled, $logger, new MqttClientSpyFactory(), $hostChecker),
             new WebhookSender($logger, $httpClient, $httpClient),
-            new LinkDestinationGuard(1, $limiter, $failureCounter)
+            new LinkDestinationGuard(1, $limiter, $limiter, $failureCounter),
+            $bus
         );
     }
 
-    public function testSendQueuedEvents(): void
+    public function testDispatchQueuedEvents(): void
     {
         $kernel = self::bootKernel();
 
         self::loadFixtures($kernel->getProjectDir());
 
-        $this->responses = new HttpClientResponseFactory();
-        $this->mqttClients = new MqttClientSpyFactory();
-
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $link = $entityManager->getRepository(Link::class)->findOneBy(['slug' => 'test1']);
-        $link->apiKey->webhook->url = 'https://' . HttpClientResponseFactory::NOT_FOUND_HOST . '/hook';
-        $link->apiKey->mqttBroker->url = 'mqtts://' . MqttClientSpy::UNREACHABLE_HOST;
-        $entityManager->flush();
 
         $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects($this->exactly(3))->method('warning');
-        $logger->expects($this->once())->method('error');
+        $logger->expects($this->exactly(2))->method('warning')->with(self::stringContains('rate limited'));
 
         $notifier = $this->createNotifier(self::OPERATOR_WEBHOOK, ['link.deleted'], ['link.visited'], true, $logger);
         $notifier->notify(LinkEvent::Visited, $link);
         $notifier->notify(LinkEvent::Visited, $link);
         $notifier->notify(LinkEvent::Deleted, $link);
-        $notifier->sendQueuedEvents();
+        $notifier->dispatchQueuedEvents();
+        $notifier->dispatchQueuedEvents();
 
-        $operatorRequests = array_values(array_filter(
-            $this->responses->requests,
-            static fn (array $request): bool => $request['url'] === self::OPERATOR_WEBHOOK
+        /** @var DeliverLinkEvent[] $deliveries */
+        $deliveries = array_values(array_filter(
+            $this->dispatched,
+            static fn (object $message): bool => $message instanceof DeliverLinkEvent
         ));
 
-        $operatorHeaders = implode("\n", $operatorRequests[0]['options']['headers']);
+        /** @var PublishLinkEvents[] $publications */
+        $publications = array_values(array_filter(
+            $this->dispatched,
+            static fn (object $message): bool => $message instanceof PublishLinkEvents
+        ));
 
-        self::assertCount(2, $this->responses->requests);
-        self::assertCount(1, $operatorRequests);
-        self::assertStringNotContainsString('X-RVN-Signature', $operatorHeaders);
-        self::assertCount(2, $this->mqttClients->getTopics('operator.example.com'));
-        self::assertSame([], $this->mqttClients->getTopics(MqttClientSpy::UNREACHABLE_HOST));
-
-        $entityManager->clear();
-
-        self::assertSame(1, $entityManager->getRepository(LinkWebhook::class)->findAll()[0]->failures);
-        self::assertSame(1, $entityManager->getRepository(LinkMqttBroker::class)->findAll()[0]->failures);
+        self::assertCount(4, $this->dispatched);
+        self::assertSame(self::LINK_WEBHOOK, $deliveries[0]->target?->url);
+        self::assertSame(LinkEvent::Visited, $deliveries[0]->message->event);
+        self::assertNull($deliveries[1]->target);
+        self::assertStringContainsString(
+            '"environment":"test","version":"1.4.0","event":"link.deleted"',
+            $deliveries[1]->message->toJson()
+        );
+        self::assertNull($publications[0]->target);
+        self::assertCount(2, $publications[0]->messages);
+        self::assertSame(self::LINK_BROKER, $publications[1]->target?->host);
+        self::assertCount(1, $publications[1]->messages);
 
         $silentNotifier = $this->createNotifier('', [], [], false, $logger);
         $unmanagedLink = $entityManager->getRepository(Link::class)->findOneBy(['slug' => 'test4']);
 
         $silentNotifier->notify(LinkEvent::Visited, $unmanagedLink);
-        $silentNotifier->sendQueuedEvents();
+        $silentNotifier->dispatchQueuedEvents();
 
-        self::assertCount(2, $this->responses->requests);
-        self::assertCount(2, $this->mqttClients->clients);
+        self::assertCount(4, $this->dispatched);
     }
 }

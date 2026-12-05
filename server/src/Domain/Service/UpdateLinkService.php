@@ -1,15 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domain\Service;
 
 use Exception;
-use App\Kernel;
 use App\Domain\Entity\Link;
 use Random\RandomException;
 use App\Domain\Enum\LinkEvent;
 use App\Domain\Factory\LinkFactory;
 use App\Domain\ValueObject\LinkOptions;
 use Doctrine\ORM\Exception\ORMException;
+use App\Action\Request\PatchLinkRequest;
+use App\Action\Request\ReplaceLinkRequest;
 use App\Domain\Factory\LinkWebhookFactory;
 use App\Domain\Factory\LinkMqttBrokerFactory;
 use Symfony\Component\HttpFoundation\Request;
@@ -83,8 +86,6 @@ final class UpdateLinkService extends BaseLinkService
      */
     private function notifyUpdate(Link $link, array $fields, bool $wasTrusted): void
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $this->notifier->notify(LinkEvent::Updated, $link, ['fields' => array_values(array_unique($fields))]);
 
         if (!$wasTrusted && $link->trusted) {
@@ -93,23 +94,22 @@ final class UpdateLinkService extends BaseLinkService
     }
 
     /**
-     * Updates the single field named by `field` once the API key is checked. A date or a number is checked
-     *  before the link is built with it (see ExpirationDate, LinkOptions).
+     * Updates the single field named by `field` once the API key is checked. A date, a number or a password
+     *  is checked before the link is built with it (see ExpirationDate, LinkOptions), and the target URL
+     *  only when it changes: the stored one was checked when it was set. An empty password removes it.
      * A disabled or reported link cannot be updated.
      * @throws UniqueConstraintViolationException|ORMException|Exception
      */
-    public function patchLink(Request $request, Link $link): Link
+    public function patchLink(Request $request, Link $link, PatchLinkRequest $input): Link
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $this->checkApiKey($link, $request);
         $this->checkEnabled($link);
         $this->checkForReports($link);
 
-        $payload = $request->getPayload();
-        $field = $payload->getString('field');
-        $value = $payload->getString('value');
+        $field = $input->field;
+        $value = trim($input->value);
         $wasTrusted = $link->trusted;
+        $previousUrl = $link->url;
 
         if ($field === 'slug') {
             $this->checkSlug($value);
@@ -123,11 +123,18 @@ final class UpdateLinkService extends BaseLinkService
             LinkOptions::parseMaxVisits($value, $this->translator);
         }
 
+        if ($field === 'password' && $value !== '') {
+            LinkOptions::checkPassword($value, $this->translator);
+        }
+
         LinkFactory::patch($link, $field, $value);
         $this->applyAccessKeyTrust($request, $link);
 
         $this->validateLink($link);
-        $this->checkUrl($link->url);
+
+        if ($link->url !== $previousUrl) {
+            $this->checkUrl($link->url);
+        }
 
         $this->repository->save($link, true);
         $this->notifyUpdate($link, [self::PATCH_FIELDS[$field]], $wasTrusted);
@@ -140,23 +147,20 @@ final class UpdateLinkService extends BaseLinkService
      *  and option left out (see LinkOptions).
      * `options.apiManagement` set to false deletes the API key, the webhook and the MQTT broker: the link can then
      *  no longer be managed, for good. A new password is reported as changed even when it matches the former one.
-     * A disabled or reported link cannot be updated.
+     * The target URL is checked only when it changes. A disabled or reported link cannot be updated.
      * @throws UniqueConstraintViolationException|ORMException|RandomException
      */
-    public function replaceLink(Request $request, Link $link): Link
+    public function replaceLink(Request $request, Link $link, ReplaceLinkRequest $input): Link
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $this->checkApiKey($link, $request);
         $this->checkEnabled($link);
         $this->checkForReports($link);
 
-        $payload = $request->getPayload();
         $before = self::getUpdatableFields($link);
 
-        $url = $payload->getString('url', $link->url);
-        $slug = $payload->getString('slug', $link->slug);
-        $options = LinkOptions::fromRequest($request, $this->translator, $link);
+        $url = $input->url ?? $link->url;
+        $slug = $input->slug ?? $link->slug;
+        $options = LinkOptions::fromInput($input->options, $this->translator, $link);
 
         if ($link->slug !== $slug) {
             $this->checkSlug($slug);
@@ -168,7 +172,11 @@ final class UpdateLinkService extends BaseLinkService
         LinkMqttBrokerFactory::apply($link, $options->mqtt);
 
         $this->validateLink($link);
-        $this->checkUrl($link->url);
+
+        if ($link->url !== $before['url']) {
+            $this->checkUrl($link->url);
+        }
+
         $this->checkEventDestinations($link);
 
         $apiKey = $link->apiKey;

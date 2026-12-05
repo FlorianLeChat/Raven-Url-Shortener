@@ -1,10 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Infrastructure\EventListener;
 
-use Psr\Log\LoggerInterface;
 use Psr\Cache\InvalidArgumentException;
 use App\Domain\Enum\AccessKeyCapability;
+use App\Infrastructure\Logging\Credential;
 use Symfony\Component\HttpFoundation\Request;
 use App\Infrastructure\Security\AccessKeyCache;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -20,6 +22,7 @@ use Symfony\Component\HttpKernel\Event\RequestEvent;
  *  with every request. The other keys are read through AccessKeyCache. An unknown, expired or revoked key sets
  *  no attribute: OriginListener refuses it once the rate limiter has counted the request, so guessing keys
  *  stays limited.
+ * The outcome of an access key is recorded for the logs (see Credential), with the identifier of the key.
  * It runs on `kernel.request` before the rate limiter (see `config/services.php`).
  */
 final readonly class AccessKeyListener
@@ -34,7 +37,6 @@ final readonly class AccessKeyListener
     public function __construct(
         private bool $isPrivateApi,
         private string $privateApiKey,
-        private LoggerInterface $logger,
         private AccessKeyCache $accessKeyCache
     ) {
     }
@@ -95,11 +97,11 @@ final readonly class AccessKeyListener
 
         $accessKey = $this->accessKeyCache->findActive($headerApiKey);
 
+        Credential::record($request, Credential::ACCESS_KEY, $accessKey !== null, $accessKey?->id);
+
         if ($accessKey === null) {
             return;
         }
-
-        $this->logger->info('HTTP request with the access key {id}', ['id' => $accessKey->id]);
 
         $request->attributes->set(self::CAPABILITIES, $accessKey->capabilities);
 

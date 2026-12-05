@@ -20,6 +20,7 @@
         "ext-iconv": "*",
         "ext-intl": "*",
         "ext-mbstring": "*",
+        "ext-sodium": "*",
         "altcha-org/altcha": "^2.4",
         "doctrine/dbal": "4.4.*",
         "doctrine/doctrine-bundle": "2.18.*",
@@ -28,7 +29,9 @@
         "egulias/email-validator": "4.0.*",
         "php-mqtt/client": "2.3.*",
         "symfony/console": "7.4.*",
+        "symfony/doctrine-messenger": "7.4.*",
         "symfony/dotenv": "7.4.*",
+        "symfony/expression-language": "7.4.*",
         "symfony/flex": "^2.10",
         "symfony/framework-bundle": "7.4.*",
         "symfony/http-client": "7.4.*",
@@ -36,9 +39,13 @@
         "symfony/mailer": "7.4.*",
         "symfony/messenger": "7.4.*",
         "symfony/monolog-bundle": "4.1.*",
+        "symfony/property-access": "7.4.*",
+        "symfony/property-info": "7.4.*",
         "symfony/rate-limiter": "7.4.*",
         "symfony/runtime": "7.4.*",
         "symfony/scheduler": "7.4.*",
+        "symfony/serializer": "7.4.*",
+        "symfony/stopwatch": "7.4.*",
         "symfony/translation": "7.4.*",
         "symfony/twig-bundle": "7.4.*",
         "symfony/uid": "7.4.*",
@@ -95,7 +102,8 @@
     },
     "extra": {
         "runtime": {
-            "env_var_name": "ENV_NAME",
+            "test_envs": ["phpunit"],
+            "env_var_name": "ENVIRONMENT",
             "debug_var_name": "DEBUG"
         }
     }

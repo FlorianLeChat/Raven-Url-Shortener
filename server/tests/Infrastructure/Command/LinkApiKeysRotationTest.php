@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Infrastructure\Command;
 
 use App\Tests\TestHelperTrait;
@@ -13,6 +15,11 @@ use Symfony\Bundle\FrameworkBundle\Console\Application;
 final class LinkApiKeysRotationTest extends KernelTestCase
 {
     use TestHelperTrait;
+
+    /**
+     * Line naming a rotated key by its UUID alone.
+     */
+    private const string ROTATION_LINE = "/Rotating API key '[0-9a-f-]{36}'\.\.\./";
 
     public function testExecute(): void
     {
@@ -29,7 +36,7 @@ final class LinkApiKeysRotationTest extends KernelTestCase
 
         $output = $tester->getDisplay();
 
-        self::assertStringContainsString('Rotating API key', $output);
+        self::assertMatchesRegularExpression(self::ROTATION_LINE, $output);
         self::assertStringContainsString('[OK] Rotated 3 expired API key(s).', $output);
     }
 }

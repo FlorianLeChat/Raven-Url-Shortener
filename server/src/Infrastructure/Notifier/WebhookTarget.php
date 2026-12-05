@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Infrastructure\Notifier;
 
 use Symfony\Component\Uid\Uuid;
@@ -39,5 +41,13 @@ final readonly class WebhookTarget
     public function isOperator(): bool
     {
         return $this->webhookId === null;
+    }
+
+    /**
+     * Host of the endpoint, the only part of its URL the logs show: its path or query may carry a token.
+     */
+    public function getHost(): string
+    {
+        return (string) parse_url($this->url, PHP_URL_HOST);
     }
 }

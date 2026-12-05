@@ -1,9 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Infrastructure\EventListener;
 
 use Psr\Log\LoggerInterface;
 use App\Domain\Enum\AccessKeyCapability;
+use App\Infrastructure\Logging\Credential;
+use App\Infrastructure\Logging\LogSanitizer;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -33,7 +37,12 @@ final readonly class OriginListener
     public const string ADMIN_API_KEY = 'admin_api_key';
 
     /**
-     * @param string[] $allowedOrigins Allowed origins list for CORS requests.
+     * Whether the allowed origins start with `*`, which allows every origin. An empty list allows none.
+     */
+    private bool $allowsAnyOrigin;
+
+    /**
+     * @param string[] $allowedOrigins Allowed origins list for CORS requests, empty when none is configured.
      */
     public function __construct(
         private bool $isPrivateApi,
@@ -42,6 +51,7 @@ final readonly class OriginListener
         private LoggerInterface $logger,
         private TranslatorInterface $translator
     ) {
+        $this->allowsAnyOrigin = ($allowedOrigins[0] ?? null) === '*';
     }
 
     /**
@@ -63,7 +73,7 @@ final readonly class OriginListener
      */
     private function isAllowedOrigin(string $headerOrigin): bool
     {
-        return in_array($headerOrigin, $this->allowedOrigins, true) || $this->allowedOrigins[0] === '*';
+        return $this->allowsAnyOrigin || in_array($headerOrigin, $this->allowedOrigins, true);
     }
 
     /**
@@ -78,8 +88,8 @@ final readonly class OriginListener
         $isValidOrigin = $this->isAllowedOrigin($headerOrigin) || $isAccessKeyOrigin || $this->isLocalRequest($request);
 
         if (!$isValidOrigin) {
-            $this->logger->error('HTTP request from unauthorized origin: {origin}', [
-                'origin' => $headerOrigin
+            $this->logger->warning('HTTP request from unauthorized origin: {origin}', [
+                'origin' => LogSanitizer::text($headerOrigin)
             ]);
 
             throw new AccessDeniedHttpException($this->translator->trans('invalid_origin', domain: 'http'));
@@ -90,7 +100,8 @@ final readonly class OriginListener
      * Checks the `X-RVN-Api-Key` header: when sent, it must hold `PRIVATE_API_KEY` (compared in constant time)
      *  or an access key AccessKeyListener recognized. An API reading a private API key also requires one,
      *  except from an administrator or with an access key granting the `private_api` capability.
-     * The log only says whether a key was sent: a refused value can be a mistyped real key.
+     * The log only says whether a key was sent: a refused value can be a mistyped real key. The outcome of the private
+     *  API key, sent or missing where required, is recorded for the logs (see Credential).
      * @throws AccessDeniedHttpException When the key is unknown, or missing where required.
      */
     private function checkApiKey(Request $request, bool $isAdmin, bool $hasPrivateApiAccess): void
@@ -102,9 +113,14 @@ final readonly class OriginListener
 
         $isKnownKey = $headerApiKey === '' || $isPrivateApiKey || $hasAccessKey;
         $isAccessGranted = !$isApiKeyRead || $isAdmin || $isPrivateApiKey || $hasPrivateApiAccess;
+        $isMissingKey = $headerApiKey === '' && !$isAccessGranted;
+
+        if ($isPrivateApiKey || $isMissingKey) {
+            Credential::record($request, Credential::PRIVATE_API_KEY, $isPrivateApiKey);
+        }
 
         if (!$isKnownKey || !$isAccessGranted) {
-            $this->logger->error('HTTP request with {apiKey} API key', [
+            $this->logger->warning('HTTP request with {apiKey} API key', [
                 'apiKey' => $headerApiKey !== '' ? 'an invalid' : 'no'
             ]);
 
@@ -120,7 +136,7 @@ final readonly class OriginListener
     {
         $isKeyOrigin = in_array($headerOrigin, AccessKeyListener::getAllowedOrigins($request), true);
 
-        if (!$this->isPrivateApi || $this->allowedOrigins[0] === '*') {
+        if (!$this->isPrivateApi || $this->allowsAnyOrigin) {
             $response->headers->set('Access-Control-Allow-Origin', '*');
         } elseif ($isKeyOrigin || $this->isAllowedOrigin($headerOrigin)) {
             $response->headers->set('Access-Control-Allow-Origin', $headerOrigin);

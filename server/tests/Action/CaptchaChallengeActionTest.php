@@ -1,8 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Action;
 
-use Psr\Log\LoggerInterface;
 use App\Action\CaptchaChallengeAction;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\HttpFoundation\Response;
@@ -28,7 +29,7 @@ final class CaptchaChallengeActionTest extends WebTestCase
     {
         $translator = $this->createStub(TranslatorInterface::class);
         $verifier = new CaptchaVerifier(true, 'captcha-hmac-key', new LockFactory(new InMemoryStore()), $translator);
-        $action = new CaptchaChallengeAction($this->createStub(LoggerInterface::class), $verifier);
+        $action = new CaptchaChallengeAction($verifier);
 
         $response = $action->getChallenge();
         $content = (string) $response->getContent();

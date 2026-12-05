@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Infrastructure\EventListener;
 
 use Throwable;
@@ -24,7 +26,7 @@ final class ExceptionListenerTest extends TestCase
     private function dispatch(ExceptionListener $listener, Throwable $exception): ExceptionEvent
     {
         $event = new ExceptionEvent(
-            $this->createMock(HttpKernelInterface::class),
+            $this->createStub(HttpKernelInterface::class),
             new Request(),
             HttpKernelInterface::MAIN_REQUEST,
             $exception
@@ -58,6 +60,6 @@ final class ExceptionListenerTest extends TestCase
         self::assertNotSame($firstEvent->getResponse(), $secondResponse);
         self::assertSame(500, $secondResponse->getStatusCode());
         self::assertFalse($secondResponse->headers->has('Retry-After'));
-        self::assertSame('{"code":500,"message":"internal_server_error"}', $secondResponse->getContent());
+        self::assertSame('{"code":500,"message":"internal_server_error","requestId":null}', $secondResponse->getContent());
     }
 }

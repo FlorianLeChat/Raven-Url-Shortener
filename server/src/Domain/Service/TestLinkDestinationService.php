@@ -1,8 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domain\Service;
 
-use App\Kernel;
 use App\Domain\Entity\Link;
 use App\Domain\Entity\LinkWebhook;
 use App\Domain\Entity\LinkMqttBroker;
@@ -27,8 +28,6 @@ final class TestLinkDestinationService extends BaseLinkService
      */
     private function checkManagement(Request $request, Link $link): void
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $this->checkApiKey($link, $request);
         $this->checkEnabled($link);
         $this->checkForReports($link);
@@ -50,8 +49,6 @@ final class TestLinkDestinationService extends BaseLinkService
      */
     private function getWebhook(Link $link): LinkWebhook
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $webhook = $link->apiKey?->webhook;
 
         if ($webhook === null) {
@@ -66,8 +63,6 @@ final class TestLinkDestinationService extends BaseLinkService
      */
     private function getBroker(Link $link): LinkMqttBroker
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $broker = $link->apiKey?->mqttBroker;
 
         if ($broker === null) {
@@ -85,8 +80,6 @@ final class TestLinkDestinationService extends BaseLinkService
      */
     public function testWebhook(Request $request, Link $link): ?int
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $this->checkManagement($request, $link);
 
         try {
@@ -104,8 +97,6 @@ final class TestLinkDestinationService extends BaseLinkService
      */
     public function testMqtt(Request $request, Link $link): bool
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $this->checkManagement($request, $link);
 
         try {

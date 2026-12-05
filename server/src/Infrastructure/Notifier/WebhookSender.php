@@ -1,8 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Infrastructure\Notifier;
 
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Stopwatch\Stopwatch;
+use App\Infrastructure\Logging\LogSanitizer;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
@@ -12,7 +16,9 @@ use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
  *  of the webhook. The receiver computes the HMAC-SHA256 of `<X-RVN-Timestamp>.<body>` with the secret,
  *  compares it with `X-RVN-Signature`, and refuses a timestamp too old to stop a replayed request.
  * A request gets 3 seconds and follows no redirection: a redirection could lead the request to an endpoint
- *  that was never checked. A failure is logged and never retried.
+ *  that was never checked. Each failed attempt is logged at `warning` (see LinkEventDeliveryHandler for the retries),
+ *  a delivery at `debug`, with its status and duration. The logs name the host of the endpoint only: its path
+ *  or query may carry a token.
  * The webhook of a link goes through the HTTP client refusing private network addresses
  *  (see `config/services.php`); the operator one goes through the bare transport, since the operator
  *  chose its address.
@@ -48,12 +54,13 @@ final readonly class WebhookSender
     }
 
     /**
-     * Builds the headers of the request: the event, its identifier, the timestamp and the signature,
-     *  left out when the webhook has no secret.
+     * Builds the headers of the request: the event, its identifier, the number of the attempt, the deployment
+     *  it comes from, the timestamp and the signature, left out when the webhook has no secret. The signature covers
+     *  the body only: a receiver trusts the `environment` field of the body rather than `X-RVN-Environment`.
      *
      * @return array<string, string>
      */
-    private function createHeaders(WebhookTarget $target, LinkEventMessage $message, string $body): array
+    private function createHeaders(WebhookTarget $target, LinkEventMessage $message, string $body, int $attempt): array
     {
         $timestamp = (string) time();
         $headers = [
@@ -61,6 +68,8 @@ final readonly class WebhookSender
             'User-Agent' => 'Raven-Url-Shortener-Webhook',
             'X-RVN-Event' => $message->event->value,
             'X-RVN-Delivery' => $message->id->toRfc4122(),
+            'X-RVN-Delivery-Attempt' => (string) $attempt,
+            'X-RVN-Environment' => $message->environment,
             'X-RVN-Timestamp' => $timestamp
         ];
 
@@ -83,13 +92,13 @@ final readonly class WebhookSender
      * Starts the request of the event, without waiting for the answer.
      * @throws ExceptionInterface
      */
-    private function request(WebhookTarget $target, LinkEventMessage $message): ResponseInterface
+    private function request(WebhookTarget $target, LinkEventMessage $message, int $attempt = 1): ResponseInterface
     {
         $body = $message->toJson();
 
         return $this->getClient($target)->request('POST', $target->url, [
             'body' => $body,
-            'headers' => $this->createHeaders($target, $message, $body)
+            'headers' => $this->createHeaders($target, $message, $body, $attempt)
         ] + self::REQUEST_OPTIONS);
     }
 
@@ -133,30 +142,33 @@ final readonly class WebhookSender
     /**
      * Sends the event and waits for the answer.
      *
+     * @param int $attempt Number of the attempt, 1 for the first one (see DeliveryAttemptMiddleware).
      * @return int|null Status code of the answer, null when the endpoint could not be reached.
      */
-    public function send(WebhookTarget $target, LinkEventMessage $message): ?int
+    public function send(WebhookTarget $target, LinkEventMessage $message, int $attempt = 1): ?int
     {
+        $timer = new Stopwatch(true)->start('webhook');
+        $context = ['host' => $target->getHost(), 'event' => $message->event->value];
+
         try {
-            $response = $this->request($target, $message);
+            $response = $this->request($target, $message, $attempt);
             $statusCode = $response->getStatusCode();
             $response->cancel();
         } catch (ExceptionInterface $exception) {
-            $this->logger->warning('Webhook {url} unreachable for {event}: {message}', [
-                'url' => $target->url,
-                'event' => $message->event->value,
-                'message' => $exception->getMessage()
+            $this->logger->warning('Webhook {host} unreachable for {event}: {message}', $context + [
+                'message' => LogSanitizer::text($exception->getMessage()),
+                'duration_ms' => $timer->getDuration()
             ]);
 
             return null;
         }
 
-        if (!self::isSuccessful($statusCode)) {
-            $this->logger->warning('Webhook {url} answered {status} to {event}.', [
-                'url' => $target->url,
-                'event' => $message->event->value,
-                'status' => $statusCode
-            ]);
+        $context += ['status' => $statusCode, 'duration_ms' => $timer->getDuration()];
+
+        if (self::isSuccessful($statusCode)) {
+            $this->logger->debug('Webhook {host} answered {status} to {event}.', $context);
+        } else {
+            $this->logger->warning('Webhook {host} answered {status} to {event}.', $context);
         }
 
         return $statusCode;

@@ -10,8 +10,9 @@ namespace Symfony\Component\DependencyInjection\Loader\Configurator;
  *
  * @see https://symfony.com/doc/current/components/lock.html
  */
-$databaseDsn = '%env(DATABASE_TYPE)%://%env(DATABASE_USERNAME)%:%env(DATABASE_PASSWORD)%@%env(DATABASE_HOST)%'
-    . ':%env(DATABASE_PORT)%/%env(DATABASE_NAME)%';
+$databaseDsn = '%env(DATABASE_TYPE)%://'
+    . '%env(urlencode:DATABASE_USERNAME)%:%env(urlencode:DATABASE_PASSWORD)%'
+    . '@%env(DATABASE_HOST)%:%env(DATABASE_PORT)%/%env(DATABASE_NAME)%';
 
 return App::config([
     'framework' => [

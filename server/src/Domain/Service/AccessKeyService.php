@@ -1,10 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domain\Service;
 
-use App\Kernel;
 use Random\RandomException;
-use Psr\Log\LoggerInterface;
 use App\Domain\Entity\AccessKey;
 use Psr\Cache\InvalidArgumentException;
 use App\Domain\Factory\AccessKeyFactory;
@@ -24,7 +24,6 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 final readonly class AccessKeyService
 {
     public function __construct(
-        private LoggerInterface $logger,
         private AccessKeyCache $accessKeyCache,
         private ValidatorInterface $validator,
         private TranslatorInterface $translator,
@@ -49,8 +48,6 @@ final readonly class AccessKeyService
         array $allowedOrigins,
         string $expiration
     ): AccessKey {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $expiresAt = ExpirationDate::parse($expiration, $this->translator);
 
         $accessKey = AccessKeyFactory::create($name, $capabilities, $allowedOrigins, $expiresAt);
@@ -71,8 +68,6 @@ final readonly class AccessKeyService
      */
     public function listAccessKeys(): array
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         return $this->entityManager->getRepository(AccessKey::class)->findBy([], ['createdAt' => 'DESC']);
     }
 
@@ -84,8 +79,6 @@ final readonly class AccessKeyService
      */
     public function revokeAccessKey(AccessKey $accessKey): AccessKey
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         if ($accessKey->revokedAt !== null) {
             throw new ConflictHttpException($this->translator->trans('already_revoked', domain: 'access_key'));
         }

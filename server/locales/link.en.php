@@ -6,6 +6,7 @@ return [
     'max_visits_reached' => 'The specified shortcut link has reached its maximum number of visits.',
     'password.invalid' => 'The password you provided for the shortcut link is invalid. Please check it and try again.',
     'password.missing' => 'The specified shortcut link is protected by a password. Please provide it in the "Authorization" HTTP header.',
+    'password.too_many_attempts' => 'Too many wrong passwords were sent for the specified shortcut link. Please try again later.',
     'password.unexpected' => 'The specified shortcut link is not protected by a password. Please remove the "Authorization" HTTP header.',
     'reported' => 'The specified shortcut link has been reported by one or more users. This link must be verified by an administrator before it can be reached again.',
     'unreachable_url' => 'The specified URL is unreachable.'

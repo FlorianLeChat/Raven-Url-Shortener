@@ -1,16 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Action;
 
-use App\Kernel;
 use App\Domain\Entity\Link;
 use Doctrine\DBAL\Exception;
-use Psr\Log\LoggerInterface;
 use Doctrine\ORM\Exception\ORMException;
 use Symfony\Component\HttpFoundation\Request;
 use App\Domain\Service\GetLinkDetailsService;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Bridge\Doctrine\Attribute\MapEntity;
+use App\Infrastructure\Repository\LinkRepository;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use App\Infrastructure\EventListener\OriginListener;
 use Symfony\Component\Routing\Requirement\Requirement;
@@ -29,7 +31,6 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 final class GetLinkDetailsAction extends AbstractController
 {
     public function __construct(
-        private readonly LoggerInterface $logger,
         private readonly GetLinkDetailsService $service
     ) {
     }
@@ -41,12 +42,11 @@ final class GetLinkDetailsAction extends AbstractController
      *  a password check and each request records a visit.
      * @throws UniqueConstraintViolationException|ORMException|Exception
      */
-    #[Route('/link/{id:link}', requirements: ['id' => Requirement::UUID_V7], methods: ['GET'])]
-    #[Route('/link/{slug:link}', requirements: ['slug' => Requirement::ASCII_SLUG], methods: ['GET'])]
-    public function getLinkDetails(Request $request, Link $link): JsonResponse
-    {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
+    #[Route('/link/{identifier}', requirements: ['identifier' => Requirement::ASCII_SLUG], methods: ['GET'])]
+    public function getLinkDetails(
+        Request $request,
+        #[MapEntity(expr: LinkRepository::FIND_BY_IDENTIFIER)] Link $link
+    ): JsonResponse {
         $link = $this->service->getLinkDetails($request, $link);
 
         return new JsonResponse($link->toArray(), Response::HTTP_OK);

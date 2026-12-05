@@ -1,12 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domain\ValueObject;
 
 use App\Domain\Enum\LinkEvent;
-use Symfony\Component\HttpFoundation\InputBag;
+use App\Action\Request\LinkOptionsRequest;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use App\Infrastructure\Exception\DataValidationException;
-use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 
 /**
  * Options of the MQTT broker of a link, read from the `mqtt*` keys of the `options` object (see LinkOptions):
@@ -39,22 +40,26 @@ final readonly class MqttBrokerOptions
 
     /**
      * Reads the options of the broker. A broker requires API management, like the webhook.
-     *
-     * @param InputBag<string|int|float|bool|null> $options
      * @throws DataValidationException When an event is unknown, or a URL is given without API management.
-     * @throws BadRequestException When `mqttEvents` is not a list.
      */
-    public static function fromOptions(InputBag $options, bool $apiManagement, TranslatorInterface $translator): self
-    {
-        $read = static fn (string $key): ?string => $options->has($key) ? $options->getString($key) : null;
-
-        $url = $read('mqttUrl');
+    public static function fromInput(
+        LinkOptionsRequest $options,
+        bool $apiManagement,
+        TranslatorInterface $translator
+    ): self {
+        $url = $options->getString('mqttUrl');
         $events = $options->has('mqttEvents')
-            ? LinkOptions::parseEvents($options->all('mqttEvents'), $translator, 'mqttEvents')
+            ? LinkOptions::parseEvents($options->mqttEvents ?? [], $translator, 'mqttEvents')
             : null;
 
         LinkOptions::checkManagement($url, $apiManagement, $translator, 'mqttUrl');
 
-        return new self($url, $read('mqttTopic'), $read('mqttUsername'), $read('mqttPassword'), $events);
+        return new self(
+            $url,
+            $options->getString('mqttTopic'),
+            $options->getString('mqttUsername'),
+            $options->getString('mqttPassword'),
+            $events
+        );
     }
 }

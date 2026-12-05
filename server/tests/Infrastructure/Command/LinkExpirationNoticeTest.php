@@ -1,11 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Infrastructure\Command;
 
 use DateTimeImmutable;
 use App\Domain\Entity\Link;
 use App\Tests\TestHelperTrait;
 use Doctrine\ORM\EntityManagerInterface;
+use App\Tests\Mock\MessengerWorkerRunner;
 use App\Infrastructure\Notifier\LinkEventNotifier;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -39,7 +42,8 @@ final class LinkExpirationNoticeTest extends KernelTestCase
 
         self::assertStringContainsString('[OK] Sent 1 expiring and 1 expired link event(s).', $tester->getDisplay());
 
-        self::getContainer()->get(LinkEventNotifier::class)->sendQueuedEvents();
+        self::getContainer()->get(LinkEventNotifier::class)->dispatchQueuedEvents();
+        self::getContainer()->get(MessengerWorkerRunner::class)->consume();
 
         self::assertSame(['link.expiring'], self::getWebhookEvents(self::LINK_WEBHOOK));
         self::assertSame(['link.expiring', 'link.expired'], self::getWebhookEvents(self::OPERATOR_WEBHOOK));

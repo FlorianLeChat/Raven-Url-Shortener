@@ -7,11 +7,16 @@ namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 use App\Tests\Mock\HttpClientResponseFactory;
 
 /**
+ * The property info reads the types of the promoted constructor parameters, the default of Symfony 8.
+ *
  * @see https://symfony.com/doc/current/configuration.html
  */
 return App::config([
     'framework' => [
         'secret' => '%env(SECRET)%',
+        'property_info' => [
+            'with_constructor_extractor' => true,
+        ],
     ],
     'when@test' => [
         'framework' => [

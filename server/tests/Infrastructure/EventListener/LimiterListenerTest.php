@@ -1,9 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Infrastructure\EventListener;
 
+use Monolog\Level;
+use Monolog\Logger;
 use Psr\Log\NullLogger;
 use PHPUnit\Framework\TestCase;
+use Monolog\Handler\TestHandler;
+use App\Tests\Mock\UnreachableCachePool;
 use App\Domain\Enum\AccessKeyCapability;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -11,9 +17,11 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use App\Infrastructure\EventListener\LimiterListener;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use Symfony\Component\RateLimiter\Storage\CacheStorage;
 use App\Infrastructure\EventListener\AccessKeyListener;
 use App\Infrastructure\EventListener\AdminApiKeyListener;
 use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
+use Symfony\Component\RateLimiter\Storage\StorageInterface;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 /**
@@ -24,22 +32,22 @@ final class LimiterListenerTest extends TestCase
     private const string CLIENT_IP = '203.0.113.5';
 
     /**
-     * Creates a fixed window limiter of one minute, stored in memory.
+     * Creates a fixed window limiter of one minute, stored in memory unless another storage is given.
      */
-    private function createLimiter(string $id): RateLimiterFactory
+    private function createLimiter(string $id, ?StorageInterface $storage = null): RateLimiterFactory
     {
         return new RateLimiterFactory([
             'id' => $id,
             'policy' => 'fixed_window',
             'limit' => 1,
             'interval' => '1 minute'
-        ], new InMemoryStorage());
+        ], $storage ?? new InMemoryStorage());
     }
 
     /**
      * Creates the listener with a translator answering the translation keys.
      */
-    private function createListener(bool $isEnabled): LimiterListener
+    private function createListener(bool $isEnabled, ?StorageInterface $storage = null): LimiterListener
     {
         $translator = $this->createStub(TranslatorInterface::class);
         $translator->method('trans')->willReturnArgument(0);
@@ -48,15 +56,15 @@ final class LimiterListenerTest extends TestCase
             $isEnabled,
             ['en', 'fr'],
             new NullLogger(),
-            $this->createLimiter('read'),
-            $this->createLimiter('write'),
+            $this->createLimiter('read', $storage),
+            $this->createLimiter('write', $storage),
             $translator
         );
     }
 
     /**
-     * Runs the listener on a request from a public IP address, marked by AdminApiKeyListener when `$isAdmin`
-     *  and by AccessKeyListener with the `$capabilities` of an access key.
+     * Runs the listener on a request from the public IP address `$clientIp`, marked by AdminApiKeyListener
+     *  when `$isAdmin` and by AccessKeyListener with the `$capabilities` of an access key.
      *
      * @param list<string> $capabilities
      */
@@ -64,9 +72,10 @@ final class LimiterListenerTest extends TestCase
         LimiterListener $listener,
         string $method,
         bool $isAdmin = false,
-        array $capabilities = []
+        array $capabilities = [],
+        string $clientIp = self::CLIENT_IP
     ): void {
-        $request = Request::create('/v1/link', $method, server: ['REMOTE_ADDR' => self::CLIENT_IP]);
+        $request = Request::create('/v1/link', $method, server: ['REMOTE_ADDR' => $clientIp]);
         $request->attributes->set(AdminApiKeyListener::IS_ADMIN, $isAdmin);
         $request->attributes->set(AccessKeyListener::CAPABILITIES, $capabilities);
 
@@ -98,6 +107,32 @@ final class LimiterListenerTest extends TestCase
         $this->dispatch($listener, 'POST');
 
         $this->expectNotToPerformAssertions();
+    }
+
+    public function testUnreachableStorage(): void
+    {
+        $handler = new TestHandler();
+        $pool = new UnreachableCachePool();
+        $pool->setLogger(new Logger('cache', [$handler]));
+        $listener = $this->createListener(true, new CacheStorage($pool));
+
+        $this->dispatch($listener, 'GET');
+        $this->dispatch($listener, 'GET');
+
+        self::assertTrue($handler->hasRecordThatContains('Connection refused', Level::Warning));
+    }
+
+    public function testClientKey(): void
+    {
+        $listener = $this->createListener(true);
+
+        $this->dispatch($listener, 'GET', clientIp: '203.0.113.6');
+        $this->dispatch($listener, 'GET', clientIp: '203.0.113.7');
+        $this->dispatch($listener, 'GET', clientIp: '2001:db8:0:1::1');
+
+        $this->expectException(TooManyRequestsHttpException::class);
+
+        $this->dispatch($listener, 'GET', clientIp: '2001:db8:0:1:ffff::2');
     }
 
     public function testRateLimitExceeded(): void

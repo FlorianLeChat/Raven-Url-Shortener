@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Infrastructure\Fixture;
 
 use DateTimeImmutable;
@@ -45,7 +47,7 @@ final class LinkFixture extends Fixture
     }
 
     /**
-     * `test3`: a link reported by ReportFixture.
+     * `test3`: a link reported by ReportFixture, which files its report without ReportFactory.
      */
     private function createReportedLink(): Link
     {
@@ -53,6 +55,7 @@ final class LinkFixture extends Fixture
         $link->url = 'https://www.youtube.com/watch?v=VQRLujxTm3c';
         $link->slug = 'test3';
         $link->visitedAt = new DateTimeImmutable();
+        $link->reported = true;
 
         $this->addReference("link3", $link);
 
@@ -60,7 +63,7 @@ final class LinkFixture extends Fixture
     }
 
     /**
-     * `test4`: a link targeting a trusted domain, which cannot be reported.
+     * `test4`: a link targeting a trusted domain, which skips the warning page.
      */
     private function createTrustedLink(): Link
     {

@@ -1,9 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Domain\Service;
 
-use App\Kernel;
-use Psr\Log\LoggerInterface;
+use App\Domain\Entity\Link;
+use Doctrine\DBAL\Exception;
 use App\Domain\Entity\Report;
 use App\Domain\Enum\LinkEvent;
 use App\Domain\Enum\ReportStatus;
@@ -29,7 +31,6 @@ final readonly class ReviewReportService
     private const array REVIEW_STATUSES = [ReportStatus::Accepted, ReportStatus::Rejected];
 
     public function __construct(
-        private LoggerInterface $logger,
         private ReportReviewMailer $mailer,
         private LinkEventNotifier $notifier,
         private TranslatorInterface $translator,
@@ -42,8 +43,6 @@ final readonly class ReviewReportService
      */
     private function checkPending(Report $report): void
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         if ($report->status !== ReportStatus::Pending) {
             throw new ConflictHttpException($this->translator->trans('already_reviewed', domain: 'report'));
         }
@@ -55,8 +54,6 @@ final readonly class ReviewReportService
      */
     private function getReviewStatus(string $value): ReportStatus
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $status = ReportStatus::tryFrom($value);
 
         if (!in_array($status, self::REVIEW_STATUSES, true)) {
@@ -77,18 +74,16 @@ final readonly class ReviewReportService
     /**
      * Accepts or rejects a pending report. An accepted report disables its link; a rejected one releases it
      *  once no other report is pending, and `trusted` then prevents any further report.
-     * The reporter who left an email address receives the outcome once the response is sent, or once the console
-     *  command ends (see ReportReviewMailer). The link sends `link.report_reviewed` with the decision,
-     *  and `link.trusted` when the review made it trusted.
+     * The reporter who left an email address receives the outcome from the worker, queued once the response is sent
+     *  or once the console command ends (see ReportReviewMailer). The link sends `link.report_reviewed`
+     *  with the decision, and `link.trusted` when the review made it trusted.
      * Called by the API (see ReviewReportAction) and the console (see ReportCommand).
      * @throws DataValidationException When `status` is neither `accepted` nor `rejected`.
      * @throws ConflictHttpException When the report has already been reviewed.
-     * @throws UniqueConstraintViolationException|ORMException
+     * @throws UniqueConstraintViolationException|ORMException|Exception
      */
     public function reviewReport(Report $report, string $status, bool $trusted): Report
     {
-        $this->logger->debug(sprintf(Kernel::LOG_FUNCTION, basename(__FILE__), __NAMESPACE__, __FUNCTION__, __LINE__));
-
         $this->checkPending($report);
 
         $link = $report->link;
@@ -97,6 +92,7 @@ final readonly class ReviewReportService
         ReportFactory::review($report, $this->getReviewStatus($status), $trusted);
 
         $this->entityManager->flush();
+        $this->entityManager->getRepository(Link::class)->updateReported($link);
         $this->mailer->queueOutcome($report);
         $this->notifier->notify(LinkEvent::ReportReviewed, $link, [
             'report' => $report->id,

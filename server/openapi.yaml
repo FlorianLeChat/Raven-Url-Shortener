@@ -14,7 +14,8 @@ info:
 
         **By using this service, you accept our [legal notice](https://url.florian-dev.fr/legal).**
 
-        Rate limiting enabled: **${RATE_LIMIT_ENABLED}**. When it is, each IP address can send
+        Rate limiting enabled: **${RATE_LIMIT_ENABLED}**. When it is, each IPv4 address, or each IPv6 /64 prefix
+        (the block an internet provider hands to a single subscriber), can send
         **${RATE_LIMIT_READ_API} read requests** and **${RATE_LIMIT_WRITE_API} write requests** per minute.
         These limits may change with the use and the load of the service. To raise them for your own use,
         contact an administrator at `contact@florian-dev.fr`.
@@ -22,6 +23,10 @@ info:
         # Getting started
 
         Every request and response body is JSON, so send the `Content-Type: application/json` header.
+        The header is required: a request body sent without it is refused with `415`. A form body
+        (`application/x-www-form-urlencoded` or `multipart/form-data`) is also accepted, its values read as text.
+        In a JSON body, every value must have the type its schema gives: a number where a string is expected,
+        or a string where a boolean or a number is expected, is refused with `400`.
         A link is reached by its UUID or by its slug: `/v1/link/0196cb17-b0f8-7e9c-b381-ef17aa05f3d9`
         and `/v1/link/my-link` target the same resource.
 
@@ -61,7 +66,7 @@ info:
           `allowedOrigins` the key declares, which also answer its preflight `OPTIONS` requests;
         - `rate_limit_bypass`: the requests are not counted by the rate limiter;
         - `captcha_bypass`: the requests require no CAPTCHA;
-        - `trusted_links`: the links created or updated with the key are trusted, and cannot be reported.
+        - `trusted_links`: the links created or updated with the key are trusted, and skip the warning page.
 
         An access key never opens the administrator endpoints. Once expired or revoked, it is refused like
         an unknown value: the API answers `403` to any `X-RVN-Api-Key` header holding neither the private API key
@@ -83,18 +88,26 @@ info:
 
         # Errors
 
-        Every error returns a JSON body with the HTTP status `code` and a `message`.
+        Every response carries an `X-RVN-Request-Id` header: an identifier the API draws for the request,
+        24 hexadecimal characters. Every error returns a JSON body with the HTTP status `code`, a `message`
+        and the same identifier in `requestId`: quote it when you report a problem.
         A `400` validation error adds `errors`, the violations grouped by field: each one gives a
         machine-readable `code`, the rejected `value` and a `message`.
 
         Messages are translated according to the `Accept-Language` header: `en` (default) or `fr`.
         The `Content-Language` response header gives the language used.
 
+        A target URL that cannot be checked returns `UNREACHABLE_URL_ERROR` with one message, whatever the cause
+        (DNS failure, timeout, TLS error, private address, status other than `200`).
+
+        A request body larger than 64 KB is refused with `413` by the web server, before it reaches the API:
+        that response has an empty body and no `X-RVN-Request-Id` header.
+
         # Rate limiting
 
-        When the rate limit of your IP address is reached, the API returns `429` with these headers.
-        The requests sending the administrator API key, or an access key granting `rate_limit_bypass`,
-        are not counted.
+        When the rate limit of your IPv4 address or IPv6 /64 prefix is reached, the API returns `429`
+        with these headers. The requests sending the administrator API key, or an access key granting
+        `rate_limit_bypass`, are not counted.
 
         - `Retry-After`: seconds to wait before the next request;
         - `X-RVN-RateLimit-Limit`: number of requests allowed in the window;
@@ -121,15 +134,21 @@ info:
         | `link.report_reviewed` | an administrator reviews a report | `{"report": "<id>", "status": "..."}` |
         | `link.ping` | a destination of the link is verified or tested | `{"challenge": "..."}` or `{}` |
 
-        The expiration events are checked every hour. The events of a request are sent once its response
-        is sent: a slow endpoint never delays the API, and a failed request is not retried.
+        The expiration events are checked every hour. The events of a request are queued once its response
+        is sent and delivered by a background worker: a slow endpoint never delays the API. A failed delivery
+        is tried again up to 3 times, after at least 1, 4 and 16 seconds, so an event may arrive more than once:
+        its `id` lets the receiver drop a duplicate. Each attempt goes to the current URL, secret or broker
+        of the link, and none goes to a destination disabled or unsubscribed meanwhile. A destination of a link
+        counts one failure when the last attempt fails.
 
         A webhook receives a `POST` request with this JSON body. The link is described as in the API responses,
-        without its API key, its webhook and its MQTT broker; nothing describes the visitor. `occurredAt`
-        is an ISO 8601 date.
+        without its API key, its webhook and its MQTT broker; nothing describes the visitor. `environment`
+        names the deployment that sent the event (`production`, `test` or `development`) and `version`
+        the version of the API. `occurredAt` is an ISO 8601 date.
 
         ```json
-        {"id": "019ad0f2-...", "event": "link.visited", "occurredAt": "2026-11-29T10:15:00+01:00",
+        {"id": "019ad0f2-...", "environment": "production", "version": "1.4.0", "event": "link.visited",
+         "occurredAt": "2026-11-29T10:15:00+01:00",
          "link": {"id": "0196cb17-...", "slug": "my-link", ...}, "data": {}}
         ```
 
@@ -137,6 +156,10 @@ info:
 
         - `X-RVN-Event`: the event name;
         - `X-RVN-Delivery`: the `id` of the event, the same for every destination, to drop a duplicate;
+        - `X-RVN-Delivery-Attempt`: the number of the attempt, `1` for the first one and `4` for the last retry.
+          A delivery the operator replays carries a higher number. Above `1`, the request is a retry, which may
+          arrive after a later event;
+        - `X-RVN-Environment`: the `environment` of the event. It is not signed: trust the field of the body;
         - `X-RVN-Timestamp`: the Unix timestamp of the request;
         - `X-RVN-Signature`: `sha256=` followed by the hexadecimal HMAC-SHA256 of `<X-RVN-Timestamp>.<body>`,
           keyed with the secret of the webhook. Compare it in constant time, and refuse a timestamp older than
@@ -149,8 +172,9 @@ info:
 
         The webhook of a link must use HTTPS and may not point to a private network address. It gets 3 seconds
         to answer with a 2xx status and follows no redirection. It receives at most **${RATE_LIMIT_WEBHOOK}**
-        requests per minute (0 means no limit): the events beyond are dropped. After 5 failed requests in a row,
-        it stops receiving events until its owner updates it or a test request succeeds.
+        requests per minute (0 means no limit), and 10 seconds of delivery per minute, retries included: the events
+        beyond are dropped, so an endpoint should answer at once and do its work afterwards. After 5 failed
+        requests in a row, it stops receiving events until its owner updates it or a test request succeeds.
 
         Before the webhook of a link is saved, with a new link or a new URL, the API sends it `link.ping` with
         a random `data.challenge`. The endpoint must answer within 3 seconds with a 2xx status and the challenge
@@ -172,7 +196,7 @@ info:
         to public addresses only. Before the broker is saved, with a new URL, topic or credential, the API
         publishes `link.ping` on it: the broker must accept the connection and acknowledge the event within
         3 seconds, otherwise the request fails with `MQTT_VERIFICATION_ERROR` on the `mqttUrl` field.
-        The broker shares the limit and the failure rule of the webhook, counted apart.
+        The broker shares the limits and the failure rule of the webhook, counted apart.
 
         On the MQTT broker of the operator, each event is published on `<prefix>/link/<id>/<event>`, such as
         `raven/link/0196cb17-.../visited`.
@@ -224,6 +248,9 @@ paths:
             responses:
                 '200':
                     description: 'Server is running'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         text/plain:
                             schema:
@@ -272,6 +299,9 @@ paths:
             responses:
                 '200':
                     description: 'Slug availability'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -293,6 +323,10 @@ paths:
                                         available: false
                 '400':
                     $ref: '#/components/responses/UnexpectedAuthorization'
+                '413':
+                    $ref: '#/components/responses/PayloadTooLarge'
+                '415':
+                    $ref: '#/components/responses/UnsupportedMediaType'
                 '429':
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
@@ -316,6 +350,8 @@ paths:
                 '200':
                     description: 'Challenge to solve'
                     headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                         Cache-Control:
                             schema:
                                 type: string
@@ -332,6 +368,9 @@ paths:
                                 signature: 07c4e0b1475b4b1d3df2c7c9ba65c45fca15fbd6959fa44d61957b7ae3e0f265
                 '404':
                     description: 'The CAPTCHA is disabled'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -339,6 +378,7 @@ paths:
                             example:
                                 code: 404
                                 message: 'The requested resource was not found.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '400':
                     $ref: '#/components/responses/UnexpectedAuthorization'
                 '429':
@@ -436,6 +476,9 @@ paths:
             responses:
                 '201':
                     description: 'Link created successfully'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -446,7 +489,7 @@ paths:
                                     value:
                                         id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d9
                                         url: 'https://www.example.org/a/very/long/path'
-                                        slug: FMQKolPRcGo6K
+                                        slug: FMQKolPR
                                         enabled: true
                                         trusted: false
                                         reported: false
@@ -497,6 +540,10 @@ paths:
                                         visitedAt: null
                 '400':
                     $ref: '#/components/responses/ValidationFailed'
+                '413':
+                    $ref: '#/components/responses/PayloadTooLarge'
+                '415':
+                    $ref: '#/components/responses/UnsupportedMediaType'
                 '429':
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
@@ -517,6 +564,9 @@ paths:
 
                 - An expired link, or one out of visits, returns `410`, even with the right password.
                 - A link protected by a password requires the `Authorization: Password <password>` header.
+                  Each link accepts 10 wrong passwords per 15 minutes from a client (its IPv4 address or its IPv6
+                  /64 prefix), and 100 in all, whatever the rate limit of the API: past them, it returns `429`
+                  with a `Retry-After` header, even for the right password.
                 - A disabled or reported link is still returned: check `enabled` and `reported`
                   before redirecting.
 
@@ -546,6 +596,9 @@ paths:
             responses:
                 '200':
                     description: 'Link details retrieved successfully'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -580,6 +633,9 @@ paths:
                                     timezone: Europe/Paris
                 '400':
                     description: 'Password sent to a link without one, or unexpected "Authorization" header'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -589,9 +645,12 @@ paths:
                                 message: >-
                                     The specified shortcut link is not protected by a password.
                                     Please remove the "Authorization" HTTP header.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '401':
                     description: 'Link password required'
                     headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                         WWW-Authenticate:
                             schema:
                                 type: string
@@ -606,8 +665,12 @@ paths:
                                 message: >-
                                     The specified shortcut link is protected by a password.
                                     Please provide it in the "Authorization" HTTP header.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '403':
                     description: 'Link password incorrect'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -617,10 +680,14 @@ paths:
                                 message: >-
                                     The password you provided for the shortcut link is invalid.
                                     Please check it and try again.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '404':
                     $ref: '#/components/responses/LinkNotFound'
                 '410':
                     description: 'Link expired or out of visits'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -631,13 +698,49 @@ paths:
                                     value:
                                         code: 410
                                         message: 'The specified shortcut link has expired.'
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                                 outOfVisits:
                                     summary: 'Visit limit reached'
                                     value:
                                         code: 410
                                         message: 'The specified shortcut link has reached its maximum number of visits.'
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '429':
-                    $ref: '#/components/responses/TooManyRequests'
+                    description: >-
+                        Rate limit exceeded, or too many wrong passwords sent to the link. The `X-RVN-RateLimit-*`
+                        headers only come with the rate limit.
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Retry-After:
+                            $ref: '#/components/headers/Retry-After'
+                        X-RVN-RateLimit-Limit:
+                            $ref: '#/components/headers/X-RVN-RateLimit-Limit'
+                        X-RVN-RateLimit-Remaining:
+                            $ref: '#/components/headers/X-RVN-RateLimit-Remaining'
+                        X-RVN-RateLimit-Reset:
+                            $ref: '#/components/headers/X-RVN-RateLimit-Reset'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            examples:
+                                rateLimit:
+                                    summary: 'Rate limit exceeded'
+                                    value:
+                                        code: 429
+                                        message: >-
+                                            Too many requests made for the current IP address.
+                                            See response headers for more information.
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                                wrongPasswords:
+                                    summary: 'Too many wrong passwords'
+                                    value:
+                                        code: 429
+                                        message: >-
+                                            Too many wrong passwords were sent for the specified shortcut link.
+                                            Please try again later.
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '500':
                     $ref: '#/components/responses/InternalServerError'
         put:
@@ -724,6 +827,10 @@ paths:
                     $ref: '#/components/responses/ManagementForbidden'
                 '404':
                     $ref: '#/components/responses/LinkNotFound'
+                '413':
+                    $ref: '#/components/responses/PayloadTooLarge'
+                '415':
+                    $ref: '#/components/responses/UnsupportedMediaType'
                 '429':
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
@@ -773,7 +880,9 @@ paths:
                                 value:
                                     type: string
                                     description: >-
-                                        The new value of the field, with the same constraints as on link creation.
+                                        The new value of the field, with the same constraints as on link creation:
+                                        a password holds 8 to 72 bytes. An empty value removes the password,
+                                        the expiration date or the visit limit.
                         examples:
                             url:
                                 summary: 'New target URL'
@@ -800,6 +909,11 @@ paths:
                                 value:
                                     field: maxVisits
                                     value: '50'
+                            removal:
+                                summary: 'Removal of the expiration date'
+                                value:
+                                    field: expiresAt
+                                    value: ''
             responses:
                 '200':
                     $ref: '#/components/responses/LinkUpdated'
@@ -811,6 +925,10 @@ paths:
                     $ref: '#/components/responses/ManagementForbidden'
                 '404':
                     $ref: '#/components/responses/LinkNotFound'
+                '413':
+                    $ref: '#/components/responses/PayloadTooLarge'
+                '415':
+                    $ref: '#/components/responses/UnsupportedMediaType'
                 '429':
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
@@ -835,6 +953,9 @@ paths:
             responses:
                 '204':
                     description: 'Link deleted successfully'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                 '401':
                     $ref: '#/components/responses/ApiKeyMissing'
                 '403':
@@ -873,6 +994,9 @@ paths:
             responses:
                 '200':
                     description: 'Test event sent'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -919,6 +1043,9 @@ paths:
                                             secret: null
                 '400':
                     description: 'Link without webhook'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -926,6 +1053,7 @@ paths:
                             example:
                                 code: 400
                                 message: 'The specified shortcut link has no webhook.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '401':
                     $ref: '#/components/responses/ApiKeyMissing'
                 '403':
@@ -964,6 +1092,9 @@ paths:
             responses:
                 '200':
                     description: 'Test event published'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -989,6 +1120,9 @@ paths:
                                     enabled: true
                 '400':
                     description: 'Link without MQTT broker'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -996,6 +1130,7 @@ paths:
                             example:
                                 code: 400
                                 message: 'The specified shortcut link has no MQTT broker.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '401':
                     $ref: '#/components/responses/ApiKeyMissing'
                 '403':
@@ -1018,7 +1153,7 @@ paths:
                 Report a malicious short link, by its UUID or its custom slug. Once reported, the link is
                 locked until an administrator reviews the report: it can no longer be updated or deleted.
 
-                - A trusted link cannot be reported (`403`).
+                - A trusted link can be reported like any other: a trusted domain can still host a harmful page.
                 - A link accepts 3 pending reports at most (`429`, without rate limit headers).
                 - An email address can report the same link only once (`409`), even after the review. Its domain
                   must be able to receive mail.
@@ -1063,6 +1198,9 @@ paths:
             responses:
                 '201':
                     description: 'Report created successfully'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -1102,21 +1240,13 @@ paths:
                                 updatedAt: null
                 '400':
                     $ref: '#/components/responses/ValidationFailed'
-                '403':
-                    description: 'Trusted links cannot be reported'
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                code: 403
-                                message: >-
-                                    You cannot report a trusted link. If you think this link is malicious,
-                                    please contact an administrator.
                 '404':
                     $ref: '#/components/responses/LinkNotFound'
                 '409':
                     description: 'Report already exists'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -1124,9 +1254,16 @@ paths:
                             example:
                                 code: 409
                                 message: 'You have already reported this shortcut link, you cannot report it again.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '413':
+                    $ref: '#/components/responses/PayloadTooLarge'
+                '415':
+                    $ref: '#/components/responses/UnsupportedMediaType'
                 '429':
                     description: 'Rate limit exceeded, or maximum number of reports reached'
                     headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                         Retry-After:
                             $ref: '#/components/headers/Retry-After'
                         X-RVN-RateLimit-Limit:
@@ -1147,6 +1284,7 @@ paths:
                                         message: >-
                                             Too many requests made for the current IP address.
                                             See response headers for more information.
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                                 maximumReports:
                                     summary: 'Maximum number of reports reached'
                                     value:
@@ -1154,6 +1292,7 @@ paths:
                                         message: >-
                                             The maximum number of reports for this link has been reached (3).
                                             It cannot be reported again.
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '500':
                     $ref: '#/components/responses/InternalServerError'
                 '503':
@@ -1180,12 +1319,13 @@ paths:
 
                 - `accepted`: the link is disabled.
                 - `rejected`: the report no longer locks the link, which is released once no other report
-                  is pending. With `trusted` set to `true`, the link is also marked as trusted and cannot
-                  be reported again. `trusted` is ignored for an accepted report.
+                  is pending. With `trusted` set to `true`, the link is also marked as trusted and skips
+                  the warning page. `trusted` is ignored for an accepted report.
 
                 Each report is reviewed once: a report already accepted or rejected returns `409`.
                 When the reporter left an email address, they receive the outcome in the language of their report,
-                once the response is sent. A failure to send this email does not fail the review.
+                sent by a background worker once the response is sent, and tried again up to 3 times when
+                it fails. A failure to send this email does not fail the review.
                 The review sends `link.report_reviewed` with the decision, and `link.trusted` when the link
                 becomes trusted.
             security:
@@ -1230,6 +1370,9 @@ paths:
             responses:
                 '200':
                     description: 'Report reviewed successfully'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -1275,6 +1418,9 @@ paths:
                                     timezone: Europe/Paris
                 '400':
                     description: 'Invalid decision'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -1287,12 +1433,16 @@ paths:
                                         -   code: NO_SUCH_CHOICE_ERROR
                                             value: pending
                                             message: 'The value you selected is not a valid choice.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '401':
                     $ref: '#/components/responses/ApiKeyMissing'
                 '403':
                     $ref: '#/components/responses/AdminApiKeyInvalid'
                 '404':
                     description: 'Report not found'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -1300,8 +1450,12 @@ paths:
                             example:
                                 code: 404
                                 message: 'The requested resource was not found.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '409':
                     description: 'Report already reviewed'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -1309,6 +1463,11 @@ paths:
                             example:
                                 code: 409
                                 message: 'This report has already been reviewed by an administrator.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '413':
+                    $ref: '#/components/responses/PayloadTooLarge'
+                '415':
+                    $ref: '#/components/responses/UnsupportedMediaType'
                 '429':
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
@@ -1369,6 +1528,9 @@ paths:
             responses:
                 '201':
                     description: 'Access key created successfully'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -1394,6 +1556,9 @@ paths:
                                 revokedAt: null
                 '400':
                     description: 'Invalid name, capabilities or expiration date'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -1414,10 +1579,15 @@ paths:
                                         -   code: REGEX_FAILED_ERROR
                                             value: 'https://partner.example.org/path'
                                             message: 'This value is not valid.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '401':
                     $ref: '#/components/responses/ApiKeyMissing'
                 '403':
                     $ref: '#/components/responses/AdminApiKeyInvalid'
+                '413':
+                    $ref: '#/components/responses/PayloadTooLarge'
+                '415':
+                    $ref: '#/components/responses/UnsupportedMediaType'
                 '429':
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
@@ -1441,6 +1611,9 @@ paths:
             responses:
                 '200':
                     description: 'Access keys listed successfully'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -1523,6 +1696,9 @@ paths:
             responses:
                 '200':
                     description: 'Access key revoked successfully'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -1555,6 +1731,9 @@ paths:
                     $ref: '#/components/responses/AdminApiKeyInvalid'
                 '404':
                     description: 'Access key not found'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -1562,8 +1741,12 @@ paths:
                             example:
                                 code: 404
                                 message: 'The requested resource was not found.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '409':
                     description: 'Access key already revoked'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
                     content:
                         application/json:
                             schema:
@@ -1571,6 +1754,7 @@ paths:
                             example:
                                 code: 409
                                 message: 'This access key has already been revoked.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '429':
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
@@ -1614,6 +1798,12 @@ components:
                     summary: Slug
                     value: my-link
     headers:
+        X-RVN-Request-Id:
+            description: 'Identifier of the request, drawn by the API: quote it when you report a problem.'
+            schema:
+                type: string
+                pattern: '^[0-9a-f]{24}$'
+            example: 5f3a9c0e1b2d4f6a8c7e9b01
         Retry-After:
             description: 'Seconds to wait before the next request.'
             schema:
@@ -1637,6 +1827,9 @@ components:
     responses:
         LinkUpdated:
             description: 'Link updated successfully'
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
             content:
                 application/json:
                     schema:
@@ -1668,6 +1861,9 @@ components:
                         visitedAt: null
         ValidationFailed:
             description: 'Data validation failed'
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
             content:
                 application/json:
                     schema:
@@ -1683,6 +1879,7 @@ components:
                                         -   code: INVALID_URL_ERROR
                                             value: 'example.org'
                                             message: 'This value is not a valid URL.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         unreachableUrl:
                             summary: 'Unreachable URL'
                             value:
@@ -1693,6 +1890,7 @@ components:
                                         -   code: UNREACHABLE_URL_ERROR
                                             value: 'https://www.example.org/missing'
                                             message: 'The specified URL is unreachable.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         duplicateSlug:
                             summary: 'Slug already used'
                             value:
@@ -1705,6 +1903,7 @@ components:
                                             message: >-
                                                 The custom slug you chose is already used by another link.
                                                 Please choose another one.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         invalidSlug:
                             summary: 'Invalid slug'
                             value:
@@ -1715,6 +1914,7 @@ components:
                                         -   code: REGEX_FAILED_ERROR
                                             value: 'my link!'
                                             message: 'This value is not valid.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         expirationOutOfRange:
                             summary: 'Expiration date out of range'
                             value:
@@ -1730,6 +1930,7 @@ components:
                                             message: >-
                                                 This value should be between Nov 29, 2026, 12:00 AM
                                                 and Nov 28, 2027, 9:06 AM.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         invalidExpiration:
                             summary: 'Expiration date not understood'
                             value:
@@ -1740,6 +1941,7 @@ components:
                                         -   code: INVALID_DATE_ERROR
                                             value: 'next blue moon'
                                             message: 'This value is not a valid date.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         invalidMaxVisits:
                             summary: 'Visit limit not an integer'
                             value:
@@ -1750,6 +1952,18 @@ components:
                                         -   code: INVALID_TYPE_ERROR
                                             value: 'many'
                                             message: 'This value should be of type int.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        invalidJsonType:
+                            summary: 'JSON value of another type than its schema'
+                            value:
+                                code: 400
+                                message: 'An error occurred during data validation.'
+                                errors:
+                                    url:
+                                        -   code: INVALID_TYPE_ERROR
+                                            value: null
+                                            message: 'This value should be of type string.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         maxVisitsOutOfRange:
                             summary: 'Visit limit out of range'
                             value:
@@ -1760,6 +1974,7 @@ components:
                                         -   code: NOT_IN_RANGE_ERROR
                                             value: 0
                                             message: 'This value should be between 1 and 1000000.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         invalidMaxVisitsAction:
                             summary: 'Unknown action once the visit limit is reached'
                             value:
@@ -1770,6 +1985,7 @@ components:
                                         -   code: NO_SUCH_CHOICE_ERROR
                                             value: 'archive'
                                             message: 'The value you selected is not a valid choice.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         reasonTooShort:
                             summary: 'Report reason too short'
                             value:
@@ -1780,6 +1996,7 @@ components:
                                         -   code: TOO_SHORT_ERROR
                                             value: 'Spam'
                                             message: 'This value is too short. It should have 10 characters or more.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         undeliverableEmail:
                             summary: 'Report email that cannot receive mail'
                             value:
@@ -1790,6 +2007,7 @@ components:
                                         -   code: UNDELIVERABLE_ERROR
                                             value: 'jane.doe@no-mail.example'
                                             message: 'The domain of this email address cannot receive mail.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         captchaMissing:
                             summary: 'CAPTCHA solution missing (CAPTCHA enabled)'
                             value:
@@ -1802,6 +2020,7 @@ components:
                                             message: >-
                                                 A solved CAPTCHA challenge is required.
                                                 Please provide it in the "captcha" field.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         captchaInvalid:
                             summary: 'CAPTCHA solution invalid, expired or already used (CAPTCHA enabled)'
                             value:
@@ -1814,9 +2033,12 @@ components:
                                             message: >-
                                                 The CAPTCHA solution is invalid, expired or already used.
                                                 Please solve a new challenge.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         ApiKeyMissing:
             description: 'API key missing'
             headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
                 WWW-Authenticate:
                     schema:
                         type: string
@@ -1829,8 +2051,12 @@ components:
                     example:
                         code: 401
                         message: 'The API key is missing. Please provide it in the "Authorization" HTTP header.'
+                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         AdminApiKeyInvalid:
             description: 'Administrator API key invalid'
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
             content:
                 application/json:
                     schema:
@@ -1838,8 +2064,12 @@ components:
                     example:
                         code: 403
                         message: 'The provided API key is invalid. Please check it and try again.'
+                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         ManagementForbidden:
             description: 'API key invalid, or link disabled or reported'
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
             content:
                 application/json:
                     schema:
@@ -1850,6 +2080,7 @@ components:
                             value:
                                 code: 403
                                 message: 'The provided API key is invalid. Please check it and try again.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         disabled:
                             summary: 'Link disabled'
                             value:
@@ -1857,6 +2088,7 @@ components:
                                 message: >-
                                     The specified shortcut link has been disabled by its owner
                                     or by an administrator.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         reported:
                             summary: 'Link reported'
                             value:
@@ -1864,8 +2096,12 @@ components:
                                 message: >-
                                     The specified shortcut link has been reported by one or more users.
                                     This link must be verified by an administrator before it can be reached again.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         LinkNotFound:
             description: 'Link not found'
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
             content:
                 application/json:
                     schema:
@@ -1873,9 +2109,12 @@ components:
                     example:
                         code: 404
                         message: 'The requested resource was not found.'
+                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         TooManyRequests:
             description: 'Rate limit exceeded'
             headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
                 Retry-After:
                     $ref: '#/components/headers/Retry-After'
                 X-RVN-RateLimit-Limit:
@@ -1893,8 +2132,12 @@ components:
                         message: >-
                             Too many requests made for the current IP address.
                             See response headers for more information.
+                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         UnexpectedAuthorization:
             description: 'The request sends an "Authorization" header the endpoint does not read'
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
             content:
                 application/json:
                     schema:
@@ -1902,8 +2145,27 @@ components:
                     example:
                         code: 400
                         message: 'This endpoint does not read the "Authorization" HTTP header. Please remove it.'
+                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+        PayloadTooLarge:
+            description: 'Request body larger than 64 KB, refused by the web server with an empty body'
+        UnsupportedMediaType:
+            description: 'Request body sent without a supported "Content-Type" header (JSON or form)'
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Error'
+                    example:
+                        code: 415
+                        message: 'The request body must be sent with the "Content-Type: application/json" HTTP header.'
+                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         InternalServerError:
             description: 'Internal server error'
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
             content:
                 application/json:
                     schema:
@@ -1911,8 +2173,12 @@ components:
                     example:
                         code: 500
                         message: 'There was an error while processing your request.'
+                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         CaptchaUnavailable:
             description: 'CAPTCHA check unavailable, the database storing the solved challenges cannot be reached'
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
             content:
                 application/json:
                     schema:
@@ -1920,6 +2186,7 @@ components:
                     example:
                         code: 503
                         message: 'The CAPTCHA check is temporarily unavailable. Please try again later.'
+                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
     schemas:
         DateTime:
             type: object
@@ -2245,6 +2512,7 @@ components:
         LinkUrl:
             type: string
             format: uri
+            maxLength: 2048
             description: >-
                 The URL to shorten, with a top-level domain. It must answer with a `200` status
                 (at most one redirection followed).
@@ -2253,16 +2521,19 @@ components:
             type: string
             minLength: 1
             maxLength: 50
-            pattern: '^[a-zA-Z0-9-]+$'
+            pattern: '^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$'
             description: >-
-                The custom slug for the short link: letters, digits and dashes.
-                When left out on creation, a random slug of 5 to 20 letters and digits is generated.
+                The custom slug for the short link: letters and digits, in groups joined by single dashes.
+                When left out on creation, a random slug of 8 letters and digits is generated.
             example: my-link
         LinkPassword:
             type: string
-            maxLength: 255
+            maxLength: 72
             description: >-
-                The password to protect the short link, stored hashed. An empty string means no password.
+                The password to protect the short link, stored hashed: 8 to 72 bytes in UTF-8, the length bcrypt reads,
+                so a password with accented letters or emoji holds fewer than 72 characters.
+                A shorter or longer one returns `400` with `TOO_SHORT_ERROR` or `TOO_LONG_ERROR`, whose `value`
+                is left empty so the error does not repeat the password. An empty string means no password.
             example: 'correct horse battery staple'
         LinkExpiration:
             type: string
@@ -2449,6 +2720,7 @@ components:
             required:
                 - code
                 - message
+                - requestId
             properties:
                 code:
                     type: integer
@@ -2456,6 +2728,10 @@ components:
                 message:
                     type: string
                     description: 'The error message, translated according to the Accept-Language header.'
+                requestId:
+                    type: string
+                    description: 'The identifier of the request, also sent in the `X-RVN-Request-Id` header.'
+                    example: 5f3a9c0e1b2d4f6a8c7e9b01
         ValidationError:
             allOf:
                 -   $ref: '#/components/schemas/Error'
@@ -2481,7 +2757,8 @@ components:
                         The machine-readable violation code, such as `INVALID_URL_ERROR`, `MISSING_TLD_ERROR`,
                         `UNREACHABLE_URL_ERROR`, `DUPLICATE_SLUG_ERROR`, `REGEX_FAILED_ERROR`, `TOO_SHORT_ERROR`,
                         `TOO_LONG_ERROR`, `NOT_IN_RANGE_ERROR`, `INVALID_DATE_ERROR`, `INVALID_FORMAT_ERROR`,
-                        `UNDELIVERABLE_ERROR`, `NO_SUCH_CHOICE_ERROR`, `TOO_FEW_ERROR`, `TOO_MANY_ERROR`,
+                        `INVALID_TYPE_ERROR` (a JSON value of another type than its schema, or an object
+                        expected), `UNDELIVERABLE_ERROR`, `NO_SUCH_CHOICE_ERROR`, `TOO_FEW_ERROR`, `TOO_MANY_ERROR`,
                         `CAPTCHA_MISSING_ERROR`, `CAPTCHA_INVALID_ERROR`, `API_MANAGEMENT_REQUIRED_ERROR`,
                         `WEBHOOK_VERIFICATION_ERROR` or `MQTT_VERIFICATION_ERROR`.
                 value:

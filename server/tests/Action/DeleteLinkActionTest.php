@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Action;
 
 use App\Tests\TestHelperTrait;
@@ -34,7 +36,7 @@ final class DeleteLinkActionTest extends WebTestCase
         $content = $this->client->getResponse()->getContent();
 
         self::assertJson($content);
-        self::assertJsonStringEqualsJsonString('{"code":401,"message":"The API key is missing. Please provide it in the \"Authorization\" HTTP header."}', $content);
+        self::assertErrorBody('{"code":401,"message":"The API key is missing. Please provide it in the \"Authorization\" HTTP header."}', $content);
     }
 
     public function testDeleteLinkWithInvalidApiKey(): void
@@ -48,7 +50,7 @@ final class DeleteLinkActionTest extends WebTestCase
         $content = $this->client->getResponse()->getContent();
 
         self::assertJson($content);
-        self::assertJsonStringEqualsJsonString('{"code":403,"message":"The provided API key is invalid. Please check it and try again."}', $content);
+        self::assertErrorBody('{"code":403,"message":"The provided API key is invalid. Please check it and try again."}', $content);
 
         $this->client->request('DELETE', '/v1/link/0196cb17-b0f8-7e9c-b381-ef17aa05f3d7', server: [
             'HTTP_Authorization' => 'Bearer test_admin_api_key'
@@ -68,7 +70,7 @@ final class DeleteLinkActionTest extends WebTestCase
         $content = $this->client->getResponse()->getContent();
 
         self::assertJson($content);
-        self::assertJsonStringEqualsJsonString('{"code":403,"message":"The specified shortcut link has been disabled by its owner or by an administrator."}', $content);
+        self::assertErrorBody('{"code":403,"message":"The specified shortcut link has been disabled by its owner or by an administrator."}', $content);
     }
 
     public function testDeleteReportedLink(): void
@@ -82,7 +84,7 @@ final class DeleteLinkActionTest extends WebTestCase
         $content = $this->client->getResponse()->getContent();
 
         self::assertJson($content);
-        self::assertJsonStringEqualsJsonString('{"code":403,"message":"The specified shortcut link has been reported by one or more users. This link must be verified by an administrator before it can be reached again."}', $content);
+        self::assertErrorBody('{"code":403,"message":"The specified shortcut link has been reported by one or more users. This link must be verified by an administrator before it can be reached again."}', $content);
     }
 
     public function testDeleteLinkWithInvalidUuid(): void

@@ -1,8 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Infrastructure\Command;
 
+use DateTimeImmutable;
 use App\Domain\Entity\Link;
+use Doctrine\DBAL\Types\Types;
 use App\Tests\TestHelperTrait;
 use App\Domain\Enum\MaxVisitsAction;
 use Doctrine\ORM\EntityManagerInterface;
@@ -34,7 +38,29 @@ final class OutdatedShortcutCleanupTest extends KernelTestCase
             $link->maxVisitsAction = $action;
         }
 
+        for ($index = 0; $index < 100; $index++) {
+            $link = new Link();
+            $link->url = 'https://www.example.com/';
+            $link->slug = 'expired-' . $index;
+            $link->expiresAt = new DateTimeImmutable('-2 days');
+
+            $entityManager->persist($link);
+        }
+
+        foreach (['forgotten', 'unvisited'] as $slug) {
+            $link = new Link();
+            $link->url = 'https://www.example.com/';
+            $link->slug = $slug;
+
+            $entityManager->persist($link);
+        }
+
         $entityManager->flush();
+        $entityManager->getConnection()->executeStatement(
+            'UPDATE link SET created_at = :createdAt WHERE slug = :slug',
+            ['createdAt' => new DateTimeImmutable('-2 years'), 'slug' => 'forgotten'],
+            ['createdAt' => Types::DATETIMETZ_IMMUTABLE]
+        );
 
         $command = $application->find('app:shortcut-cleanup');
         $tester = new CommandTester($command);
@@ -44,12 +70,16 @@ final class OutdatedShortcutCleanupTest extends KernelTestCase
 
         $output = $tester->getDisplay();
 
-        self::assertStringContainsString('Deleting shortcut', $output);
-        self::assertStringContainsString('[OK] Deleted 2 expired shortcut link(s).', $output);
+        self::assertStringContainsString("Deleting shortcut 'test2' to www.youtube.com", $output);
+        self::assertStringNotContainsString('watch?v=', $output);
+        self::assertStringContainsString('[OK] Deleted 103 expired shortcut link(s).', $output);
 
         $entityManager->clear();
 
         self::assertNull($repository->findOneBy(['slug' => 'test1']));
         self::assertNotNull($repository->findOneBy(['slug' => 'test4']));
+        self::assertNull($repository->findOneBy(['slug' => 'expired-99']));
+        self::assertNull($repository->findOneBy(['slug' => 'forgotten']));
+        self::assertNotNull($repository->findOneBy(['slug' => 'unvisited']));
     }
 }

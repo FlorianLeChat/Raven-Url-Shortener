@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests;
 
+use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Process\Process;
 use App\Tests\Mock\MqttClientSpyFactory;
 use App\Tests\Mock\HttpClientResponseFactory;
@@ -34,16 +37,49 @@ trait TestHelperTrait
     protected const string LINK_BROKER = 'broker.example.com';
 
     /**
-     * Reloads the fixtures in the test database, in a child process.
+     * Header of a JSON request body: without it, the API refuses the body (see `#[MapRequestPayload]`).
+     */
+    protected const array JSON_HEADERS = ['CONTENT_TYPE' => 'application/json'];
+
+    /**
+     * Header of a form request body. The test client only adds it itself to a `POST`, `PUT` or `DELETE`.
+     */
+    protected const array FORM_HEADERS = ['CONTENT_TYPE' => 'application/x-www-form-urlencoded'];
+
+    /**
+     * Compares an error body with the expected one, once its `requestId` is checked: 24 hexadecimal characters,
+     *  drawn for each request.
+     */
+    protected static function assertErrorBody(string $expected, string $actual): void
+    {
+        $body = json_decode($actual, true, flags: JSON_THROW_ON_ERROR);
+
+        self::assertIsArray($body);
+        self::assertMatchesRegularExpression('/^[0-9a-f]{24}$/', $body['requestId'] ?? '');
+
+        unset($body['requestId']);
+
+        self::assertJsonStringEqualsJsonString($expected, (string) json_encode($body));
+    }
+
+    /**
+     * Reloads the fixtures in the test database, in a child process, and empties the pools of the rate limiters:
+     *  the fixtures keep their identifiers, so the wrong passwords of a test would lock a link for the next ones.
      */
     protected static function loadFixtures(string $projectDir): void
     {
+        foreach (['cache.rate_limiter', 'cache.link_password_limiter'] as $poolId) {
+            /** @var CacheItemPoolInterface $limiterPool */
+            $limiterPool = self::getContainer()->get($poolId);
+            $limiterPool->clear();
+        }
+
         $php = new PhpExecutableFinder();
         $process = new Process([
             $php->find(),
             sprintf('%s/bin/console', $projectDir),
             'doctrine:fixtures:load',
-            '--env=test',
+            '--env=phpunit',
             '--no-interaction'
         ]);
 
