@@ -64,6 +64,13 @@ final class OutdatedShortcutCleanupTest extends KernelTestCase
 
         $command = $application->find('app:shortcut-cleanup');
         $tester = new CommandTester($command);
+        $tester->execute(['--dry-run' => true]);
+
+        $tester->assertCommandIsSuccessful();
+        self::assertStringContainsString("Would delete shortcut 'expired-99'", $tester->getDisplay());
+        self::assertStringContainsString('[OK] Would delete 103 expired shortcut link(s).', $tester->getDisplay());
+        self::assertNotNull($repository->findOneBy(['slug' => 'test1']));
+
         $tester->execute([]);
 
         $tester->assertCommandIsSuccessful();

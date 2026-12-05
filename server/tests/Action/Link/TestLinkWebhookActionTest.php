@@ -111,5 +111,10 @@ final class TestLinkWebhookActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
         self::assertResponseHasHeader('Retry-After');
+        self::assertResponseNotHasHeader('X-RVN-RateLimit-Limit');
+        self::assertStringContainsString(
+            'has received its maximum number of events for this minute.',
+            (string) $this->client->getResponse()->getContent()
+        );
     }
 }

@@ -15,7 +15,8 @@ use App\Domain\AccessKey\Exception\AccessKeyAlreadyRevoked;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
- * Creates, lists and revokes the access keys on behalf of an administrator (see AdminRouteListener).
+ * Creates, lists, rotates, updates and revokes the access keys on behalf of an administrator
+ *  (see AdminRouteListener).
  */
 final readonly class AccessKeyService
 {
@@ -66,17 +67,85 @@ final readonly class AccessKeyService
     }
 
     /**
+     * @throws AccessKeyAlreadyRevoked When the key has already been revoked.
+     */
+    private static function checkNotRevoked(AccessKey $accessKey): void
+    {
+        if ($accessKey->revokedAt !== null) {
+            throw new AccessKeyAlreadyRevoked();
+        }
+    }
+
+    /**
      * Revokes the key: the requests sending it are refused from then on, its cached entry included,
      *  and it stays listed.
      * @throws AccessKeyAlreadyRevoked When the key has already been revoked.
      */
     public function revokeAccessKey(AccessKey $accessKey): AccessKey
     {
-        if ($accessKey->revokedAt !== null) {
-            throw new AccessKeyAlreadyRevoked();
-        }
+        self::checkNotRevoked($accessKey);
 
         AccessKeyFactory::revoke($accessKey);
+
+        $this->repository->save($accessKey);
+        $this->cacheInvalidator->forget($accessKey);
+
+        return $accessKey;
+    }
+
+    /**
+     * Replaces a key whose value leaked: a new key gets its name, capabilities and origins, and the key is revoked.
+     *  Called by the console (see AccessKeyCommand). The returned key holds its clear value, never disclosed again.
+     *
+     * @param string|null $expiration Any date understood by PHP, empty when the new key never expires,
+     *  null to keep the expiration date of the key.
+     * @throws AccessKeyAlreadyRevoked When the key has already been revoked.
+     * @throws ValidationFailed When the expiration date breaks a constraint of AccessKey or cannot be parsed.
+     * @throws RandomException
+     */
+    public function rotateAccessKey(AccessKey $accessKey, ?string $expiration): AccessKey
+    {
+        self::checkNotRevoked($accessKey);
+
+        $expiresAt = $expiration !== null ? ExpirationDate::parse($expiration) : $accessKey->expiresAt;
+        $newKey = AccessKeyFactory::create(
+            $accessKey->name,
+            $accessKey->capabilities,
+            $accessKey->allowedOrigins,
+            $expiresAt
+        );
+
+        ValidationFailed::throwOnViolations($this->validator->validate($newKey));
+
+        $this->repository->save($newKey);
+        $this->revokeAccessKey($accessKey);
+
+        return $newKey;
+    }
+
+    /**
+     * Changes the capabilities, the origins or the expiration date of a key, keeping its value.
+     *  Called by the console (see AccessKeyCommand). A null value leaves its field as it is.
+     *
+     * @param list<string>|null $capabilities
+     * @param list<string>|null $allowedOrigins
+     * @param string|null $expiration Any date understood by PHP, empty when the key never expires.
+     * @throws AccessKeyAlreadyRevoked When the key has already been revoked.
+     * @throws ValidationFailed When a value breaks a constraint of AccessKey, or the date cannot be parsed.
+     */
+    public function updateAccessKey(
+        AccessKey $accessKey,
+        ?array $capabilities,
+        ?array $allowedOrigins,
+        ?string $expiration
+    ): AccessKey {
+        self::checkNotRevoked($accessKey);
+
+        $accessKey->capabilities = $capabilities ?? $accessKey->capabilities;
+        $accessKey->allowedOrigins = AccessKeyFactory::normalizeOrigins($allowedOrigins ?? $accessKey->allowedOrigins);
+        $accessKey->expiresAt = $expiration !== null ? ExpirationDate::parse($expiration) : $accessKey->expiresAt;
+
+        ValidationFailed::throwOnViolations($this->validator->validate($accessKey));
 
         $this->repository->save($accessKey);
         $this->cacheInvalidator->forget($accessKey);

@@ -88,7 +88,7 @@ PhpStorm also runs EA Extended and SonarLint inspections. Code must be free of t
 ## API documentation
 
 - The OpenAPI 3.0 specification is `server/openapi.yaml`, written by hand. The Docker build turns it into the Redocly page served at `/docs`; the API itself does not serve it.
-- Its `${VERSION}`, `${RATE_LIMIT_ENABLED}`, `${RATE_LIMIT_READ_API}` and `${RATE_LIMIT_WRITE_API}` placeholders are replaced from `server/.env` by `envsubst` in `server/docker/Dockerfile`. A new placeholder must be added to both lists of that step.
+- Its `${VERSION}`, `${RATE_LIMIT_ENABLED}`, `${RATE_LIMIT_READ_API}`, `${RATE_LIMIT_WRITE_API}` and `${RATE_LIMIT_WEBHOOK}` placeholders are replaced from `server/.env` by `envsubst` in `server/docker/Dockerfile`. A new placeholder must be added to both lists of that step.
 - **Every change to the API updates the specification in the same commit**: a new or changed endpoint, request body field, validation constraint, status code, error message, response header or response field. Keep its descriptions, examples (`examples`, taken from real responses) and `x-codeSamples` in line with the code.
 - A nullable `$ref` is written `allOf` with a nullable schema, such as `NullableDateTime`: OpenAPI 3.0 ignores the siblings of a `$ref`.
 - Check it from `server/` with `npx @redocly/cli@2.78.0 lint openapi.yaml`: no error allowed. The Docker build runs the same lint.

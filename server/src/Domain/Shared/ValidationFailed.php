@@ -36,14 +36,20 @@ class ValidationFailed extends DomainException
 
     /**
      * Throws the violations found by the Symfony validator, grouped by property, when there is at least one.
+     *
+     * @param array<string, string> $fieldNames Name of the field reporting the violations of a property path,
+     *  when the request names it otherwise; any other path is its own field.
      * @throws self
      */
-    public static function throwOnViolations(ConstraintViolationListInterface $violations): void
-    {
+    public static function throwOnViolations(
+        ConstraintViolationListInterface $violations,
+        array $fieldNames = []
+    ): void {
         $errors = [];
 
         foreach ($violations as $violation) {
-            $errors[$violation->getPropertyPath()][] = new Violation(
+            $path = $violation->getPropertyPath();
+            $errors[$fieldNames[$path] ?? $path][] = new Violation(
                 $violation->getConstraint()?->getErrorName($violation->getCode() ?? '') ?? '',
                 $violation->getInvalidValue(),
                 (string) $violation->getMessage()

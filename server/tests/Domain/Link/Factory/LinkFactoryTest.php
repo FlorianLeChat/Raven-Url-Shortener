@@ -120,6 +120,7 @@ final class LinkFactoryTest extends TestCase
         $link = $this->factory->create('https://example.com', 'example', new LinkOptions());
 
         $this->expectException(UnknownPatchField::class);
+        $this->expectExceptionMessage('unknown_field');
 
         $this->factory->patch($link, 'enabled', 'false');
     }

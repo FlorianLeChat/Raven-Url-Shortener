@@ -13,6 +13,6 @@ final class DestinationRateLimited extends RateLimited
 {
     public function __construct(int $retryAfter)
     {
-        parent::__construct($retryAfter, 'too_many_requests', translationDomain: 'http');
+        parent::__construct($retryAfter, 'rate_limited', translationDomain: 'webhook');
     }
 }

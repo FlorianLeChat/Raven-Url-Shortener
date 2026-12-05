@@ -30,12 +30,13 @@ final class CheckSlugAction extends AbstractController
     }
 
     /**
-     * Answers `{"available": true}` when no link uses the `slug` field of the request body yet.
+     * Answers `{"available": true}` when no link uses the `slug` field of the request body yet, and refuses
+     *  a missing or malformed slug with the violations of its field.
      */
     public function __invoke(
         #[MapRequestPayload(validationFailedStatusCode: 400)] CheckSlugRequest $input = new CheckSlugRequest()
     ): JsonResponse {
-        $isAvailable = $this->slugAvailability->isAvailable($input->slug);
+        $isAvailable = $this->slugAvailability->checkAvailability($input->slug);
 
         return $this->responder->slugAvailability($isAvailable);
     }

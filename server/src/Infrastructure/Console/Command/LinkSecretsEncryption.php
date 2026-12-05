@@ -29,7 +29,13 @@ final class LinkSecretsEncryption extends Command
     /**
      * Encrypted column of each table.
      */
-    private const array COLUMNS = ['link_webhook' => 'secret', 'link_mqtt_broker' => 'password'];
+    public const array COLUMNS = ['link_webhook' => 'secret', 'link_mqtt_broker' => 'password'];
+
+    /**
+     * End of the query reading the values of a column still stored in clear, the table as `%1$s` and the column
+     *  as `%2$s`, with the `:prefix` of the encrypted values. StatusCommand counts them with it.
+     */
+    public const string CLEAR_VALUES = 'FROM %1$s WHERE %2$s IS NOT NULL AND %2$s NOT LIKE :prefix';
 
     public function __construct(private readonly Connection $connection)
     {
@@ -45,7 +51,7 @@ final class LinkSecretsEncryption extends Command
     {
         $uuidType = Type::getType(UuidType::NAME);
         $platform = $this->connection->getDatabasePlatform();
-        $sql = sprintf('SELECT id, %2$s FROM %1$s WHERE %2$s IS NOT NULL AND %2$s NOT LIKE :prefix', $table, $column);
+        $sql = sprintf('SELECT id, %2$s ' . self::CLEAR_VALUES, $table, $column);
         $clearValues = $this->connection->fetchAllKeyValue($sql, ['prefix' => SecretBox::PREFIX . '%']);
 
         foreach ($clearValues as $id => $value) {

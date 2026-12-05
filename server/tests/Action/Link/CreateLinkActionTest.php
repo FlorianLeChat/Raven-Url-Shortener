@@ -150,11 +150,11 @@ final class CreateLinkActionTest extends WebTestCase
             'TOO_LONG_ERROR' => ['password' => str_repeat('a', 73)]
         ];
 
-        foreach ($invalidOptions as $code => $options) {
+        foreach ($invalidOptions as $error => $options) {
             $this->client->request('POST', '/v1/link', ['url' => 'https://www.google.com/', 'options' => $options]);
 
             self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
-            self::assertStringContainsString($code, $this->client->getResponse()->getContent());
+            self::assertStringContainsString($error, $this->client->getResponse()->getContent());
         }
 
         $this->client->request('POST', '/v1/link', ['url' => 'https://www.google.com/', 'options' => 'none']);
@@ -249,9 +249,15 @@ final class CreateLinkActionTest extends WebTestCase
     public function testCreateLinkWithWebhook(): void
     {
         $invalidOptions = [
-            'API_MANAGEMENT_REQUIRED_ERROR' => ['webhookUrl' => 'https://webhook.example.com'],
-            'NO_SUCH_CHOICE_ERROR' => ['apiManagement' => true, 'webhookEvents' => ['link.reported', ['nested']]],
-            'INVALID_URL_ERROR' => ['apiManagement' => true, 'webhookUrl' => 'http://webhook.example.com']
+            '"webhookUrl":[{"code":"API_MANAGEMENT_REQUIRED_ERROR"' => ['webhookUrl' => 'https://webhook.example.com'],
+            '"webhookEvents":[{"code":"NO_SUCH_CHOICE_ERROR"' => [
+                'apiManagement' => true,
+                'webhookEvents' => ['link.reported', ['nested']]
+            ],
+            '"webhookUrl":[{"code":"INVALID_URL_ERROR"' => [
+                'apiManagement' => true,
+                'webhookUrl' => 'http://webhook.example.com'
+            ]
         ];
 
         $deafHosts = [
@@ -276,14 +282,14 @@ final class CreateLinkActionTest extends WebTestCase
             );
         }
 
-        foreach ($invalidOptions as $code => $options) {
+        foreach ($invalidOptions as $error => $options) {
             $this->client->request('POST', '/v1/link', server: self::JSON_HEADERS, content: json_encode([
                 'url' => 'https://www.google.com/',
                 'options' => $options
             ], JSON_THROW_ON_ERROR));
 
             self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
-            self::assertStringContainsString($code, $this->client->getResponse()->getContent());
+            self::assertStringContainsString($error, $this->client->getResponse()->getContent());
         }
 
         $this->client->request('POST', '/v1/link', server: self::JSON_HEADERS, content: json_encode([
@@ -318,10 +324,10 @@ final class CreateLinkActionTest extends WebTestCase
             ['API_MANAGEMENT_REQUIRED_ERROR', ['mqttUrl' => 'mqtts://broker.example.com']],
             ['"mqttEvents":[{"code":"NO_SUCH_CHOICE_ERROR"', ['mqttEvents' => ['link.ping']] + $managed],
             [
-                '"apiKey.mqttBroker.url":[{"code":"INVALID_URL_ERROR"',
+                '"mqttUrl":[{"code":"INVALID_URL_ERROR"',
                 ['mqttUrl' => 'mqtt://broker.example.com'] + $managed
             ],
-            ['"apiKey.mqttBroker.topic":[{"code":"REGEX_FAILED_ERROR"', [
+            ['"mqttTopic":[{"code":"REGEX_FAILED_ERROR"', [
                 'apiManagement' => true,
                 'mqttUrl' => 'mqtts://broker.example.com',
                 'mqttTopic' => 'home/#'

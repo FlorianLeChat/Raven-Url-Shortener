@@ -193,6 +193,17 @@ final class PatchLinkActionTest extends WebTestCase
         self::assertNull($options['maxVisits']);
         self::assertNull($options['expiresAt']);
         self::assertFalse($options['passwordProtected']);
+
+        $this->client->request('PATCH', '/v1/link/0196cb17-b0f8-7e9c-b381-ef17aa05f3d9', server: [
+            'HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28=',
+            'HTTP_X_RVN_API_KEY' => '91NknkOqck0+Jv0/7NUBBfixUKEjPwfY4ADVG4EmJpw='
+        ] + self::JSON_HEADERS, content: json_encode(['field' => 'enabled', 'value' => 'false'], JSON_THROW_ON_ERROR));
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString(
+            'field cannot be updated on its own. Use one of: url, slug',
+            (string) $this->client->getResponse()->getContent()
+        );
     }
 
     /**
