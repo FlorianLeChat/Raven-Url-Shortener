@@ -11,10 +11,9 @@ use App\Domain\Shared\InvalidCredential;
 use App\Domain\Shared\CredentialRequired;
 use App\Domain\Link\Exception\LinkLocked;
 use App\Domain\Link\Exception\LinkExpired;
-use App\Domain\Link\Exception\WebhookMissing;
 use App\Domain\Link\Exception\MaxVisitsReached;
-use App\Domain\Link\Exception\MqttBrokerMissing;
 use App\Domain\Link\Exception\UnknownPatchField;
+use App\Domain\Link\Exception\LinkOptionMissing;
 use Symfony\Component\HttpFoundation\Response;
 use App\Domain\Link\Exception\UnexpectedPassword;
 use App\Domain\Report\Exception\DuplicateReport;
@@ -35,8 +34,7 @@ final class DomainExceptionMapper
     private const array STATUSES = [
         ValidationFailed::class => Response::HTTP_BAD_REQUEST,
         UnexpectedPassword::class => Response::HTTP_BAD_REQUEST,
-        WebhookMissing::class => Response::HTTP_BAD_REQUEST,
-        MqttBrokerMissing::class => Response::HTTP_BAD_REQUEST,
+        LinkOptionMissing::class => Response::HTTP_BAD_REQUEST,
         UnknownPatchField::class => Response::HTTP_BAD_REQUEST,
         CredentialRequired::class => Response::HTTP_UNAUTHORIZED,
         InvalidCredential::class => Response::HTTP_FORBIDDEN,

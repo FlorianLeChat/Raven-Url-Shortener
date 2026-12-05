@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace App\Domain\Link\Exception;
 
-use App\Domain\Shared\DomainException;
-
 /**
  * Refusal of an MQTT test on a link without MQTT broker.
  */
-final class MqttBrokerMissing extends DomainException
+final class MqttBrokerMissing extends LinkOptionMissing
 {
     public function __construct()
     {

@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Link\Service;
+
+use Exception;
+use Random\RandomException;
+use App\Domain\Shared\Caller;
+use App\Domain\Link\Entity\Link;
+use App\Domain\Link\Enum\LinkEvent;
+use App\Domain\Link\Factory\LinkFactory;
+use App\Domain\Link\Port\LinkRepository;
+use App\Domain\Link\Port\LinkEventPublisher;
+use App\Domain\Link\Factory\LinkApiKeyFactory;
+use App\Domain\Link\Exception\LinkApiKeyMissing;
+
+/**
+ * Replaces the slug or the API key of a link with a random one on behalf of its owner, then sends
+ *  `link.updated` with the field replaced. A disabled or reported link cannot be regenerated.
+ */
+final readonly class RegenerateLinkService
+{
+    public function __construct(
+        private LinkFactory $factory,
+        private LinkRepository $repository,
+        private LinkAccessGuard $accessGuard,
+        private SlugGenerator $slugGenerator,
+        private SlugAvailability $slugAvailability,
+        private LinkEventPublisher $publisher
+    ) {
+    }
+
+    /**
+     * Gives the link a new random slug once its API key is checked: the former short URL stops working.
+     * @throws Exception
+     */
+    public function regenerateSlug(Caller $caller, Link $link): Link
+    {
+        $this->accessGuard->checkManagement($caller, $link);
+
+        $slug = $this->slugGenerator->generate();
+        $this->slugAvailability->ensureAvailable($slug);
+
+        $this->factory->patch($link, 'slug', $slug);
+
+        $this->repository->save($link);
+        $this->publisher->notify(LinkEvent::Updated, $link, ['fields' => ['slug']]);
+
+        return $link;
+    }
+
+    /**
+     * Replaces the API key of the link once the current one is checked, and extends its validity by three months:
+     *  the former key is refused from then on, and the new one is returned once. The webhook and the MQTT broker
+     *  stay on the key. `link.updated` warns the owner, whose key someone else may have used.
+     * @throws LinkApiKeyMissing When an administrator rotates the key of a link without API key.
+     * @throws RandomException
+     */
+    public function rotateApiKey(Caller $caller, Link $link): Link
+    {
+        $this->accessGuard->checkManagement($caller, $link);
+
+        if ($link->apiKey === null) {
+            throw new LinkApiKeyMissing();
+        }
+
+        LinkApiKeyFactory::rotate($link->apiKey);
+
+        $this->repository->save($link);
+        $this->publisher->notify(LinkEvent::Updated, $link, ['fields' => ['options.apiKey']]);
+
+        return $link;
+    }
+}
