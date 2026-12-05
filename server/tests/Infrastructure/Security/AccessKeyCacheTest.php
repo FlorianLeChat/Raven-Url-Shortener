@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace App\Tests\Infrastructure\Security;
 
+use LogicException;
+use App\Domain\Shared\SecretKey;
 use Psr\Cache\CacheItemPoolInterface;
-use App\Infrastructure\Security\SecretKey;
+use App\Domain\AccessKey\Entity\AccessKey;
 use App\Infrastructure\Security\AccessKeyCache;
 use App\Infrastructure\Security\CachedAccessKey;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
- * Tests of AccessKeyCache with entries written in the cache for keys the database does not hold.
+ * Tests of AccessKeyCache with entries written in the cache for keys the database does not hold, and with a key
+ *  the cache refuses.
  */
 final class AccessKeyCacheTest extends KernelTestCase
 {
@@ -34,5 +37,12 @@ final class AccessKeyCacheTest extends KernelTestCase
         self::assertSame('cached', $accessKeyCache->findActive($activeKey)?->id);
         self::assertNull($accessKeyCache->findActive($expiredKey));
         self::assertNull($accessKeyCache->findActive('malformed-key'));
+
+        $refusedKey = new AccessKey();
+        $refusedKey->key = '{reserved}';
+
+        $this->expectException(LogicException::class);
+
+        $accessKeyCache->forget($refusedKey);
     }
 }

@@ -6,15 +6,16 @@ namespace App\Infrastructure\Security;
 
 use JsonException;
 use DateTimeImmutable;
+use App\Domain\Shared\Message;
 use AltchaOrg\Altcha\V1\Altcha;
 use Symfony\Component\Lock\LockFactory;
-use App\Domain\Enum\AccessKeyCapability;
+use App\Domain\Shared\ValidationFailed;
 use AltchaOrg\Altcha\V1\ChallengeOptions;
 use Symfony\Component\HttpFoundation\Request;
+use App\Infrastructure\Http\AccessKeyListener;
+use App\Infrastructure\Http\AdminApiKeyListener;
+use App\Domain\AccessKey\Enum\AccessKeyCapability;
 use Symfony\Contracts\Translation\TranslatorInterface;
-use App\Infrastructure\EventListener\AccessKeyListener;
-use App\Infrastructure\Exception\DataValidationException;
-use App\Infrastructure\EventListener\AdminApiKeyListener;
 use Symfony\Component\Lock\Exception\LockAcquiringException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
@@ -89,7 +90,7 @@ final readonly class CaptchaVerifier
      * An administrator request needs none (see AdminApiKeyListener), nor does a request whose access key grants
      *  the `captcha_bypass` capability (see AccessKeyListener).
      * The check runs before the action changes anything, so a refused request leaves no trace.
-     * @throws DataValidationException When the solution is missing, invalid, expired or already used.
+     * @throws ValidationFailed When the solution is missing, invalid, expired or already used.
      * @throws ServiceUnavailableHttpException When the lock store cannot be reached.
      */
     public function verifyRequest(Request $request): void
@@ -139,18 +140,10 @@ final readonly class CaptchaVerifier
     }
 
     /**
-     * @throws DataValidationException Always, with one violation on the `captcha` field.
+     * @throws ValidationFailed Always, with one violation on the `captcha` field.
      */
     private function throwViolation(string $code, string $messageKey): never
     {
-        throw new DataValidationException([
-            self::FIELD_NAME => [
-                [
-                    'code' => $code,
-                    'value' => null,
-                    'message' => $this->translator->trans($messageKey, domain: 'captcha')
-                ]
-            ]
-        ]);
+        throw ValidationFailed::single(self::FIELD_NAME, $code, null, new Message($messageKey, domain: 'captcha'));
     }
 }

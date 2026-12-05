@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
-use App\Infrastructure\Doctrine\EncryptedStringType;
+use App\Infrastructure\Persistence\Type\EncryptedStringType;
 
 /**
  * In production, the mapping metadata keeps the default cache of DoctrineBundle, a PHP file warmed in the build
  *  directory, and the DQL to SQL cache uses the system pool: both are rebuilt with each image. Stored in Valkey,
  *  which outlives a deployment under the same namespace, they would describe the entities of the previous version.
  * Only the query results go to the shared pool.
- * An action receives a link through the `#[MapEntity]` expression of LinkRepository::FIND_BY_IDENTIFIER, from
- *  the `{identifier}` of its route, and another entity through its `{id}`, never through guessed criteria.
+ * An action receives a link through LinkValueResolver, from the `{identifier}` of its route, and another entity
+ *  through its `{id}`, never through guessed criteria.
  * The logging of DoctrineBundle is off: it writes the parameters in clear. QueryLogMiddleware writes the SQL log.
  * The `encrypted_string` type stores the link secrets encrypted (see EncryptedStringType).
  * The credentials of the URL are encoded, so a username or a password may hold `@`, `:` or `/`.
@@ -48,9 +48,9 @@ return App::config([
                     'validate_xml_mapping' => true,
                     'mappings' => [
                         'App' => [
-                            'dir' => '%kernel.project_dir%/src/Domain/Entity',
+                            'dir' => '%kernel.project_dir%/src/Domain',
                             'alias' => 'App',
-                            'prefix' => 'App\\Domain\\Entity',
+                            'prefix' => 'App\\Domain',
                         ],
                     ],
                 ],

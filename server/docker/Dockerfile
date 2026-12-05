@@ -3,7 +3,7 @@
 FROM dunglas/frankenphp:1-php8.4@sha256:61ea4bb945e3a85826e28df012cbcea3ef7f0d73c993f6c700b872e99c0f9f4b AS frankenphp-base
 
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends tzdata && \
+    apt-get install -y --no-install-recommends tzdata unzip && \
     rm -rf /var/lib/apt/lists/*
 
 WORKDIR /var/www/html

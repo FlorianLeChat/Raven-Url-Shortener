@@ -5,25 +5,25 @@ declare(strict_types=1);
 namespace App\Tests\Infrastructure\Mailer;
 
 use IntlDateFormatter;
-use App\Domain\Entity\Link;
 use Psr\Log\LoggerInterface;
-use App\Domain\Entity\Report;
 use App\Tests\TestHelperTrait;
 use Symfony\Component\Uid\Uuid;
+use App\Domain\Link\Entity\Link;
 use Symfony\Component\Mime\Email;
-use App\Domain\Enum\ReportStatus;
-use App\Domain\Factory\ReportFactory;
+use App\Domain\Report\Entity\Report;
+use App\Domain\Report\Enum\ReportStatus;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\Envelope;
+use App\Domain\Report\Factory\ReportFactory;
 use App\Infrastructure\Mailer\EmailRenderer;
 use Symfony\Component\Mailer\MailerInterface;
 use App\Infrastructure\Mailer\ReportReviewMailer;
-use App\Infrastructure\Messenger\SendReportOutcome;
-use App\Infrastructure\Repository\ReportRepository;
+use App\Infrastructure\Messaging\SendReportOutcome;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Mailer\Exception\TransportException;
+use App\Infrastructure\Persistence\Repository\DoctrineReportRepository;
 
 /**
  * Tests of ReportReviewMailer on the fixtures, with the translator and the templates of the container,
@@ -72,8 +72,8 @@ final class ReportReviewMailerTest extends KernelTestCase
         /** @var TranslatorInterface $translator */
         $translator = self::getContainer()->get(TranslatorInterface::class);
 
-        /** @var ReportRepository $repository */
-        $repository = self::getContainer()->get(ReportRepository::class);
+        /** @var DoctrineReportRepository $repository */
+        $repository = self::getContainer()->get(DoctrineReportRepository::class);
 
         $bus = $this->createStub(MessageBusInterface::class);
         $bus->method('dispatch')->willReturnCallback(function (object $message): Envelope {

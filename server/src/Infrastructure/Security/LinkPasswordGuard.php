@@ -4,73 +4,63 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Security;
 
-use App\Domain\Entity\Link;
-use App\Domain\Factory\LinkFactory;
+use App\Domain\Link\Entity\Link;
 use Symfony\Component\HttpFoundation\Request;
+use App\Domain\Link\Port\PasswordAttemptLimiter;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\RateLimiter\LimiterInterface;
-use Symfony\Contracts\Translation\TranslatorInterface;
+use App\Domain\Link\Exception\TooManyPasswordAttempts;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 /**
- * Checks the password sent to a protected link, within two limits of wrong passwords, whatever
+ * Limits the wrong passwords sent to a protected link with two limits, whatever
  *  `RATE_LIMIT_ENABLED` says (see `config/packages/rate_limiter.php`): 10 per 15 minutes for a client
  *  of a link (see ClientKey), so one client cannot lock the link for its other visitors, and 100 per 15 minutes
  *  for the link, so clients spread over many addresses cannot guess at will.
- *  The limits are read before the hash, so a guess past them costs no bcrypt computation.
+ *  The limits are read before the hash is checked, so a guess past them costs no bcrypt computation.
  *  Their state lives in the database in production, not in Valkey: unlike the API limits (see LimiterListener),
  *  they keep counting during a Valkey outage.
+ * Outside a request, the client is the local host.
  */
-final readonly class LinkPasswordGuard
+final readonly class LinkPasswordGuard implements PasswordAttemptLimiter
 {
     public function __construct(
         private RateLimiterFactoryInterface $clientLimiter,
         private RateLimiterFactoryInterface $linkLimiter,
-        private TranslatorInterface $translator
+        private RequestStack $requestStack
     ) {
     }
 
     /**
-     * Refuses the attempt when the limiter has no attempt left.
-     * @throws TooManyRequestsHttpException With the `Retry-After` header.
+     * Limiters of the client of the request being handled for the link, and of the link.
+     *
+     * @return list<LimiterInterface>
      */
-    private function checkAttempts(LimiterInterface $limiter): void
+    private function getLimiters(Link $link): array
     {
-        $attempts = $limiter->consume(0);
+        $request = $this->requestStack->getMainRequest() ?? new Request();
 
-        if ($attempts->getRemainingTokens() === 0) {
-            $retryAfter = max(1, $attempts->getRetryAfter()->getTimestamp() - time());
-            $message = $this->translator->trans('password.too_many_attempts', domain: 'link');
-
-            throw new TooManyRequestsHttpException($retryAfter, $message);
-        }
-    }
-
-    /**
-     * Compares the plain password with the hash of the link, and counts it against the client and the link
-     *  when it is wrong.
-     * @throws TooManyRequestsHttpException When the client or the link has no attempt left, with the `Retry-After`
-     *  header, even for the right password.
-     * @throws AccessDeniedHttpException When the password does not match.
-     */
-    public function verify(Request $request, Link $link, string $password): void
-    {
-        $limiters = [
+        return [
             $this->clientLimiter->create($link->id . '|' . ClientKey::fromRequest($request)),
             $this->linkLimiter->create((string) $link->id)
         ];
+    }
 
-        foreach ($limiters as $limiter) {
-            $this->checkAttempts($limiter);
-        }
+    public function check(Link $link): void
+    {
+        foreach ($this->getLimiters($link) as $limiter) {
+            $attempts = $limiter->consume(0);
 
-        if (!LinkFactory::verifyPassword((string) $link->password, $password)) {
-            foreach ($limiters as $limiter) {
-                $limiter->consume();
+            if ($attempts->getRemainingTokens() === 0) {
+                throw new TooManyPasswordAttempts(max(1, $attempts->getRetryAfter()->getTimestamp() - time()));
             }
+        }
+    }
 
-            throw new AccessDeniedHttpException($this->translator->trans('password.invalid', domain: 'link'));
+    public function recordFailure(Link $link): void
+    {
+        foreach ($this->getLimiters($link) as $limiter) {
+            $limiter->consume();
         }
     }
 }

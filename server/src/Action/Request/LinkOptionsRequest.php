@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Action\Request;
 
+use App\Domain\Link\ValueObject\OptionsInput;
+
 /**
- * The `options` object of a body creating or replacing a link, read by LinkOptions.
+ * The `options` object of a body creating or replacing a link, read by LinkOptions through toInput().
  * A property stays uninitialized while the body leaves its option out: on a replacement, such an option keeps
- *  its current value, while a `null` or an empty value turns it off. has() tells the two apart.
+ *  its current value, while a `null` or an empty value turns it off. OptionsInput tells the two apart.
  * The values keep the types of `openapi.yaml`: a visit limit may be an empty string, and the events are checked
  *  against LinkEvent by LinkOptions, with the error codes of the API.
  */
@@ -44,26 +46,11 @@ final class LinkOptionsRequest
     public ?array $mqttEvents;
 
     /**
-     * Tells whether the body sends the option, even as `null`: the serializer only sets the properties
-     *  it finds, and an uninitialized property is left out of get_object_vars().
+     * Options the body sends, even as `null`: the serializer only sets the properties it finds,
+     *  and an uninitialized property is left out of get_object_vars().
      */
-    public function has(string $option): bool
+    public function toInput(): OptionsInput
     {
-        return array_key_exists($option, get_object_vars($this));
-    }
-
-    /**
-     * Value of a text option the body sends, `null` turned into the empty string that removes it,
-     *  or null when the body leaves it out.
-     */
-    public function getString(string $option): ?string
-    {
-        if (!$this->has($option)) {
-            return null;
-        }
-
-        $value = get_object_vars($this)[$option];
-
-        return is_scalar($value) ? (string) $value : '';
+        return new OptionsInput(get_object_vars($this));
     }
 }

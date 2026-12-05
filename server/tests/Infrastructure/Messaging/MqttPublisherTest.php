@@ -1,0 +1,119 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Infrastructure\Messaging;
+
+use Psr\Log\LoggerInterface;
+use PHPUnit\Framework\TestCase;
+use App\Domain\Link\Entity\Link;
+use App\Tests\Mock\MqttClientSpy;
+use App\Domain\Link\Enum\LinkEvent;
+use App\Tests\Mock\DnsRecordResolver;
+use App\Tests\Mock\MqttClientSpyFactory;
+use App\Domain\Link\Entity\LinkMqttBroker;
+use App\Infrastructure\Messaging\MqttTarget;
+use App\Infrastructure\Messaging\MqttPublisher;
+use App\Infrastructure\Messaging\LinkEventMessage;
+use App\Infrastructure\Security\PublicHostChecker;
+use App\Infrastructure\Messaging\MqttClientFactory;
+
+/**
+ * Tests of MqttPublisher with the MQTT clients and the DNS lookups of the test environment.
+ */
+final class MqttPublisherTest extends TestCase
+{
+    /**
+     * Describes `link.visited` for a link.
+     */
+    private function createMessage(): LinkEventMessage
+    {
+        $link = new Link();
+        $link->url = 'https://example.com';
+        $link->slug = 'example';
+
+        return LinkEventMessage::create(LinkEvent::Visited, $link, 'test', '1.4.0');
+    }
+
+    /**
+     * Creates the publisher with the MQTT clients of the factory.
+     */
+    private function createPublisher(MqttClientSpyFactory $factory, LoggerInterface $logger): MqttPublisher
+    {
+        return new MqttPublisher(true, $logger, $factory, new PublicHostChecker(new DnsRecordResolver()));
+    }
+
+    /**
+     * Creates the target of a link broker at the URL.
+     */
+    private function createLinkTarget(string $url): MqttTarget
+    {
+        $broker = new LinkMqttBroker();
+        $broker->url = $url;
+        $broker->topic = 'home/raven/';
+
+        return MqttTarget::fromBroker($broker);
+    }
+
+    public function testPublishToOperator(): void
+    {
+        $factory = new MqttClientSpyFactory();
+        $message = $this->createMessage();
+
+        $target = MqttTarget::forOperator(
+            'broker.example.com',
+            8883,
+            'user',
+            'pass',
+            true,
+            '/etc/ssl/ca.pem',
+            'raven/',
+            5,
+            true
+        );
+        $publisher = $this->createPublisher($factory, $this->createStub(LoggerInterface::class));
+
+        self::assertTrue($publisher->isEnabled());
+        self::assertTrue($publisher->publish($target, [$message]));
+
+        $client = $factory->clients[0];
+
+        self::assertSame('user', $client->settings?->getUsername());
+        self::assertTrue($client->settings?->shouldUseTls());
+        self::assertSame('/etc/ssl/ca.pem', $client->settings?->getTlsCertificateAuthorityFile());
+        self::assertSame('raven/link/' . $message->linkId->toRfc4122() . '/visited', $client->published[0]['topic']);
+        self::assertSame(2, $client->published[0]['qos']);
+        self::assertStringContainsString('"environment":"test","version":"1.4.0"', $client->published[0]['message']);
+        self::assertTrue($client->published[0]['retain']);
+        self::assertSame(1, $client->loops);
+        self::assertTrue($publisher->publish($this->createLinkTarget('mqtts://broker.example.com'), []));
+        self::assertSame(8883, new MqttClientFactory()->create('broker.example.com', 8883)->getPort());
+    }
+
+    public function testPublishToLinkBroker(): void
+    {
+        $factory = new MqttClientSpyFactory();
+        $logger = $this->createMock(LoggerInterface::class);
+        $warnings = [];
+        $logger->expects($this->exactly(3))->method('warning')->willReturnCallback(
+            static function (string $message, array $context) use (&$warnings): void {
+                $warnings[] = [$message, $context['count'] ?? null];
+            }
+        );
+
+        $publisher = $this->createPublisher($factory, $logger);
+        $messages = [$this->createMessage()];
+        $privateTarget = $this->createLinkTarget('mqtts://' . DnsRecordResolver::PRIVATE_HOST);
+        $unreachableTarget = $this->createLinkTarget('mqtts://' . MqttClientSpy::UNREACHABLE_HOST);
+
+        self::assertTrue($publisher->publish($this->createLinkTarget('mqtts://broker.example.com:8884'), $messages));
+        self::assertSame(8884, $factory->clients[0]->getPort());
+        self::assertSame('home/raven/visited', $factory->clients[0]->published[0]['topic']);
+        self::assertFalse($publisher->publish($privateTarget, $messages));
+        self::assertFalse($publisher->publish($this->createLinkTarget('mqtts://10.0.0.1'), $messages));
+        self::assertFalse($publisher->publish($unreachableTarget, $messages));
+        self::assertCount(2, $factory->clients);
+        self::assertStringContainsString('Failed to publish', $warnings[2][0]);
+        self::assertSame(1, $warnings[2][1]);
+    }
+}

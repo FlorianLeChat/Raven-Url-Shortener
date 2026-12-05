@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Action\Captcha;
+
+use App\Responder\CaptchaResponder;
+use Symfony\Component\Routing\Attribute\Route;
+use App\Infrastructure\Security\CaptchaVerifier;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+
+/**
+ * Endpoint giving the browser an ALTCHA challenge to solve before a write request, when the CAPTCHA is enabled.
+ */
+#[Route(
+    '/v{version}/captcha',
+    requirements: ['version' => '1'],
+    methods: ['GET'],
+    stateless: true
+)]
+final class GetCaptchaChallengeAction extends AbstractController
+{
+    public function __construct(
+        private readonly CaptchaVerifier $captcha,
+        private readonly CaptchaResponder $responder
+    ) {
+    }
+
+    /**
+     * Answers a new challenge, never stored by a cache: each one can be solved only once.
+     */
+    public function __invoke(): JsonResponse
+    {
+        if (!$this->captcha->isRequired()) {
+            throw new NotFoundHttpException();
+        }
+
+        return $this->responder->challenge($this->captcha->createChallenge());
+    }
+}

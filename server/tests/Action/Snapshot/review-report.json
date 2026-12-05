@@ -1,0 +1,50 @@
+{
+    "id": "<uuid>",
+    "link": {
+        "id": "<uuid>",
+        "url": "https://www.youtube.com/watch?v=oo46pJIPZtk",
+        "slug": "test2",
+        "enabled": false,
+        "trusted": false,
+        "reported": false,
+        "options": {
+            "passwordProtected": false,
+            "expiresAt": null,
+            "visits": 0,
+            "maxVisits": null,
+            "maxVisitsAction": "expire",
+            "apiKey": null,
+            "webhook": null,
+            "mqtt": null
+        },
+        "createdAt": {
+            "date": "<date>",
+            "timezone_type": 3,
+            "timezone": "Europe/Paris"
+        },
+        "updatedAt": null,
+        "visitedAt": {
+            "date": "<date>",
+            "timezone_type": 3,
+            "timezone": "Europe/Paris"
+        }
+    },
+    "reason": "This link leads to a phishing page.",
+    "email": "reporter@example.com",
+    "status": "accepted",
+    "reviewedAt": {
+        "date": "<date>",
+        "timezone_type": 3,
+        "timezone": "Europe/Paris"
+    },
+    "createdAt": {
+        "date": "<date>",
+        "timezone_type": 3,
+        "timezone": "Europe/Paris"
+    },
+    "updatedAt": {
+        "date": "<date>",
+        "timezone_type": 3,
+        "timezone": "Europe/Paris"
+    }
+}

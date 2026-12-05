@@ -7,6 +7,7 @@ namespace App\Infrastructure\Logging;
 use Monolog\Level;
 use Monolog\Logger;
 use Random\RandomException;
+use App\Domain\Shared\DomainException;
 use Symfony\Component\Stopwatch\Stopwatch;
 use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\Request;
@@ -24,7 +25,7 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 /**
  * Logs each request of the API on one summary line, written once the response is sent: method, path, query, status,
  *  `duration_ms` and anonymized IP address, at `info` below 400, `warning` for a 4xx status and `error` for a 5xx.
- *  An exception gets its own `✗` line before the JSON error replaces it (see ExceptionListener).
+ *  An exception gets its own `✗` line before the JSON error replaces it (see ErrorResponder).
  * At the `debug` level, a `→` line describes the request before the action (user agent, sanitized headers and body)
  *  and a `←` line the sanitized response body; both are built only when a handler takes `debug` records.
  * The Docker health check (`GET /`) and the CORS preflight requests (`OPTIONS`) are not logged. Every request still
@@ -129,7 +130,8 @@ final readonly class RequestLogSubscriber implements EventSubscriberInterface
     }
 
     /**
-     * Writes the `✗` line of an exception: `error` for a server error, `warning` for an HTTP error.
+     * Writes the `✗` line of an exception: `error` for a server error, `warning` for an HTTP error or a refusal
+     *  of the domain, never a server error (see DomainExceptionMapper).
      */
     public function onException(ExceptionEvent $event): void
     {
@@ -141,8 +143,9 @@ final readonly class RequestLogSubscriber implements EventSubscriberInterface
         }
 
         $isHttpError = $exception instanceof HttpExceptionInterface && $exception->getStatusCode() < 500;
+        $isClientError = $isHttpError || $exception instanceof DomainException;
 
-        $this->logger->log($isHttpError ? Level::Warning : Level::Error, '✗ {method} {path}: {exception}', [
+        $this->logger->log($isClientError ? Level::Warning : Level::Error, '✗ {method} {path}: {exception}', [
             'exception' => $exception::class,
             'message' => LogSanitizer::text($exception->getMessage()),
             'file' => $exception->getFile(),

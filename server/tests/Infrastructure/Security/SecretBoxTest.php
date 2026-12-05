@@ -9,7 +9,7 @@ use UnexpectedValueException;
 use PHPUnit\Framework\TestCase;
 use App\Infrastructure\Security\SecretBox;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
-use App\Infrastructure\Doctrine\EncryptedStringType;
+use App\Infrastructure\Persistence\Type\EncryptedStringType;
 
 /**
  * Tests of SecretBox and of EncryptedStringType, which stores its values.

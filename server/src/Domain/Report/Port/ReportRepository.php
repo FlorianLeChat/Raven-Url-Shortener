@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Report\Port;
+
+use App\Domain\Link\Entity\Link;
+use App\Domain\Report\Entity\Report;
+
+/**
+ * Storage of the reports.
+ */
+interface ReportRepository
+{
+    /**
+     * Counts the reports of the link still waiting for an administrator.
+     */
+    public function countPending(Link $link): int;
+
+    /**
+     * Tells whether the email address has already reported the link.
+     */
+    public function hasReported(Link $link, string $email): bool;
+
+    /**
+     * Writes the new or changed report at once.
+     */
+    public function save(Report $report): void;
+}

@@ -1,0 +1,29 @@
+{
+    "id": "<uuid>",
+    "url": "https://example.com",
+    "slug": "snapshot",
+    "enabled": true,
+    "trusted": false,
+    "reported": false,
+    "options": {
+        "passwordProtected": true,
+        "expiresAt": {
+            "date": "<date>",
+            "timezone_type": 3,
+            "timezone": "Europe/Paris"
+        },
+        "visits": 0,
+        "maxVisits": 10,
+        "maxVisitsAction": "expire",
+        "apiKey": "<secret>",
+        "webhook": null,
+        "mqtt": null
+    },
+    "createdAt": {
+        "date": "<date>",
+        "timezone_type": 3,
+        "timezone": "Europe/Paris"
+    },
+    "updatedAt": null,
+    "visitedAt": null
+}

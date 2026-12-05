@@ -6,9 +6,9 @@ namespace App;
 
 use LogicException;
 use App\Infrastructure\Security\SecretBox;
-use App\Infrastructure\Doctrine\EncryptedStringType;
 use Symfony\Component\HttpKernel\Kernel as BaseKernel;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
+use App\Infrastructure\Persistence\Type\EncryptedStringType;
 
 /**
  * Symfony kernel of the API.

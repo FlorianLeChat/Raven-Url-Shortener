@@ -1,0 +1,146 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\Persistence\Repository;
+
+use DateTimeImmutable;
+use Doctrine\DBAL\Exception;
+use Doctrine\DBAL\Types\Types;
+use Symfony\Component\Uid\Uuid;
+use App\Domain\Link\Entity\Link;
+use App\Domain\Link\Entity\LinkApiKey;
+use App\Domain\Link\Port\LinkRepository;
+use App\Domain\Report\Enum\ReportStatus;
+use Doctrine\ORM\Exception\ORMException;
+use Doctrine\Persistence\ManagerRegistry;
+use Symfony\Bridge\Doctrine\Types\UuidType;
+use Symfony\Component\Routing\Requirement\Requirement;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+
+/**
+ * Doctrine storage of the links.
+ *
+ * @extends ServiceEntityRepository<Link>
+ */
+final class DoctrineLinkRepository extends ServiceEntityRepository implements LinkRepository
+{
+    /**
+     * A UUID v7, the format of the link identifiers.
+     */
+    private const string UUID_PATTERN = '{^' . Requirement::UUID_V7 . '$}D';
+
+    public function __construct(ManagerRegistry $registry)
+    {
+        parent::__construct($registry, Link::class);
+    }
+
+    /**
+     * Loads the API key, the webhook and the MQTT broker in the same query: the API key is the inverse side
+     *  of its relation, which Doctrine would load with a query of its own, and every visit reads the destinations.
+     */
+    public function findOneByIdentifier(string $identifier): ?Link
+    {
+        $isId = preg_match(self::UUID_PATTERN, $identifier) === 1;
+        $query = $this->createQueryBuilder('link')
+            ->addSelect('apiKey', 'webhook', 'broker')
+            ->leftJoin('link.apiKey', 'apiKey')
+            ->leftJoin('apiKey.webhook', 'webhook')
+            ->leftJoin('apiKey.mqttBroker', 'broker');
+
+        if ($isId) {
+            $query->where('link.id = :id')->setParameter('id', Uuid::fromString($identifier), UuidType::NAME);
+        } else {
+            $query->where('link.slug = :slug')->setParameter('slug', $identifier);
+        }
+
+        /** @var Link|null */
+        return $query->getQuery()->getOneOrNullResult();
+    }
+
+    public function isSlugTaken(string $slug): bool
+    {
+        return $this->count(['slug' => $slug]) > 0;
+    }
+
+    /**
+     * @throws UniqueConstraintViolationException|ORMException
+     */
+    public function save(Link $link): void
+    {
+        $this->getEntityManager()->persist($link);
+        $this->getEntityManager()->flush();
+    }
+
+    public function removeApiKey(LinkApiKey $apiKey): void
+    {
+        $this->getEntityManager()->remove($apiKey);
+    }
+
+    /**
+     * Written in SQL: DQL has no `RETURNING`, which gives the new count without a second query
+     *  (PostgreSQL, SQLite 3.35+).
+     * @throws Exception
+     */
+    public function incrementVisits(Link $link): ?int
+    {
+        $sql = 'UPDATE link SET visits = visits + 1, visited_at = :now
+            WHERE id = :id AND visits < max_visits
+            RETURNING visits';
+
+        $visits = $this->getEntityManager()->getConnection()->executeQuery(
+            $sql,
+            ['now' => new DateTimeImmutable(), 'id' => $link->id],
+            ['now' => Types::DATETIMETZ_IMMUTABLE, 'id' => UuidType::NAME]
+        )->fetchOne();
+
+        return is_numeric($visits) ? (int) $visits : null;
+    }
+
+    /**
+     * Written in SQL for `EXISTS` and `RETURNING`.
+     * @throws Exception
+     */
+    public function updateReported(Link $link): void
+    {
+        $sql = 'UPDATE link SET reported = EXISTS (
+                SELECT 1 FROM report WHERE report.link_id = link.id AND report.status = :pending
+            )
+            WHERE id = :id
+            RETURNING reported';
+
+        $reported = $this->getEntityManager()->getConnection()->executeQuery(
+            $sql,
+            ['pending' => ReportStatus::Pending->value, 'id' => $link->id],
+            ['id' => UuidType::NAME]
+        )->fetchOne();
+
+        $link->reported = (bool) $reported;
+    }
+
+    /**
+     * A single DQL update rather than a flush: a flush after a counted visit would write back the visit count
+     *  the entity holds (see incrementVisits()).
+     */
+    public function updatePassword(Link $link, string $hashedPassword): void
+    {
+        $this->createQueryBuilder('link')
+            ->update()
+            ->set('link.password', ':password')
+            ->where('link.id = :id')
+            ->setParameter('password', $hashedPassword)
+            ->setParameter('id', $link->id, UuidType::NAME)
+            ->getQuery()
+            ->execute();
+    }
+
+    /**
+     * @throws UniqueConstraintViolationException|ORMException
+     */
+    public function remove(Link $link): void
+    {
+        $this->getEntityManager()->remove($link);
+        $this->getEntityManager()->flush();
+    }
+}

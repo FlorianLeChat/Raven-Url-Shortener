@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Link\Factory;
+
+use DateTimeImmutable;
+use Random\RandomException;
+use App\Domain\Link\Entity\Link;
+use App\Domain\Shared\SecretKey;
+use App\Domain\Link\Entity\LinkApiKey;
+
+/**
+ * Creates and rotates the API keys of the links.
+ */
+final class LinkApiKeyFactory
+{
+    /**
+     * Creates a key for the link, valid for three months.
+     * The clear value stays on the returned key for the creation response only.
+     * @throws RandomException
+     */
+    public static function create(Link $link): LinkApiKey
+    {
+        $plainKey = SecretKey::generate();
+
+        $apiKey = new LinkApiKey();
+        $apiKey->key = SecretKey::hash($plainKey);
+        $apiKey->plainKey = $plainKey;
+        $apiKey->link = $link;
+        $apiKey->expiresAt = new DateTimeImmutable('+3 months');
+
+        return $apiKey;
+    }
+
+    /**
+     * Replaces the value of the key and extends its validity by three months from now.
+     * The new value is never disclosed: once rotated, the link can no longer be managed through the API.
+     * @throws RandomException
+     */
+    public static function rotate(LinkApiKey $apiKey): LinkApiKey
+    {
+        $apiKey->key = SecretKey::hash(SecretKey::generate());
+        $apiKey->updatedAt = new DateTimeImmutable();
+        $apiKey->expiresAt = new DateTimeImmutable('+3 months');
+
+        return $apiKey;
+    }
+}

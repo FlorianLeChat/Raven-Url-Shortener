@@ -1,0 +1,19 @@
+{
+    "delivered": true,
+    "statusCode": 200,
+    "webhook": {
+        "url": "https://webhook.example.com/link1",
+        "events": [
+            "link.visited",
+            "link.max_visits_reached",
+            "link.updated",
+            "link.deleted",
+            "link.expiring",
+            "link.expired",
+            "link.trusted",
+            "link.report_reviewed"
+        ],
+        "enabled": true,
+        "secret": null
+    }
+}
