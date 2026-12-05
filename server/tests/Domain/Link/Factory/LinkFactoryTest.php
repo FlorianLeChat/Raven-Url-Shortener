@@ -1,0 +1,126 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Domain\Link\Factory;
+
+use DateTimeImmutable;
+use PHPUnit\Framework\TestCase;
+use App\Tests\Mock\PlainPasswordHasher;
+use App\Domain\Link\Factory\LinkFactory;
+use App\Domain\Link\Enum\MaxVisitsAction;
+use App\Domain\Link\ValueObject\LinkOptions;
+use App\Domain\Link\Exception\UnknownPatchField;
+
+/**
+ * Tests of LinkFactory, with a hasher that only marks the passwords it hashes.
+ */
+final class LinkFactoryTest extends TestCase
+{
+    private LinkFactory $factory;
+
+    protected function setUp(): void
+    {
+        $this->factory = new LinkFactory(new PlainPasswordHasher());
+    }
+
+    public function testCreateLink(): void
+    {
+        $link = $this->factory->create('https://example.com', 'example', new LinkOptions(
+            password: 'password',
+            expiresAt: new DateTimeImmutable('2023-12-31'),
+            maxVisits: 10,
+            maxVisitsAction: MaxVisitsAction::Delete
+        ));
+
+        self::assertSame('https://example.com', $link->url);
+        self::assertSame('example', $link->slug);
+        self::assertSame('hashed:password', $link->password);
+        self::assertTrue($link->enabled);
+        self::assertFalse($link->trusted);
+        self::assertNotNull($link->createdAt);
+        self::assertNull($link->updatedAt);
+        self::assertSame('2023-12-31', $link->expiresAt->format('Y-m-d'));
+        self::assertSame(0, $link->visits);
+        self::assertSame(10, $link->maxVisits);
+        self::assertSame(MaxVisitsAction::Delete, $link->maxVisitsAction);
+    }
+
+    public function testCreateLinkWithoutOptionalValues(): void
+    {
+        $link = $this->factory->create('https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'example', new LinkOptions());
+
+        self::assertTrue($link->trusted);
+        self::assertNull($link->password);
+        self::assertNull($link->expiresAt);
+        self::assertNull($link->maxVisits);
+        self::assertSame(MaxVisitsAction::Expire, $link->maxVisitsAction);
+    }
+
+    public function testUpdateLink(): void
+    {
+        $link = $this->factory->create('https://my-example.com', 'example', new LinkOptions(
+            password: 'password',
+            expiresAt: new DateTimeImmutable('2023-12-20'),
+            maxVisits: 10
+        ));
+        $hash = $link->password;
+
+        $link = $this->factory->update($link, 'https://updated.com', 'updated', new LinkOptions());
+
+        self::assertSame('https://updated.com', $link->url);
+        self::assertSame('updated', $link->slug);
+        self::assertSame($hash, $link->password);
+        self::assertTrue($link->enabled);
+        self::assertNotNull($link->createdAt);
+        self::assertNotNull($link->updatedAt);
+        self::assertNull($link->expiresAt);
+        self::assertNull($link->maxVisits);
+
+        $this->factory->update($link, 'https://updated.com', 'updated', new LinkOptions(password: ''));
+
+        self::assertNull($link->password);
+    }
+
+    public function testPatchLink(): void
+    {
+        $link = $this->factory->create('https://not-my-example.com', 'example', new LinkOptions(
+            password: 'password',
+            expiresAt: new DateTimeImmutable('2023-12-30')
+        ));
+
+        $link = $this->factory->patch($link, 'url', 'https://not-updated.com');
+
+        self::assertSame('https://not-updated.com', $link->url);
+        self::assertSame('example', $link->slug);
+        self::assertSame('hashed:password', $link->password);
+        self::assertTrue($link->enabled);
+        self::assertNotNull($link->createdAt);
+        self::assertNotNull($link->updatedAt);
+        self::assertSame('2023-12-30', $link->expiresAt->format('Y-m-d'));
+    }
+
+    public function testPatchLinkFields(): void
+    {
+        $link = $this->factory->create('https://example.com', 'example', new LinkOptions());
+
+        $this->factory->patch($link, 'slug', ' patched-slug ');
+        $this->factory->patch($link, 'password', 'new-password');
+        $this->factory->patch($link, 'expiresAt', '2030-06-15');
+        $this->factory->patch($link, 'maxVisits', ' 25 ');
+
+        self::assertSame('patched-slug', $link->slug);
+        self::assertSame('hashed:new-password', $link->password);
+        self::assertSame('2030-06-15', $link->expiresAt?->format('Y-m-d'));
+        self::assertSame(25, $link->maxVisits);
+    }
+
+    public function testPatchLinkWithUnknownField(): void
+    {
+        $link = $this->factory->create('https://example.com', 'example', new LinkOptions());
+
+        $this->expectException(UnknownPatchField::class);
+
+        $this->factory->patch($link, 'enabled', 'false');
+    }
+}

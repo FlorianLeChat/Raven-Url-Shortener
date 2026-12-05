@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Mock;
 
 use PhpMqtt\Client\MqttClient;
-use App\Infrastructure\Notifier\MqttClientFactory;
+use App\Infrastructure\Messaging\MqttClientFactory;
 
 /**
  * MQTT client factory of the test environment: it hands out spies and keeps them, so the tests can read

@@ -7,17 +7,18 @@ namespace App\Infrastructure\Mailer;
 use DateTimeImmutable;
 use IntlDateFormatter;
 use Psr\Log\LoggerInterface;
-use App\Domain\Entity\Report;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\Address;
+use App\Domain\Report\Entity\Report;
 use Symfony\Component\Mailer\MailerInterface;
-use App\Infrastructure\Messenger\SendReportOutcome;
-use App\Infrastructure\Repository\ReportRepository;
+use App\Domain\Report\Port\ReportOutcomeNotifier;
+use App\Infrastructure\Messaging\SendReportOutcome;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\Exception\ExceptionInterface;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use App\Infrastructure\Persistence\Repository\DoctrineReportRepository;
 
 /**
  * Emails the reporter the outcome of the review of their report, in the language of the report request.
@@ -29,7 +30,7 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
  *  on `console.terminate`. The `worker` service sends them, and tries a failed email again (see sendOutcome()):
  *  a slow SMTP server holds neither the administrator nor the FrankenPHP worker.
  */
-final class ReportReviewMailer
+final class ReportReviewMailer implements ReportOutcomeNotifier
 {
     /**
      * @var Report[] Reports whose outcome waits for the end of the request.
@@ -46,7 +47,7 @@ final class ReportReviewMailer
         private readonly EmailRenderer $renderer,
         private readonly TranslatorInterface $translator,
         private readonly MessageBusInterface $bus,
-        private readonly ReportRepository $repository
+        private readonly DoctrineReportRepository $repository
     ) {
     }
 

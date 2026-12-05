@@ -1,0 +1,98 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Report\Service;
+
+use App\Domain\Shared\Message;
+use App\Domain\Link\Enum\LinkEvent;
+use App\Domain\Report\Entity\Report;
+use App\Domain\Shared\ValidationFailed;
+use App\Domain\Link\Port\LinkRepository;
+use App\Domain\Report\Enum\ReportStatus;
+use App\Domain\Link\Port\LinkEventPublisher;
+use App\Domain\Report\Port\ReportRepository;
+use App\Domain\Report\Factory\ReportFactory;
+use App\Domain\Report\Port\ReportOutcomeNotifier;
+use App\Domain\Report\Exception\ReportAlreadyReviewed;
+
+/**
+ * Closes a report with the decision of an administrator, then tells the reporter the outcome.
+ * Reserved to the administrators (see AdminRouteListener).
+ */
+final readonly class ReviewReportService
+{
+    /**
+     * Decisions an administrator can send: a report cannot be put back to pending.
+     */
+    private const array REVIEW_STATUSES = [ReportStatus::Accepted, ReportStatus::Rejected];
+
+    public function __construct(
+        private ReportRepository $reportRepository,
+        private LinkRepository $linkRepository,
+        private ReportOutcomeNotifier $outcomeNotifier,
+        private LinkEventPublisher $publisher
+    ) {
+    }
+
+    /**
+     * @throws ReportAlreadyReviewed When an administrator has already reviewed the report.
+     */
+    private function checkPending(Report $report): void
+    {
+        if ($report->status !== ReportStatus::Pending) {
+            throw new ReportAlreadyReviewed();
+        }
+    }
+
+    /**
+     * Reads the decision. The message reuses the translation of the Symfony `Choice` constraint.
+     * @throws ValidationFailed When `status` is neither `accepted` nor `rejected`.
+     */
+    private function getReviewStatus(string $value): ReportStatus
+    {
+        $status = ReportStatus::tryFrom($value);
+
+        if (!in_array($status, self::REVIEW_STATUSES, true)) {
+            $message = new Message('The value you selected is not a valid choice.', domain: 'validators');
+
+            throw ValidationFailed::single('status', 'NO_SUCH_CHOICE_ERROR', $value, $message);
+        }
+
+        return $status;
+    }
+
+    /**
+     * Accepts or rejects a pending report. An accepted report disables its link; a rejected one releases it
+     *  once no other report is pending, and `trusted` then prevents any further report.
+     * The reporter who left an email address receives the outcome from the worker, queued once the response is sent
+     *  or once the console command ends (see ReportOutcomeNotifier). The link sends `link.report_reviewed`
+     *  with the decision, and `link.trusted` when the review made it trusted.
+     * Called by the API (see ReviewReportAction) and the console (see ReportCommand).
+     * @throws ValidationFailed When `status` is neither `accepted` nor `rejected`.
+     * @throws ReportAlreadyReviewed When the report has already been reviewed.
+     */
+    public function reviewReport(Report $report, string $status, bool $trusted): Report
+    {
+        $this->checkPending($report);
+
+        $link = $report->link;
+        $wasTrusted = $link->trusted;
+
+        ReportFactory::review($report, $this->getReviewStatus($status), $trusted);
+
+        $this->reportRepository->save($report);
+        $this->linkRepository->updateReported($link);
+        $this->outcomeNotifier->queueOutcome($report);
+        $this->publisher->notify(LinkEvent::ReportReviewed, $link, [
+            'report' => $report->id,
+            'status' => $report->status->value
+        ]);
+
+        if (!$wasTrusted && $link->trusted) {
+            $this->publisher->notify(LinkEvent::Trusted, $link);
+        }
+
+        return $report;
+    }
+}

@@ -1,0 +1,27 @@
+{
+    "id": "<uuid>",
+    "name": "snapshot",
+    "key": null,
+    "capabilities": [
+        "trusted_links"
+    ],
+    "allowedOrigins": [
+        "https://example.com"
+    ],
+    "active": false,
+    "createdAt": {
+        "date": "<date>",
+        "timezone_type": 3,
+        "timezone": "Europe/Paris"
+    },
+    "expiresAt": {
+        "date": "<date>",
+        "timezone_type": 3,
+        "timezone": "Europe/Paris"
+    },
+    "revokedAt": {
+        "date": "<date>",
+        "timezone_type": 3,
+        "timezone": "Europe/Paris"
+    }
+}

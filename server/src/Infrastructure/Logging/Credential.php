@@ -8,7 +8,7 @@ use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Credential a request presented and whether the API accepted it, recorded in a request attribute by the check
- *  that reads it (AccessKeyListener, OriginListener, BaseLinkService::checkApiKey()) and added to the log records
+ *  that reads it (AccessKeyListener, OriginListener, RequestApiKeyAudit) and added to the log records
  *  by CredentialProcessor. The record names the kind of credential and, for an access key, its identifier:
  *  never a key, a hash or a password.
  */

@@ -1,0 +1,211 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\Http;
+
+use Psr\Log\LoggerInterface;
+use App\Infrastructure\Logging\Credential;
+use App\Infrastructure\Logging\LogSanitizer;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use App\Domain\AccessKey\Enum\AccessKeyCapability;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
+use Symfony\Contracts\Translation\TranslatorInterface;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+
+/**
+ * Adds the CORS headers to every response and, for a private API, restricts its access
+ *  to the allowed origins (or the local network) sending the private API key in the `X-RVN-Api-Key` header.
+ * The `X-RVN-Api-Key` header may instead carry an access key (see AccessKeyListener): one granting the `private_api`
+ *  capability replaces the private API key, and accepts the scripts sending no origin and the browser origins
+ *  the key declares. Any other value is refused.
+ * The `Authorization` header carries the secrets of the routes: the API key or the password of a link,
+ *  or the administrator API key. A route reading it declares its secret in the `CREDENTIALS_ROUTE` default;
+ *  any other route refuses it, except with the administrator API key, which also skips the private API key
+ *  (see AdminApiKeyListener).
+ * The checks run on `kernel.request`, after the routing, and the headers on `kernel.response`
+ *  (see `config/services.php`).
+ */
+final readonly class OriginListener
+{
+    public const string CREDENTIALS_ROUTE = '_credentials';
+    public const string LINK_API_KEY = 'link_api_key';
+    public const string LINK_PASSWORD = 'link_password';
+    public const string ADMIN_API_KEY = 'admin_api_key';
+
+    /**
+     * Whether the allowed origins start with `*`, which allows every origin. An empty list allows none.
+     */
+    private bool $allowsAnyOrigin;
+
+    /**
+     * @param string[] $allowedOrigins Allowed origins list for CORS requests, empty when none is configured.
+     */
+    public function __construct(
+        private bool $isPrivateApi,
+        private array $allowedOrigins,
+        private string $apiKey,
+        private LoggerInterface $logger,
+        private TranslatorInterface $translator
+    ) {
+        $this->allowsAnyOrigin = ($allowedOrigins[0] ?? null) === '*';
+    }
+
+    /**
+     * Tells whether the request comes from the loopback or a private IPv4 range.
+     */
+    private function isLocalRequest(Request $request): bool
+    {
+        $ipAddress = $request->getClientIp() ?? '';
+
+        return
+            $ipAddress === '127.0.0.1' || $ipAddress === '::1' ||
+            preg_match('/^192\.168\./', $ipAddress) ||
+            preg_match('/^10\./', $ipAddress) ||
+            preg_match('/^172\.(1[6-9]|2\d|3[0-1])\./', $ipAddress);
+    }
+
+    /**
+     * Tells whether the origin is listed, or whether every origin is allowed by `*`.
+     */
+    private function isAllowedOrigin(string $headerOrigin): bool
+    {
+        return $this->allowsAnyOrigin || in_array($headerOrigin, $this->allowedOrigins, true);
+    }
+
+    /**
+     * Accepts an allowed origin and the local network. An access key granting `private_api` also accepts
+     *  a request without origin, as scripts send, and the browser origins the key declares.
+     * @throws AccessDeniedHttpException When the origin is not allowed and the request is not local.
+     */
+    private function checkRequestOrigin(Request $request, string $headerOrigin, bool $hasPrivateApiAccess): void
+    {
+        $isKeyOrigin = in_array($headerOrigin, AccessKeyListener::getAllowedOrigins($request), true);
+        $isAccessKeyOrigin = $hasPrivateApiAccess && ($headerOrigin === '' || $isKeyOrigin);
+        $isValidOrigin = $this->isAllowedOrigin($headerOrigin) || $isAccessKeyOrigin || $this->isLocalRequest($request);
+
+        if (!$isValidOrigin) {
+            $this->logger->warning('HTTP request from unauthorized origin: {origin}', [
+                'origin' => LogSanitizer::text($headerOrigin)
+            ]);
+
+            throw new AccessDeniedHttpException($this->translator->trans('invalid_origin', domain: 'http'));
+        }
+    }
+
+    /**
+     * Checks the `X-RVN-Api-Key` header: when sent, it must hold `PRIVATE_API_KEY` (compared in constant time)
+     *  or an access key AccessKeyListener recognized. An API reading a private API key also requires one,
+     *  except from an administrator or with an access key granting the `private_api` capability.
+     * The log only says whether a key was sent: a refused value can be a mistyped real key. The outcome of the private
+     *  API key, sent or missing where required, is recorded for the logs (see Credential).
+     * @throws AccessDeniedHttpException When the key is unknown, or missing where required.
+     */
+    private function checkApiKey(Request $request, bool $isAdmin, bool $hasPrivateApiAccess): void
+    {
+        $headerApiKey = $request->headers->get(AccessKeyListener::API_KEY_HEADER) ?? '';
+        $hasAccessKey = $request->attributes->has(AccessKeyListener::CAPABILITIES);
+        $isApiKeyRead = $this->isPrivateApi && $this->apiKey !== '';
+        $isPrivateApiKey = $isApiKeyRead && hash_equals($this->apiKey, $headerApiKey);
+
+        $isKnownKey = $headerApiKey === '' || $isPrivateApiKey || $hasAccessKey;
+        $isAccessGranted = !$isApiKeyRead || $isAdmin || $isPrivateApiKey || $hasPrivateApiAccess;
+        $isMissingKey = $headerApiKey === '' && !$isAccessGranted;
+
+        if ($isPrivateApiKey || $isMissingKey) {
+            Credential::record($request, Credential::PRIVATE_API_KEY, $isPrivateApiKey);
+        }
+
+        if (!$isKnownKey || !$isAccessGranted) {
+            $this->logger->warning('HTTP request with {apiKey} API key', [
+                'apiKey' => $headerApiKey !== '' ? 'an invalid' : 'no'
+            ]);
+
+            throw new AccessDeniedHttpException($this->translator->trans('invalid_api_key', domain: 'http'));
+        }
+    }
+
+    /**
+     * Allows every origin for a public API. A private API allows its own origins and those of the access key
+     *  (see AccessKeyListener), echoed with `Vary: Origin` so no cache serves the header to another origin.
+     */
+    private function handleCorsHeaders(Request $request, Response $response, string $headerOrigin): void
+    {
+        $isKeyOrigin = in_array($headerOrigin, AccessKeyListener::getAllowedOrigins($request), true);
+
+        if (!$this->isPrivateApi || $this->allowsAnyOrigin) {
+            $response->headers->set('Access-Control-Allow-Origin', '*');
+        } elseif ($isKeyOrigin || $this->isAllowedOrigin($headerOrigin)) {
+            $response->headers->set('Access-Control-Allow-Origin', $headerOrigin);
+            $response->setVary('Origin', false);
+        }
+
+        $allowedHeaders = 'Content-Type, Authorization, ' . AccessKeyListener::API_KEY_HEADER;
+
+        $response->headers->set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+        $response->headers->set('Access-Control-Allow-Headers', $allowedHeaders);
+    }
+
+    /**
+     * Adds the CORS headers, including to the error responses, and answers the preflight `OPTIONS` requests
+     *  with a 200 status: no route accepts that method, so the router has answered them with a 405 error.
+     */
+    public function onKernelResponse(ResponseEvent $event): void
+    {
+        $request = $event->getRequest();
+        $response = $event->getResponse();
+        $headerOrigin = $request->headers->get('Origin') ?? '';
+
+        if ($headerOrigin !== '') {
+            $this->handleCorsHeaders($request, $response, $headerOrigin);
+        }
+
+        if ($request->getMethod() === 'OPTIONS') {
+            $response->setStatusCode(200);
+        }
+    }
+
+    /**
+     * Refuses the `Authorization` header on a route without secret, unless it carries the administrator API key:
+     *  no check would read it.
+     * @throws BadRequestHttpException When the request sends that header.
+     */
+    private function checkUnreadAuthorization(Request $request, bool $isAdmin): void
+    {
+        $hasCredentialsRoute = $request->attributes->has(self::CREDENTIALS_ROUTE);
+        $hasAuthorization = ($request->headers->get('Authorization') ?? '') !== '';
+
+        if (!$hasCredentialsRoute && !$isAdmin && $hasAuthorization) {
+            throw new BadRequestHttpException($this->translator->trans('unexpected_authorization', domain: 'http'));
+        }
+    }
+
+    /**
+     * Restricts a private API before the action runs, so a refused request changes nothing.
+     * Preflight `OPTIONS` requests carry no credentials and are left to `onKernelResponse()`.
+     * An empty `PRIVATE_API_KEY` restricts the private API to its origins, without key check.
+     * @throws AccessDeniedHttpException When the origin or the API key is refused.
+     * @throws BadRequestHttpException When the request sends an `Authorization` header no check reads.
+     */
+    public function onKernelRequest(RequestEvent $event): void
+    {
+        $request = $event->getRequest();
+
+        if (!$event->isMainRequest() || $request->getMethod() === 'OPTIONS') {
+            return;
+        }
+
+        $isAdmin = $request->attributes->getBoolean(AdminApiKeyListener::IS_ADMIN);
+        $hasPrivateApiAccess = AccessKeyListener::hasCapability($request, AccessKeyCapability::PrivateApi);
+
+        if ($this->isPrivateApi) {
+            $this->checkRequestOrigin($request, $request->headers->get('Origin') ?? '', $hasPrivateApiAccess);
+        }
+
+        $this->checkUnreadAuthorization($request, $isAdmin);
+        $this->checkApiKey($request, $isAdmin, $hasPrivateApiAccess);
+    }
+}

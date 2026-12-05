@@ -1,0 +1,97 @@
+[
+    {
+        "id": "<uuid>",
+        "name": "full",
+        "key": null,
+        "capabilities": [
+            "private_api",
+            "rate_limit_bypass",
+            "captcha_bypass",
+            "trusted_links"
+        ],
+        "allowedOrigins": [
+            "https://full.example.com"
+        ],
+        "active": true,
+        "createdAt": {
+            "date": "<date>",
+            "timezone_type": 3,
+            "timezone": "Europe/Paris"
+        },
+        "expiresAt": null,
+        "revokedAt": null
+    },
+    {
+        "id": "<uuid>",
+        "name": "trusted",
+        "key": null,
+        "capabilities": [
+            "trusted_links"
+        ],
+        "allowedOrigins": [
+            "https://trusted.example.com"
+        ],
+        "active": true,
+        "createdAt": {
+            "date": "<date>",
+            "timezone_type": 3,
+            "timezone": "Europe/Paris"
+        },
+        "expiresAt": {
+            "date": "<date>",
+            "timezone_type": 3,
+            "timezone": "Europe/Paris"
+        },
+        "revokedAt": null
+    },
+    {
+        "id": "<uuid>",
+        "name": "expired",
+        "key": null,
+        "capabilities": [
+            "private_api",
+            "rate_limit_bypass",
+            "captcha_bypass",
+            "trusted_links"
+        ],
+        "allowedOrigins": [
+            "https://expired.example.com"
+        ],
+        "active": false,
+        "createdAt": {
+            "date": "<date>",
+            "timezone_type": 3,
+            "timezone": "Europe/Paris"
+        },
+        "expiresAt": {
+            "date": "<date>",
+            "timezone_type": 3,
+            "timezone": "Europe/Paris"
+        },
+        "revokedAt": null
+    },
+    {
+        "id": "<uuid>",
+        "name": "revoked",
+        "key": null,
+        "capabilities": [
+            "private_api",
+            "rate_limit_bypass",
+            "captcha_bypass",
+            "trusted_links"
+        ],
+        "allowedOrigins": [],
+        "active": false,
+        "createdAt": {
+            "date": "<date>",
+            "timezone_type": 3,
+            "timezone": "Europe/Paris"
+        },
+        "expiresAt": null,
+        "revokedAt": {
+            "date": "<date>",
+            "timezone_type": 3,
+            "timezone": "Europe/Paris"
+        }
+    }
+]

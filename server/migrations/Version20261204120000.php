@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace DoctrineMigrations;
 
 use Random\Randomizer;
-use App\Domain\Entity\Link;
 use Doctrine\DBAL\Exception;
+use App\Domain\Link\Entity\Link;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;

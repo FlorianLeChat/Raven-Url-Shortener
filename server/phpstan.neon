@@ -19,4 +19,4 @@ parameters:
 			- LogicException
 			- RuntimeException
 	excludePaths:
-		- src/Infrastructure/Fixture/
+		- src/Infrastructure/Persistence/Fixture/

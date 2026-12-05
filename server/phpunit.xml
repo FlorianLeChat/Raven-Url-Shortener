@@ -45,7 +45,7 @@
         </include>
 
         <exclude>
-            <directory>src/Infrastructure/Fixture</directory>
+            <directory>src/Infrastructure/Persistence/Fixture</directory>
         </exclude>
 
         <deprecationTrigger>

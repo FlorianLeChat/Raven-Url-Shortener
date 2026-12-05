@@ -4,34 +4,34 @@ declare(strict_types=1);
 
 namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
-use App\Action\ServerIndexAction;
 use App\Infrastructure\Deployment;
 use Monolog\Formatter\LineFormatter;
 use App\Tests\Mock\DnsRecordResolver;
+use App\Responder\ServerIndexResponder;
 use App\Tests\Mock\MqttClientSpyFactory;
 use App\Tests\Mock\MessengerWorkerRunner;
-use App\Infrastructure\Notifier\MqttTarget;
+use App\Infrastructure\Http\OriginListener;
+use App\Infrastructure\Messaging\MqttTarget;
 use App\Infrastructure\Mailer\EmailRenderer;
+use App\Infrastructure\Http\LimiterListener;
 use App\Tests\Mock\HttpClientResponseFactory;
-use App\Infrastructure\Notifier\WebhookSender;
-use App\Infrastructure\Notifier\MqttPublisher;
+use App\Infrastructure\Http\AccessKeyListener;
+use App\Infrastructure\Http\ExceptionListener;
+use App\Infrastructure\Messaging\WebhookSender;
+use App\Infrastructure\Messaging\MqttPublisher;
+use App\Infrastructure\Http\AdminRouteListener;
 use App\Infrastructure\Security\CaptchaVerifier;
+use App\Infrastructure\Http\AdminApiKeyListener;
 use App\Infrastructure\Mailer\ReportReviewMailer;
-use App\Infrastructure\Command\UserReportSummary;
 use App\Infrastructure\Security\LinkPasswordGuard;
-use App\Infrastructure\Notifier\MqttClientFactory;
-use App\Infrastructure\Notifier\LinkEventNotifier;
-use App\Infrastructure\Command\FailedMessageCleanup;
-use App\Infrastructure\EventListener\OriginListener;
-use App\Infrastructure\Notifier\LinkDestinationGuard;
-use App\Infrastructure\EventListener\LimiterListener;
-use App\Infrastructure\EventListener\AccessKeyListener;
-use App\Infrastructure\EventListener\ExceptionListener;
-use App\Infrastructure\EventListener\AdminRouteListener;
-use App\Infrastructure\EventListener\AdminApiKeyListener;
-use App\Infrastructure\Messenger\LinkEventDeliveryHandler;
+use App\Infrastructure\Messaging\MqttClientFactory;
+use App\Infrastructure\Messaging\LinkEventNotifier;
+use App\Infrastructure\Messaging\LinkDestinationGuard;
+use App\Infrastructure\Console\Command\UserReportSummary;
+use App\Infrastructure\Messaging\LinkEventDeliveryHandler;
 use Egulias\EmailValidator\Validation\DNSGetRecordWrapper;
-use App\Infrastructure\Messenger\EncryptedMessageSerializer;
+use App\Infrastructure\Console\Command\FailedMessageCleanup;
+use App\Infrastructure\Messaging\EncryptedMessageSerializer;
 use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 use Doctrine\DBAL\Driver\AbstractSQLiteDriver\Middleware\EnableForeignKeys;
 
@@ -53,7 +53,7 @@ return static function (ContainerConfigurator $container): void {
     $excludes = [];
 
     if ($container->env() === 'prod') {
-        $excludes[] = '../src/Infrastructure/Fixture';
+        $excludes[] = '../src/Infrastructure/Persistence/Fixture';
     }
 
     $services->load('App\\', '../src/')
@@ -141,7 +141,7 @@ return static function (ContainerConfigurator $container): void {
     $services->set(Deployment::class)
         ->args(['%env(string:ENVIRONMENT)%', '%env(string:VERSION)%']);
 
-    $services->set(ServerIndexAction::class)
+    $services->set(ServerIndexResponder::class)
         ->bind('string $version', '%env(string:VERSION)%');
 
     $services->set(ExceptionListener::class)

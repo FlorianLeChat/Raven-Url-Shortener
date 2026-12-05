@@ -7,7 +7,7 @@ namespace App\Infrastructure\Logging;
 use Monolog\LogRecord;
 use Monolog\Processor\ProcessorInterface;
 use Monolog\Attribute\AsMonologProcessor;
-use App\Infrastructure\EventListener\AdminApiKeyListener;
+use App\Infrastructure\Http\AdminApiKeyListener;
 
 /**
  * Adds the credential the request presented to every record written after it was checked: `extra.credential`

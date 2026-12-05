@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\Messaging;
+
+use Symfony\Component\Uid\Uuid;
+use App\Domain\Link\Entity\LinkWebhook;
+
+/**
+ * Endpoint a webhook request goes to: the webhook of a link, or the one of the operator (`ADMIN_WEBHOOK_URL`).
+ * Its URL and secret are copied when the event is queued: the link and its webhook may be deleted
+ *  before the request runs.
+ */
+final readonly class WebhookTarget
+{
+    /**
+     * @param Uuid|null $webhookId Webhook of the link whose failures are counted, null for the operator one.
+     * @param int $failures Failures in a row of the webhook when the event was queued.
+     */
+    public function __construct(
+        public string $url,
+        public string $secret,
+        public ?Uuid $webhookId = null,
+        public int $failures = 0
+    ) {
+    }
+
+    /**
+     * Copies the endpoint of the webhook of a link.
+     */
+    public static function fromWebhook(LinkWebhook $webhook): self
+    {
+        return new self($webhook->url, $webhook->secret, $webhook->id, $webhook->failures);
+    }
+
+    /**
+     * Tells whether the endpoint is the operator one: it may sit on the private network, such as a Node-RED
+     *  instance next to the API, and its requests are not limited.
+     */
+    public function isOperator(): bool
+    {
+        return $this->webhookId === null;
+    }
+
+    /**
+     * Host of the endpoint, the only part of its URL the logs show: its path or query may carry a token.
+     */
+    public function getHost(): string
+    {
+        return (string) parse_url($this->url, PHP_URL_HOST);
+    }
+}

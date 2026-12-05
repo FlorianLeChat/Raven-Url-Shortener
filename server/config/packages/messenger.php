@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
-use App\Infrastructure\Messenger\DeliverLinkEvent;
-use App\Infrastructure\Messenger\PublishLinkEvents;
-use App\Infrastructure\Messenger\SendReportOutcome;
-use App\Infrastructure\Messenger\LinkEventDeliveryHandler;
-use App\Infrastructure\Messenger\DeliveryAttemptMiddleware;
-use App\Infrastructure\Messenger\EncryptedMessageSerializer;
+use App\Infrastructure\Messaging\DeliverLinkEvent;
+use App\Infrastructure\Messaging\PublishLinkEvents;
+use App\Infrastructure\Messaging\SendReportOutcome;
+use App\Infrastructure\Messaging\LinkEventDeliveryHandler;
+use App\Infrastructure\Messaging\DeliveryAttemptMiddleware;
+use App\Infrastructure\Messaging\EncryptedMessageSerializer;
 
 /**
  * The events of the links and the emails of the report reviews leave the request through the `async` transport,

@@ -8,17 +8,17 @@ use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 use AltchaOrg\Altcha\V1\Altcha;
 use Symfony\Component\Lock\LockFactory;
-use App\Domain\Enum\AccessKeyCapability;
+use App\Domain\Shared\ValidationFailed;
 use AltchaOrg\Altcha\V1\Hasher\Algorithm;
 use AltchaOrg\Altcha\V1\ChallengeOptions;
 use Symfony\Component\HttpFoundation\Request;
+use App\Infrastructure\Http\AccessKeyListener;
 use Symfony\Component\Lock\Store\InMemoryStore;
 use App\Infrastructure\Security\CaptchaVerifier;
+use App\Infrastructure\Http\AdminApiKeyListener;
+use App\Domain\AccessKey\Enum\AccessKeyCapability;
 use Symfony\Component\Lock\PersistingStoreInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
-use App\Infrastructure\EventListener\AccessKeyListener;
-use App\Infrastructure\Exception\DataValidationException;
-use App\Infrastructure\EventListener\AdminApiKeyListener;
 use Symfony\Component\Lock\Exception\LockStorageException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
@@ -74,8 +74,8 @@ final class CaptchaVerifierTest extends TestCase
 
         try {
             $verifier->verifyRequest(new Request(request: $body));
-        } catch (DataValidationException $exception) {
-            return $exception->getViolations()['captcha'][0]['code'];
+        } catch (ValidationFailed $exception) {
+            return $exception->violations['captcha'][0]->code;
         }
 
         return null;

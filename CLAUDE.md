@@ -30,11 +30,21 @@ Before `phpunit`, rebuild the test database from `server/`: delete `var/data.db`
 
 PhpStorm also runs EA Extended and SonarLint inspections. Code must be free of their warnings: unused imports, redundant `static` in a `final` class, polymorphic calls on an interface, non-complementary `??` operands.
 
+## Server layers
+
+`server/src/` follows Action-Domain-Responder. The domain depends on no other layer: the actions and the responders use it, and the infrastructure implements its ports.
+
+- `Action/<Resource>/`: one invokable `<Verb><Resource>Action` per endpoint, with its `#[Route]` on the class. It receives the request DTO (`Action/Request/`) and the `Caller`, calls one domain service and hands the result to a responder. It holds no business rule and builds no body.
+- `Domain/<Module>/` (`Shared`, `Link`, `Report`, `AccessKey`): entities, factories, services, value objects and exceptions. The domain knows nothing of HTTP. It throws a subclass of `Domain/Shared/DomainException`, which carries a translation key and its parameters, and never translates the message itself. It reaches anything outside, such as storage, network, hashing, caches or mail, through an interface in its `Port/` folder. The only libraries it may use are the validator, the Doctrine mapping and Symfony Uid.
+- `Responder/`: turns a domain result into a response (status, headers, body) and a domain exception into an error response. `DomainExceptionMapper` holds the table from exception to status, `ErrorResponder` builds the error body, `MessageTranslator` translates the messages of the domain (for the console too) and `LinkNormalizer` builds the shape of a link.
+- `Infrastructure/<Use>/` (`Http`, `Security`, `Persistence`, `Messaging`, `Mailer`, `Console`, `Logging`, `Validator`): the adapters of the ports and everything bound to a technology. Autowiring binds each port to its single adapter. The Doctrine adapters live in `Persistence/Repository/`. An `#[ORM\Entity]` attribute never names its repository.
+- Responders, value resolvers and adapters keep no per-request state, since FrankenPHP workers reuse them across requests.
+
 ## Tests
 
-- Server tests live in `server/tests/` and mirror `src/` (`Action`, `Domain`, `Infrastructure`). Action tests reload the fixtures in `setUp()` with `loadFixtures()` from `tests/TestHelperTrait.php` and call the API through `KernelBrowser`.
+- Server tests live in `server/tests/` and mirror `src/` (`Action`, `Domain`, `Responder`, `Infrastructure`); a domain service is tested against doubles of its ports from `tests/Mock/`. Action tests reload the fixtures in `setUp()` with `loadFixtures()` from `tests/TestHelperTrait.php` and call the API through `KernelBrowser`.
 - Tests never touch the network. In the `test` environment, `config/packages/framework.php` replaces the HTTP client with `tests/Mock/HttpClientResponseFactory`: the host of the checked URL picks the scenario (unreachable, 404, blocked by a firewall), any other host answers 200. Elsewhere, `config/services.php` wraps the HTTP client in `NoPrivateNetworkHttpClient`.
-- **100% line coverage of `server/src/` is a requirement, for the existing code and every future development.** A change to `src/` ships with the tests that keep it at 100%, in the same commit or the tests commit of the same batch. `src/Infrastructure/Fixture` is excluded in `phpunit.xml`: the fixtures run in a child process, out of reach of the coverage driver.
+- **100% line coverage of `server/src/` is a requirement, for the existing code and every future development.** A change to `src/` ships with the tests that keep it at 100%, in the same commit or the tests commit of the same batch. `src/Infrastructure/Persistence/Fixture` is excluded in `phpunit.xml`: the fixtures run in a child process, out of reach of the coverage driver.
 - `@codeCoverageIgnoreStart`/`End` is only for a block no request can reach, with a comment giving the reason.
 - Nothing in `src/` knows the suite exists: no test mode, no branch taken only under test. Test doubles live in `tests/Mock/` and are wired from `config/` for the `test` environment.
 - Add tests sparingly: before writing a new test method, extend the one that already reaches the same state. A test that only proves the framework works, or repeats the case above it, is deleted rather than kept for the count.

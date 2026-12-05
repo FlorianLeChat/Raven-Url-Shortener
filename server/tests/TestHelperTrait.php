@@ -8,8 +8,8 @@ use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Process\Process;
 use App\Tests\Mock\MqttClientSpyFactory;
 use App\Tests\Mock\HttpClientResponseFactory;
-use App\Infrastructure\Notifier\MqttClientFactory;
 use Symfony\Component\Process\PhpExecutableFinder;
+use App\Infrastructure\Messaging\MqttClientFactory;
 
 /**
  * Helpers shared by the tests.

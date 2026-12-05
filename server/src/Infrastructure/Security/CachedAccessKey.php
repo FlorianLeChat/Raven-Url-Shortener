@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Security;
 
-use App\Domain\Entity\AccessKey;
+use App\Domain\AccessKey\Entity\AccessKey;
 
 /**
  * What the application cache keeps of an active access key (see AccessKeyCache): never its value nor its hash.

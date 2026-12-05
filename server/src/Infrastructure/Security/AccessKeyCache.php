@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Security;
 
-use App\Domain\Entity\AccessKey;
+use LogicException;
+use App\Domain\Shared\SecretKey;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Cache\InvalidArgumentException;
-use App\Domain\Enum\AccessKeyCapability;
-use App\Infrastructure\Repository\AccessKeyRepository;
+use App\Domain\AccessKey\Entity\AccessKey;
+use App\Domain\AccessKey\Enum\AccessKeyCapability;
+use App\Domain\AccessKey\Port\AccessKeyCacheInvalidator;
+use App\Infrastructure\Persistence\Repository\DoctrineAccessKeyRepository;
 
 /**
  * Keeps the active access keys in the application cache (Valkey in production), so the requests sending one
@@ -21,7 +24,7 @@ use App\Infrastructure\Repository\AccessKeyRepository;
  * A creation or a revocation forgets the entries at once (see AccessKeyService); an expiration is checked
  *  at each read.
  */
-final readonly class AccessKeyCache
+final readonly class AccessKeyCache implements AccessKeyCacheInvalidator
 {
     private const string KEY_PREFIX = 'access_key.';
 
@@ -34,7 +37,7 @@ final readonly class AccessKeyCache
 
     public function __construct(
         private CacheItemPoolInterface $cache,
-        private AccessKeyRepository $repository
+        private DoctrineAccessKeyRepository $repository
     ) {
     }
 
@@ -126,10 +129,15 @@ final readonly class AccessKeyCache
     /**
      * Drops the entries the key feeds, its own and the declared origins, so a creation or a revocation applies
      *  to the next request.
-     * @throws InvalidArgumentException When the cache refuses the key, which never happens with a hash.
+     * The cache refuses a key only when it holds a reserved character, which neither a hash nor a constant does:
+     *  the PSR-6 exception stays here, turned into a LogicException, so the domain never learns there is a cache.
      */
     public function forget(AccessKey $accessKey): void
     {
-        $this->cache->deleteItems([$this->getCacheKey($accessKey->key), self::ORIGINS_KEY]);
+        try {
+            $this->cache->deleteItems([$this->getCacheKey($accessKey->key), self::ORIGINS_KEY]);
+        } catch (InvalidArgumentException $exception) {
+            throw new LogicException($exception->getMessage(), previous: $exception);
+        }
     }
 }
