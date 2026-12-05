@@ -49,7 +49,7 @@ A self-hosted shortener that puts security and privacy first: data hosted in Eur
 
 ## Evidence on Hand
 
-- Logo: `.gitlab/images/logo.png`; favicons in `client/public/assets/favicons/`.
+- Logo: `.gitlab/images/logo.png`; favicons in `legacy/public/assets/favicons/`.
 - Screenshot of the home page: `.gitlab/images/raven-url-shortener.png`.
 - No testimonials, user counts or benchmarks exist; none may be invented.
 

@@ -1,4 +1,4 @@
-cd client
+cd legacy
 npm run lint-staged
 cd ../server
 vendor/bin/php-cs-fixer check --diff

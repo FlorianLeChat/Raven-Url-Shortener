@@ -108,7 +108,7 @@ services:
                     memory: 512M
         build:
             target: production
-            context: ./client
+            context: ./legacy
             cache_to:
                 - "type=registry,mode=max,\
                   ref=registry.florian-dev.fr:443/floriantrayon/raven-url-shortener/ui:buildcache-${ENVIRONMENT}"

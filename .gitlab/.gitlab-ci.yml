@@ -24,7 +24,7 @@ cache:npm:
     image: node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c
     stage: cache
     script:
-        - cd client
+        - cd legacy
         - npm ci --cache .npm --prefer-offline --no-audit
 
 cache:composer:
@@ -41,14 +41,14 @@ lint:eslint:
     stage: lint
     image: node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c
     before_script:
-        - cd client
+        - cd legacy
         - npm ci --cache .npm --prefer-offline --no-audit
     script:
         - npm run lint
     artifacts:
         when: always
         reports:
-            codequality: client/gl-codequality.json
+            codequality: legacy/gl-codequality.json
         expire_in: 1 hour
 
 lint:php-cs-fixer:
@@ -138,26 +138,26 @@ test:phpunit:
         - echo "VERSION=${VERSION}" > .env.docker
         - echo "ENVIRONMENT=${CI_ENVIRONMENT_NAME}" >> .env.docker
         - echo "FRONTEND_URL=${FRONTEND_URL}" >> .env.docker
-        - mv $CLIENT_ENV_FILE client/.env
-        - echo "" >> client/.env
-        - echo "NEXT_PUBLIC_VERSION=${VERSION}" >> client/.env
-        - echo "NEXT_PUBLIC_BASE_PATH=${BASE_PATH}" >> client/.env
+        - mv $CLIENT_ENV_FILE legacy/.env
+        - echo "" >> legacy/.env
+        - echo "NEXT_PUBLIC_VERSION=${VERSION}" >> legacy/.env
+        - echo "NEXT_PUBLIC_BASE_PATH=${BASE_PATH}" >> legacy/.env
         - echo "" >> server/.env
         - cat .env.docker >> server/.env
         - grep -E '^RATE_LIMIT_' $SERVER_ENV_FILE >> server/.env || true
-        - cp client/.env .env
+        - cp legacy/.env .env
         - echo "" >> .env
         - cat $SERVER_ENV_FILE >> .env
         - echo "" >> .env
         - cat .env.docker >> .env
     script:
-        - mv client/docker/configuration/varnish.vcl varnish.vcl
+        - mv legacy/docker/configuration/varnish.vcl varnish.vcl
         - mv compose.production.yml compose.yml
         - zip -r project.zip .env compose.yml varnish.vcl
     artifacts:
         paths:
             - .env
-            - client/.env
+            - legacy/.env
             - server/.env
             - .gitlab/ansible/
             - compose.yml
@@ -271,7 +271,7 @@ analyze:docker-container:
     parallel:
         matrix:
             - REALMS: ui
-              DOCKER_FILE: client/docker/Dockerfile
+              DOCKER_FILE: legacy/docker/Dockerfile
             - REALMS: api
               DOCKER_FILE: server/docker/Dockerfile
     artifacts:

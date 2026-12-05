@@ -7,11 +7,11 @@
 
 ### Développement local
 
-#### Côté client (dossier `client/`)
+#### Côté client (dossier `legacy/`)
 
 - Installer [Node.js LTS](https://nodejs.org/) (>22 ou plus) ;
 - Installer les dépendances du projet avec la commande `npm install` ;
-- Modifier le [fichier `.env`](client/.env) pour renseigner les valeurs obligatoires ;
+- Modifier le [fichier `.env`](legacy/.env) pour renseigner les valeurs obligatoires ;
 - Démarrer le serveur local Next.js avec la commande `npm run dev`.
 
 #### Côté serveur (dossier `server/`)
@@ -33,15 +33,15 @@
 
 ### Déploiement en production
 
-#### Côté client (dossier `client/`)
+#### Côté client (dossier `legacy/`)
 
 - Installer [Node.js LTS](https://nodejs.org/) (>22 ou plus) ;
 - Installer les dépendances du projet avec la commande `npm install` ;
-- Modifier le [fichier `.env`](client/.env) pour renseigner les valeurs obligatoires ;
+- Modifier le [fichier `.env`](legacy/.env) pour renseigner les valeurs obligatoires ;
 - Compiler les fichiers statiques du site Internet avec la commande `npm run build` ;
 - Supprimer les dépendances de développement avec la commande `npm prune --omit=dev` ;
 - Démarrer le serveur local Node.js avec la commande `npm run start` ;
-- *(Facultatif)* Utiliser [Varnish](https://varnish-cache.org/) comme serveur de cache HTTP pour atténuer les effets des fortes charges ([configuration intégrée](client/docker/configuration/varnish.vcl)).
+- *(Facultatif)* Utiliser [Varnish](https://varnish-cache.org/) comme serveur de cache HTTP pour atténuer les effets des fortes charges ([configuration intégrée](legacy/docker/configuration/varnish.vcl)).
 
 #### Côté serveur (dossier `server/`)
 
@@ -69,11 +69,11 @@
 
 ### Local Development
 
-#### Client side (`client/` folder)
+#### Client side (`legacy/` folder)
 
 - Install [Node.js LTS](https://nodejs.org/) (>22 or higher) ;
 - Install project dependencies using `npm install` ;
-- Edit the [`.env` file](client/.env) to fill in the required values ;
+- Edit the [`.env` file](legacy/.env) to fill in the required values ;
 - Start Next.js local server using `npm run dev`.
 
 #### Server side (`server/` folder)
@@ -95,15 +95,15 @@
 
 ### Production Deployment
 
-#### Client side (`client/` folder)
+#### Client side (`legacy/` folder)
 
 - Install [Node.js LTS](https://nodejs.org/) (>22 or higher) ;
 - Install project dependencies using `npm install` ;
-- Edit the [`.env` file](client/.env) to fill in the required values ;
+- Edit the [`.env` file](legacy/.env) to fill in the required values ;
 - Build static website files using `npm run build` ;
 - Remove development dependencies using `npm prune --omit=dev` ;
 - Start Node.js local server using `npm run start` ;
-- *(Optional)* Use [Varnish](https://varnish-cache.org/) as an HTTP cache server to mitigate effects of heavy loads ([built-in configuration](client/docker/configuration/varnish.vcl)).
+- *(Optional)* Use [Varnish](https://varnish-cache.org/) as an HTTP cache server to mitigate effects of heavy loads ([built-in configuration](legacy/docker/configuration/varnish.vcl)).
 
 #### Server side (`server/` folder)
 
