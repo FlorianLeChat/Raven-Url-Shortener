@@ -59,6 +59,32 @@ final class DoctrineLinkRepository extends ServiceEntityRepository implements Li
         return $query->getQuery()->getOneOrNullResult();
     }
 
+    /**
+     * Finds the links whose target URL is on the host or one of its subdomains, the oldest first, for the
+     *  administrator (see LinkCommand). The database narrows the links to the URLs holding the host anywhere,
+     *  without an index: the host of each URL is then compared, so `example.com` matches neither
+     *  `notexample.com` nor `example.com.evil.net`.
+     *
+     * @param string $host Lowercase host, made of letters, digits, dots and dashes: none is a `LIKE` wildcard.
+     * @return Link[]
+     */
+    public function findByHost(string $host): array
+    {
+        /** @var Link[] $candidates */
+        $candidates = $this->createQueryBuilder('link')
+            ->where('LOWER(link.url) LIKE :host')
+            ->setParameter('host', '%' . $host . '%')
+            ->orderBy('link.createdAt', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return array_values(array_filter($candidates, static function (Link $link) use ($host): bool {
+            $linkHost = strtolower((string) parse_url($link->url, PHP_URL_HOST));
+
+            return $linkHost === $host || str_ends_with($linkHost, '.' . $host);
+        }));
+    }
+
     public function isSlugTaken(string $slug): bool
     {
         return $this->count(['slug' => $slug]) > 0;

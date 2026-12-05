@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use App\Domain\Link\Entity\Link;
 use App\Domain\Link\Exception\SlugTaken;
 use App\Tests\Mock\InMemoryLinkRepository;
+use Symfony\Component\Validator\Validation;
 use App\Domain\Link\Service\SlugAvailability;
 
 /**
@@ -23,11 +24,14 @@ final class SlugAvailabilityTest extends TestCase
         $repository = new InMemoryLinkRepository();
         $repository->save($link);
 
-        $slugAvailability = new SlugAvailability($repository);
+        $slugAvailability = new SlugAvailability(
+            $repository,
+            Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator()
+        );
         $slugAvailability->ensureAvailable('free');
 
-        self::assertTrue($slugAvailability->isAvailable('free'));
-        self::assertFalse($slugAvailability->isAvailable('taken'));
+        self::assertTrue($slugAvailability->checkAvailability('free'));
+        self::assertFalse($slugAvailability->checkAvailability('taken'));
 
         $this->expectException(SlugTaken::class);
 

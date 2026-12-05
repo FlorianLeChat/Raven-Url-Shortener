@@ -26,6 +26,7 @@ use App\Infrastructure\Mailer\ReportReviewMailer;
 use App\Infrastructure\Security\LinkPasswordGuard;
 use App\Infrastructure\Messaging\MqttClientFactory;
 use App\Infrastructure\Messaging\LinkEventNotifier;
+use App\Infrastructure\Console\Command\StatusCommand;
 use App\Infrastructure\Messaging\LinkDestinationGuard;
 use App\Infrastructure\Console\Command\UserReportSummary;
 use App\Infrastructure\Messaging\LinkEventDeliveryHandler;
@@ -60,6 +61,9 @@ return static function (ContainerConfigurator $container): void {
         ->exclude($excludes);
 
     $services->set(FailedMessageCleanup::class)
+        ->arg('$failedTransport', service('messenger.transport.failed'));
+
+    $services->set(StatusCommand::class)
         ->arg('$failedTransport', service('messenger.transport.failed'));
 
     $services->set(UserReportSummary::class)

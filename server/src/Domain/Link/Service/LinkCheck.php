@@ -12,9 +12,22 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
  * Checks a new or changed link before it is saved: its entity constraints, then its target URL.
+ * A violation of the webhook or the MQTT broker is reported under the option that set it, such as `webhookUrl`,
+ *  as the other refusals of these options are.
  */
 final readonly class LinkCheck
 {
+    /**
+     * Option of the request setting each property of a destination.
+     */
+    private const array DESTINATION_FIELDS = [
+        'apiKey.webhook.url' => 'webhookUrl',
+        'apiKey.mqttBroker.url' => 'mqttUrl',
+        'apiKey.mqttBroker.topic' => 'mqttTopic',
+        'apiKey.mqttBroker.username' => 'mqttUsername',
+        'apiKey.mqttBroker.password' => 'mqttPassword'
+    ];
+
     public function __construct(
         private ValidatorInterface $validator,
         private UrlChecker $urlChecker
@@ -30,7 +43,7 @@ final readonly class LinkCheck
      */
     public function check(Link $link, ?string $previousUrl = null): void
     {
-        ValidationFailed::throwOnViolations($this->validator->validate($link));
+        ValidationFailed::throwOnViolations($this->validator->validate($link), self::DESTINATION_FIELDS);
 
         if ($link->url !== $previousUrl) {
             $this->urlChecker->check($link->url);

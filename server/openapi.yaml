@@ -26,7 +26,8 @@ info:
         The header is required: a request body sent without it is refused with `415`. A form body
         (`application/x-www-form-urlencoded` or `multipart/form-data`) is also accepted, its values read as text.
         In a JSON body, every value must have the type its schema gives: a number where a string is expected,
-        or a string where a boolean or a number is expected, is refused with `400`.
+        or a string where a boolean or a number is expected, is refused with `400`. `options.maxVisits` is the one
+        exception: it also accepts a whole number written as a string, such as `"50"`, as a form body sends it.
         A link is reached by its UUID or by its slug: `/v1/link/0196cb17-b0f8-7e9c-b381-ef17aa05f3d9`
         and `/v1/link/my-link` target the same resource.
 
@@ -70,7 +71,8 @@ info:
 
         An access key never opens the administrator endpoints. Once expired or revoked, it is refused like
         an unknown value: the API answers `403` to any `X-RVN-Api-Key` header holding neither the private API key
-        nor an active access key, whether the API is private or public.
+        nor an active access key, whether the API is private or public. Any endpoint can answer this `403`,
+        or refuse with `403` a browser origin that a private API does not allow.
 
         An endpoint answers `400` to an `Authorization` header it does not read, unless it carries the
         administrator API key. Reading a link without password refuses a password the same way.
@@ -125,14 +127,19 @@ info:
         | --- | --- | --- |
         | `link.visited` | a visit gets the link (never an administrator visit) | `{}` |
         | `link.max_visits_reached` | a visit takes the last one allowed | `{"action": "expire" or "delete"}` |
-        | `link.updated` | the owner updates the link | `{"fields": ["url", "options.maxVisits", ...]}` |
+        | `link.updated` | the owner or the administrator updates the link | `{"fields": ["url", ...]}` |
         | `link.deleted` | the link is deleted | `{"reason": "owner", "admin", "cleanup" or "max_visits"}` |
         | `link.expiring` | the link expires within a day | `{}` |
         | `link.expired` | the expiration date has passed | `{}` |
-        | `link.trusted` | an update or a review makes the link trusted | `{}` |
+        | `link.trusted` | an update, a review or the administrator makes the link trusted | `{}` |
         | `link.reported` | someone reports the link (operator only) | `{"report": "<id>", "reason": "..."}` |
         | `link.report_reviewed` | an administrator reviews a report | `{"report": "<id>", "status": "..."}` |
         | `link.ping` | a destination of the link is verified or tested | `{"challenge": "..."}` or `{}` |
+
+        The `fields` of `link.updated` are named as in the link. An update of the owner can change `url`, `slug`,
+        `trusted`, `options.password`, `options.expiresAt`, `options.maxVisits`, `options.maxVisitsAction`,
+        `options.apiManagement`, `options.webhook` and `options.mqtt`; the administrator changes `enabled`
+        or `trusted` from the console.
 
         The expiration events are checked every hour. The events of a request are queued once its response
         is sent and delivered by a background worker: a slow endpoint never delays the API. A failed delivery
@@ -206,6 +213,100 @@ info:
         Dates are serialized as PHP date objects: the local `date`, its `timezone_type`
         and its `timezone` name, for example
         `{"date": "2026-11-28 09:06:10.000000", "timezone_type": 3, "timezone": "Europe/Paris"}`.
+
+        # Console commands
+
+        The operator of a server manages it with the Symfony console, from the `server` container of the
+        Docker deployment, without sending the administrator API key over the network. `--help` describes every
+        argument and option of a command.
+
+        ```shell
+        docker compose exec server php bin/console app:status
+        docker compose exec server php bin/console app:link --help
+        ```
+
+        A command prints the host of a target URL, a webhook or an MQTT broker, never its path or query, which
+        can carry personal data or tokens. `app:link show` is the one exception: it prints the whole target URL,
+        which the administrator needs to judge a link. A command that changes a link sends the same events as
+        the API, once the command ends.
+
+        ## Server status
+
+        `app:status` checks the database, the cache, the encryption key and the queue of failed messages,
+        then counts the links, the pending reports, the active access keys and the disabled destinations.
+        It ends with the exit code `1` when a check fails, so a monitoring probe can run it. `--format=json`
+        prints the same result as one JSON object, `{"healthy": true, "checks": {...}, "counters": {...}}`.
+
+        An empty `ENCRYPTION_KEY`, or a secret left in clear, makes the `encryption` check fail.
+        `app:link-secrets-encrypt` encrypts the webhook secrets and the MQTT broker passwords left in clear;
+        the `migration` service runs it at each deployment.
+
+        ## Links
+
+        `app:link <action> <slug or UUID>` moderates a link outside the review of a report, for example after
+        an abuse reported by email.
+
+        | Action | Effect | Event sent |
+        | --- | --- | --- |
+        | `show` | prints the link, its options and the hosts of its destinations | none |
+        | `disable`, `enable` | stops or restores the redirection | `link.updated` |
+        | `trust`, `untrust` | removes or restores the warning page | `link.updated`, and `link.trusted` on `trust` |
+        | `delete` | deletes the link, after a confirmation | `link.deleted` with the reason `admin` |
+
+        `app:link search <host>` lists the links to a host and its subdomains: `example.com` finds
+        `www.example.com` but not `notexample.com`. With `--disable`, it disables every link it finds.
+
+        `app:link-recheck` checks the target URL of every enabled link again, as the creation of a link does,
+        and lists the links whose target no longer answers. It changes nothing, since a target may be down
+        for a few hours only. Each check can take up to 10 seconds: run it by hand, at a quiet time.
+
+        ## Reports
+
+        `app:report list` lists the pending reports, or those of another status with `--status=accepted`,
+        `--status=rejected` or `--status=all`. `app:report review <UUID> accepted|rejected` reviews a report as
+        `PATCH /v1/report/{report}` does, and emails the outcome to a reporter who left an address. `--trusted`,
+        with `rejected`, also makes the link trusted.
+
+        ## Access keys
+
+        `app:access-key` manages the keys sent in the `X-RVN-Api-Key` header.
+
+        | Command | Effect |
+        | --- | --- |
+        | `create <name> -c <capability> [-o <origin>] [--expiration=<date>]` | creates a key and prints it once |
+        | `list [--expiring=<days>]` | lists the keys, or the active keys expiring within that many days |
+        | `rotate <UUID> [--expiration=<date>]` | creates a key with the same rights, then revokes the old one |
+        | `update <UUID> [-c ...] [-o ...] [--expiration=<date>]` | replaces the options given, keeps the others |
+        | `revoke <UUID>` | revokes the key for good |
+
+        `-c` and `-o` can be repeated. The expiration date falls between tomorrow and one year from now.
+        An empty `--expiration=` means the key never expires; a rotation or an update without it keeps the date.
+
+        ## Webhooks and MQTT brokers
+
+        `app:destination list` lists the webhooks and MQTT brokers of the links, with their failures, and
+        `--disabled` keeps only those that stopped receiving events after 5 failures in a row.
+        `app:destination reset <UUID>` clears the failures of a destination without contacting it, once its
+        owner reports it fixed. `app:destination ping <UUID>` sends it `link.ping`, which clears the failures
+        when the destination accepts it.
+
+        ## Scheduled tasks
+
+        The `scheduler` service runs these commands. Each one can also be run by hand.
+
+        | Command | When | Effect |
+        | --- | --- | --- |
+        | `app:link-expiration-notice` | every hour | sends `link.expiring` and `link.expired` |
+        | `app:shortcut-cleanup` | every day | deletes the expired, unvisited or exhausted links |
+        | `app:api-keys-rotation` | every day | replaces the link API keys expired for more than a day |
+        | `app:reports-summary` | every day | emails the administrator the number of pending reports |
+        | `app:reports-cleanup` | every day | erases reporter emails after 30 days, deletes reports after a year |
+        | `app:failed-messages-cleanup` | every day | deletes the failed messages kept for more than 30 days |
+
+        `app:shortcut-cleanup` deletes a link expired for more than a day, a link left unvisited for a year
+        (counted from its creation when it was never visited), and a link out of visits whose creator chose
+        to delete it then. `--dry-run` lists these links without deleting them. `app:reports-cleanup` counts
+        both delays from the review of a report and keeps a pending report whatever its age.
 servers:
     -   url: 'https://api.url.florian-dev.fr'
         description: 'Public API'
@@ -240,7 +341,9 @@ paths:
             description: >-
                 Check if the server is running and get its version and response time.
                 This endpoint is used as the health check of the Docker container.
-            security: []
+            security:
+                -   {}
+                -   PrivateApiKeyAuth: []
             x-codeSamples:
                 -   lang: Shell
                     label: cURL
@@ -251,6 +354,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         text/plain:
                             schema:
@@ -259,8 +364,11 @@ paths:
                                 Version: 1.4.2.
                                 Server is running. Response time: 12.345 ms.
                                 Ready to handle requests.
+                                API documentation available at https://docs.url.florian-dev.fr.
                 '400':
                     $ref: '#/components/responses/UnexpectedAuthorization'
+                '403':
+                    $ref: '#/components/responses/PrivateApiForbidden'
                 '429':
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
@@ -272,9 +380,12 @@ paths:
             operationId: checkSlug
             summary: 'Check slug availability'
             description: >-
-                Check if a custom slug is still free before creating a link with it.
+                Check if a custom slug is still free before creating a link with it. A missing or malformed slug,
+                which no link could take, is refused with `400` and the violations of the `slug` field.
                 The answer is only a hint: another link can take the slug before yours is created.
-            security: []
+            security:
+                -   {}
+                -   PrivateApiKeyAuth: []
             x-codeSamples:
                 -   lang: Shell
                     label: cURL
@@ -292,8 +403,7 @@ paths:
                                 - slug
                             properties:
                                 slug:
-                                    type: string
-                                    description: 'The slug to check for availability.'
+                                    $ref: '#/components/schemas/LinkSlug'
                         example:
                             slug: my-link
             responses:
@@ -302,6 +412,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
@@ -322,7 +434,9 @@ paths:
                                     value:
                                         available: false
                 '400':
-                    $ref: '#/components/responses/UnexpectedAuthorization'
+                    $ref: '#/components/responses/ValidationFailed'
+                '403':
+                    $ref: '#/components/responses/PrivateApiForbidden'
                 '413':
                     $ref: '#/components/responses/PayloadTooLarge'
                 '415':
@@ -341,7 +455,9 @@ paths:
                 Get a new ALTCHA challenge to solve before creating or reporting a link, when the CAPTCHA is
                 enabled. The challenge expires after 60 seconds and is never stored by a cache. When the CAPTCHA
                 is disabled, the endpoint answers `404`.
-            security: []
+            security:
+                -   {}
+                -   PrivateApiKeyAuth: []
             x-codeSamples:
                 -   lang: Shell
                     label: cURL
@@ -352,6 +468,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                         Cache-Control:
                             schema:
                                 type: string
@@ -366,11 +484,15 @@ paths:
                                 maxnumber: 100000
                                 salt: '3fe7e8d3a8744a66e556dd53?expires=1795869558&'
                                 signature: 07c4e0b1475b4b1d3df2c7c9ba65c45fca15fbd6959fa44d61957b7ae3e0f265
+                '403':
+                    $ref: '#/components/responses/PrivateApiForbidden'
                 '404':
                     description: 'The CAPTCHA is disabled'
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
@@ -406,7 +528,9 @@ paths:
                 which must first answer a verification request with its challenge (see the Webhooks and MQTT section).
 
                 When the CAPTCHA is enabled, a solved challenge is also required in the `captcha` field.
-            security: []
+            security:
+                -   {}
+                -   PrivateApiKeyAuth: []
             x-codeSamples:
                 -   lang: Shell
                     label: cURL
@@ -479,6 +603,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
@@ -540,6 +666,8 @@ paths:
                                         visitedAt: null
                 '400':
                     $ref: '#/components/responses/ValidationFailed'
+                '403':
+                    $ref: '#/components/responses/PrivateApiForbidden'
                 '413':
                     $ref: '#/components/responses/PayloadTooLarge'
                 '415':
@@ -550,7 +678,7 @@ paths:
                     $ref: '#/components/responses/InternalServerError'
                 '503':
                     $ref: '#/components/responses/CaptchaUnavailable'
-    /v1/link/{link}:
+    /v1/link/{identifier}:
         parameters:
             -   $ref: '#/components/parameters/Link'
         get:
@@ -599,6 +727,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
@@ -636,6 +766,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
@@ -651,6 +783,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                         WWW-Authenticate:
                             schema:
                                 type: string
@@ -667,20 +801,42 @@ paths:
                                     Please provide it in the "Authorization" HTTP header.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '403':
-                    description: 'Link password incorrect'
+                    description: 'Link password incorrect, or private API key or origin refused'
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                            example:
-                                code: 403
-                                message: >-
-                                    The password you provided for the shortcut link is invalid.
-                                    Please check it and try again.
-                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                            examples:
+                                invalidPassword:
+                                    summary: 'Invalid link password'
+                                    value:
+                                        code: 403
+                                        message: >-
+                                            The password you provided for the shortcut link is invalid.
+                                            Please check it and try again.
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                                invalidPrivateApiKey:
+                                    summary: 'Private API key or access key refused'
+                                    value:
+                                        code: 403
+                                        message: >-
+                                            Access to the service is denied because an API key is required and was
+                                            not provided or is invalid. Please provide a valid API key in the
+                                            "X-RVN-Api-Key" HTTP header.
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                                invalidOrigin:
+                                    summary: 'Browser origin not allowed'
+                                    value:
+                                        code: 403
+                                        message: >-
+                                            Access to the service is denied because the request's origin domain is not
+                                            allowed according to the security policy.
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '404':
                     $ref: '#/components/responses/LinkNotFound'
                 '410':
@@ -688,6 +844,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
@@ -712,6 +870,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                         Retry-After:
                             $ref: '#/components/headers/Retry-After'
                         X-RVN-RateLimit-Limit:
@@ -845,8 +1005,8 @@ paths:
                 as in the `options` object of the `PUT` request; this request cannot remove them.
 
                 The target URL is checked again, as on creation. A disabled or reported link cannot be updated.
-                An unknown `field` returns `400` without `errors`. The update sends `link.updated`, and
-                `link.trusted` when the link becomes trusted.
+                Any other `field` returns `400` without `errors`, with a message listing the fields it accepts.
+                The update sends `link.updated`, and `link.trusted` when the link becomes trusted.
             security:
                 -   ApiKeyAuth: []
                 -   AdminApiKeyAuth: []
@@ -939,8 +1099,8 @@ paths:
             operationId: deleteLink
             summary: 'Delete a short link'
             description: >-
-                Delete a short link by its UUID or its custom slug, with its reports, its API key and its webhook,
-                which receives `link.deleted` first. A disabled or reported link cannot be deleted.
+                Delete a short link by its UUID or its custom slug, with its reports, its API key, its webhook
+                and its MQTT broker, which receive `link.deleted` first. A disabled or reported link cannot be deleted.
             security:
                 -   ApiKeyAuth: []
                 -   AdminApiKeyAuth: []
@@ -956,6 +1116,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                 '401':
                     $ref: '#/components/responses/ApiKeyMissing'
                 '403':
@@ -966,7 +1128,7 @@ paths:
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
                     $ref: '#/components/responses/InternalServerError'
-    /v1/link/{link}/webhook/test:
+    /v1/link/{identifier}/webhook/test:
         parameters:
             -   $ref: '#/components/parameters/Link'
         post:
@@ -981,6 +1143,8 @@ paths:
                 a disabled webhook again; a failed test does not count against it.
 
                 The test counts against the limit of **${RATE_LIMIT_WEBHOOK}** requests per minute of the webhook.
+                Beyond it, the test is refused with `429` and a `Retry-After` header, without the rate limit
+                headers of the API, and a message saying the destination received its events of the minute.
                 A disabled or reported link cannot be tested.
             security:
                 -   ApiKeyAuth: []
@@ -997,6 +1161,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
@@ -1046,6 +1212,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
@@ -1064,7 +1232,7 @@ paths:
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
                     $ref: '#/components/responses/InternalServerError'
-    /v1/link/{link}/mqtt/test:
+    /v1/link/{identifier}/mqtt/test:
         parameters:
             -   $ref: '#/components/parameters/Link'
         post:
@@ -1079,6 +1247,8 @@ paths:
                 count against it.
 
                 The test counts against the limit of **${RATE_LIMIT_WEBHOOK}** events per minute of the broker.
+                Beyond it, the test is refused with `429` and a `Retry-After` header, without the rate limit
+                headers of the API, and a message saying the destination received its events of the minute.
                 A disabled or reported link cannot be tested.
             security:
                 -   ApiKeyAuth: []
@@ -1095,6 +1265,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
@@ -1123,6 +1295,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
@@ -1141,7 +1315,7 @@ paths:
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
                     $ref: '#/components/responses/InternalServerError'
-    /v1/link/{link}/report:
+    /v1/link/{identifier}/report:
         parameters:
             -   $ref: '#/components/parameters/Link'
         post:
@@ -1162,7 +1336,9 @@ paths:
                 - When the CAPTCHA is enabled, a solved challenge is also required in the `captcha` field.
                 - The report sends `link.reported` to the operator only, never to the destinations of the link,
                   and never with the email address of the reporter.
-            security: []
+            security:
+                -   {}
+                -   PrivateApiKeyAuth: []
             x-codeSamples:
                 -   lang: Shell
                     label: cURL
@@ -1201,6 +1377,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
@@ -1240,6 +1418,8 @@ paths:
                                 updatedAt: null
                 '400':
                     $ref: '#/components/responses/ValidationFailed'
+                '403':
+                    $ref: '#/components/responses/PrivateApiForbidden'
                 '404':
                     $ref: '#/components/responses/LinkNotFound'
                 '409':
@@ -1247,6 +1427,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
@@ -1264,6 +1446,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                         Retry-After:
                             $ref: '#/components/headers/Retry-After'
                         X-RVN-RateLimit-Limit:
@@ -1373,6 +1557,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
@@ -1421,6 +1607,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
@@ -1443,6 +1631,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
@@ -1456,6 +1646,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
@@ -1531,6 +1723,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
@@ -1559,6 +1753,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
@@ -1614,6 +1810,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
@@ -1699,6 +1897,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
@@ -1734,6 +1934,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
@@ -1747,6 +1949,8 @@ paths:
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
                     content:
                         application/json:
                             schema:
@@ -1761,11 +1965,19 @@ paths:
                     $ref: '#/components/responses/InternalServerError'
 components:
     securitySchemes:
+        PrivateApiKeyAuth:
+            type: apiKey
+            in: header
+            name: X-RVN-Api-Key
+            description: >-
+                The private API key, required by every request to a private API, or an access key granting its own
+                capabilities (see Authentication). An unknown, expired or revoked value is refused with `403`,
+                whether the API is private or public.
         ApiKeyAuth:
             type: http
             scheme: bearer
             description: >-
-                API key returned once, when a link is created with `api-management` set to `true`.
+                API key returned once, when a link is created with `options.apiManagement` set to `true`.
                 Send it as `Authorization: Bearer <key>`.
         PasswordAuth:
             type: apiKey
@@ -1784,7 +1996,7 @@ components:
     parameters:
         Link:
             in: path
-            name: link
+            name: identifier
             required: true
             description: 'The UUID v7 or the slug of the link.'
             schema:
@@ -1798,6 +2010,14 @@ components:
                     summary: Slug
                     value: my-link
     headers:
+        Content-Language:
+            description: 'Language of the messages of the response, read from the `Accept-Language` header.'
+            schema:
+                type: string
+                enum:
+                    - en
+                    - fr
+            example: en
         X-RVN-Request-Id:
             description: 'Identifier of the request, drawn by the API: quote it when you report a problem.'
             schema:
@@ -1830,6 +2050,8 @@ components:
             headers:
                 X-RVN-Request-Id:
                     $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
             content:
                 application/json:
                     schema:
@@ -1864,6 +2086,8 @@ components:
             headers:
                 X-RVN-Request-Id:
                     $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
             content:
                 application/json:
                     schema:
@@ -2039,6 +2263,8 @@ components:
             headers:
                 X-RVN-Request-Id:
                     $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
                 WWW-Authenticate:
                     schema:
                         type: string
@@ -2053,23 +2279,74 @@ components:
                         message: 'The API key is missing. Please provide it in the "Authorization" HTTP header.'
                         requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         AdminApiKeyInvalid:
-            description: 'Administrator API key invalid'
+            description: 'Administrator API key invalid, or private API key or origin refused'
             headers:
                 X-RVN-Request-Id:
                     $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
             content:
                 application/json:
                     schema:
                         $ref: '#/components/schemas/Error'
-                    example:
-                        code: 403
-                        message: 'The provided API key is invalid. Please check it and try again.'
-                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
-        ManagementForbidden:
-            description: 'API key invalid, or link disabled or reported'
+                    examples:
+                        invalidAdminApiKey:
+                            summary: 'Invalid administrator API key'
+                            value:
+                                code: 403
+                                message: 'The provided API key is invalid. Please check it and try again.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        invalidPrivateApiKey:
+                            summary: 'Private API key or access key refused'
+                            value:
+                                code: 403
+                                message: >-
+                                    Access to the service is denied because an API key is required and was not provided
+                                    or is invalid. Please provide a valid API key in the "X-RVN-Api-Key" HTTP header.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        invalidOrigin:
+                            summary: 'Browser origin not allowed'
+                            value:
+                                code: 403
+                                message: >-
+                                    Access to the service is denied because the request's origin domain is not allowed
+                                    according to the security policy.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+        PrivateApiForbidden:
+            description: 'Private API key, access key or browser origin refused'
             headers:
                 X-RVN-Request-Id:
                     $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Error'
+                    examples:
+                        invalidPrivateApiKey:
+                            summary: 'Private API key or access key refused'
+                            value:
+                                code: 403
+                                message: >-
+                                    Access to the service is denied because an API key is required and was not provided
+                                    or is invalid. Please provide a valid API key in the "X-RVN-Api-Key" HTTP header.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        invalidOrigin:
+                            summary: 'Browser origin not allowed'
+                            value:
+                                code: 403
+                                message: >-
+                                    Access to the service is denied because the request's origin domain is not allowed
+                                    according to the security policy.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+        ManagementForbidden:
+            description: 'API key invalid, link disabled or reported, or private API key or origin refused'
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
             content:
                 application/json:
                     schema:
@@ -2097,11 +2374,29 @@ components:
                                     The specified shortcut link has been reported by one or more users.
                                     This link must be verified by an administrator before it can be reached again.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        invalidPrivateApiKey:
+                            summary: 'Private API key or access key refused'
+                            value:
+                                code: 403
+                                message: >-
+                                    Access to the service is denied because an API key is required and was not provided
+                                    or is invalid. Please provide a valid API key in the "X-RVN-Api-Key" HTTP header.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        invalidOrigin:
+                            summary: 'Browser origin not allowed'
+                            value:
+                                code: 403
+                                message: >-
+                                    Access to the service is denied because the request's origin domain is not allowed
+                                    according to the security policy.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         LinkNotFound:
             description: 'Link not found'
             headers:
                 X-RVN-Request-Id:
                     $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
             content:
                 application/json:
                     schema:
@@ -2115,6 +2410,8 @@ components:
             headers:
                 X-RVN-Request-Id:
                     $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
                 Retry-After:
                     $ref: '#/components/headers/Retry-After'
                 X-RVN-RateLimit-Limit:
@@ -2138,6 +2435,8 @@ components:
             headers:
                 X-RVN-Request-Id:
                     $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
             content:
                 application/json:
                     schema:
@@ -2153,6 +2452,8 @@ components:
             headers:
                 X-RVN-Request-Id:
                     $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
             content:
                 application/json:
                     schema:
@@ -2166,6 +2467,8 @@ components:
             headers:
                 X-RVN-Request-Id:
                     $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
             content:
                 application/json:
                     schema:
@@ -2179,6 +2482,8 @@ components:
             headers:
                 X-RVN-Request-Id:
                     $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
             content:
                 application/json:
                     schema:
@@ -2242,7 +2547,7 @@ components:
                     type: string
                     format: uuid
                     title: 'The unique identifier of the link'
-                    description: 'A UUID v7, usable in place of the slug in `/v1/link/{link}`.'
+                    description: 'A UUID v7, usable in place of the slug in `/v1/link/{identifier}`.'
                 url:
                     $ref: '#/components/schemas/LinkUrl'
                 slug:
@@ -2257,7 +2562,7 @@ components:
                     description: >-
                         True when the target URL belongs to a trusted domain, when an administrator trusted the link
                         while rejecting a report, or when the request creating or updating the link sent an access key
-                        granting `trusted_links`. A trusted link cannot be reported.
+                        granting `trusted_links`.
                 reported:
                     type: boolean
                     title: 'The report state of the link'
@@ -2376,7 +2681,7 @@ components:
         LinkMqttTopic:
             type: string
             maxLength: 255
-            pattern: '^[^$+#][^+#]*$'
+            pattern: '^[^$+#\x00][^+#\x00]*$'
             description: >-
                 The topic the events are published under, as `<topic>/<event>`: no wildcard (`+`, `#`),
                 and not starting with `$`.
@@ -2442,9 +2747,13 @@ components:
                     oneOf:
                         -   $ref: '#/components/schemas/LinkMaxVisits'
                         -   type: string
+                            pattern: '^\d+$'
+                        -   type: string
                             enum:
                                 - ''
-                    description: 'The visit limit of the link. An empty string means no limit.'
+                    description: >-
+                        The visit limit of the link, between 1 and 1000000, as a number or a whole number written
+                        as a string, such as `"50"`. An empty string means no limit.
                 maxVisitsAction:
                     $ref: '#/components/schemas/LinkMaxVisitsAction'
                 apiManagement:
@@ -2464,8 +2773,8 @@ components:
                         the error `API_MANAGEMENT_REQUIRED_ERROR` otherwise. A new URL generates a new secret,
                         returned only in that response, once the endpoint answered the verification `link.ping` with its
                         challenge (`WEBHOOK_VERIFICATION_ERROR` otherwise, see the Webhooks and MQTT section).
-                        An empty string deletes the webhook. A malformed URL is reported under the `apiKey.webhook.url`
-                        field.
+                        An empty string deletes the webhook. Every error of this option is reported under the
+                        `webhookUrl` field.
                 webhookEvents:
                     $ref: '#/components/schemas/LinkWebhookEvents'
                 mqttUrl:
@@ -2479,8 +2788,7 @@ components:
                         and a `mqttTopic`. The broker must accept the verification `link.ping`
                         (`MQTT_VERIFICATION_ERROR` otherwise, see the Webhooks and MQTT section).
                         An empty string deletes the broker.
-                        A malformed URL or topic is reported under the `apiKey.mqttBroker.url` or
-                        `apiKey.mqttBroker.topic` field.
+                        Every error of an MQTT option is reported under the name of that option, such as `mqttTopic`.
                 mqttTopic:
                     $ref: '#/components/schemas/LinkMqttTopic'
                 mqttUsername:
@@ -2713,7 +3021,7 @@ components:
             type: string
             format: byte
             description: >-
-                The solved CAPTCHA challenge, required by a private API and ignored by a public API:
+                The solved CAPTCHA challenge, required when the CAPTCHA is enabled on the server and ignored otherwise:
                 the JSON object `{algorithm, challenge, number, salt, signature}` encoded in base64.
         Error:
             type: object

@@ -15,6 +15,7 @@ type SlugCheckResponse = ErrorProperties | {
  * Pattern of a custom slug, the one the API routes accept: letters and digits, in groups joined by single dashes.
  */
 const SLUG_PATTERN = "^[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*$";
+const SLUG_REGEX = new RegExp( SLUG_PATTERN );
 
 /**
  * Field of the custom slug, telling as the user types whether another link already uses it.
@@ -71,11 +72,14 @@ export default function SlugValidation()
 	};
 
 	/**
-	 * Checks the typed slug once the user stops typing for half a second; an empty field is always valid.
+	 * Checks the typed slug once the user stops typing for half a second. An empty field is always valid,
+	 *  and a malformed one is not sent: the API refuses it, and the pattern of the field already flags it.
 	 */
 	const updateSlugValidation = debounce( async ( value: string ) =>
 	{
-		if ( !value )
+		const isWellFormed = SLUG_REGEX.test( value );
+
+		if ( !isWellFormed )
 		{
 			setIsAvailable( true );
 			return;

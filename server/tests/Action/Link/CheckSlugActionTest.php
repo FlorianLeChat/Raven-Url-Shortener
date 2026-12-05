@@ -40,5 +40,21 @@ final class CheckSlugActionTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertJsonStringEqualsJsonString('{"available":false}', $this->client->getResponse()->getContent());
+
+        $this->client->request('POST', '/v1/slug', ['slug' => 'not a slug']);
+
+        self::assertResponseStatusCodeSame(400);
+        self::assertStringContainsString(
+            '"slug":[{"code":"REGEX_FAILED_ERROR"',
+            (string) $this->client->getResponse()->getContent()
+        );
+
+        $this->client->request('POST', '/v1/slug');
+
+        self::assertResponseStatusCodeSame(400);
+        self::assertStringContainsString(
+            '"slug":[{"code":"TOO_SHORT_ERROR"',
+            (string) $this->client->getResponse()->getContent()
+        );
     }
 }

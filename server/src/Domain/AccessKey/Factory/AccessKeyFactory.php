@@ -10,14 +10,23 @@ use App\Domain\Shared\SecretKey;
 use App\Domain\AccessKey\Entity\AccessKey;
 
 /**
- * Creates and revokes the access keys.
+ * Creates and revokes the access keys, and normalizes their origins.
  */
 final class AccessKeyFactory
 {
     /**
-     * Creates a key with a random value. The clear value stays on the returned key for the creation response only.
+     * Writes the origins as browsers send them: lowercase, without trailing slash.
      *
-     * The origins are written as browsers send them: lowercase, without trailing slash.
+     * @param list<string> $allowedOrigins
+     * @return list<string>
+     */
+    public static function normalizeOrigins(array $allowedOrigins): array
+    {
+        return array_map(static fn (string $origin) => strtolower(rtrim(trim($origin), '/')), $allowedOrigins);
+    }
+
+    /**
+     * Creates a key with a random value. The clear value stays on the returned key for the creation response only.
      *
      * @param list<string> $capabilities Values of AccessKeyCapability, checked by the constraints of AccessKey.
      * @param list<string> $allowedOrigins Browser origins of the key, checked by the constraints of AccessKey.
@@ -31,14 +40,13 @@ final class AccessKeyFactory
         ?DateTimeImmutable $expiresAt
     ): AccessKey {
         $plainKey = SecretKey::generate();
-        $origins = array_map(static fn (string $origin) => strtolower(rtrim(trim($origin), '/')), $allowedOrigins);
 
         $accessKey = new AccessKey();
         $accessKey->name = trim($name);
         $accessKey->key = SecretKey::hash($plainKey);
         $accessKey->plainKey = $plainKey;
         $accessKey->capabilities = $capabilities;
-        $accessKey->allowedOrigins = $origins;
+        $accessKey->allowedOrigins = self::normalizeOrigins($allowedOrigins);
         $accessKey->expiresAt = $expiresAt;
 
         return $accessKey;
