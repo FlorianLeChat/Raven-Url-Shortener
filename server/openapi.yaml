@@ -42,8 +42,9 @@ info:
         The `Authorization` HTTP header carries different secrets, depending on the endpoint:
 
         - **API key** (`Authorization: Bearer <key>`): created with the link when `options.apiManagement`
-          is `true`, and returned only once, in the response creating the link. Store it: it cannot be read
-          again. It is required to update or delete the link.
+          is `true`, and returned only once, in the response creating the link or rotating its key. Store it:
+          it cannot be read again. It is required to update or delete the link, and expires after three months
+          unless it is rotated before.
         - **Link password** (`Authorization: Password <password>`): required to read the details of a link
           protected by a password.
         - **Administrator API key** (`Authorization: Bearer <key>`): required by the administrator endpoints,
@@ -138,8 +139,8 @@ info:
 
         The `fields` of `link.updated` are named as in the link. An update of the owner can change `url`, `slug`,
         `trusted`, `options.password`, `options.expiresAt`, `options.maxVisits`, `options.maxVisitsAction`,
-        `options.apiManagement`, `options.webhook` and `options.mqtt`; the administrator changes `enabled`
-        or `trusted` from the console.
+        `options.apiManagement`, `options.apiKey`, `options.webhook` and `options.mqtt`; the administrator
+        changes `enabled` or `trusted` from the console.
 
         The expiration events are checked every hour. The events of a request are queued once its response
         is sent and delivered by a background worker: a slow endpoint never delays the API. A failed delivery
@@ -1315,6 +1316,185 @@ paths:
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
                     $ref: '#/components/responses/InternalServerError'
+    /v1/link/{identifier}/slug/regenerate:
+        parameters:
+            -   $ref: '#/components/parameters/Link'
+        post:
+            tags:
+                - Link
+            operationId: regenerateLinkSlug
+            summary: 'Replace the slug of a short link with a random one'
+            description: |
+                Replace the slug of a short link with 8 random letters and digits, as when a link is created
+                without a slug. The former short URL stops working at once, and another link may take it later.
+
+                A disabled or reported link cannot be regenerated. The request sends `link.updated`
+                with the `slug` field. In the unlikely case where 5 random slugs in a row are already used,
+                the request is refused with `400` and the link keeps its slug: send it again.
+            security:
+                -   ApiKeyAuth: []
+                -   AdminApiKeyAuth: []
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl -X POST https://api.url.florian-dev.fr/v1/link/my-link/slug/regenerate \
+                            -H "Authorization: Bearer kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s="
+            responses:
+                '200':
+                    description: 'Slug replaced'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Link'
+                            example:
+                                id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d9
+                                url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+                                slug: qd3woJh6
+                                enabled: true
+                                trusted: false
+                                reported: false
+                                options:
+                                    passwordProtected: false
+                                    expiresAt: null
+                                    visits: 0
+                                    maxVisits: null
+                                    maxVisitsAction: expire
+                                    apiKey: null
+                                    webhook: null
+                                    mqtt: null
+                                createdAt:
+                                    date: '2026-12-05 20:09:34.000000'
+                                    timezone_type: 3
+                                    timezone: Europe/Paris
+                                updatedAt:
+                                    date: '2026-12-05 20:15:02.418230'
+                                    timezone_type: 3
+                                    timezone: Europe/Paris
+                                visitedAt: null
+                '400':
+                    description: 'Random slug already used'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ValidationError'
+                            example:
+                                code: 400
+                                message: 'An error occurred during data validation.'
+                                errors:
+                                    slug:
+                                        -   code: DUPLICATE_SLUG_ERROR
+                                            value: qd3woJh6
+                                            message: >-
+                                                The custom slug you chose is already used by another link.
+                                                Please choose another one.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    $ref: '#/components/responses/ManagementForbidden'
+                '404':
+                    $ref: '#/components/responses/LinkNotFound'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+    /v1/link/{identifier}/api-key/rotate:
+        parameters:
+            -   $ref: '#/components/parameters/Link'
+        post:
+            tags:
+                - Link
+            operationId: rotateLinkApiKey
+            summary: 'Replace the API key of a short link'
+            description: |
+                Replace the API key of a short link with a new one, valid for three months from now, and return
+                it once in `options.apiKey`: store it, it cannot be read again. The former key is refused
+                from then on. The webhook and the MQTT broker of the link stay as they are.
+
+                Rotate the key before it expires to keep managing the link: an expired key is replaced every day
+                by a key that is never disclosed, which ends the management of the link through the API.
+
+                A disabled or reported link cannot be rotated. The request sends `link.updated` with
+                the `options.apiKey` field, so the owner learns that the key changed.
+            security:
+                -   ApiKeyAuth: []
+                -   AdminApiKeyAuth: []
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl -X POST https://api.url.florian-dev.fr/v1/link/my-link/api-key/rotate \
+                            -H "Authorization: Bearer kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s="
+            responses:
+                '200':
+                    description: 'API key replaced'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Link'
+                            example:
+                                id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d9
+                                url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+                                slug: test1
+                                enabled: true
+                                trusted: false
+                                reported: false
+                                options:
+                                    passwordProtected: false
+                                    expiresAt: null
+                                    visits: 0
+                                    maxVisits: null
+                                    maxVisitsAction: expire
+                                    apiKey: 'vJ+gxQkQ5lZ/lTOvdIJTVCRh4P+jsX1MYugqXC8KgUo='
+                                    webhook: null
+                                    mqtt: null
+                                createdAt:
+                                    date: '2026-12-05 20:09:32.000000'
+                                    timezone_type: 3
+                                    timezone: Europe/Paris
+                                updatedAt: null
+                                visitedAt: null
+                '400':
+                    description: 'Link without API key, rotated by the administrator'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                code: 400
+                                message: 'The specified shortcut link has no API key.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    $ref: '#/components/responses/ManagementForbidden'
+                '404':
+                    $ref: '#/components/responses/LinkNotFound'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
     /v1/link/{identifier}/report:
         parameters:
             -   $ref: '#/components/parameters/Link'
@@ -1977,8 +2157,8 @@ components:
             type: http
             scheme: bearer
             description: >-
-                API key returned once, when a link is created with `options.apiManagement` set to `true`.
-                Send it as `Authorization: Bearer <key>`.
+                API key returned once, when a link is created with `options.apiManagement` set to `true`
+                or when its key is rotated. Send it as `Authorization: Bearer <key>`.
         PasswordAuth:
             type: apiKey
             in: header
@@ -2623,7 +2803,7 @@ components:
                 apiKey:
                     type: string
                     nullable: true
-                    title: 'The API key of the link, returned only when the link is created'
+                    title: 'The API key of the link, returned only when the link is created or its key rotated'
                     description: >-
                         32 random bytes encoded in base64. Always `null` in the other responses.
                 webhook:

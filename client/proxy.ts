@@ -6,9 +6,25 @@ import { getLinkDetails } from "@/app/dashboard/actions/get-link-details";
 
 const routePrefixes = [ "dashboard", "redirect", "manager" ];
 
+/**
+ * Redirects the visitor of a short link. The response is never stored by Varnish or the browser:
+ *  the API decides each visit, and a link renamed, deleted, disabled or reported must stop redirecting at once.
+ */
+const redirectLink = ( url: URL ) =>
+{
+	const response = NextResponse.redirect( url );
+	response.headers.set( "Cache-Control", "private, no-store" );
+
+	return response;
+};
+
+/**
+ * Sends the visitor of a short link, reached by its UUID or its slug, to its destination or to the warning page,
+ *  or to the home page when the link is disabled or reported. Any other path goes through the routing
+ *  of the languages.
+ */
 export default async function proxy( request: NextRequest )
 {
-	// Vérification à l'accès d'un lien raccourci.
 	const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 	const slugPattern = /^[a-zA-Z0-9-]+$/;
 
@@ -20,36 +36,30 @@ export default async function proxy( request: NextRequest )
 
 	if ( shouldCheckPath && isUnknownRoute )
 	{
-		// Le lien contient un UUID ou ressemble à un slug.
 		const details = await getLinkDetails( pathName );
 
 		if ( details.state && details.data )
 		{
 			if ( !details.data.enabled )
 			{
-				// Le lien est désactivé, redirection vers la page d'accueil.
-				return NextResponse.redirect( new URL( `${ request.nextUrl.basePath }/?error=disabled`, request.nextUrl ) );
+				return redirectLink( new URL( `${ request.nextUrl.basePath }/?error=disabled`, request.nextUrl ) );
 			}
 
 			if ( details.data.reported )
 			{
-				// Le lien a été signalé, redirection vers la page d'accueil.
-				return NextResponse.redirect( new URL( `${ request.nextUrl.basePath }/?error=reported`, request.nextUrl ) );
+				return redirectLink( new URL( `${ request.nextUrl.basePath }/?error=reported`, request.nextUrl ) );
 			}
 
 			if ( details.data.trusted || request.cookies.has( "NEXT_REDIRECTION" ) )
 			{
-				// Le domaine est de confiance ou l'utilisateur a accepté la redirection.
-				return NextResponse.redirect( new URL( details.data.url, request.nextUrl ) );
+				return redirectLink( new URL( details.data.url, request.nextUrl ) );
 			}
 
-			// Redirection vers la page d'avertissement.
-			return NextResponse.redirect( new URL( `${ request.nextUrl.basePath }/redirect/${ pathName }`, request.nextUrl ) );
+			return redirectLink( new URL( `${ request.nextUrl.basePath }/redirect/${ pathName }`, request.nextUrl ) );
 		}
 	}
 
-	// Création du mécanisme de gestion des langues et traductions.
-	//  Source : https://next-intl-docs.vercel.app/docs/getting-started/app-router-server-components
+	// Source: https://next-intl-docs.vercel.app/docs/getting-started/app-router-server-components
 	const handleI18nRouting = createIntlMiddleware( {
 		locales: getLanguages(),
 		localePrefix: "never",

@@ -35,12 +35,16 @@ final class LinkApiKeyFactory
 
     /**
      * Replaces the value of the key and extends its validity by three months from now.
-     * The new value is never disclosed: once rotated, the link can no longer be managed through the API.
+     * Like a new key, the clear value stays on the returned key for the response of the owner who asked for it:
+     *  the daily rotation of the expired keys never discloses it.
      * @throws RandomException
      */
     public static function rotate(LinkApiKey $apiKey): LinkApiKey
     {
-        $apiKey->key = SecretKey::hash(SecretKey::generate());
+        $plainKey = SecretKey::generate();
+
+        $apiKey->key = SecretKey::hash($plainKey);
+        $apiKey->plainKey = $plainKey;
         $apiKey->updatedAt = new DateTimeImmutable();
         $apiKey->expiresAt = new DateTimeImmutable('+3 months');
 

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Domain\Link\Service;
 
-use Random\Randomizer;
 use Random\RandomException;
 use App\Domain\Shared\Caller;
 use App\Domain\Link\Entity\Link;
@@ -22,45 +21,14 @@ use App\Domain\AccessKey\Enum\AccessKeyCapability;
  */
 final readonly class CreateLinkService
 {
-    /**
-     * Characters of a random slug.
-     */
-    private const string SLUG_CHARACTERS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
-
-    /**
-     * Length of a random slug: 62^8 slugs, so a draw almost never meets a slug in use.
-     */
-    private const int SLUG_LENGTH = 8;
-
-    /**
-     * Slugs drawn at most while the drawn one is in use, before SlugAvailability refuses the last one.
-     */
-    private const int SLUG_DRAWS = 5;
-
     public function __construct(
         private LinkFactory $factory,
         private LinkRepository $repository,
         private LinkCheck $linkCheck,
         private SlugAvailability $slugAvailability,
-        private DestinationCheck $destinationCheck
+        private DestinationCheck $destinationCheck,
+        private SlugGenerator $slugGenerator
     ) {
-    }
-
-    /**
-     * Draws a random slug of SLUG_LENGTH letters and digits, again while it is in use, SLUG_DRAWS times at most.
-     * @throws RandomException
-     */
-    private function createRandomSlug(): string
-    {
-        $randomizer = new Randomizer();
-        $draws = 0;
-
-        do {
-            $slug = $randomizer->getBytesFromString(self::SLUG_CHARACTERS, self::SLUG_LENGTH);
-            $draws++;
-        } while ($draws < self::SLUG_DRAWS && $this->repository->isSlugTaken($slug));
-
-        return $slug;
     }
 
     /**
@@ -73,7 +41,7 @@ final readonly class CreateLinkService
      */
     public function createLink(Caller $caller, string $url, ?string $slug, OptionsInput $optionsInput): Link
     {
-        $slug ??= $this->createRandomSlug();
+        $slug ??= $this->slugGenerator->generate();
         $options = LinkOptions::fromInput($optionsInput);
 
         $link = $this->factory->create($url, $slug, $options);

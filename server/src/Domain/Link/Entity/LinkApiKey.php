@@ -14,7 +14,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 /**
  * Key granting access to the management API of a single link.
  * Only its SHA-256 hash is stored: the clear value is known to the request that created it, then lost.
- * It expires three months after its creation and is rotated by the `app:api-keys-rotation` command.
+ * It expires three months after its creation or its last rotation, asked by its owner, and is otherwise rotated
+ *  by the `app:api-keys-rotation` command.
  * The webhook and the MQTT broker of the link belong to its key: they are managed through the key,
  *  and go away with it.
  * Its expiration date is indexed for the rotation.
