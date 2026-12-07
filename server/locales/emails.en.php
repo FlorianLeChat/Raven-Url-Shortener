@@ -5,13 +5,13 @@ return [
     'layout.colon' => ': ',
     'layout.environment' => 'This email comes from the %environment% environment.',
     'layout.next' => 'Next step',
-    'report.accepted.body' => 'Thank you for reporting this link. An administrator reviewed your report '
-        . 'and disabled the link: it no longer leads to its target.',
+    'report.accepted.body' => 'Your report was right. An administrator reviewed it and disabled the link: '
+        . 'it no longer leads to its target, so no one else will fall for it. The raven owes you one.',
     'report.accepted.decision' => 'Disabled',
-    'report.accepted.heading' => 'Your report has been accepted',
-    'report.accepted.next' => 'There is nothing else to do on your part.',
+    'report.accepted.heading' => 'Well spotted, thank you!',
+    'report.accepted.next' => 'Nothing else to do. If another link ever looks wrong to you, report it the same way.',
     'report.accepted.status' => 'Link disabled',
-    'report.accepted.subject' => 'Report accepted: "%slug%" is disabled',
+    'report.accepted.subject' => 'Well spotted: "%slug%" is disabled',
     'report.field.decision' => 'Decision',
     'report.field.link' => 'Link',
     'report.field.reported' => 'Reported on',

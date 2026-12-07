@@ -1,0 +1,136 @@
+/**
+ * Events a webhook or an MQTT broker of a link can receive, as the API names them.
+ *
+ * @author Claude
+ */
+export type LinkEvent =
+    | "link.visited"
+    | "link.max_visits_reached"
+    | "link.updated"
+    | "link.deleted"
+    | "link.expiring"
+    | "link.expired"
+    | "link.trusted"
+    | "link.report_reviewed";
+
+/**
+ * What happens to a link once its visit limit is reached.
+ *
+ * @author Claude
+ */
+export type MaxVisitsAction = "expire" | "delete";
+
+/**
+ * Date as the PHP back-end serializes it.
+ *
+ * @author Claude
+ */
+export type ApiDate = {
+    date: string;
+    timezone: string;
+    timezone_type: number;
+};
+
+/**
+ * Options sent with a new link, as `LinkOptionsInput` describes them in `server/openapi.yaml`.
+ *
+ * @author Claude
+ */
+export type LinkOptionsInput = {
+    password?: string;
+    mqttUrl?: string;
+    expiresAt?: string;
+    maxVisits?: number;
+    mqttTopic?: string;
+    webhookUrl?: string;
+    mqttEvents?: LinkEvent[];
+    mqttUsername?: string;
+    mqttPassword?: string;
+    apiManagement?: boolean;
+    webhookEvents?: LinkEvent[];
+    maxVisitsAction?: MaxVisitsAction;
+};
+
+/**
+ * Body of `POST /v1/link`.
+ *
+ * @author Claude
+ */
+export type LinkInput = {
+    url: string;
+    slug?: string;
+    captcha?: string;
+    options?: LinkOptionsInput;
+};
+
+/**
+ * Body of `POST /v1/link/{identifier}/report`.
+ *
+ * @author Claude
+ */
+export type ReportInput = {
+    reason: string;
+    email?: string;
+    captcha?: string;
+};
+
+/**
+ * Link answered by the API. The API key and the webhook secret are only filled in the response creating it.
+ *
+ * @author Claude
+ */
+export type Link = {
+    id: string;
+    url: string;
+    slug: string;
+    enabled: boolean;
+    trusted: boolean;
+    reported: boolean;
+    createdAt: ApiDate;
+    updatedAt: ApiDate | null;
+    options: {
+        visits: number;
+        apiKey: string | null;
+        expiresAt: ApiDate | null;
+        maxVisits: number | null;
+        passwordProtected: boolean;
+        maxVisitsAction: MaxVisitsAction;
+        webhook: { url: string; secret: string | null; enabled: boolean; events: LinkEvent[] } | null;
+        mqtt: { url: string; topic: string; enabled: boolean; events: LinkEvent[] } | null;
+    };
+};
+
+/**
+ * Violation of one field, translated by the API.
+ *
+ * @author Claude
+ */
+type Violation = {
+    code: string;
+    message: string;
+};
+
+/**
+ * Error body of the API, its message already translated from the `Accept-Language` header.
+ *
+ * @author Claude
+ */
+export type ApiError = {
+    code: number;
+    message: string;
+    requestId?: string;
+    errors?: Record<string, Violation[]>;
+};
+
+/**
+ * ALTCHA challenge answered by `GET /v1/captcha`.
+ *
+ * @author Claude
+ */
+export type CaptchaChallenge = {
+    salt: string;
+    algorithm: string;
+    challenge: string;
+    maxnumber: number;
+    signature: string;
+};

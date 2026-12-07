@@ -27,7 +27,7 @@ final readonly class ServerIndexResponder
 Version: %s.
 Server is running. Response time: %s ms.
 Ready to handle requests.
-API documentation available at https://docs.url.florian-dev.fr.
+API documentation available at %s.
 EOT;
 
     /**
@@ -39,13 +39,15 @@ EOT;
     }
 
     /**
-     * Answers the banner with the version of the API and the time spent handling the request.
+     * Answers the banner with the version of the API, the time spent handling the request and the address of the
+     * documentation, which the server image publishes at `/docs` beside the API.
      * @param float $executionTime Milliseconds spent handling the request.
+     * @param string $documentationUrl Absolute address of the documentation, on the host and base path of the request.
      */
-    public function index(float $executionTime): Response
+    public function index(float $executionTime, string $documentationUrl): Response
     {
         return new Response(
-            sprintf(self::ASCII_INDEX, $this->version, $executionTime),
+            sprintf(self::ASCII_INDEX, $this->version, $executionTime, $documentationUrl),
             Response::HTTP_OK,
             [
                 'Content-Type' => 'text/plain; charset=utf-8'

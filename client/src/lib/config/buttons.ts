@@ -1,0 +1,15 @@
+/**
+ * Classes of a call-to-action button, added to a primary Flowbite `Button` with the `shadow` prop, as the Next.js
+ * site gave its main buttons the HeroUI `shadow` variant. Flowbite casts a large primary-500 shadow at half
+ * strength; the dark theme lifts it to primary-500 at 40%, since the primary-800 shadow Flowbite picks there
+ * vanishes on the zinc-950 page. On hover the button rises 2px and its glow widens, then settles back when pressed.
+ * A disabled button loses both, so a step that cannot go on yet does not invite a click.
+ *
+ * @author Claude
+ */
+export const GLOW_BUTTON = [
+    "transition-[translate,box-shadow,background-color] duration-200 ease-rise dark:shadow-primary-500/40",
+    "not-disabled:hover:shadow-xl not-disabled:hover:shadow-primary-500/60 dark:not-disabled:hover:shadow-primary-500/50",
+    "motion-safe:not-disabled:hover:-translate-y-0.5 motion-safe:not-disabled:active:translate-y-0",
+    "disabled:shadow-none"
+].join( " " );

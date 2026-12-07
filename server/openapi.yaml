@@ -365,7 +365,7 @@ paths:
                                 Version: 1.4.2.
                                 Server is running. Response time: 12.345 ms.
                                 Ready to handle requests.
-                                API documentation available at https://docs.url.florian-dev.fr.
+                                API documentation available at https://api.url.florian-dev.fr/docs.
                 '400':
                     $ref: '#/components/responses/UnexpectedAuthorization'
                 '403':

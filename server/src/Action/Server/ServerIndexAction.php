@@ -22,7 +22,8 @@ final class ServerIndexAction extends AbstractController
     }
 
     /**
-     * Answers a plain text banner with the time spent handling the request and the version of the API.
+     * Answers a plain text banner with the time spent handling the request, the version of the API and the address
+     * of its documentation, built from the request so it follows the host and base path the visitor used.
      * `REQUEST_TIME_FLOAT` is missing when the request does not come from a web server: the time then starts now.
      */
     public function __invoke(Request $request): Response
@@ -36,6 +37,6 @@ final class ServerIndexAction extends AbstractController
         $currentTime = microtime(true);
         $executionTime = round(($currentTime - $requestTime) * 1000, 3);
 
-        return $this->responder->index($executionTime);
+        return $this->responder->index($executionTime, $request->getUriForPath('/docs'));
     }
 }

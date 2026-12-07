@@ -1,0 +1,82 @@
+import type { ApiDate } from "#lib/api/types.js";
+import { getLocale, type Locale } from "#lib/locales/runtime.js";
+
+const MICROSECONDS = /\.\d+$/;
+
+/**
+ * Region each language of the site formats its dates and numbers in. The service is hosted in Europe, so English
+ * puts the day before the month on a 24-hour clock ("6 Dec 2026, 18:00") instead of the American "Dec 6, 2026,
+ * 6:00 PM" a bare "en" gives.
+ *
+ * @author Claude
+ */
+const FORMAT_REGIONS: Record<Locale, string> = { en: "en-GB", fr: "fr-FR" };
+
+/**
+ * A date and its time at minute precision, as every date and time of the site shows them.
+ *
+ * @author Claude
+ */
+const DATE_TIME: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
+
+/**
+ * Tag of the reader's language with the region its dates and numbers follow.
+ *
+ * @author Claude
+ */
+const formatLocale = (): string => FORMAT_REGIONS[ getLocale() ];
+
+/**
+ * Formats a date of the API in the reader's locale. The API sends the wall time of its own time zone,
+ * so the value is read and printed as UTC to show that wall time unchanged.
+ *
+ * @param value Date serialized by the PHP back-end.
+ * @returns The date and time, such as "6 janv. 2027, 18:00".
+ * @author Claude
+ */
+export const formatApiDate = ( value: ApiDate ): string =>
+{
+    const isoValue = `${ value.date.replace( " ", "T" ).replace( MICROSECONDS, "" ) }Z`;
+    const formatter = new Intl.DateTimeFormat( formatLocale(), { ...DATE_TIME, timeZone: "UTC" } );
+
+    return formatter.format( new Date( isoValue ) );
+};
+
+/**
+ * Formats a date and time the reader typed, in their locale and their own time zone.
+ *
+ * @param value Local date and time, as a `datetime-local` field gives it, such as "2027-01-06T18:00".
+ * @param dateStyle `full` spells out the weekday and the month, such as "Wednesday, 6 January 2027 at 18:00".
+ * @returns The date and time, such as "6 Jan 2027, 18:00".
+ * @author Claude
+ */
+export const formatLocalDateTime = ( value: string, dateStyle: "medium" | "full" = "medium" ): string =>
+    new Intl.DateTimeFormat( formatLocale(), { ...DATE_TIME, dateStyle } ).format( new Date( value ) );
+
+/**
+ * Formats a calendar day in the reader's locale. The day is read and printed as UTC, so no time zone moves
+ * it to the day before or after.
+ *
+ * @param value Day as an ISO date, such as "2026-12-06".
+ * @returns The day spelled out, such as "6 décembre 2026".
+ * @author Claude
+ */
+export const formatDay = ( value: string ): string =>
+    new Intl.DateTimeFormat( formatLocale(), { dateStyle: "long", timeZone: "UTC" } ).format( new Date( value ) );
+
+/**
+ * Formats a whole number with the separators of the reader's locale.
+ *
+ * @param value Number to print.
+ * @author Claude
+ */
+export const formatNumber = ( value: number ): string => new Intl.NumberFormat( formatLocale() ).format( value );
+
+/**
+ * Tells whether a count takes the singular form in the reader's locale, to pick between the `_one`
+ * and `_other` messages of a counted noun.
+ *
+ * @param count Number of items.
+ * @author Claude
+ */
+export const isSingular = ( count: number ): boolean => new Intl.PluralRules( getLocale() ).select( count ) === "one";

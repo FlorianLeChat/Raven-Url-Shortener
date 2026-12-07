@@ -1,2 +1,2 @@
-cd legacy
+cd client
 npm run commitlint ${1}

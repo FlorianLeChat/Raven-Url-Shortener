@@ -1,0 +1,113 @@
+<script lang="ts">
+    /**
+     * One address of the first step: the long address, the optional custom slug after the short link
+     * prefix and its remove button. A problem shows once the row has an address, or once the reader tried to
+     * continue, as a red tint and a message under the row. Below the `lg` breakpoint the address takes the
+     * first line and the slug shares the second with the remove button. Half a second after the reader stops typing a
+     * custom slug, the API is asked whether another link holds it; a taken slug shows as a problem of the row.
+     *
+     * @author Claude
+     */
+    import { onDestroy } from "svelte";
+    import * as m from "#lib/locales/messages.js";
+    import Input from "flowbite-svelte/Input.svelte";
+    import Icon from "#lib/components/ui/Icon.svelte";
+    import Button from "flowbite-svelte/Button.svelte";
+    import InputAddon from "flowbite-svelte/InputAddon.svelte";
+    import ButtonGroup from "flowbite-svelte/ButtonGroup.svelte";
+    import { shortener, type AddressRow } from "#lib/state/shortener.svelte.js";
+
+    let {
+        row = $bindable(),
+        position,
+        prefix,
+        revealed,
+        onremove
+    }: { row: AddressRow; position: number; prefix: string; revealed: boolean; onremove: () => void } = $props();
+
+    const problem = $derived( shortener.rowProblem( row ) );
+    const isSlugProblem = $derived( problem === "slug" || problem === "taken" );
+    const showProblem = $derived( problem !== null && ( revealed || row.url.trim() !== "" || problem === "taken" ) );
+    const urlProblem = $derived( showProblem && !isSlugProblem );
+    const slugProblem = $derived( showProblem && isSlugProblem );
+    const problemId = `address-problem-${ row.id }`;
+
+    const problemMessages = {
+        empty: m.addresses_problem_empty,
+        scheme: m.addresses_problem_scheme,
+        invalid: m.addresses_problem_invalid,
+        slug: m.addresses_problem_slug,
+        taken: m.addresses_problem_taken
+    };
+
+    let slugTimer: ReturnType<typeof setTimeout> | undefined;
+
+    /**
+     * Checks the slug once the reader stops typing for half a second, so a word typed letter by letter sends one
+     * request.
+     *
+     * @author Claude
+     */
+    const scheduleSlugCheck = (): void =>
+    {
+        clearTimeout( slugTimer );
+        slugTimer = setTimeout( () => void shortener.checkSlug( row.id ), 500 );
+    };
+
+    onDestroy( () => clearTimeout( slugTimer ) );
+</script>
+
+<li
+    class={[
+        "grid grid-cols-[minmax(0,1fr)_2.25rem] gap-3 border-b border-zinc-200 px-4 py-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_2.25rem] dark:border-zinc-800",
+        showProblem && "bg-red-50 dark:bg-red-950/30"
+    ]}
+>
+    <div class="col-span-2 lg:col-span-1">
+        <Input
+            class="font-sans"
+            type="url"
+            color={urlProblem ? "red" : "default"}
+            bind:value={row.url}
+            placeholder="https://"
+            aria-label={m.addresses_url_label( { position } )}
+            aria-invalid={urlProblem}
+            aria-describedby={showProblem ? problemId : undefined}
+        />
+    </div>
+
+    <ButtonGroup class="flex h-10.5 w-full min-w-0 shadow-none">
+        <InputAddon class="max-w-[65%] shrink-0 truncate bg-zinc-100 font-mono text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+            {prefix}
+        </InputAddon>
+
+        <Input
+            class="min-w-0 font-mono"
+            color={slugProblem ? "red" : "default"}
+            bind:value={row.slug}
+            oninput={scheduleSlugCheck}
+            maxlength={50}
+            placeholder={m.addresses_slug_random()}
+            aria-label={m.addresses_slug_label( { position } )}
+            aria-invalid={slugProblem}
+            aria-describedby={slugProblem ? problemId : undefined}
+        />
+    </ButtonGroup>
+
+    <Button
+        class="size-9 self-center justify-self-end p-0"
+        size="sm"
+        color="alternative"
+        onclick={onremove}
+        aria-label={m.addresses_remove( { position } )}
+    >
+        <Icon name="close" />
+    </Button>
+
+    {#if showProblem && problem}
+        <p class="col-span-2 flex items-center gap-1.5 text-sm text-red-700 lg:col-span-3 dark:text-red-400" id={problemId}>
+            <Icon name="error" class="size-3.5" />
+            {problemMessages[ problem ]()}
+        </p>
+    {/if}
+</li>
