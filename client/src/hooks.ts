@@ -7,5 +7,5 @@ import { deLocalizeUrl } from "#lib/locales/runtime.js";
  */
 export const reroute: Reroute = ( { url } ) =>
 {
-	return deLocalizeUrl( url ).pathname;
+    return deLocalizeUrl( url ).pathname;
 };

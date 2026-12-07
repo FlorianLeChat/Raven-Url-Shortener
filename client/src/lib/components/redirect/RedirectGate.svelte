@@ -1,0 +1,174 @@
+<script lang="ts">
+    /**
+     * Visit of a short link, from the browser since the site is static: it asks the API for the link, then shows the
+     * one screen that fits. A link the API trusts, or the visitor chose to trust, is followed at once, replacing this
+     * page in the history so the back button does not bounce here. Any other link shows the warning; a protected link
+     * asks for its password first; a link that cannot be followed says why on this page.
+     *
+     * A disabled link and a reported one, waiting for its review, are refused here: the API still describes them so a
+     * visitor learns why the link stops. A destination that is not `http:` or `https:` is never followed nor linked.
+     *
+     * @author Claude
+     */
+    import { onMount } from "svelte";
+    import A from "flowbite-svelte/A.svelte";
+    import { getLink } from "#lib/api/links.js";
+    import type { Link } from "#lib/api/types.js";
+    import * as m from "#lib/locales/messages.js";
+    import { isHttpUrl } from "#lib/utils/url.js";
+    import PasswordPrompt from "./PasswordPrompt.svelte";
+    import Spinner from "flowbite-svelte/Spinner.svelte";
+    import RedirectWarning from "./RedirectWarning.svelte";
+    import { isTrustedByVisitor } from "#lib/utils/trust.js";
+    import RedirectProblem, { type ProblemKind } from "./RedirectProblem.svelte";
+
+    /**
+     * Screen of the visit.
+     *
+     * @author Claude
+     */
+    type Screen =
+        | { name: "loading" }
+        | { name: "password"; error: string | null; checking: boolean }
+        | { name: "warning"; link: Link }
+        | { name: "leaving"; url: URL }
+        | { name: "problem"; kind: ProblemKind; message: string };
+
+    let { identifier }: { identifier: string } = $props();
+
+    let screen = $state<Screen>( { name: "loading" } );
+
+    /**
+     * Picks the screen of a link the API described: refused, followed at once, or shown with the warning.
+     *
+     * @param link Link answered by the API.
+     * @author Claude
+     */
+    const showLink = ( link: Link ): void =>
+    {
+        if ( !link.enabled )
+        {
+            screen = { name: "problem", kind: "disabled", message: "" };
+
+            return;
+        }
+
+        if ( link.reported )
+        {
+            screen = { name: "problem", kind: "reported", message: "" };
+
+            return;
+        }
+
+        if ( !isHttpUrl( link.url ) )
+        {
+            screen = { name: "problem", kind: "unsafe", message: "" };
+
+            return;
+        }
+
+        if ( link.trusted || isTrustedByVisitor( link.id ) )
+        {
+            const url = new URL( link.url );
+
+            screen = { name: "leaving", url };
+            location.replace( url.href );
+
+            return;
+        }
+
+        screen = { name: "warning", link };
+    };
+
+    /**
+     * Asks the API for the link, with the password typed by the visitor once one is asked. A password refused (`403`),
+     * or locked after too many wrong ones (`429`), stays on the prompt with the message of the API.
+     *
+     * @param password Password typed by the visitor, or `undefined` for the first request.
+     * @author Claude
+     */
+    const visit = async ( password?: string ): Promise<void> =>
+    {
+        const result = await getLink( identifier, password );
+
+        if ( result.ok )
+        {
+            showLink( result.link );
+
+            return;
+        }
+
+        if ( result.error === "network" )
+        {
+            screen = { name: "problem", kind: "network", message: "" };
+
+            return;
+        }
+
+        const { status, error } = result;
+        const isPasswordRefused = password !== undefined && ( status === 403 || status === 429 );
+
+        if ( status === 401 || isPasswordRefused )
+        {
+            screen = { name: "password", error: isPasswordRefused ? error.message : null, checking: false };
+
+            return;
+        }
+
+        const kinds: Record<number, ProblemKind> = { 404: "not_found", 410: "closed" };
+
+        screen = { name: "problem", kind: kinds[ status ] ?? "failed", message: error.message };
+    };
+
+    /**
+     * Sends the typed password, keeping the prompt while the API checks it.
+     *
+     * @param password Password typed by the visitor.
+     * @author Claude
+     */
+    const unlock = ( password: string ): void =>
+    {
+        screen = { name: "password", error: null, checking: true };
+
+        void visit( password );
+    };
+
+    /**
+     * Starts the visit again from the first request, after the server could not be reached.
+     *
+     * @author Claude
+     */
+    const retry = (): void =>
+    {
+        screen = { name: "loading" };
+
+        void visit();
+    };
+
+    onMount( () =>
+    {
+        void visit();
+    } );
+</script>
+
+{#if screen.name === "loading"}
+    <p class="flex items-center gap-3 text-zinc-600 dark:text-zinc-400" role="status">
+        <Spinner size="5" color="gray" />
+        {m.redirect_loading()}
+    </p>
+{:else if screen.name === "leaving"}
+    <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-zinc-600 dark:text-zinc-400" role="status">
+        <Spinner size="5" color="gray" />
+        {m.redirect_leaving( { host: screen.url.hostname } )}
+
+        <A class="font-medium text-primary-700 dark:text-primary-400" href={screen.url.href} rel="noreferrer">
+            {m.redirect_leaving_manual()}
+        </A>
+    </p>
+{:else if screen.name === "password"}
+    <PasswordPrompt error={screen.error} checking={screen.checking} onunlock={unlock} />
+{:else if screen.name === "warning"}
+    <RedirectWarning link={screen.link} />
+{:else}
+    <RedirectProblem kind={screen.kind} {identifier} message={screen.message} onretry={retry} />
+{/if}

@@ -121,17 +121,17 @@ final class ReportReviewMailerTest extends KernelTestCase
         $logo = $emails[0]->getAttachments()[0];
 
         self::assertSame('jane.doe@domain.com', $emails[0]->getTo()[0]->getAddress());
-        self::assertSame('[DEV] Report accepted: "test3" is disabled', $emails[0]->getSubject());
+        self::assertSame('[DEV] Well spotted: "test3" is disabled', $emails[0]->getSubject());
         self::assertStringContainsString('This email comes from the phpunit environment.', (string) $emails[0]->getHtmlBody());
         self::assertStringStartsWith('This email comes from the phpunit environment.', (string) $emails[0]->getTextBody());
         self::assertStringContainsString('<html lang="en">', (string) $emails[0]->getHtmlBody());
-        self::assertStringContainsString('Your report has been accepted', (string) $emails[0]->getHtmlBody());
+        self::assertStringContainsString('Well spotted, thank you!', (string) $emails[0]->getHtmlBody());
         self::assertStringContainsString('>test3</code>', (string) $emails[0]->getHtmlBody());
         self::assertStringContainsString('src="cid:raven.png"', (string) $emails[0]->getHtmlBody());
         self::assertStringContainsString('href="http://localhost:3000"', (string) $emails[0]->getHtmlBody());
         self::assertSame(['raven.png', 'inline'], [$logo->getFilename(), $logo->getDisposition()]);
         self::assertStringContainsString('Link: test3', (string) $emails[0]->getTextBody());
-        self::assertStringContainsString('Next step: There is nothing else to do', (string) $emails[0]->getTextBody());
+        self::assertStringContainsString('Next step: Nothing else to do.', (string) $emails[0]->getTextBody());
         self::assertSame('[DEV] Signalement examiné : « test3 » reste accessible', $emails[1]->getSubject());
         self::assertStringContainsString('<html lang="fr">', (string) $emails[1]->getHtmlBody());
         self::assertStringContainsString('Lien : test3', (string) $emails[1]->getTextBody());

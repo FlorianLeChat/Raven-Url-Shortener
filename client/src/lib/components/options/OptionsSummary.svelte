@@ -1,0 +1,152 @@
+<script lang="ts">
+    /**
+     * Summary of the chosen options beside the form, with the button creating the links. It stays in view
+     * while the options scroll on wide screens. The button waits for the acceptance of the legal documents, asked
+     * just above it so the reader agrees at the moment they create the links. The note on the anti-robot check shows
+     * only when the check is enabled, as the ALTCHA line of the footer does.
+     * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is an `<aside>`.
+     *
+     * @author Claude
+     */
+    import * as m from "#lib/locales/messages.js";
+    import Icon from "#lib/components/ui/Icon.svelte";
+    import Button from "flowbite-svelte/Button.svelte";
+    import { celebrate } from "#lib/utils/celebrate.js";
+    import { GLOW_BUTTON } from "#lib/config/buttons.js";
+    import Spinner from "flowbite-svelte/Spinner.svelte";
+    import { consent } from "#lib/state/consent.svelte.js";
+    import { PUBLIC_CAPTCHA_ENABLED } from "$app/env/public";
+    import { shortener } from "#lib/state/shortener.svelte.js";
+    import LegalConsent from "#lib/components/legal/LegalConsent.svelte";
+    import { isSingular, formatNumber, formatLocalDateTime } from "#lib/utils/format.js";
+
+    const titleId = $props.id();
+
+    /**
+     * Describes the events a destination receives: every event when none is checked.
+     *
+     * @param selected Number of checked events.
+     */
+    const describeEvents = ( selected: number ): string =>
+    {
+        if ( selected === 0 )
+        {
+            return m.summary_events_all();
+        }
+
+        return isSingular( selected ) ? m.summary_events_one( { count: selected } ) : m.summary_events_other( { count: selected } );
+    };
+
+    const options = $derived( shortener.options );
+    const count = $derived( shortener.rows.length );
+    const canCreate = $derived( options.isValid && consent.accepted && !shortener.submitting );
+
+    const hasExpiration = $derived( options.expirationEnabled && options.expiresAt !== "" );
+    const expiration = $derived( hasExpiration ? formatLocalDateTime( options.expiresAt ) : null );
+
+    const visitLimit = $derived.by( () =>
+    {
+        if ( !options.maxVisitsEnabled )
+        {
+            return null;
+        }
+
+        const count = formatNumber( options.maxVisits );
+
+        return options.maxVisitsAction === "expire"
+            ? m.summary_max_visits_expire( { count } )
+            : m.summary_max_visits_delete( { count } );
+    } );
+
+    const rows = $derived( [
+        { label: m.options_password_title(), value: options.passwordEnabled ? m.common_yes() : null },
+        { label: m.options_expiration_title(), value: expiration },
+        { label: m.options_max_visits_title(), value: visitLimit },
+        { label: m.options_api_title(), value: options.apiManagement ? m.common_yes() : null },
+        { label: m.options_webhook_title(), value: options.webhookActive ? describeEvents( options.webhookEvents.length ) : null },
+        { label: m.options_mqtt_title(), value: options.mqttActive ? describeEvents( options.mqttEvents.length ) : null }
+    ] );
+
+    /**
+     * Creates the links and, when at least one was created, throws confetti from the button that was pressed.
+     * The button leaves the page with the step, so its box is read before the submission.
+     *
+     * @param event Click on the create button.
+     * @author Claude
+     */
+    const create = async ( event: MouseEvent ): Promise<void> =>
+    {
+        const origin = ( event.currentTarget as HTMLElement ).getBoundingClientRect();
+
+        await shortener.submit();
+
+        if ( shortener.results.some( ( result ) => result.link !== null ) )
+        {
+            await celebrate( origin );
+        }
+    };
+
+    const createLabel = $derived(
+        isSingular( count ) ? m.summary_create_one( { count } ) : m.summary_create_other( { count } )
+    );
+</script>
+
+<aside
+    class="rounded-xl border border-zinc-200 bg-white shadow-xs lg:sticky lg:top-20 dark:border-zinc-800 dark:bg-zinc-900"
+    aria-labelledby={titleId}
+>
+    <div class="border-b border-zinc-200 px-4 pt-4 pb-3 dark:border-zinc-800">
+        <h2 class="font-semibold" id={titleId}>{m.summary_title()}</h2>
+
+        <p class="text-sm text-zinc-600 dark:text-zinc-400">
+            {isSingular( count ) ? m.summary_lead_one( { count } ) : m.summary_lead_other( { count } )}
+        </p>
+    </div>
+
+    <dl class="px-4 py-1 text-sm">
+        {#each rows as row ( row.label )}
+            <div class="flex justify-between gap-3 border-b border-zinc-200 py-2.5 last:border-b-0 dark:border-zinc-800">
+                <dt class="text-zinc-600 dark:text-zinc-400">{row.label}</dt>
+
+                <dd class={[ "text-end", row.value ? "font-medium" : "text-zinc-600 dark:text-zinc-400" ]}>
+                    {row.value ?? m.common_no()}
+                </dd>
+            </div>
+        {/each}
+    </dl>
+
+    <div class="grid gap-2 border-t border-zinc-200 p-4 dark:border-zinc-800">
+        <div class="mb-2">
+            <LegalConsent />
+        </div>
+
+        <Button class={`gap-2 ${ GLOW_BUTTON }`} color="primary" shadow disabled={!canCreate} onclick={create}>
+            {#if shortener.submitting}
+                <Spinner class="me-1" size="4" color="gray" />
+                {m.summary_creating( { done: shortener.progress, count } )}
+            {:else}
+                {createLabel}
+            {/if}
+        </Button>
+
+        <Button class="gap-2" color="alternative" disabled={shortener.submitting} onclick={() => ( shortener.step = "addresses" )}>
+            <Icon name="back" />
+            {m.summary_back()}
+        </Button>
+
+        {#if !options.isValid}
+            <p class="text-center text-xs text-red-700 dark:text-red-400" role="status">{m.summary_invalid()}</p>
+        {/if}
+
+        {#if !consent.accepted}
+            <p class="text-center text-xs text-zinc-600 dark:text-zinc-400" role="status">{m.summary_consent_required()}</p>
+        {/if}
+
+        {#if PUBLIC_CAPTCHA_ENABLED}
+            <p class="flex items-center justify-center gap-1.5 text-center text-xs text-zinc-600 dark:text-zinc-400">
+                <Icon name="shield" class="size-3.5" />
+                {m.common_captcha()}
+            </p>
+        {/if}
+    </div>
+</aside>

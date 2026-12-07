@@ -1,1 +1,283 @@
 @import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+
+@source "../node_modules/flowbite-svelte/dist/alert";
+@source "../node_modules/flowbite-svelte/dist/badge";
+@source "../node_modules/flowbite-svelte/dist/button-group";
+@source "../node_modules/flowbite-svelte/dist/buttons";
+@source "../node_modules/flowbite-svelte/dist/card";
+@source "../node_modules/flowbite-svelte/dist/dialog";
+@source "../node_modules/flowbite-svelte/dist/dropdown";
+@source "../node_modules/flowbite-svelte/dist/footer";
+@source "../node_modules/flowbite-svelte/dist/forms";
+@source "../node_modules/flowbite-svelte/dist/kbd";
+@source "../node_modules/flowbite-svelte/dist/modal";
+@source "../node_modules/flowbite-svelte/dist/spinner";
+@source "../node_modules/flowbite-svelte/dist/typography";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme
+{
+    --font-sans: "Geist Variable", system-ui, sans-serif;
+    --font-mono: "Geist Mono Variable", ui-monospace, Consolas, monospace;
+
+    --color-gray-50: var(--color-zinc-50);
+    --color-gray-100: var(--color-zinc-100);
+    --color-gray-200: var(--color-zinc-200);
+    --color-gray-300: var(--color-zinc-300);
+    --color-gray-400: var(--color-zinc-400);
+    --color-gray-500: var(--color-zinc-500);
+    --color-gray-600: var(--color-zinc-600);
+    --color-gray-700: var(--color-zinc-700);
+    --color-gray-800: var(--color-zinc-800);
+    --color-gray-900: var(--color-zinc-900);
+    --color-gray-950: var(--color-zinc-950);
+
+    --color-primary-50: var(--color-blue-50);
+    --color-primary-100: var(--color-blue-100);
+    --color-primary-200: var(--color-blue-200);
+    --color-primary-300: var(--color-blue-300);
+    --color-primary-400: var(--color-blue-400);
+    --color-primary-500: var(--color-blue-500);
+    --color-primary-600: var(--color-blue-600);
+    --color-primary-700: var(--color-blue-700);
+    --color-primary-800: var(--color-blue-800);
+    --color-primary-900: var(--color-blue-900);
+    --color-primary-950: var(--color-blue-950);
+
+    --ease-rise: cubic-bezier(0.16, 1, 0.3, 1);
+    --animate-rise: rise 0.6s var(--ease-rise) both;
+    --animate-peek: peek 1.4s var(--ease-rise) 0.3s both;
+
+    @keyframes rise
+    {
+        from
+        {
+            opacity: 0.35;
+            translate: 0 0.5rem;
+        }
+    }
+
+    @keyframes peek
+    {
+        0%
+        {
+            opacity: 0;
+            translate: 0 0.75rem;
+        }
+
+        25%
+        {
+            opacity: 1;
+            translate: 0 0;
+            rotate: 0deg;
+        }
+
+        45%
+        {
+            rotate: -10deg;
+        }
+
+        70%
+        {
+            rotate: 7deg;
+        }
+
+        100%
+        {
+            rotate: 0deg;
+        }
+    }
+}
+
+/**
+ * In the dark theme, Flowbite paints its fields with `gray-700`, its light buttons with `gray-800` and their
+ * borders with `gray-600`: a bright slab on the page. Each of these shades moves one step darker, so a field
+ * sits one step above the `zinc-900` cards and the controls stop outshining the text. The site's own markup
+ * uses `zinc`, never `gray`, so only Flowbite follows this.
+ *
+ * @author Claude
+ */
+:root.dark
+{
+    --color-gray-600: var(--color-zinc-700);
+    --color-gray-700: var(--color-zinc-800);
+    --color-gray-800: var(--color-zinc-900);
+}
+
+@layer base
+{
+    :root
+    {
+        color-scheme: light;
+    }
+
+    :root.dark
+    {
+        color-scheme: dark;
+    }
+
+    body
+    {
+        @apply bg-white font-sans text-zinc-950 antialiased caret-primary-500 dark:bg-zinc-950 dark:text-zinc-100;
+    }
+
+    /**
+     * The parts the browser draws on its own follow the palette too: a zinc scrollbar on a transparent track,
+     * one step above the page in each theme, and underlines set off the letters they belong to.
+     *
+     * @author Claude
+     */
+    :root
+    {
+        scrollbar-color: var(--color-zinc-300) transparent;
+    }
+
+    :root.dark
+    {
+        scrollbar-color: var(--color-zinc-700) transparent;
+    }
+
+    a
+    {
+        text-underline-offset: 0.2em;
+    }
+
+    /**
+     * Running text balances its last line, so a paragraph never ends on a lone word, in English or French.
+     *
+     * @author Claude
+     */
+    p,
+    li,
+    dd
+    {
+        text-wrap: pretty;
+    }
+
+    /**
+     * The header sticks to the top of the viewport and is 56px tall: a jump to an anchor, such as a section of a
+     * legal page, stops 24px below it instead of under it.
+     *
+     * @author Claude
+     */
+    :root
+    {
+        scroll-padding-top: 5rem;
+    }
+
+    ::selection
+    {
+        background: color-mix(in oklab, var(--color-primary-500) 30%, transparent);
+    }
+
+    :focus-visible
+    {
+        @apply outline-2 outline-offset-2 outline-primary-500;
+    }
+}
+
+/**
+ * Flowbite rings a button while focus is within it, so a mouse click leaves a 4px ring until the focus moves
+ * elsewhere. The ring stays for keyboard focus only. This rule is outside every layer so it outranks the
+ * `focus-within:ring-4` utility, which lives in the utilities layer.
+ *
+ * @author Claude
+ */
+:is(button, a):focus-within:not(:focus-visible, :has(:focus-visible))
+{
+    --tw-ring-shadow: 0 0 #0000;
+}
+
+/**
+ * Glow that follows the pointer over an element whose hairlines are its own background showing through a 1px gap,
+ * such as the facts of the home page: a primary circle drawn at `--spot-x` and `--spot-y`, which the component
+ * writes on pointer move and removes when the pointer leaves, parking the circle far outside the element.
+ *
+ * @author Claude
+ */
+@utility spotlight
+{
+    background-image: radial-gradient(
+        16rem circle at var(--spot-x, -100rem) var(--spot-y, -100rem),
+        var(--color-primary-500),
+        transparent 70%
+    );
+}
+
+/**
+ * Navigation between pages, run inside a view transition by the root layout, which marks it with
+ * `data-transition="page"`: the old page lifts away fast, the new one rises and comes into focus. A browser without
+ * the API, or a reader who asked to reduce motion, never gets the attribute and swaps the page at once. A theme
+ * switch carries `data-transition="theme"` and keeps the browser's own crossfade.
+ *
+ * @author Claude
+ */
+:root[data-transition="page"]::view-transition-old(root)
+{
+    animation: page-leave 160ms var(--ease-rise) both;
+}
+
+:root[data-transition="page"]::view-transition-new(root)
+{
+    animation: page-enter 360ms var(--ease-rise) both;
+}
+
+/**
+ * The header sticks to the top and shows the same links on every page, so during a navigation it stays still
+ * while the page changes under it: its own group, named on the element, gets no animation.
+ *
+ * @author Claude
+ */
+:root[data-transition="page"]::view-transition-group(site-header),
+:root[data-transition="page"]::view-transition-old(site-header),
+:root[data-transition="page"]::view-transition-new(site-header)
+{
+    animation: none;
+}
+
+/**
+ * The list of the legal documents is the same on the three legal pages. Between two of them, it keeps the browser's
+ * own group animation: it stays in place (or slides to its new spot when the page was scrolled) and the highlight of
+ * the current document crossfades. Coming from or going to another page, where only one side holds it, it leaves
+ * and enters with the page.
+ *
+ * @author Claude
+ */
+:root[data-transition="page"]::view-transition-group(legal-navigation)
+{
+    animation-duration: 360ms;
+    animation-timing-function: var(--ease-rise);
+}
+
+:root[data-transition="page"]::view-transition-old(legal-navigation):only-child
+{
+    animation: page-leave 160ms var(--ease-rise) both;
+}
+
+:root[data-transition="page"]::view-transition-new(legal-navigation):only-child
+{
+    animation: page-enter 360ms var(--ease-rise) both;
+}
+
+@keyframes page-leave
+{
+    to
+    {
+        opacity: 0;
+        translate: 0 -0.5rem;
+        filter: blur(2px);
+    }
+}
+
+@keyframes page-enter
+{
+    from
+    {
+        opacity: 0;
+        translate: 0 0.75rem;
+        filter: blur(4px);
+    }
+}

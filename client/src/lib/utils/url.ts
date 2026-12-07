@@ -1,0 +1,96 @@
+import { isLinkIdentifier } from "../../params.js";
+
+const MAX_URL_LENGTH = 2048;
+const SCHEME_PATTERN = /^https?:\/\//i;
+const LINE_BREAK = /\r?\n/;
+const HTTP_PROTOCOLS = [ "http:", "https:" ];
+
+/**
+ * Problems the address step detects before sending anything to the API.
+ *
+ * @author Claude
+ */
+export type AddressProblem = "empty" | "scheme" | "invalid" | "slug";
+
+/**
+ * Tells whether a value is an absolute `http:` or `https:` address, the only ones allowed in an `href`.
+ *
+ * @param value Address typed by the reader or answered by the API.
+ * @author Claude
+ */
+export const isHttpUrl = ( value: string ): boolean =>
+{
+    try
+    {
+        return HTTP_PROTOCOLS.includes( new URL( value ).protocol );
+    }
+    catch
+    {
+        return false;
+    }
+};
+
+/**
+ * Checks one address and its optional slug with the rules of the API that need no request.
+ *
+ * @param url Long address to shorten.
+ * @param slug Custom slug, empty for a random one.
+ * @returns The first problem found, or `null` when the row can be sent.
+ * @author Claude
+ */
+export const findAddressProblem = ( url: string, slug: string ): AddressProblem | null =>
+{
+    const address = url.trim();
+    const hasScheme = SCHEME_PATTERN.test( address );
+
+    if ( address === "" )
+    {
+        return "empty";
+    }
+
+    if ( !hasScheme )
+    {
+        return "scheme";
+    }
+
+    if ( !isHttpUrl( address ) || address.length > MAX_URL_LENGTH )
+    {
+        return "invalid";
+    }
+
+    const customSlug = slug.trim();
+
+    if ( customSlug !== "" && !isLinkIdentifier( customSlug ) )
+    {
+        return "slug";
+    }
+
+    return null;
+};
+
+/**
+ * Splits pasted text into one address per non-empty line.
+ *
+ * @param text Text pasted or typed in the address field.
+ * @author Claude
+ */
+export const splitAddresses = ( text: string ): string[] =>
+    text.split( LINE_BREAK ).map( ( line ) => line.trim() ).filter( ( line ) => line !== "" );
+
+/**
+ * Returns the host name of an address for compact displays, or the address itself when it cannot be parsed.
+ *
+ * @param value Address to shorten for display.
+ * @author Claude
+ */
+export const hostOf = ( value: string ): string =>
+{
+    try
+    {
+        return new URL( value ).host;
+    }
+    catch
+    {
+        return value;
+    }
+};

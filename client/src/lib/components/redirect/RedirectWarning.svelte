@@ -1,0 +1,127 @@
+<script lang="ts">
+    /**
+     * Warning shown before following a link nobody vouched for: where it leads, when it was made, and the button that
+     * goes there. The host is printed on its own, large and in mono, since it decides whether the address can be
+     * trusted; the browser gives it in punycode, so a look-alike name in another alphabet shows as what it is. Above
+     * the button the visitor picks whether to see this page again, for this link or for every link, in this browser.
+     * Beside it, a button opens the report form under the card, and closes it.
+     * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
+     *
+     * @author Claude
+     */
+    import ReportForm from "./ReportForm.svelte";
+    import type { Link } from "#lib/api/types.js";
+    import * as m from "#lib/locales/messages.js";
+    import Icon from "#lib/components/ui/Icon.svelte";
+    import Button from "flowbite-svelte/Button.svelte";
+    import { formatApiDate } from "#lib/utils/format.js";
+    import { GLOW_BUTTON } from "#lib/config/buttons.js";
+    import PageTitle from "#lib/components/ui/PageTitle.svelte";
+    import RadioCard from "#lib/components/ui/RadioCard.svelte";
+    import { rememberTrust, type TrustChoice } from "#lib/utils/trust.js";
+
+    let { link }: { link: Link } = $props();
+
+    const titleId = $props.id();
+    const destination = $derived( new URL( link.url ) );
+
+    const facts = $derived( [
+        { label: m.redirect_fact_slug(), value: link.slug, isMachine: true },
+        { label: m.redirect_fact_created(), value: formatApiDate( link.createdAt ), isMachine: false },
+        { label: m.redirect_fact_updated(), value: link.updatedAt ? formatApiDate( link.updatedAt ) : null, isMachine: false }
+    ] );
+
+    const trustChoices: { value: TrustChoice; title: () => string; help: () => string }[] = [
+        { value: "once", title: m.redirect_trust_once, help: m.redirect_trust_once_help },
+        { value: "link", title: m.redirect_trust_link, help: m.redirect_trust_link_help },
+        { value: "all", title: m.redirect_trust_all, help: m.redirect_trust_all_help }
+    ];
+
+    let trust = $state<TrustChoice>( "once" );
+    let isReporting = $state( false );
+
+    /**
+     * Remembers the choice about the next visits, then follows the link. The page stays in the history, so the back
+     * button returns to the warning.
+     *
+     * @param event Submission of the form.
+     * @author Claude
+     */
+    const proceed = ( event: SubmitEvent ): void =>
+    {
+        event.preventDefault();
+
+        rememberTrust( trust, link.id );
+        location.assign( destination.href );
+    };
+</script>
+
+<PageTitle keyword={m.redirect_keyword()} tone="iris" title={m.redirect_title()} />
+
+<p class="mt-2 max-w-prose text-zinc-600 dark:text-zinc-400">{m.redirect_lead()}</p>
+
+<section
+    class="mt-6 max-w-3xl rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
+    aria-labelledby={titleId}
+>
+    <div class="border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+        <h2 class="text-sm text-zinc-600 dark:text-zinc-400" id={titleId}>{m.redirect_destination()}</h2>
+
+        <p class="mt-1 font-mono text-xl font-medium break-all text-zinc-950 dark:text-zinc-50">{destination.hostname}</p>
+
+        <p class="mt-1 text-sm break-all text-zinc-600 dark:text-zinc-400">{destination.href}</p>
+    </div>
+
+    <dl class="px-4 py-1 text-sm">
+        {#each facts as fact ( fact.label )}
+            {#if fact.value}
+                <div class="flex justify-between gap-3 border-b border-zinc-200 py-2.5 last:border-b-0 dark:border-zinc-800">
+                    <dt class="text-zinc-600 dark:text-zinc-400">{fact.label}</dt>
+
+                    <dd class={[ "text-end font-medium break-all", fact.isMachine && "font-mono" ]}>{fact.value}</dd>
+                </div>
+            {/if}
+        {/each}
+    </dl>
+
+    <form class="grid gap-4 border-t border-zinc-200 p-4 dark:border-zinc-800" onsubmit={proceed}>
+        <fieldset>
+            <legend class="mb-2 text-sm font-medium">{m.redirect_trust_legend()}</legend>
+
+            <div class="grid gap-2.5 sm:grid-cols-3">
+                {#each trustChoices as choice ( choice.value )}
+                    <RadioCard
+                        name="trust"
+                        value={choice.value}
+                        title={choice.title()}
+                        help={choice.help()}
+                        bind:group={trust}
+                    />
+                {/each}
+            </div>
+        </fieldset>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 max-sm:flex-col-reverse max-sm:items-stretch">
+            <Button
+                class="gap-2"
+                type="button"
+                color="alternative"
+                onclick={() => ( isReporting = !isReporting )}
+                aria-expanded={isReporting}
+                aria-controls={isReporting ? "report" : undefined}
+            >
+                <Icon name="flag" />
+                {m.report_title()}
+            </Button>
+
+            <Button class={`gap-2 ${ GLOW_BUTTON }`} type="submit" color="primary" shadow>
+                {m.redirect_continue( { host: destination.hostname } )}
+                <Icon name="forward" />
+            </Button>
+        </div>
+    </form>
+</section>
+
+{#if isReporting}
+    <ReportForm linkId={link.id} onclose={() => ( isReporting = false )} />
+{/if}

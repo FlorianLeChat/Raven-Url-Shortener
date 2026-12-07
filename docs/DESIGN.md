@@ -1,6 +1,6 @@
 ---
-name: Raven Url Shortener emails
-description: The transactional emails of the Raven Url Shortener API, set as receipts of a decision.
+name: Raven Url Shortener
+description: The Raven Url Shortener web front-end (a quiet zinc workbench) and its emails (receipts of a decision).
 colors:
   link-blue: "#0058c2"
   link-blue-dark: "#60a5fa"
@@ -28,6 +28,48 @@ colors:
   dark-danger-text: "#fecaca"
   dark-pending-bg: "#78350f"
   dark-pending-text: "#fde68a"
+  web-primary-50: "#eff6ff"
+  web-primary-100: "#dbeafe"
+  web-primary-400: "#51a2ff"
+  web-primary-500: "#2b7fff"
+  web-primary-600: "#155dfc"
+  web-primary-700: "#1447e6"
+  web-primary-800: "#193cb8"
+  web-primary-950: "#162456"
+  web-surface: "#ffffff"
+  web-ink: "#09090b"
+  web-ink-control: "#18181b"
+  web-muted: "#52525c"
+  web-faint: "#71717b"
+  web-border: "#e4e4e7"
+  web-field-border: "#d4d4d8"
+  web-field: "#fafafa"
+  web-subtle: "#f4f4f5"
+  web-dark-bg: "#09090b"
+  web-dark-panel: "#18181b"
+  web-dark-border: "#27272a"
+  web-dark-control: "#27272a"
+  web-dark-field-border: "#3f3f46"
+  web-dark-muted: "#9f9fa9"
+  web-dark-ink: "#fafafa"
+  web-dark-text: "#f4f4f5"
+  web-danger-row: "#fef2f2"
+  web-danger-text: "#c10007"
+  web-danger-text-dark: "#ff6467"
+  web-danger-ink: "#82181a"
+  web-danger-badge-bg: "#ffe2e2"
+  web-danger-badge-text: "#9f0712"
+  web-success-badge-bg: "#dcfce7"
+  web-success-badge-text: "#016630"
+  web-warning-bg: "#fffbeb"
+  web-warning-border: "#ffd230"
+  web-warning-text: "#7b3306"
+  web-keyword-sunrise: "#f54900"
+  web-keyword-sunrise-dark: "#ff8904"
+  web-keyword-iris: "#7f22fe"
+  web-keyword-iris-dark: "#a684ff"
+  web-keyword-rose: "#e60076"
+  web-keyword-rose-dark: "#fb64b6"
 typography:
   headline:
     fontFamily: "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
@@ -74,11 +116,64 @@ typography:
   mono:
     fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
     fontSize: "13px"
+  web-headline:
+    fontFamily: "'Geist Variable', system-ui, sans-serif"
+    fontSize: "1.875rem"
+    fontWeight: 600
+    lineHeight: 1.25
+    letterSpacing: "-0.025em"
+  web-title:
+    fontFamily: "'Geist Variable', system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 600
+    lineHeight: 1.5
+  web-option-title:
+    fontFamily: "'Geist Variable', system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 500
+    lineHeight: 1.5
+  web-body:
+    fontFamily: "'Geist Variable', system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 400
+    lineHeight: 1.5
+  web-small:
+    fontFamily: "'Geist Variable', system-ui, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 400
+    lineHeight: 1.43
+  web-label:
+    fontFamily: "'Geist Variable', system-ui, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 500
+    lineHeight: 1.43
+  web-caption:
+    fontFamily: "'Geist Variable', system-ui, sans-serif"
+    fontSize: "0.75rem"
+    fontWeight: 400
+    lineHeight: 1.33
+  web-caption-medium:
+    fontFamily: "'Geist Variable', system-ui, sans-serif"
+    fontSize: "0.75rem"
+    fontWeight: 500
+    lineHeight: 1.33
+  web-mono:
+    fontFamily: "'Geist Mono Variable', ui-monospace, Consolas, monospace"
+    fontSize: "0.875rem"
+    fontWeight: 400
+  web-mono-small:
+    fontFamily: "'Geist Mono Variable', ui-monospace, Consolas, monospace"
+    fontSize: "0.75rem"
+    fontWeight: 400
 rounded:
   token: "4px"
   mark: "10px"
   sheet: "12px"
   pill: "999px"
+  web-inner: "6px"
+  web-control: "8px"
+  web-card: "12px"
+  web-pill: "9999px"
 spacing:
   hair: "2px"
   xs: "4px"
@@ -90,6 +185,15 @@ spacing:
   2xl: "28px"
   sheet-y: "32px"
   sheet-x: "36px"
+  web-gap-xs: "6px"
+  web-gap-sm: "8px"
+  web-gap-md: "12px"
+  web-card-x: "16px"
+  web-section-y: "18px"
+  web-section-x: "20px"
+  web-gap-lg: "24px"
+  web-page-top: "40px"
+  web-page-bottom: "64px"
 components:
   sheet:
     backgroundColor: "{colors.sheet}"
@@ -142,30 +246,197 @@ components:
     typography: "{typography.label}"
     rounded: "{rounded.token}"
     padding: "8px 12px"
+  web-page:
+    width: "min(65rem, 100% - 2rem)"
+    padding: "40px 0 64px"
+  web-header:
+    height: "56px"
+    width: "min(65rem, 100% - 2rem)"
+  web-card:
+    backgroundColor: "{colors.web-surface}"
+    rounded: "{rounded.web-card}"
+  web-card-dark:
+    backgroundColor: "{colors.web-dark-panel}"
+    rounded: "{rounded.web-card}"
+  web-card-bar:
+    typography: "{typography.web-small}"
+    padding: "12px 16px"
+  web-option-section:
+    typography: "{typography.web-option-title}"
+    padding: "18px 20px"
+  web-button-primary:
+    backgroundColor: "{colors.web-primary-700}"
+    textColor: "{colors.web-surface}"
+    typography: "{typography.web-label}"
+    rounded: "{rounded.web-control}"
+    padding: "10px 20px"
+  web-button-primary-hover:
+    backgroundColor: "{colors.web-primary-800}"
+  web-button-primary-dark:
+    backgroundColor: "{colors.web-primary-600}"
+  web-button-alternative:
+    textColor: "{colors.web-ink-control}"
+    typography: "{typography.web-label}"
+    rounded: "{rounded.web-control}"
+    padding: "10px 20px"
+  web-button-alternative-hover:
+    backgroundColor: "{colors.web-subtle}"
+    textColor: "{colors.web-primary-700}"
+  web-button-sm:
+    typography: "{typography.web-label}"
+    padding: "8px 16px"
+  web-button-xs:
+    typography: "{typography.web-caption-medium}"
+    padding: "8px 12px"
+  web-icon-button:
+    rounded: "{rounded.web-control}"
+    size: "36px"
+  web-icon-button-xs:
+    rounded: "{rounded.web-control}"
+    size: "32px"
+  web-input:
+    backgroundColor: "{colors.web-field}"
+    textColor: "{colors.web-ink-control}"
+    typography: "{typography.web-small}"
+    rounded: "{rounded.web-control}"
+    padding: "10px"
+  web-input-error:
+    backgroundColor: "{colors.web-danger-row}"
+    textColor: "{colors.web-danger-ink}"
+  web-input-addon:
+    backgroundColor: "{colors.web-subtle}"
+    textColor: "{colors.web-muted}"
+    typography: "{typography.web-mono}"
+  web-badge-success:
+    backgroundColor: "{colors.web-success-badge-bg}"
+    textColor: "{colors.web-success-badge-text}"
+    typography: "{typography.web-caption-medium}"
+    rounded: "{rounded.web-pill}"
+    padding: "2px 10px"
+  web-badge-danger:
+    backgroundColor: "{colors.web-danger-badge-bg}"
+    textColor: "{colors.web-danger-badge-text}"
+    typography: "{typography.web-caption-medium}"
+    rounded: "{rounded.web-pill}"
+    padding: "2px 10px"
+  web-badge-neutral:
+    backgroundColor: "{colors.web-subtle}"
+    textColor: "{colors.web-dark-border}"
+    typography: "{typography.web-caption-medium}"
+    rounded: "{rounded.web-pill}"
+    padding: "2px 10px"
+  web-badge-primary:
+    backgroundColor: "{colors.web-primary-100}"
+    textColor: "{colors.web-primary-800}"
+    typography: "{typography.web-caption-medium}"
+    rounded: "{rounded.web-pill}"
+    padding: "2px 10px"
+  web-host-chip:
+    backgroundColor: "{colors.web-subtle}"
+    textColor: "{colors.web-ink}"
+    typography: "{typography.web-mono-small}"
+    rounded: "{rounded.web-pill}"
+    padding: "4px 10px"
+  web-step-bar:
+    backgroundColor: "{colors.web-primary-600}"
+    rounded: "{rounded.web-pill}"
+    height: "6px"
+  web-step-bar-idle:
+    backgroundColor: "{colors.web-subtle}"
+    rounded: "{rounded.web-pill}"
+    height: "6px"
+  web-segmented:
+    backgroundColor: "{colors.web-subtle}"
+    rounded: "{rounded.web-control}"
+    padding: "4px"
+  web-segmented-item:
+    textColor: "{colors.web-muted}"
+    typography: "{typography.web-label}"
+    rounded: "{rounded.web-inner}"
+    padding: "6px 12px"
+  web-radio-card:
+    rounded: "{rounded.web-control}"
+    padding: "12px"
+  web-radio-card-selected:
+    backgroundColor: "{colors.web-primary-50}"
+    rounded: "{rounded.web-control}"
+    padding: "12px"
+  web-details-panel:
+    backgroundColor: "{colors.web-field}"
+    rounded: "{rounded.web-control}"
+    padding: "14px"
+  web-secret-code:
+    backgroundColor: "{colors.web-surface}"
+    typography: "{typography.web-mono-small}"
+    rounded: "{rounded.web-inner}"
+    padding: "6px 10px"
+  web-secrets-alert:
+    backgroundColor: "{colors.web-warning-bg}"
+    textColor: "{colors.web-warning-text}"
+    typography: "{typography.web-small}"
+    rounded: "{rounded.web-control}"
+    padding: "16px"
 ---
 
-# Design System: Raven Url Shortener emails
+# Design System: Raven Url Shortener
 
-Scope: the HTML and plain-text emails the API sends (the outcome of a report review to the reporter, the daily
-summary of pending reports to the administrator). Source: `server/templates/emails/`,
-texts in `server/locales/emails.*.php`.
-The web front-end (`legacy/`, Next.js and HeroUI, dark theme, Inter, primary #0072f5) is a separate surface and is
-not documented here. The emails borrow only its face (Inter, first in the stack) and a darker, accessible shade of
-its blue.
+Scope: two surfaces that share a name and a zinc palette but not a rulebook.
+
+- **Web front-end**: the prerendered SvelteKit site in `client/` (Tailwind CSS 4, `flowbite-svelte`, Geist): a home
+  page that presents the service, the three-step shortener on `/shorten`, the redirection page of a short link
+  (`/redirect/<slug or uuid>`) and the legal pages (`/legal`, `/terms`, `/privacy`). Source: `client/src/app.css`, `client/src/app.html`, `client/src/lib/components/` and
+  `client/src/lib/config/icons.ts`. Its tokens carry the `web-` prefix.
+- **Emails**: the HTML and plain-text emails the API sends (the outcome of a report review to the reporter, the daily
+  summary of pending reports to the administrator). Source: `server/templates/emails/`, texts in
+  `server/locales/emails.*.php`. Their tokens have no prefix. The emails were drawn from the legacy Next.js site
+  (`legacy/`, HeroUI, Inter, primary #0072f5): they keep its face (Inter, first in the stack) and a darker,
+  accessible shade of its blue, and do not follow the web front-end's Geist or Tailwind blue.
+
+A rule stated under one surface applies to that surface only.
 
 ## Overview
+
+### Web front-end
+
+**Creative North Star: "The Quiet Workbench"**
+
+The site is a tool laid out on a bench, not a landing page. One column, at most 1040px wide, holds a step header (a
+title, one line of lead, a three-part progress bar) over white cards with a 1px zinc border and the faintest shadow.
+Each card is a working surface divided by hairlines: a table of addresses, a list of options behind switches, a list
+of results. Nothing is there to sell; the reader pastes, checks, chooses and copies.
+
+The home page is the bench seen before work starts, built from the same parts: a plain title and lead with one
+primary button, a card showing the results step as it looks, and one card of six facts divided by hairlines. It
+uses no gradient text, no hero image and no eyebrow label; every fact on it is one the product can prove.
+
+The neutrals are Tailwind's zinc, mapped onto Flowbite's `gray` so the library and the hand-written markup share
+one grey. The only hue the system owns is the primary palette, Tailwind blue. Red, green and amber appear only as
+states. Type is Geist, with Geist Mono for everything a machine reads back (slugs, prefixes,
+hosts, secrets, technical endpoints, dates and numbers in fields). Light and dark themes are equal citizens.
+
+**Key Characteristics:**
+- White cards (12px corners, 1px zinc-200 border, xs shadow) on a white page; zinc-900 cards on a zinc-950 page in
+  dark mode, edged by the zinc-800 border.
+- Hairline divisions inside a card instead of nested cards.
+- One primary colour, Tailwind blue.
+- Geist for language, Geist Mono for machine values.
+- Flowbite controls with 8px corners, restyled only through classes.
+- State colour on the row that needs it (red tint, red message, red badge), never decoration.
+
+### Emails
 
 **Creative North Star: "The Receipt of a Decision"**
 
 An email from Raven is a receipt, not a newsletter. A white sheet on a pale zinc field carries a letterhead (the
 raven mark beside the name), a status pill and a headline that give the outcome in one glance, then a ruled table of
-facts that proves it, one sentence of consequence and the next step. Nothing decorates; hairlines and weight carry
+facts that proves it, a short paragraph of consequence and the next step. Nothing decorates; hairlines and weight carry
 the structure.
 
 The palette is Tailwind's zinc greys with one link blue and three status tones (green, zinc, amber), each tone a
 quiet tint with dark text, mirrored by a deep tint with light text in dark mode. Type is system sans with Inter
-first, monospace for slugs and commands, tabular numerals in the facts. The build refuses the coloured header band,
-the marketing card, the hero image and the call-to-action button.
+first, monospace for slugs and commands, tabular numerals in the facts. An accepted report is the one warm receipt:
+it thanks the reporter ("Well spotted") and lets the raven say so, in words only. The build refuses the coloured
+header band, the marketing card, the hero image and the call-to-action button.
 
 Every email is built for the hostile client: tables and inline styles carry the whole design, so Outlook desktop and
 webmails that strip `<style>` still show a correct light receipt. The `<style>` element only adds dark mode and the
@@ -182,14 +453,93 @@ narrow-screen stacking. No web font loads and no remote image is requested.
 
 ## Colors
 
+### Web front-end
+
+Zinc neutrals, one primary hue, and three state colours; dark mode is a class on `<html>`.
+
+#### Primary
+- **Primary Blue** (web-primary-50 to web-primary-950): the `primary` palette of `app.css`, which the `@theme`
+  block maps to Tailwind blue. It does not follow the accent colour of the operating system, which Chromium does
+  not expose.
+- **Primary 700** (web-primary-700): the primary button, the theme colour of the web app manifest, the short link
+  text in light mode. White text sits only on 600 and darker. The browser bar follows the page instead: white, zinc-950
+  in dark mode.
+- **Primary 600** (web-primary-600): the done and current segments of the step indicator, a checked switch, the
+  border of a selected radio card, the primary button in dark mode.
+- **Primary 500** (web-primary-500): the focus outline and input focus border; the selection background is 500 at
+  30% over transparent.
+- **Primary tints** (web-primary-50, web-primary-100 with web-primary-800): the selected radio card background
+  (primary-950 at 40% in dark mode), the primary badge ("Recommended" on the password option) and the raven's
+  advice banner of the options step (primary-50 fill, primary-200 border, primary-900 text; primary-950 at 40%,
+  primary-900 and primary-100 in dark mode).
+- **Primary 400** (web-primary-400): the short link text in dark mode.
+
+#### Secondary
+State colours, each tied to one meaning.
+- **Fix Red**: a row or a field the reader must correct. Row tint web-danger-row (red-950 at 30% in dark mode),
+  message and icon web-danger-text (web-danger-text-dark in dark mode), field red-50 with web-danger-ink text and a
+  red-200 border, badge web-danger-badge-bg / web-danger-badge-text (red-900 / red-300 in dark mode).
+- **Ready Green**: the "Active" badge of a created link, web-success-badge-bg / web-success-badge-text (green-900 /
+  green-300 in dark mode). Green never colours text outside a badge.
+- **Secret Amber**: the secrets alert of the results step only, web-warning-bg with a web-warning-border border and
+  web-warning-text text; amber-950 at 40%, amber-800 and amber-200 in dark mode.
+
+#### Keyword
+Every page title opens with a keyword on its own line, as the Next.js site did with its "Thank you!". Each tone is a
+solid colour, never a gradient; at 30px and above it keeps the 3:1 of large text on white.
+- **Keyword Sunrise** (web-keyword-sunrise, web-keyword-sunrise-dark in dark mode): the way in, on the home page
+  ("Short links") and the addresses step ("Feed the raven.").
+- **Keyword Iris** (web-keyword-iris, web-keyword-iris-dark in dark mode): what the reader chooses or reads with
+  care, on the options step, the three legal pages, and the warning ("Hold on.") and password ("Locked.") screens of
+  the redirection page.
+- **Keyword Rose** (web-keyword-rose, web-keyword-rose-dark in dark mode): the thanks that open the results step
+  (a "Caw..." when no link was created), and the "Caw?!" of the error page and of a short link that cannot be
+  followed.
+
+#### Neutral
+- **Ink** (web-ink): body text on the white page; zinc-950 is also the page background in dark mode
+  (web-dark-bg). Dark body text is zinc-100 (web-dark-text), a step below the zinc-50 of the headings
+  (web-dark-ink), so long text does not glare.
+- **Control Ink** (web-ink-control): text of Flowbite buttons and inputs (their `gray-900`).
+- **Muted Zinc** (web-muted): leads, descriptions, column headers, counts, hints, the URL under a short link.
+  web-dark-muted in dark mode.
+- **Faint Zinc** (web-faint): the labels of upcoming steps and Flowbite helper text, both at 12px; 4.8:1 on white.
+- **Hairline** (web-border): every card border and every division inside a card, the header rule. web-dark-border
+  in dark mode.
+- **Field Border** (web-field-border): input and light-button borders. web-dark-field-border in dark mode.
+- **Field** (web-field): input background and the expanded details panel of a created link (zinc-950 at 60% in
+  dark mode, a recess in the card). Dark inputs sit on web-dark-control, one step above the card.
+- **Subtle** (web-subtle): hover fills, the slug prefix addon, host chips, the segmented track, idle step segments,
+  the neutral badge. zinc-800 in dark mode.
+- **Surface** (web-surface): page and cards in light mode; cards are web-dark-panel (zinc-900) in dark mode.
+
+#### Named Rules
+**The Primary Name Rule.** Components name `primary-*`, never `blue-*`, so the hue changes in `app.css` alone.
+Text on a primary fill is white and the fill is primary-600 or darker.
+
+**The Zinc Is Gray Rule.** `gray-*` is remapped to zinc in `@theme`, so Flowbite's greys and hand-written `zinc-*`
+classes are one palette. No other neutral family (slate, neutral, stone) enters the site.
+
+**The Dark Step Down Rule.** In dark mode, `:root.dark` moves Flowbite's `gray-600`, `gray-700` and `gray-800`
+one zinc step darker (zinc-700, zinc-800, zinc-900): fields sit on zinc-800 with a zinc-700 border, light and
+alternative buttons on zinc-900. Hand-written markup never names `gray-*`, so only Flowbite follows it.
+
+**The State Colour Rule.** Red marks what the reader must fix, green what is ready or live, amber the secrets that
+will not be shown again. None of the three appears for emphasis or decoration.
+
+**The Keyword Rule.** A keyword colour (`config/keywords.ts`) colours only the keyword line that opens a page title,
+never body text, a control or a state. It is a solid hue outside red, green and amber.
+
+### Emails
+
 Zinc neutrals, one accessible link blue, and three paired status tints; dark mode swaps each for its deep mirror.
 
-### Primary
+#### Primary
 - **Receipt Link Blue** (link-blue): the footer link to the public site, the only link in any email. A shade
   darker than the site's brand blue #0072f5, which measures 4.45:1 on white and fails AA at 13px.
 - **Night Link Blue** (link-blue-dark): the same link in dark mode.
 
-### Secondary
+#### Secondary
 Status tones, used only inside the status pill, one per email, chosen by the outcome.
 - **Settled Green** (success-bg / success-text): a reported link was disabled. Dark: dark-success-bg /
   dark-success-text.
@@ -198,7 +548,7 @@ Status tones, used only inside the status pill, one per email, chosen by the out
 - **Waiting Amber** (pending-bg / pending-text): reports wait for review (administrator summary). Dark:
   dark-pending-bg / dark-pending-text.
 
-### Neutral
+#### Neutral
 - **Ink** (ink): wordmark, headline, "Next step" title, fact values, code token text.
 - **Body Graphite** (body-text): the consequence and next-step paragraphs.
 - **Label Zinc** (muted-label): fact labels and the footer text; passes AA on both the sheet and the field.
@@ -208,7 +558,7 @@ Status tones, used only inside the status pill, one per email, chosen by the out
 - **Dark mode**: dark-field page, dark-sheet sheet, dark-rule borders and code token background, dark-ink,
   dark-body-text and dark-muted-label text.
 
-### Named Rules
+#### Named Rules
 **The One Link Rule.** An email carries exactly one link: the public site (FRONTEND_URL) in the footer, shown
 without its scheme. A reported URL is never a link; it is named by its slug in a code token.
 
@@ -220,6 +570,40 @@ the outcome (success, danger, pending), never for decoration.
 
 ## Typography
 
+### Web front-end
+
+**Body Font:** Geist Variable (with system-ui, sans-serif), self-hosted through `@fontsource-variable/geist`
+**Mono Font:** Geist Mono Variable (with ui-monospace, Consolas, monospace), through
+`@fontsource-variable/geist-mono`
+
+**Character:** one neutral grotesque in four weights, tight only at the top (the step title), with its mono twin for
+values a reader copies or a machine parses. The scale is Tailwind's: 30, 16, 14 and 12px.
+
+#### Hierarchy
+- **Display** (600, 36px, 48px from 640px, 1.25, -0.025em, balanced wrap): the title of the home page, its only
+  `<h1>`, its first line a keyword; its lead is 18px muted.
+- **Headline** (600, 30px, 1.25, -0.025em, balanced wrap): the title of a step or a legal page, one `<h1>` per page,
+  its first line a keyword.
+- **Section** (600, 24px, -0.025em, balanced wrap): the `<h2>` of the features section of the home page.
+- **Title** (600, 16px): card headings (the summary, the list of links).
+- **Option Title** (500, 16px): the `<h2>` of each option section.
+- **Body** (400, 16px, 1.5): leads (max 65ch) and the empty state of the address table.
+- **Small** (400, 14px): descriptions, column headers, counts, hints, alert text, summary rows.
+- **Label** (500, 14px): field labels, legends, button text, radio card titles, the brand name (600, 16px).
+- **Caption** (400 or 500, 12px): step labels, badges, helper text, xs buttons, the captcha line.
+- **Mono** (14px): slug inputs and prefixes, short links, webhook and MQTT fields, date and number fields.
+- **Mono Small** (12px): host chips and revealed secrets.
+
+#### Named Rules
+**The Mono Is Machine Rule.** A value the reader copies or a machine parses is set in Geist Mono: slugs and their
+prefix, short links, hosts, secrets, webhook and broker endpoints, dates and visit counts. The destination address a
+reader pastes stays in Geist (`font-sans` on the URL inputs): it is their text, not a token.
+
+**The Two Faces Rule.** Geist and Geist Mono are the only families of the site, loaded as variable fonts from the
+bundle; no third-party font host.
+
+### Emails
+
 **Body Font:** Inter, then -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif
 **Mono Font:** ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
 
@@ -227,7 +611,7 @@ the outcome (success, danger, pending), never for decoration.
 and generous in the prose (1.6 leading). Inter is never loaded; where it is not installed the system face takes
 over.
 
-### Hierarchy
+#### Hierarchy
 - **Headline** (700, 24px, 1.25, -0.01em; 22px under 620px): the outcome, one `<h1>` per email.
 - **Wordmark** (700, 16px, -0.01em): "Raven Url Shortener" in the letterhead.
 - **Title** (600, 15px, 1.4): the "Next step" `<h2>`, the only subheading.
@@ -237,13 +621,71 @@ over.
 - **Small** (400, 13px, 1.6): the footer.
 - **Mono** (13px): slugs, console commands and API routes inside code tokens.
 
-### Named Rules
+#### Named Rules
 **The No Web Font Rule.** No `@font-face`, no font link. The stack names Inter first and falls back to system sans.
 
 **The Code Is Mono Rule.** A slug, a command or an API route is set in a mono code token; dates and decisions are
 plain fact values.
 
 ## Layout
+
+### Web front-end
+
+A sticky header and one centred column. The header is 56px tall with a full-width bottom hairline; its content sits
+in the same `min(65rem, 100% - 2rem)` column as `<main>`, so the brand lines up with the page titles and the toggles
+with the right edge of the cards. It stays at the top of the viewport while the page scrolls under it, and an anchor
+jump stops 24px below it. The brand is on the left, the navigation from 1024px, the locale and theme toggles
+on the right; under 1024px a menu button before the toggles opens the same navigation in a dropdown. `<main>` is
+40px below the header (64px on the home page from 640px) and ends 64px above the footer. The layout is a column at
+least as tall as the viewport, so the footer sits at the bottom of a short page.
+
+- **Home page:** an opening grid (`minmax(0,1fr) 25rem`, 64px gap, centred vertically) from 1024px: the title,
+  lead and primary button on the left, the results preview card on the right; under 1024px the preview is
+  hidden. 64px below, the features section: a 24px title, then 24px lower one card of six facts in a 1, 2
+  (from 640px) or 3 (from 1024px) column grid divided by hairlines. The page ends with that card: the opening button
+  is the only way into the shortener.
+
+Every step opens with the step header: title and lead on the left, the step indicator (full width, 384px from
+640px) on the right, aligned to the bottom; under 640px they stack with 24px between them. 24px separates the header
+from the first card and the last card from the action row.
+
+- **Addresses:** one card. A 16px paste bar, a column header row, then one grid row per address (`minmax(0,1.15fr)
+  minmax(0,1fr) 2.25rem`, 12px gaps, 12px 16px padding) from 1024px. Below 1024px the address takes the whole first
+  line and the short link shares the second with the remove button (`minmax(0,1fr) 2.25rem`), without the column
+  header row. A row carries no status badge: only a problem shows, as the red tint and its message. Every control
+  of a row is 42px tall (the slug group is pinned to it) and the 36px remove button is centred on them. A footer
+  row holds the add-row button and the counts. Hints sit 14px under the card, each icon on the first line of its
+  text, the actions right-aligned below.
+- **Options:** from 1024px a two-column grid (`minmax(0,1fr) 20rem`, 24px gap): the options card on the left, the
+  summary on the right, sticky 24px below the header. Under 1024px the summary follows the card. The link retention
+  hint sits 14px under the options card, as the hints of the addresses step, with a clock icon.
+- **Results:** an optional alert, one card with a list of links (`minmax(0,1.4fr) minmax(0,1fr) 6rem auto` from
+  768px), then a row with the no-account note and the "shorten again" button.
+- **Redirection page:** the page title and its lead, then 24px lower one top-level card held to 768px: a bar
+  naming the destination, a `<dl>` of facts, and a form row with the trust choices and the continue button. The
+  password screen is a 448px card under its title; a dead end is the error page layout.
+- **Legal pages:** from 1024px a two-column grid (`12rem minmax(0,1fr)`, 64px gap): the list of the three
+  documents on the left, sticky 24px below the header, and the text on the right, held to `max-w-prose`; under 1024px
+  the list wraps above the text. The text opens with a 30px title, the lead and the date of the version in force,
+  then sections 32px apart, their running text held to 34rem.
+
+The root column clips whatever spills past the sides of the viewport (`overflow-x: clip`, which keeps the header
+sticky), such as the blurred glow behind the home preview between 1024 and 1100px: no page scrolls sideways.
+
+Under 640px an action row (the addresses step, the warning and the report panel of the redirection page, the end of
+the results, the error page) stacks its buttons full width, the primary action on top, so a thumb meets buttons of
+one width instead of a ragged column.
+
+Spacing is Tailwind's 4px scale, in practice 6, 8, 12, 16, 18, 20 and 24px.
+
+#### Named Rules
+**The One Column Rule.** Every page, the header included, lives in the same 1040px column; every step sits under
+the same step header. Only the home opening and the options step add a side column, and only from 1024px.
+
+**The Shared Inset Rule.** Rows and bars of one card share its horizontal padding (16px, or 20px in the options
+card), so their text starts on one vertical line.
+
+### Emails
 
 A single centred column. The page table (full width, field background, 32px 12px padding) holds the sheet table
 (width 100%, max-width 560px) and, below it, a footer table of the same max width. Sheet padding is 32px vertical,
@@ -258,7 +700,7 @@ The fact table puts the label left (nowrap, 16px gap) and the value right-aligne
 cells stack, left-aligned, the label 2px above the value with no rule between them. A code fact always stacks,
 label row above value row, because a slug or a command neither fits beside its label nor reads as an amount.
 
-### Named Rules
+#### Named Rules
 **The Tables And Inline Styles Rule.** Every layout and visual property is a table attribute or an inline style.
 The `<style>` element holds only the `prefers-color-scheme: dark` overrides and the `max-width: 620px` stacking,
 both with `!important` against the inline values. A client that strips `<style>` must still render a correct light
@@ -269,15 +711,62 @@ production, "Headline (status)", the facts as `Label: value` lines, the conseque
 the footer reason, the automatic-sending line and the site URL. Sections are separated by one empty line; empty
 sections are dropped.
 
+### Motion
+
+Two moments, both a 600ms rise (`animate-rise`: from 35% opacity and 8px lower, exponential ease-out), both behind
+`motion-safe`: the three rows of the results preview on the home page, 140ms apart after a 200ms wait, and each step
+of the shortener as it replaces the previous one. The confetti of the results is the third, and the only one that
+leaves the page column.
+
+Navigation between pages runs inside a view transition (`runViewTransition` in `src/lib/utils/motion.ts`): the old
+page lifts 8px and fades out in 160ms with a 2px blur, the new one rises 12px out of a 4px blur in 360ms, both on the
+`--ease-rise` curve. The sticky header is its own transition group and stays still, and so is the list of the legal
+documents between two legal pages, where only the highlight of the current document crossfades. A theme switch keeps the
+browser's crossfade, and the theme icon pops in at its new shape (scale from 30%, `backOut`, 320ms). A browser
+without the API, or a reader who asked to reduce motion, gets every change at once.
+
+### Browser Surfaces
+
+The caret is primary-500, the scrollbar zinc-300 on a transparent track (zinc-700 in dark mode), and underlines sit
+0.2em below the letters. Paragraphs, list items and description values wrap with `text-wrap: pretty`, so no
+paragraph ends on a lone word.
+
 ## Elevation & Depth
+
+### Web front-end
+
+Nearly flat. The top-level cards (addresses, options, summary, results) carry Tailwind's xs shadow; the primary
+calls to action carry a coloured glow (see Buttons). Buttons, inputs and the address input group are flat (`shadow-none` on the group). In dark mode the shadow is
+invisible and the zinc-800 border alone separates a card from the page. Inside a card, depth is a 1px hairline or a
+tonal step (the zinc-50 details panel, the red row tint).
+
+#### Shadow Vocabulary
+- **Card** (`box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05)`): the four top-level cards only.
+- **Glow** (`shadow-lg shadow-primary-500/50`, `shadow-xl shadow-primary-500/60` on hover): primary calls to action.
+
+#### Named Rules
+**The Two Shadows Rule.** A neutral xs shadow on top-level cards, a primary glow on the calls to action. Other
+controls, badges, chips and inner panels stay flat.
+
+### Emails
 
 Flat. No shadows anywhere. Depth comes from one tonal step (white sheet on the zinc field, dark sheet on the darker
 field) and a 1px hairline border around the sheet.
 
-### Named Rules
+#### Named Rules
 **The Flat Receipt Rule.** No `box-shadow`, no gradients, no background images. Structure is hairlines and tone.
 
 ## Shapes
+
+### Web front-end
+
+Soft rectangles in three sizes and one capsule. Cards have 12px corners; controls (buttons, inputs, the segmented
+track, radio cards, the details panel, the alert, the header raven mark) 8px; things nested inside a control (segmented
+buttons, the header nav link, the secret code box, the QR tile) 6px. Badges, host chips, step segments and switches
+are full capsules. Borders are 1px. Icons are drawn on a 24px grid with a 2px round-capped stroke and shown at 16px
+(14px beside small text, 12px in step labels).
+
+### Emails
 
 Soft rectangles and one capsule. The sheet has 12px corners, the raven mark tile 10px, code tokens 4px, the status
 pill is a full capsule (999px). Rules are 1px solid hairlines. Outlook desktop drops `border-radius` and the padding
@@ -286,7 +775,228 @@ cleanly; no shape carries meaning on its own.
 
 ## Components
 
-### Environment Banner
+### Web front-end
+
+Controls are `flowbite-svelte` components imported by subpath, restyled through their `class` props. The library's
+`gray` is zinc and its `primary` is the site's blue, so its defaults already speak the system.
+
+#### Buttons
+- **Shape:** 8px corners, medium weight, icon and label 8px apart (6px on xs buttons).
+- **Primary** (`color="primary"`): primary-700 fill, white text, 10px 20px padding at 14px; primary-800 on hover;
+  primary-600 in dark mode. One per view: "Continue", "Create the links", "Shorten other links".
+- **Glow:** every primary call to action (`GLOW_BUTTON` in `config/buttons.ts` with Flowbite's `shadow` prop), as the
+  Next.js site's HeroUI `shadow` variant: a large primary-500 shadow at 50% (40% in dark mode). On hover it widens
+  to an xl shadow at 60% and the button rises 2px (motion-safe); pressing settles it. A disabled button has none.
+- **Alternative** (`color="alternative"`): transparent with a zinc-200 border and control ink; zinc-100 fill and
+  primary-700 text on hover; zinc-900 fill, zinc-700 border and zinc-400 text in dark mode. Every secondary action,
+  the locale toggle, copy buttons, row removal.
+- **Light** (`color="light"`): white with a zinc-300 border (zinc-900 and zinc-700 in dark mode); the theme
+  toggle, the menu button and the download button inside the secrets alert.
+- **Sizes:** lg (12px 20px, 16px) for the opening button of the home page only, md (10px 20px, 14px), sm (8px 16px,
+  14px), xs (8px 12px, 12px); icon-only buttons are 36px (sm) or 32px (xs) squares with an `aria-label`.
+- **Focus / Disabled:** Flowbite replaces the outline with a 4px soft ring (primary-300 on primary, zinc-200 on
+  alternative), shown for keyboard focus only: an unlayered rule of `app.css` clears it after a pointer click.
+  Disabled is 50% opacity with a not-allowed cursor.
+- **Copy Button:** an xs alternative button whose copy icon turns into a check and whose label reads "Copied" for a
+  moment, announced through `aria-live`.
+
+#### Chips and Badges
+- **Badge:** Flowbite `Badge rounded`: 12px medium text, 2px 10px, a quiet tint with dark text (green Active,
+  red Failed, gray counts, option facts and "Advanced" on the webhook and MQTT options, primary "Recommended" on the
+  password option).
+- **Host chip:** zinc-100 capsule, 12px mono, 4px 10px: the target hosts at the top of the options card.
+
+#### Cards / Containers
+- **Corner Style:** 12px.
+- **Background:** white, zinc-900 in dark mode.
+- **Shadow Strategy:** the single xs card shadow (see Elevation & Depth).
+- **Border:** 1px zinc-200, zinc-800 in dark mode; rows and bars inside are divided by the same hairline.
+- **Internal Padding:** bars and rows 12px 16px (the paste bar 16px), option sections 18px 20px, summary blocks
+  16px.
+
+#### Inputs / Fields
+- **Style:** Flowbite `Input`: zinc-50 fill, 1px zinc-300 border, control ink, 14px, 10px padding, 8px corners;
+  zinc-800 fill and zinc-700 border in dark mode. Labels 14px medium 6px above, helper 12px 6px below.
+- **Focus:** border and ring turn primary-500.
+- **Error:** `color="red"`: red-50 fill, red-200 border, red-900 text, plus `aria-invalid`; the helper or row
+  message turns red-700 (red-400 in dark mode).
+- **Slug group:** a `ButtonGroup` joins a zinc-100 mono addon holding the short link prefix (up to 65% of the group,
+  truncated beyond it, never shrunk below its text otherwise) and a mono input. A slug another link holds turns
+  the input red, on the red row tint with the row message, whether or not the address is filled in yet; the prefix
+  addon keeps its zinc fill.
+- **Switch:** Flowbite `Toggle`, 44 by 24px, zinc-200 track, primary-600 when checked.
+- **Checkbox / Radio:** Flowbite defaults in primary. A radio of a choice that needs a line of help is a card
+  (`RadioCard.svelte`: the visit-limit action, the trust choice of the redirection page): 8px corners, 12px
+  padding, zinc-200 border, and primary-600 border on a primary-50 fill when selected; a 14px medium title over a
+  12px muted help line.
+- **Segmented presets:** a zinc-100 track (4px padding, 8px corners) of 6px-cornered text buttons, 14px medium
+  zinc-600 turning ink on hover; a preset fills the expiration date, it holds no pressed state. Under 640px each
+  preset is 40px tall for the thumb.
+- **Date reading:** the browser draws the expiry date field in its own language; under it, a 14px ink line spells
+  the chosen date out in the language of the site ("That is Monday, 14 December 2026 at 22:00."), and describes the
+  field.
+- **Field errors:** a field turns red only once the reader typed in it (password, webhook and broker addresses); an
+  option just switched on is empty, not wrong, and the summary asks to fill in or fix the options turned on. The
+  password reveal button is a 32px square inside the field.
+
+#### Navigation
+- **Skip link:** the first stop of the keyboard, hidden until focused: "Skip to content" as a primary-700 button
+  (primary-600 in dark mode), 14px medium white text, 10px 16px padding, 8px corners, fixed 8px from the top and 16px
+  from the start edge above the header. It leads to the `<main id="content">` of every page.
+- **Header:** 56px, sticky at the top on the opaque page background (white, zinc-950 in dark mode), z-index 40, bottom
+  hairline, content in the page column. Brand on the left (16px semibold name beside the raven mark of the emails, a
+  28px tile with 8px corners, 10px gap), then from 1024px a 14px nav: the shortener link, the link management entry and
+  the API documentation link (6px 10px, 6px corners, zinc-600, zinc-100 fill and ink on hover; the current page in
+  medium weight and ink, with `aria-current="page"`). Link management is not built yet: its entry is a disabled
+  alternative button with a gray "Soon" badge, not a link. Under 1024px a 36px light menu button with an `aria-label`
+  opens the same three entries in a Flowbite `Dropdown` (256px, zinc-800 in dark mode), aligned to its right edge;
+  Escape closes it. On the right a 36px-high "EN"/"FR" alternative button and a 36px light icon button for the theme.
+  Under 1024px the menu, locale and theme buttons are 40px touch targets, 4px apart (6px from 640px), and the bar
+  gap drops to 12px; under 368px the name is hidden visually and the raven mark alone leads home.
+- **Theme:** `app.html` sets the `dark` class on `<html>` before the first paint, from `localStorage.theme` or
+  else `prefers-color-scheme`; the toggle flips and stores it. `color-scheme` follows the class.
+
+- **Footer:** a Flowbite `Footer` with a top hairline, content in the page column, 24px vertical padding, 14px
+  muted text, worded as on the Next.js site. On the left, "© 2026 Raven Url Shortener. All rights reserved." followed
+  by "Version x.y.z." (tabular numerals, 0.0.1 when the build sets none); below it "Made with ❤️ by" and the developer's
+  name as a primary link to their website, as the Next.js site credited them; then, only when the anti-robot check is
+  enabled, a 12px line naming ALTCHA as a primary link to its site. On the right a `<nav>` of the three legal links,
+  the current page in medium weight and ink. Under 640px the two groups stack and each legal link is 32px tall; from
+  640px each is 24px tall.
+- **Legal document list:** the three documents as 14px links (6px 10px, 6px corners), the current one on a
+  zinc-100 fill (zinc-800 dark) in medium weight and ink, with `aria-current="page"`.
+
+#### Legal Pages
+A reading surface, not a card: sections of a 20px semibold `<h2>` over 16px paragraphs at 28px line height,
+zinc-700 text (zinc-300 dark), and outside-marker lists, each held to 34rem (about 75 characters of Geist a line).
+The section sets the paragraph colour on its `<p>` children, since Flowbite `P` paints heading ink otherwise. The
+legal notice opens with one card (Flowbite `Card`) holding a `<dl>` of the publisher, contact and host, from
+`config/legal.ts`: muted label, medium value, hairline between rows, the contact as a primary mail link.
+
+#### Home Page
+- **Results preview:** a top-level card (title bar, then three rows divided by hairlines) that draws three
+  made-up links as the results step lists them: the short link in mono medium primary with its muted prefix read
+  from the host, then the target URL in 14px muted, truncated, beside a gray fact badge. It is a picture, not a
+  control: `aria-hidden` and `inert`.
+- **Features card:** one top-level card whose six cells are separated by 1px hairlines (the zinc-200 card
+  background showing through a 1px grid gap, zinc-800 in dark mode). Each cell has 20px padding, a 16px medium
+  `<h3>` opened by a 20px stroke icon in primary-700 (primary-400 dark) on a 36px primary-50 tile (primary-950 dark),
+  12px apart, and a 14px muted description 12px lower. No cell is a card of its own. The pointer drags a 16rem
+  primary-500 glow across the hairlines (`spotlight` utility); the cell under it turns translucent (white or
+  zinc-900 at 80-85%) so the glow shines through as a selection, and its icon tile grows 10% with a primary glow.
+  The tile is 36px and sits beside the title, inside the `<h3>`, rather than above it: a tile stacked over a heading
+  is the generic feature-card template.
+  The cells rise one after the other, 70ms apart, as the page opens.
+- **Hero:** the title, the lead and the button rise 90ms apart as the page opens; the arrow of the button leans
+  4px forward on hover; the results preview sits on a blurred primary-500 glow at 15% (10% in dark mode).
+
+#### Error Page
+`+error.svelte`, also written as `404.html` by the static build for every unknown path, drawn by `RavenNotice.svelte`,
+which also draws the dead ends of the redirection page. The home page column and
+its 36px/48px title opened by a rose keyword ("Caw?!" for a missing page, "Caw..." otherwise), one 18px muted line
+naming the missing path in mono, then the primary "Back to the home page" and the alternative "Shorten links"
+button. The raven of the header stands beside the text at 128px (80px above the text on a phone) and tilts its
+head once as the page opens (`animate-peek`, 1.4s), behind `motion-safe`. Leaving it swaps the page at once, with
+no view transition.
+
+#### Redirection Page
+`RedirectGate.svelte` renders one screen at a time, in the browser only: the page is not prerendered.
+- **Loading:** a 20px gray spinner beside "The raven is looking the link up..." in muted text, a `role="status"`.
+- **Warning:** an iris keyword title, its lead, then a top-level card (max 768px). Its bar holds a 14px muted
+  "This link leads to", the host in 20px mono medium ink (punycode, as the browser gives it), and the full address
+  in 14px muted, both breaking anywhere. A `<dl>` follows, as in the options summary: the slug in mono, the
+  creation and update dates. The last row is a form: a "Next time" fieldset of three radio cards (ask again, trust
+  this link, trust every link; three columns from 640px), then the primary glowing "Continue to <host>" button
+  with a forward arrow, right-aligned, after the alternative "Report this link" button with a flag icon.
+- **Report panel:** opened by that button (`aria-expanded`), a second top-level card 24px under the warning, not a
+  dialog: a title bar with a 14px muted lead, then the reason textarea (its helper and a mono `count/500` counter
+  on one line), the optional email field, and, once an email is typed, the consent checkbox. The buttons are both
+  alternative, since the continue button stays the one primary action of the page: "Cancel" and "Send the
+  report" with a flag icon, right-aligned, the captcha note on their left when the check is enabled. A refusal
+  turns the field it names red with the message of the API, or shows above the buttons with an error icon. Once
+  sent, the form gives way to one line with a primary check icon.
+- **Password:** an iris keyword title, its lead, a 448px card holding the password field with its reveal button
+  and the full-width primary glowing "Unlock the link" button, disabled while the field is empty; a refusal turns
+  the field red with the message of the API under it.
+- **Leaving:** the spinner and "Taking you to <host>...", with a primary "Open the address" link in case the
+  browser does not follow.
+- **Dead end:** the error page layout, its rose keyword and the reason (missing, disabled, under review, closed,
+  not a web address, server unreachable); a missing link names the identifier in mono. An unreachable server
+  offers "Try again" as the only, primary, button. No toast is used anywhere on the site.
+
+#### Page Title
+`PageTitle.svelte`: the one `<h1>` of a page, a Flowbite `Heading` at 30px. It may open with a keyword on its own
+line, in a keyword colour, inside the same `<h1>` so the accessible name reads "Thank you! Your links are ready".
+
+#### Celebration
+Once a submission creates at least one link, confetti bursts from the top of the create button (`utils/celebrate.ts`,
+`canvas-confetti` with its default colours, 100 particles, 70° spread). The library is imported on the first burst
+only, and draws nothing when the reader asks the system to reduce motion.
+
+#### Hyperloop Terminal
+The hidden terminal (`components/hyperloop/`), opened by typing "hyperloop" outside a field, borrows the phosphor look
+of the author's Terminal Stories instead of the zinc workbench: a Flowbite `Modal` in fullscreen, black, Geist Mono
+in cyan-300 with a soft cyan glow, scanlines drawn by a repeating 1px gradient, a header with the title, the
+iteration counter ("Iteration 02") and a quit button showing its Escape key from 640px. Text types two characters
+every 20ms behind a pulsing block caret, with a button to show it whole; choices are full-width outlined buttons
+prefixed by a hidden ">"; under the choices of an ending, a 14px cyan-500 line links to Terminal Stories in
+underlined cyan-300. Cyan belongs to this terminal only. The story and the component load on the first opening;
+with reduced motion the text appears at once and the endless ending reads "Iteration ∞" instead of spinning.
+
+#### Step Indicator
+A three-column ordered list (6px gaps): each step is a 6px capsule above a 12px label "1. Addresses". Done and
+current segments are primary-600, upcoming ones zinc-100 (zinc-800 dark). Done labels gain a 12px check, the
+current label is medium weight and carries `aria-current="step"`, upcoming labels are zinc-500.
+
+#### Option Section
+A row of the options card (18px 20px, hairline between rows): the option title (16px medium, optional primary
+badge: primary "Recommended" on the password, gray "Advanced" on the webhook and the MQTT broker) and a 14px muted
+description up to 65ch on the left, the switch on the right, labelled by the title. When on,
+its fields open 16px below in a 16px-gap grid. A dependent option (webhook, MQTT) is disabled and says why until the
+API option is on.
+
+#### Raven's Advice
+A Flowbite `Alert` 20px above the options card, in the primary tints, with a 2px-stroke shield icon, a bold title
+("The raven's advice", "A well-guarded nest. The raven approves." once every tip is followed) and a list of three
+good practices (password, an expiry date or a visit limit, API management), 6px apart. A followed tip opens with a
+14px check, a pending one with a 6px dot at 60% opacity; the state is also read out ("applied"). It is a `note`,
+not an `alert`, so it never interrupts a screen reader, and it stores nothing.
+
+#### Options Summary
+An `<aside>` card, 320px wide and sticky from 1024px: a title and count, a `<dl>` of rows (muted label, medium
+value or a muted "No", hairline between rows), then the legal consent, the primary create button with its spinner
+and progress, the back button, a 12px muted line asking for the consent while it is missing, and, only when the
+anti-robot check is enabled, a 12px captcha note with a shield icon.
+
+#### Legal Consent
+`LegalConsent.svelte`, 8px above the create button, which stays disabled until it is checked: a Flowbite `Checkbox`
+in primary, its 14px regular label in ink naming the three documents, top-aligned with the box; below it, aligned
+with the label, a list of the three documents as 12px primary links, 12px apart and 24px tall. The page is
+prerendered unchecked and reads the stored consent once mounted.
+
+#### Result Rows
+- **Created link:** short link in mono medium primary-700 (primary-400 dark) with its prefix in muted zinc, the
+  target URL below in 14px muted, option badges, a green "Active" badge, a copy button and a 32px expand button.
+  Expanded, a zinc-50 panel (zinc-950 at 60% dark; 8px corners, 14px padding, 1px border) holds a 112px QR code on a
+  white 6px tile with its download button, and the secret rows.
+- **Secret row:** muted label, the value in a white mono 12px box (6px corners, 1px border) and an icon copy button.
+- **Failed link:** the row tinted red-50 (red-950 at 30% dark), the address, a red message with an error icon, a
+  red "Failed" badge, and "Fix" and "Retry" xs buttons, the badge and buttons on one line under 768px; fixing turns
+  the address into an input in place. The line saying the other links are kept shows only when one was created.
+
+#### Secrets Alert
+A Flowbite `Alert` above the results card when API keys or webhook secrets were issued: amber-50 fill, amber-300
+border, amber-900 text, 8px corners, 16px padding, a warning icon, a bold title and a light "download" button that
+saves the secrets as a text file; the button sits beside the text from 640px and below it on a phone.
+
+#### Icons
+`Icon.svelte` draws one path from `config/icons.ts` in a 24px viewBox, 2px stroke, round caps and joins,
+`currentColor`,
+always `aria-hidden`; the accessible name comes from the visible label or the control's `aria-label`.
+
+### Emails
+
+#### Environment Banner
 - **Structure:** a paragraph at the top of the sheet, 20px above the letterhead, rendered only when the `environment`
   variable is set (every deployment but the production): "This email comes from the test environment."
   (`layout.environment`). The subject of the email starts with `[TEST]` or `[DEV]` in the same deployments.
@@ -294,35 +1004,60 @@ cleanly; no shape carries meaning on its own.
   corners, 8px 12px padding. Zinc only: the deployment is not an outcome, so it takes no status tone.
 - **Plain text:** the same sentence opens the plain-text part, as its first section.
 
-### Letterhead
+#### Letterhead
 - **Structure:** a two-cell row: the raven mark (`cid:raven.png`, a 128px PNG shown at 40px, rounded mark corners,
   empty `alt` because the name sits beside it), then the wordmark; a hairline row closes it.
 - **Source:** the mark is attached inline by EmailRenderer, never fetched from a server.
 
-### Status Pill
+#### Status Pill
 - **Shape:** full capsule, 4px 10px padding, label type.
 - **Tones:** success, danger or pending, chosen by the template's `tone` block; dark mode swaps to the
   deep mirror tint via `.tone-*` classes.
 - **Content:** a short state ("Link disabled", "Link kept online", "Pending"), not a section label.
 
-### Receipt Table (fact rows)
+#### Receipt Table (fact rows)
 - **Plain fact:** label in muted-label, value in ink at weight 500 with tabular numerals, right-aligned, hairline
   above the row.
 - **Code fact:** label row with the hairline, then the value as a code token on its own row.
 - **Code token:** field background (dark-rule in dark mode), mono 13px, token corners, 2px 6px padding, wraps
   anywhere with cloned box decoration so a long command keeps its tint across lines.
 
-### Next Step
+#### Next Step
 - **Structure:** a 15px/600 title (`layout.next`: "Next step", "Prochaine étape") over a body paragraph; rendered only
   when the template's `next` block is not empty.
 
-### Footer
+#### Footer
 - **Structure:** outside the sheet, centred, small type in muted-label: the reason the recipient gets the email,
   then the automatic-sending line and, when `site_url` is set, the one link (underlined, link-blue, scheme removed).
 
 ## Do's and Don'ts
 
-### Do:
+### Web front-end
+
+#### Do:
+- **Do** build controls from `flowbite-svelte` (subpath imports) and adjust them with classes; add a new
+  component's folder to the `@source` list of `app.css`.
+- **Do** use `primary-*` for the brand hue, with white text only on primary-600 and darker.
+- **Do** write neutrals as `zinc-*` (or Flowbite's `gray`, which is zinc), muted text as zinc-600 / zinc-400.
+- **Do** give every colour class its `dark:` partner: zinc-950 page, zinc-900 cards, zinc-800 borders and fills,
+  zinc-400 muted text.
+- **Do** build a panel as the card recipe (12px corners, 1px zinc-200 border, white, xs shadow) and divide it with
+  hairlines.
+- **Do** set slugs, prefixes, hosts, secrets and technical endpoints in Geist Mono.
+- **Do** draw icons from `config/icons.ts` through `Icon.svelte`, 24px grid, 2px stroke.
+
+#### Don't:
+- **Don't** write `blue-*` or a hex colour in a component; the primary hue must stay changeable in `app.css`
+  alone.
+- **Don't** use red, green or amber outside the states they mean (fix, ready or live, secrets).
+- **Don't** nest a card in a card or add a shadow to a control, badge or inner panel.
+- **Don't** add a third font family or load a font from a remote host.
+- **Don't** add a kicker or eyebrow label above the step title; the step header is a title, a lead and the step
+  indicator.
+
+### Emails
+
+#### Do:
 - **Do** build every new email on `layout.html.twig` and `layout.txt.twig` and fill their blocks (`tone`, `status`,
   `heading`, `facts`, `content`, `next`, `footer`); add facts through `_fact.html.twig`.
 - **Do** put every style inline and keep `<style>` for the dark and 620px overrides only.
@@ -332,7 +1067,7 @@ cleanly; no shape carries meaning on its own.
 - **Do** set slugs, commands and API routes in a code token, and give each email a plain-text part in the same order.
 - **Do** write every text in `server/locales/emails.en.php` and `server/locales/emails.fr.php`.
 
-### Don't:
+#### Don't:
 - **Don't** load web fonts or remote images, and don't add tracking pixels or redirected links.
 - **Don't** make a reported URL clickable; name the link by its slug.
 - **Don't** use #0072f5 for text on white.

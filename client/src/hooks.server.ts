@@ -8,12 +8,12 @@ import { paraglideMiddleware } from "#lib/locales/server.js";
  * of `app.html`.
  */
 const handleParaglide: Handle = ( { event, resolve } ) =>
-	paraglideMiddleware( event.request, ( { locale } ) =>
-	{
-		return resolve( event, {
-			transformPageChunk: ( { html } ) =>
-				html.replace( "%paraglide.lang%", locale ).replace( "%paraglide.dir%", getTextDirection( locale ) )
-		} );
-	} );
+    paraglideMiddleware( event.request, ( { locale } ) =>
+    {
+        return resolve( event, {
+            transformPageChunk: ( { html } ) =>
+                html.replace( "%paraglide.lang%", locale ).replace( "%paraglide.dir%", getTextDirection( locale ) )
+        } );
+    } );
 
 export const handle: Handle = handleParaglide;

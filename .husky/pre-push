@@ -1,6 +1,6 @@
-cd legacy
-npm run check-spell -- --no-must-find-files
+cd client
 npm run build
+npm run check-spell -- --no-must-find-files
 cd ../server
 rm -f var/data.db
 touch var/data.db

@@ -5,13 +5,15 @@ return [
     'layout.colon' => ' : ',
     'layout.environment' => "Ce courriel provient de l'environnement %environment%.",
     'layout.next' => 'Prochaine étape',
-    'report.accepted.body' => "Merci d'avoir signalé ce lien. Un administrateur a examiné votre signalement "
-        . 'et a désactivé le lien : il ne mène plus à sa cible.',
+    'report.accepted.body' => "Votre signalement était fondé. Un administrateur l'a examiné et a désactivé le lien : "
+        . "il ne mène plus à sa cible, et personne d'autre ne s'y laissera prendre. "
+        . 'Le corbeau vous doit une fière chandelle.',
     'report.accepted.decision' => 'Désactivé',
-    'report.accepted.heading' => 'Votre signalement a été accepté',
-    'report.accepted.next' => "Vous n'avez rien d'autre à faire.",
+    'report.accepted.heading' => 'Bien vu, merci !',
+    'report.accepted.next' => "Vous n'avez rien d'autre à faire. Si un autre lien vous semble louche, "
+        . 'signalez-le de la même façon.',
     'report.accepted.status' => 'Lien désactivé',
-    'report.accepted.subject' => 'Signalement accepté : « %slug% » est désactivé',
+    'report.accepted.subject' => 'Bien vu : « %slug% » est désactivé',
     'report.field.decision' => 'Décision',
     'report.field.link' => 'Lien',
     'report.field.reported' => 'Signalé le',

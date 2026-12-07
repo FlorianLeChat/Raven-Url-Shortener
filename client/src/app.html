@@ -1,16 +1,57 @@
 <!DOCTYPE html>
 
 <html lang="%paraglide.lang%" dir="%paraglide.dir%">
-	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
+        <meta name="text-scale" content="scale" />
+        <meta name="keywords" content="url-shortener,short-links,privacy,gdpr,a11y,i18n,api,symfony,sveltekit,flowbite,tailwindcss,typescript" />
 
-		%sveltekit.head%
-	</head>
+        <link rel="author" href="https://github.com/FlorianLeChat" />
+        <meta name="author" content="Florian Trayon" />
 
-	<body data-sveltekit-preload-data="hover">
-		<div style="display: contents">
-			%sveltekit.body%
-		</div>
-	</body>
+        <meta property="og:url" content="https://github.com/FlorianLeChat/Raven-Url-Shortener" />
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="Raven Url Shortener" />
+        <meta property="og:image" content="https://opengraph.githubassets.com/84a11af4b901c32cc0ce230d76430c7c91099ae7/FlorianLeChat/Raven-Url-Shortener" />
+
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:creator" content="@FlorianTrayon" />
+        <meta name="twitter:image" content="https://opengraph.githubassets.com/84a11af4b901c32cc0ce230d76430c7c91099ae7/FlorianLeChat/Raven-Url-Shortener" />
+
+        <script>
+            ( () =>
+            {
+                const readStoredTheme = () =>
+                {
+                    try
+                    {
+                        return localStorage.getItem( "raven:theme" );
+                    }
+                    catch
+                    {
+                        return null;
+                    }
+                };
+
+                const stored = readStoredTheme();
+                const chosen = stored === "light" || stored === "dark";
+                const system = window.matchMedia( "(prefers-color-scheme: dark)" ).matches ? "dark" : "light";
+                const element = document.documentElement;
+
+                element.classList.remove( "light", "dark" );
+                element.classList.add( chosen ? stored : system );
+            } )();
+        </script>
+
+        %sveltekit.head%
+    </head>
+
+    <body data-sveltekit-preload-data="hover">
+        <div style="display: contents">
+            %sveltekit.body%
+        </div>
+    </body>
 </html>

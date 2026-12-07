@@ -6,112 +6,100 @@ import sveltelint from "eslint-plugin-svelte";
 import stylistic from "@stylistic/eslint-plugin";
 
 export default defineConfig(
-	{
-		ignores: [ "**/app.d.ts", ".svelte-kit/**", "build/**", "src/lib/locales/**" ]
-	},
-	eslint.configs.recommended,
-	tslint.configs.strict,
-	tslint.configs.stylistic,
-	stylistic.configs.recommended,
-	sveltelint.configs.recommended,
-	{
-		plugins: {
-			"@stylistic": stylistic
-		},
-		languageOptions: {
-			globals: {
-				...globals.node,
-				...globals.browser
-			},
-			parserOptions: {
-				parser: tslint.parser,
-				projectService: true,
-				extraFileExtensions: [ ".svelte" ]
-			}
-		},
-		rules: {
-			"no-shadow": "off",
-			"camelcase": [
-				"error",
-				{
-					properties: "never",
-					ignoreImports: true,
-					ignoreDestructuring: false
-				}
-			],
-			"no-unused-vars": "off",
-			"no-param-reassign": [
-				"error",
-				{
-					props: false
-				}
-			],
+    {
+        ignores: [ "**/app.d.ts", ".svelte-kit/**", "build/**", "src/lib/locales/**" ]
+    },
+    eslint.configs.recommended,
+    tslint.configs.strict,
+    tslint.configs.stylistic,
+    stylistic.configs.recommended,
+    sveltelint.configs.recommended,
+    {
+        plugins: {
+            "@stylistic": stylistic
+        },
+        languageOptions: {
+            globals: {
+                ...globals.node,
+                ...globals.browser
+            },
+            parserOptions: {
+                parser: tslint.parser,
+                projectService: true,
+                extraFileExtensions: [ ".svelte" ]
+            }
+        },
+        rules: {
+            "no-shadow": "off",
+            "camelcase": [
+                "error",
+                {
+                    properties: "never",
+                    ignoreImports: true,
+                    ignoreDestructuring: false
+                }
+            ],
+            "no-unused-vars": "off",
+            "no-param-reassign": [
+                "error",
+                {
+                    props: false
+                }
+            ],
 
-			"@stylistic/semi": [ "error", "always" ],
-			"@stylistic/indent": [
-				"error",
-				"tab",
-				{
-					SwitchCase: 1
-				}
-			],
-			"@stylistic/quotes": [ "error", "double" ],
-			"@stylistic/no-tabs": [
-				"error",
-				{
-					allowIndentationTabs: true
-				}
-			],
-			"@stylistic/eol-last": [ "error", "never" ],
-			"@stylistic/brace-style": [
-				"error",
-				"allman",
-				{
-					allowSingleLine: true
-				}
-			],
-			"@stylistic/arrow-parens": [ "error", "always" ],
-			"@stylistic/comma-dangle": [
-				"error",
-				{
-					arrays: "never",
-					objects: "never",
-					imports: "never",
-					exports: "never",
-					functions: "never",
-					importAttributes: "never",
-					dynamicImports: "never"
-				}
-			],
-			"@stylistic/comma-style": [ "error", "last" ],
-			"@stylistic/space-in-parens": "off",
-			"@stylistic/linebreak-style": [ "error", "unix" ],
-			"@stylistic/template-curly-spacing": [ "error", "always" ],
-			"@stylistic/member-delimiter-style": [
-				"error",
-				{
-					overrides: {
-						interface: {
-							multiline: {
-								delimiter: "semi",
-								requireLast: true
-							}
-						}
-					}
-				}
-			],
-			"@stylistic/computed-property-spacing": [ "error", "always" ],
-			"@stylistic/list-style": [
-				"error",
-				{
-					overrides: {
-						"()": { singleLine: { spacing: "always" } },
-						"[]": { singleLine: { spacing: "always" } }
-					}
-				}
-			],
+            "@stylistic/semi": [ "error", "always" ],
+            "@stylistic/indent": [ "error", 4 ],
+            "@stylistic/indent-binary-ops": [ "error", 4 ],
+            "@stylistic/quotes": [ "error", "double" ],
+            "@stylistic/brace-style": [
+                "error",
+                "allman",
+                {
+                    allowSingleLine: true
+                }
+            ],
+            "@stylistic/arrow-parens": [ "error", "always" ],
+            "@stylistic/comma-dangle": [
+                "error",
+                {
+                    arrays: "never",
+                    objects: "never",
+                    imports: "never",
+                    exports: "never",
+                    functions: "never",
+                    importAttributes: "never",
+                    dynamicImports: "never"
+                }
+            ],
+            "@stylistic/comma-style": [ "error", "last" ],
+            "@stylistic/space-in-parens": [ "error", "always" ],
+            "@stylistic/linebreak-style": [ "error", "unix" ],
+            "@stylistic/template-curly-spacing": [ "error", "always" ],
+            "@stylistic/member-delimiter-style": [
+                "error",
+                {
+                    overrides: {
+                        interface: {
+                            multiline: {
+                                delimiter: "semi",
+                                requireLast: true
+                            }
+                        }
+                    }
+                }
+            ],
+            "@stylistic/computed-property-spacing": [ "error", "always" ],
+            "@stylistic/list-style": [
+                "error",
+                {
+                    overrides: {
+                        "()": { singleLine: { spacing: "always" } },
+                        "[]": { singleLine: { spacing: "always" } }
+                    }
+                }
+            ],
 
-			"@typescript-eslint/consistent-type-definitions": [ "error", "type" ]
-		}
-	}
+            "@typescript-eslint/consistent-type-definitions": [ "error", "type" ]
+        }
+    }
 );
