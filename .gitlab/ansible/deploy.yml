@@ -27,7 +27,7 @@
 
         -   name: Extraction des fichiers du projet dans le répertoire temporaire
             unarchive:
-                src: "../../project.zip"
+                src: "../../api.zip"
                 dest: "{{ application_path }}_temp"
                 remote_src: false
                 keep_newer: true

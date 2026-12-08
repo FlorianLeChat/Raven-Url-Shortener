@@ -51,72 +51,6 @@ services:
                     cpus: "0.5"
                     memory: 256M
 
-    proxy:
-        init: true
-        image: varnish:8-alpine
-        restart: unless-stopped
-        volumes:
-            - ./varnish.vcl:/etc/varnish/default.vcl:ro
-        cap_drop:
-            - ALL
-        depends_on:
-            client:
-                condition: service_healthy
-        environment:
-            VARNISH_SIZE: 128m
-        security_opt:
-            - no-new-privileges=true
-        healthcheck:
-            test: ["CMD", "wget", "--quiet", "--spider", "http://localhost${NEXT_PUBLIC_BASE_PATH:-}/"]
-            retries: 3
-            timeout: 5s
-            start_period: 30s
-        deploy:
-            resources:
-                limits:
-                    pids: 1024
-                    cpus: "0.5"
-                    memory: 256M
-        ports:
-            - "${PROXY_PORT:-80}:80"
-
-    client:
-        init: true
-        user: "${UID:-1000}:${GID:-1000}"
-        image: registry.florian-dev.fr:443/floriantrayon/raven-url-shortener/ui:${VERSION:-latest}-${ENVIRONMENT}
-        restart: unless-stopped
-        command: npm run start
-        cap_drop:
-            - ALL
-        environment:
-            PORT: 3000
-        depends_on:
-            server:
-                condition: service_healthy
-        security_opt:
-            - no-new-privileges=true
-        healthcheck:
-            test: ["CMD", "wget", "--quiet", "--spider", "http://localhost:3000${NEXT_PUBLIC_BASE_PATH:-}/"]
-            retries: 3
-            timeout: 5s
-            start_period: 30s
-        deploy:
-            resources:
-                limits:
-                    pids: 64
-                    cpus: "1"
-                    memory: 512M
-        build:
-            target: production
-            context: ./legacy
-            cache_to:
-                - "type=registry,mode=max,\
-                  ref=registry.florian-dev.fr:443/floriantrayon/raven-url-shortener/ui:buildcache-${ENVIRONMENT}"
-            cache_from:
-                - "type=registry,\
-                  ref=registry.florian-dev.fr:443/floriantrayon/raven-url-shortener/ui:buildcache-${ENVIRONMENT}"
-            dockerfile: ./docker/Dockerfile
-
     migration:
         init: true
         user: "${UID:-1000}:${GID:-1000}"
@@ -245,7 +179,7 @@ services:
             target: production
             context: ./server
             cache_to:
-                - "type=registry,mode=max,\
+                - "type=registry,mode=max,ignore-error=true,\
                   ref=registry.florian-dev.fr:443/floriantrayon/raven-url-shortener/api:buildcache-${ENVIRONMENT}"
             cache_from:
                 - "type=registry,\

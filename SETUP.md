@@ -7,12 +7,11 @@
 
 ### Développement local
 
-#### Côté client (dossier `legacy/`)
+#### Côté client (dossier `client/`)
 
-- Installer [Node.js LTS](https://nodejs.org/) (>22 ou plus) ;
+- Installer [Node.js LTS](https://nodejs.org/) (24 ou plus) ;
 - Installer les dépendances du projet avec la commande `npm install` ;
-- Modifier le [fichier `.env`](legacy/.env) pour renseigner les valeurs obligatoires ;
-- Démarrer le serveur local Next.js avec la commande `npm run dev`.
+- Démarrer le serveur local Vite avec la commande `npm run dev`.
 
 #### Côté serveur (dossier `server/`)
 
@@ -29,19 +28,16 @@
   - `php bin/console messenger:consume async --sleep=0`, dans un ou plusieurs processus, pour la [livraison des événements des liens](server/src/Infrastructure/Messaging/LinkEventDeliveryHandler.php) (crochets Web, MQTT) et des [courriels d'examen des signalements](server/src/Infrastructure/Mailer/ReportReviewMailer.php) que l'API met en file d'attente.
 
 > [!TIP]
-> Pour tester le projet, vous pouvez utiliser [Docker](https://www.docker.com/). Une fois installé, il suffit de lancer l'image Docker de développement à l'aide de la commande `docker compose -f compose.development.yml up --detach --build`. Le site devrait être accessible à l'adresse suivante : http://localhost:8000/. 🐳
+> Pour tester le projet, vous pouvez utiliser [Docker](https://www.docker.com/). Une fois installé, il suffit de lancer l'image Docker de développement à l'aide de la commande `docker compose -f compose.development.yml up --detach --build`. L'API devrait être accessible à l'adresse suivante : http://localhost:8000/. 🐳
 
 ### Déploiement en production
 
-#### Côté client (dossier `legacy/`)
+#### Côté client (dossier `client/`)
 
-- Installer [Node.js LTS](https://nodejs.org/) (>22 ou plus) ;
+- Installer [Node.js LTS](https://nodejs.org/) (24 ou plus) ;
 - Installer les dépendances du projet avec la commande `npm install` ;
-- Modifier le [fichier `.env`](legacy/.env) pour renseigner les valeurs obligatoires ;
 - Compiler les fichiers statiques du site Internet avec la commande `npm run build` ;
-- Supprimer les dépendances de développement avec la commande `npm prune --omit=dev` ;
-- Démarrer le serveur local Node.js avec la commande `npm run start` ;
-- *(Facultatif)* Utiliser [Varnish](https://varnish-cache.org/) comme serveur de cache HTTP pour atténuer les effets des fortes charges ([configuration intégrée](legacy/docker/configuration/varnish.vcl)).
+- Utiliser un serveur Web pour servir les fichiers statiques générés à l'étape précédente.
 
 #### Côté serveur (dossier `server/`)
 
@@ -69,12 +65,11 @@
 
 ### Local Development
 
-#### Client side (`legacy/` folder)
+#### Client side (`client/` folder)
 
-- Install [Node.js LTS](https://nodejs.org/) (>22 or higher) ;
+- Install [Node.js LTS](https://nodejs.org/) (24 or higher) ;
 - Install project dependencies using `npm install` ;
-- Edit the [`.env` file](legacy/.env) to fill in the required values ;
-- Start Next.js local server using `npm run dev`.
+- Start Vite local server using `npm run dev`.
 
 #### Server side (`server/` folder)
 
@@ -91,19 +86,16 @@
   - `php bin/console messenger:consume async --sleep=0`, in one or more processes, for the [delivery of the link events](server/src/Infrastructure/Messaging/LinkEventDeliveryHandler.php) (webhooks, MQTT) and of the [report review emails](server/src/Infrastructure/Mailer/ReportReviewMailer.php) the API queues.
 
 > [!TIP]
-> To test the project, you can use [Docker](https://www.docker.com/). Once installed, simply start the development Docker image using the command `docker compose -f compose.development.yml up --detach --build`. When the Docker container is ready, run the `npm run watch` command to automatically compile all *TypeScript* and *SASS* files each time you make changes. The website should then be accessible at the following address: http://localhost:8000/. 🐳
+> To test the project, you can use [Docker](https://www.docker.com/). Once installed, simply start the development Docker image using the command `docker compose -f compose.development.yml up --detach --build`. The API should be accessible at the following address: http://localhost:8000/. 🐳
 
 ### Production Deployment
 
-#### Client side (`legacy/` folder)
+#### Client side (`client/` folder)
 
-- Install [Node.js LTS](https://nodejs.org/) (>22 or higher) ;
+- Install [Node.js LTS](https://nodejs.org/) (24 or higher) ;
 - Install project dependencies using `npm install` ;
-- Edit the [`.env` file](legacy/.env) to fill in the required values ;
 - Build static website files using `npm run build` ;
-- Remove development dependencies using `npm prune --omit=dev` ;
-- Start Node.js local server using `npm run start` ;
-- *(Optional)* Use [Varnish](https://varnish-cache.org/) as an HTTP cache server to mitigate effects of heavy loads ([built-in configuration](legacy/docker/configuration/varnish.vcl)).
+- Use a web server to serve the static files generated in the previous step.
 
 #### Server side (`server/` folder)
 

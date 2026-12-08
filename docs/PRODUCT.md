@@ -22,7 +22,7 @@ A self-hosted shortener that puts security and privacy first: data hosted in Eur
 
 ## Operating Context
 
-- The front-end and the API (Symfony) are separate applications; every feature lands in the API first. The front-end is being rebuilt as a prerendered SvelteKit site (`client/`) that calls the API from the browser. The Next.js site (`legacy/`) stays in the repository until the new one replaces it in production.
+- The front-end and the API (Symfony) are separate applications; every feature lands in the API first. The front-end is a prerendered SvelteKit site (`client/`), published on GitLab Pages, that calls the API from the browser; the API runs in Docker on the author's server.
 - The API sends automated emails: the outcome of a report review to the reporter (English or French, from the language of the report request; an accepted report thanks the reporter warmly for keeping the links clean), the daily summary of pending reports to the administrator, and error alerts to the administrator in production. Outside production, an email names the deployment that sent it, in its subject and in a banner, so a test email is never taken for a real one; the error alerts name the deployment in their subject.
 - The API sends the events of the links (visit, visit limit reached, update, deletion, upcoming and passed expiration, trust, report, review) to an operator webhook and an MQTT broker, such as a Node-RED flow, and to the webhook a link creator sets on their own link. The events are queued once the response is sent and delivered by a background worker, which tries a failed delivery again three times before a destination of a link counts one failure; a receiver may then get an event twice and drops the duplicate by its identifier. The emails of the report reviews go through the same worker. Each event names the deployment and the API version that sent it.
 
@@ -61,7 +61,7 @@ A self-hosted shortener that puts security and privacy first: data hosted in Eur
 
 ## Evidence on Hand
 
-- Logo: `.gitlab/images/logo.png`; favicons in `legacy/public/assets/favicons/`.
+- Logo: `.gitlab/images/logo.png`; favicons in `client/static/assets/favicons/`.
 - Screenshot of the home page: `.gitlab/images/raven-url-shortener.png`.
 - No testimonials, user counts or benchmarks exist; none may be invented.
 
