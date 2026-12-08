@@ -1,12 +1,12 @@
 # CLAUDE.md
 
-Raven Url Shortener is a URL shortener split into two applications: a SvelteKit 3 front-end in `client/` (Svelte 5 runes, TypeScript, `adapter-static`, Tailwind CSS 4, `flowbite-svelte`, Paraglide) and a Symfony 7.4 REST API in `server/` (PHP 8.4+, Doctrine, PostgreSQL, Valkey). In production, Varnish sits in front of the client, and the server image ships the OpenAPI documentation as a static page built with Redocly CLI and served at `/docs`. The code is hosted on a private GitLab instance; GitHub is a mirror.
+Raven Url Shortener is a URL shortener split into two applications: a SvelteKit 3 front-end in `client/` (Svelte 5 runes, TypeScript, `adapter-static`, Tailwind CSS 4, `flowbite-svelte`, Paraglide) and a Symfony 7.4 REST API in `server/` (PHP 8.4+, Doctrine, PostgreSQL, Valkey). In production, GitLab CI builds the client and publishes it on GitLab Pages, the server runs in Docker, and its image ships the OpenAPI documentation as a static page built with Redocly CLI and served at `/docs`. The code is hosted on a private GitLab instance; GitHub is a mirror.
 
 ## Environment
 
 - Local PHP is Windows PHP 8.5 with no coverage driver (no Xdebug, no PCOV). Docker is not installed. GitLab CI (`.gitlab/.gitlab-ci.yml`) runs PHP 8.4 with Xdebug and is the reference for coverage.
 - `ENVIRONMENT` (`server/.env`) names the deployment: `production` and `test` run the Symfony `prod` environment, `development` the `dev` one. The tests use `phpunit`, the Symfony `test` environment: SQLite (`server/var/data.db`), loading `.env` and the values of `phpunit.xml` (the test `ENCRYPTION_KEY`), never `.env.local`.
-- The client is prerendered by `adapter-static`: nothing in it may require a server at runtime, and there is no `+page.server.ts`. Its environment variables are `PUBLIC_` prefixed, imported from `$app/env/public` and inlined at build time, so changing one means rebuilding and each deployment environment needs its own client image.
+- The client is prerendered by `adapter-static`: nothing in it may require a server at runtime, and there is no `+page.server.ts`. Its environment variables are `PUBLIC_` prefixed, imported from `$app/env/public` and inlined at build time, so changing one means rebuilding and redeploying the GitLab Pages site.
 - Never run `composer update` or `composer require` without `--no-plugins`: Symfony Flex then applies recipes and creates or rewrites files (`compose.yaml`, `.env.*`, `config/bundles.php`, `<env>` variables in `phpunit.xml`, auto-scripts in `composer.json`...). To refresh only the lock hash, run `composer update --lock --no-plugins`.
 
 ## Quality checks
@@ -131,7 +131,7 @@ PhpStorm also runs EA Extended and SonarLint inspections. Code must be free of t
 - Components live in `client/src/lib/components/<domain>/`, one responsibility each, with a PascalCase filename (`LinkForm.svelte`). Split a file when a section gains its own logic or it grows past roughly two hundred lines. A presentation detail used by several components (an icon, a colour, a list of options) belongs in `src/lib/config/`, not repeated in markup.
 - Route files (`+page.svelte`, `+layout.svelte`, `+page.ts`...) stay thin: they load data and compose components, and any logic of their own moves into a component or `src/lib/`.
 - Use the element that carries the meaning (`<main>`, `<nav>` with an `aria-label`, `<header>`, `<section>`, `<article>`, `<footer>`, `<time>`, `<output>`, `<ul>`, `<dl>`...), `<button>` for actions and `<a>` for navigation. A `<div>` is for layout only. Every interactive control without visible text needs an `aria-label`, an icon beside a visible label is `aria-hidden`, and the keyboard reaches everything the pointer does. Keep contrast at WCAG AA.
-- Internal navigation goes through `resolve()` from `$app/paths` and static files through `asset()`, never a literal absolute path: the test environment is served from `/url`.
+- Internal navigation goes through `resolve()` from `$app/paths` and static files through `asset()`, never a literal absolute path: the pages use relative paths, so the site works both at the root of its domain and under the project path of GitLab Pages.
 - A URL that comes from the API or the reader (the target of a short link above all) is validated as `http:` or `https:` before it reaches an `href` or a `src`. No `{@html}`, `innerHTML` or `eval` on such data.
 
 ### Flowbite
@@ -165,7 +165,7 @@ PhpStorm also runs EA Extended and SonarLint inspections. Code must be free of t
   - tests the change made redundant.
 - Every new development (feature, endpoint, route, dependency, change to the Docker images, the CI or the proxy) ends with a read-only audit on three axes, reported in the reply with `file:line`, severity and whether each finding is proven or suspected, even when nothing is wrong:
   - security: user-supplied URLs reaching a redirect, an `href` or a `src`; `{@html}` and other HTML sinks; validation and size limits on API input; secrets and who can read them; personal data in the logs; new third-party scripts or origins; `composer audit` and `npm audit --omit=dev`;
-  - performance: Doctrine queries run in loops or on every read, missing indexes, outbound I/O inside a request, missing cache on hot read paths, what Varnish can no longer cache, chunk sizes from `npm run build` compared with the previous build (anything lazy that became eager), effects re-running on every keystroke;
+  - performance: Doctrine queries run in loops or on every read, missing indexes, outbound I/O inside a request, missing cache on hot read paths, chunk sizes from `npm run build` compared with the previous build (anything lazy that became eager), effects re-running on every keystroke;
   - technical quality: dead code, duplication, strict types, test coverage, consistency with `openapi.yaml`, `docs/PRODUCT.md` and `docs/DESIGN.md`;
   - method: prove a finding through the real code path (a PHPUnit test, a Playwright spec, the build, a request, a measurement), not on a copy of the logic.
 - A full audit of a whole application is recorded in `docs/audits/<date>-<scope>.md`, with its follow-up in a worklog next to it.

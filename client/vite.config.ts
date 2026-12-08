@@ -9,10 +9,6 @@ export default defineConfig( {
     plugins: [
         sveltekit( {
             adapter: adapter( { fallback: "404.html" } ),
-            paths: {
-                // @ts-expect-error Needed for GitLab Pages generation.
-                base: process.argv.includes( "dev" ) ? "" : process.env.BASE_PATH
-            },
             preprocess: vitePreprocess()
         } ),
         tailwindcss(),

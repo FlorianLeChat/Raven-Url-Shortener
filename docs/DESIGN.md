@@ -388,8 +388,8 @@ Scope: two surfaces that share a name and a zinc palette but not a rulebook.
   `client/src/lib/config/icons.ts`. Its tokens carry the `web-` prefix.
 - **Emails**: the HTML and plain-text emails the API sends (the outcome of a report review to the reporter, the daily
   summary of pending reports to the administrator). Source: `server/templates/emails/`, texts in
-  `server/locales/emails.*.php`. Their tokens have no prefix. The emails were drawn from the legacy Next.js site
-  (`legacy/`, HeroUI, Inter, primary #0072f5): they keep its face (Inter, first in the stack) and a darker,
+  `server/locales/emails.*.php`. Their tokens have no prefix. The emails were drawn from the former Next.js site
+  (HeroUI, Inter, primary #0072f5): they keep its face (Inter, first in the stack) and a darker,
   accessible shade of its blue, and do not follow the web front-end's Geist or Tailwind blue.
 
 A rule stated under one surface applies to that surface only.
