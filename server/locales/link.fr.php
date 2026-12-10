@@ -9,6 +9,7 @@ return [
     'password.too_many_attempts' => 'Trop de mots de passe erronés ont été envoyés pour le lien raccourci spécifié. Veuillez réessayer plus tard.',
     'password.unexpected' => 'Le lien raccourci spécifié n\'est pas protégé par un mot de passe. Veuillez retirer l\'en-tête HTTP « Authorization ».',
     'reported' => 'Le lien raccourci spécifié a été signalé par un ou plusieurs utilisateurs. Ce lien doit être vérifié par un administrateur pour être de nouveau accessible.',
+    'self_referencing_url' => 'L\'URL spécifiée mène au raccourcisseur d\'URL lui-même. Un lien raccourci ne peut pas pointer vers le raccourcisseur ni vers l\'un de ses liens.',
     'unknown_field' => 'Ce champ ne peut pas être modifié seul. Utilisez l\'un de ceux-ci : url, slug, password, expiresAt, maxVisits.',
     'unreachable_url' => 'L\'URL spécifiée est inaccessible.'
 ];

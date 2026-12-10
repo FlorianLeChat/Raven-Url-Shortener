@@ -102,6 +102,15 @@ final class PatchLinkActionTest extends WebTestCase
         $this->client->request('PATCH', '/v1/link/0196cb17-b0f8-7e9c-b381-ef17aa05f3d9', server: [
             'HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='
         ] + self::JSON_HEADERS, content: json_encode([
+            'field' => 'url',
+            'value' => 'https://raven.example.org/shortener/test1'
+        ], JSON_THROW_ON_ERROR));
+
+        self::assertResponseStatusCodeSame(Response::HTTP_I_AM_A_TEAPOT);
+
+        $this->client->request('PATCH', '/v1/link/0196cb17-b0f8-7e9c-b381-ef17aa05f3d9', server: [
+            'HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='
+        ] + self::JSON_HEADERS, content: json_encode([
             'field' => 'expiresAt',
             'value' => 'not a date'
         ], JSON_THROW_ON_ERROR));

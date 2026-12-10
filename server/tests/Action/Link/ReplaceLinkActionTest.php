@@ -109,6 +109,14 @@ final class ReplaceLinkActionTest extends WebTestCase
         self::assertJson($content);
         self::assertStringStartsWith('{"code":400,"message":"An error occurred during data validation."', $content);
         self::assertStringContainsString('INVALID_URL_ERROR', $content);
+
+        $this->client->request('PUT', '/v1/link/0196cb17-b0f8-7e9c-b381-ef17aa05f3d9', [
+            'url' => 'https://raven.example.org/shortener'
+        ], server: [
+            'HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_I_AM_A_TEAPOT);
     }
 
     public function testPutLinkWithDuplicatedSlug(): void

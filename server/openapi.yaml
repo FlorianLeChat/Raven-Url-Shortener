@@ -521,7 +521,8 @@ paths:
 
                 Before saving the link, the API requests the target URL: it must answer with a `200` status,
                 following at most one redirection. A target protected by a firewall or a bot challenge
-                is accepted. Private network addresses are refused.
+                is accepted. Private network addresses are refused, and so is an address leading back to the
+                shortener itself, its website or this API, which answers `418`.
 
                 When `options.apiManagement` is `true`, the response holds the `options.apiKey` managing the link.
                 **It is returned only in this response**: store it to update or delete the link later.
@@ -673,6 +674,8 @@ paths:
                     $ref: '#/components/responses/PayloadTooLarge'
                 '415':
                     $ref: '#/components/responses/UnsupportedMediaType'
+                '418':
+                    $ref: '#/components/responses/SelfReferencingUrl'
                 '429':
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
@@ -992,6 +995,8 @@ paths:
                     $ref: '#/components/responses/PayloadTooLarge'
                 '415':
                     $ref: '#/components/responses/UnsupportedMediaType'
+                '418':
+                    $ref: '#/components/responses/SelfReferencingUrl'
                 '429':
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
@@ -1090,6 +1095,8 @@ paths:
                     $ref: '#/components/responses/PayloadTooLarge'
                 '415':
                     $ref: '#/components/responses/UnsupportedMediaType'
+                '418':
+                    $ref: '#/components/responses/SelfReferencingUrl'
                 '429':
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
@@ -2261,6 +2268,23 @@ components:
                             timezone_type: 3
                             timezone: Europe/Paris
                         visitedAt: null
+        SelfReferencingUrl:
+            description: 'Target URL leading back to the shortener itself (its website or this API)'
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Error'
+                    example:
+                        code: 418
+                        message: >-
+                            The specified URL leads to the URL shortener itself.
+                            A shortcut link cannot point to the shortener or to one of its own links.
+                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         ValidationFailed:
             description: 'Data validation failed'
             headers:

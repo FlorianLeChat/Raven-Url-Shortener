@@ -9,6 +9,7 @@ return [
     'password.too_many_attempts' => 'Too many wrong passwords were sent for the specified shortcut link. Please try again later.',
     'password.unexpected' => 'The specified shortcut link is not protected by a password. Please remove the "Authorization" HTTP header.',
     'reported' => 'The specified shortcut link has been reported by one or more users. This link must be verified by an administrator before it can be reached again.',
+    'self_referencing_url' => 'The specified URL leads to the URL shortener itself. A shortcut link cannot point to the shortener or to one of its own links.',
     'unknown_field' => 'This field cannot be updated on its own. Use one of: url, slug, password, expiresAt, maxVisits.',
     'unreachable_url' => 'The specified URL is unreachable.'
 ];

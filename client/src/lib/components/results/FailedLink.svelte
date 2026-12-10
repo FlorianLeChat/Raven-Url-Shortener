@@ -3,9 +3,12 @@
      * One address the API refused, with the reason it gave. The reader can correct the address in place
      * and send it again; the links already created stay as they are, which the row says only when there are some.
      * Under 768px the badge and the buttons share one line instead of stacking under the message.
+     * An address leading back to the shortener (`418` from the API) keeps the plain message of the API, below a line
+     * of the raven beside its peeking mark, and its badge names the status, "I'm a teapot", instead of "Failed".
      *
      * @author Claude
      */
+    import { asset } from "$app/paths";
     import * as m from "#lib/locales/messages.js";
     import Badge from "flowbite-svelte/Badge.svelte";
     import Input from "flowbite-svelte/Input.svelte";
@@ -46,6 +49,19 @@
                 <span class="block truncate text-sm">{result.row.url}</span>
             {/if}
 
+            {#if result.isSelfReference}
+                <p class="mt-2 flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
+                    <img
+                        class="size-6 shrink-0 rounded-md motion-safe:animate-peek"
+                        src={asset( "assets/images/raven.png" )}
+                        alt=""
+                        width="24"
+                        height="24"
+                    />
+                    {m.results_self_reference()}
+                </p>
+            {/if}
+
             <p class="mt-1 flex items-center gap-1.5 text-sm text-red-700 dark:text-red-400" id={messageId}>
                 <Icon name="error" class="size-3.5" />
                 {message}
@@ -60,7 +76,9 @@
 
         <div class="flex items-center justify-between gap-3 md:contents">
             <div>
-                <Badge color="red" rounded>{m.results_state_failed()}</Badge>
+                <Badge color="red" rounded>
+                    {result.isSelfReference ? m.results_state_teapot() : m.results_state_failed()}
+                </Badge>
             </div>
 
             <div class="flex gap-1.5 md:justify-end">

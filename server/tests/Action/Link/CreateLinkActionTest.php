@@ -377,6 +377,27 @@ final class CreateLinkActionTest extends WebTestCase
         return $content['options']['apiKey'];
     }
 
+    public function testCreateLinkWithShortenerUrl(): void
+    {
+        $this->client->request('POST', '/v1/link', ['url' => 'http://WWW.raven.example.org/shortener/redirect/test1']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_I_AM_A_TEAPOT);
+        self::assertErrorBody(
+            '{"code":418,"message":"The specified URL leads to the URL shortener itself.'
+                . ' A shortcut link cannot point to the shortener or to one of its own links."}',
+            $this->client->getResponse()->getContent()
+        );
+
+        $this->client->request(
+            'POST',
+            '/v1/link',
+            ['url' => 'https://api.raven.test/v1/link/test1'],
+            server: ['HTTP_HOST' => 'api.raven.test']
+        );
+
+        self::assertResponseStatusCodeSame(Response::HTTP_I_AM_A_TEAPOT);
+    }
+
     public function testCreateLinkWithFailedUrl(): void
     {
         $this->client->request('POST', '/v1/link', [

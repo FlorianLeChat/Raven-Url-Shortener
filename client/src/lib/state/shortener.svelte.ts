@@ -10,6 +10,13 @@ const MQTTS_PATTERN = /^mqtts:\/\/\S+$/i;
 const DAY_IN_MS = 86_400_000;
 
 /**
+ * Status of the API refusing an address that leads back to the shortener itself ("I'm a teapot").
+ *
+ * @author Claude
+ */
+const SELF_REFERENCE_STATUS = 418;
+
+/**
  * Date a number of days from now.
  *
  * @param days Days to add.
@@ -67,7 +74,8 @@ export type RowProblem = AddressProblem | "taken";
 
 /**
  * Outcome of one address after the submission. A failure keeps the translated message of the API,
- * or a machine-readable code (`network`, `captcha`) the component maps to a message.
+ * or a machine-readable code (`network`, `captcha`) the component maps to a message. `isSelfReference` marks an
+ * address the API refused for leading back to the shortener itself, which the results show apart.
  *
  * @author Claude
  */
@@ -76,6 +84,7 @@ export type LinkResult = {
     link: Link | null;
     error: string | null;
     errorCode: "network" | "captcha" | null;
+    isSelfReference: boolean;
 };
 
 /**
@@ -511,7 +520,7 @@ class Shortener
 
         if ( captcha === null )
         {
-            return { row, link: null, error: null, errorCode: "captcha" };
+            return { row, link: null, error: null, errorCode: "captcha", isSelfReference: false };
         }
 
         const slug = row.slug.trim();
@@ -531,15 +540,21 @@ class Shortener
 
         if ( result.ok )
         {
-            return { row, link: result.link, error: null, errorCode: null };
+            return { row, link: result.link, error: null, errorCode: null, isSelfReference: false };
         }
 
         if ( result.error === "network" )
         {
-            return { row, link: null, error: null, errorCode: "network" };
+            return { row, link: null, error: null, errorCode: "network", isSelfReference: false };
         }
 
-        return { row, link: null, error: Shortener.#describe( result.error ), errorCode: null };
+        return {
+            row,
+            link: null,
+            error: Shortener.#describe( result.error ),
+            errorCode: null,
+            isSelfReference: result.status === SELF_REFERENCE_STATUS
+        };
     }
 
     /**

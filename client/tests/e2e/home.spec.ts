@@ -40,7 +40,7 @@ const fulfillLink = ( route: Route, slug: string ) =>
     } );
 };
 
-test( "Reads a legal page, opens the shortener, accepts the legal documents, shortens addresses, retries a refused one, keeps the consent, then says when no link was created", async ( { page, isMobile } ) =>
+test( "Reads a legal page, opens the shortener, accepts the legal documents, shortens addresses, retries a refused one, keeps the consent, then says when no link was created and the address led back to the shortener", async ( { page, isMobile } ) =>
 {
     let attempts = 0;
 
@@ -48,7 +48,20 @@ test( "Reads a legal page, opens the shortener, accepts the legal documents, sho
     {
         attempts++;
 
-        if ( attempts === 2 || attempts > 3 )
+        if ( attempts > 3 )
+        {
+            await route.fulfill( {
+                status: 418,
+                json: {
+                    code: 418,
+                    message: "The specified URL leads to the URL shortener itself."
+                }
+            } );
+
+            return;
+        }
+
+        if ( attempts === 2 )
         {
             await route.fulfill( {
                 status: 400,
@@ -248,6 +261,10 @@ test( "Reads a legal page, opens the shortener, accepts the legal documents, sho
     await expect( page.getByRole( "heading", { level: 1, name: "Caw... No link was created" } ) ).toBeFocused();
     await expect( page.getByText( "The raven could not create the link. Fix it below and try again." ) ).toBeVisible();
     await expect( page.getByText( "This does not affect the other links." ) ).toBeHidden();
+    await expect( page.getByText( "The specified URL leads to the URL shortener itself." ) ).toBeVisible();
+    await expect( page.getByText( "The raven won't fly in circles" ) ).toBeVisible();
+    await expect( page.getByText( "418 I'm a teapot" ) ).toBeVisible();
+    await expect( page.getByText( "Failed" ) ).toBeHidden();
 } );
 
 test( "Shows the error page on an unknown address, then leads back to the home page", async ( { page } ) =>

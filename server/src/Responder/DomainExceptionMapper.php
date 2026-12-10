@@ -14,6 +14,7 @@ use App\Domain\Link\Exception\LinkExpired;
 use App\Domain\Link\Exception\MaxVisitsReached;
 use App\Domain\Link\Exception\UnknownPatchField;
 use App\Domain\Link\Exception\LinkOptionMissing;
+use App\Domain\Link\Exception\SelfReferencingUrl;
 use Symfony\Component\HttpFoundation\Response;
 use App\Domain\Link\Exception\UnexpectedPassword;
 use App\Domain\Report\Exception\DuplicateReport;
@@ -44,6 +45,7 @@ final class DomainExceptionMapper
         AccessKeyAlreadyRevoked::class => Response::HTTP_CONFLICT,
         LinkExpired::class => Response::HTTP_GONE,
         MaxVisitsReached::class => Response::HTTP_GONE,
+        SelfReferencingUrl::class => Response::HTTP_I_AM_A_TEAPOT,
         RateLimited::class => Response::HTTP_TOO_MANY_REQUESTS,
         MaximumReportsReached::class => Response::HTTP_TOO_MANY_REQUESTS
     ];
