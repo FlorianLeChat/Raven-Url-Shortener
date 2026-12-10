@@ -36,6 +36,28 @@ Le *back-end*, quant à lui, est construit sur le solide *framework* [Symfony](h
 
 À terme, toutes les nouvelles fonctionnalités seront d'abord implémentées côté API avant d'être intégrées dans le front-end, **garantissant ainsi une cohérence et une évolutivité optimales du projet**.
 
+```mermaid
+sequenceDiagram
+    actor Utilisateur
+    participant Raccourcisseur
+    participant Redirection as Page de redirection
+    participant Outils as Outils du créateur
+    participant Administrateur
+
+    Utilisateur->>Raccourcisseur: Je colle jusqu'à dix adresses, avec un alias si je le souhaite
+    Raccourcisseur-->>Utilisateur: Les adresses refusées, à corriger sur place
+    Utilisateur->>Raccourcisseur: Je choisis les options (mot de passe, expiration, limite de visites...)
+    Raccourcisseur-->>Utilisateur: Mes liens courts, leurs QR codes et leurs clés d'API à enregistrer
+
+    Utilisateur->>Redirection: J'ouvre un lien court
+    Redirection-->>Utilisateur: Le mot de passe si le lien en a un, puis un avertissement ou la destination
+    Redirection-->>Outils: Un événement de visite, si le créateur s'y est abonné
+
+    Utilisateur->>Redirection: Je signale un lien abusif
+    Redirection->>Administrateur: Le signalement attend sa revue
+    Administrateur-->>Utilisateur: Le résultat de la revue par courriel, si j'ai laissé mon adresse électronique
+```
+
 > [!TIP]
 > Voir le fichier [SETUP.md](SETUP.md) pour consulter les instructions d'installation.
 
@@ -53,6 +75,28 @@ The project was designed with a **clear** separation between the front-end and t
 The back-end, on the other hand, is built on the solid [Symfony](https://symfony.com/) 💪 framework and exposes a REST API that powers the front-end, making it **totally agnostic** to future evolutions. This back-end was also designed to be used by **other services**, allowing this URL Shortener to be integrated into other applications. An [OpenAPI](https://www.openapis.org/) documentation generated with [Redocly](https://redocly.com/) has of course been set up to make the API easier to use and is accessible [here](https://api.url.florian-dev.fr/docs).
 
 Ultimately, all new functionalities will first be implemented on API before being integrated into the front-end, **ensuring optimal project consistency and scalability**.
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Shortener
+    participant Redirection as Redirection page
+    participant Tools as Creator's tools
+    participant Administrator
+
+    User->>Shortener: I paste up to ten addresses, with a custom slug if I want one
+    Shortener-->>User: The refused addresses, to fix in place
+    User->>Shortener: I pick the options (password, expiration, visit limit...)
+    Shortener-->>User: My short links, their QR codes and their API keys to save
+
+    User->>Redirection: I open a short link
+    Redirection-->>User: The password if the link has one, then a warning or the destination
+    Redirection-->>Tools: A visit event, if the creator subscribed to it
+
+    User->>Redirection: I report an abusive link
+    Redirection->>Administrator: The report waits for its review
+    Administrator-->>User: The outcome of the review by email, if I left my email address
+```
 
 > [!TIP]
 > See the [SETUP.md](SETUP.md) file for setup instructions.

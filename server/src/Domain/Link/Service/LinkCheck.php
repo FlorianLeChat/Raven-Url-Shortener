@@ -7,11 +7,15 @@ namespace App\Domain\Link\Service;
 use App\Domain\Link\Entity\Link;
 use App\Domain\Link\Port\UrlChecker;
 use App\Domain\Shared\ValidationFailed;
+use App\Domain\Link\Port\ShortenerAddresses;
 use App\Domain\Link\Exception\UnreachableUrl;
+use App\Domain\Link\Exception\SelfReferencingUrl;
+use App\Domain\Link\ValueObject\ShortenerAddress;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
- * Checks a new or changed link before it is saved: its entity constraints, then its target URL.
+ * Checks a new or changed link before it is saved: its entity constraints, then its target URL, which may neither
+ *  lead back to the shortener nor fail to answer.
  * A violation of the webhook or the MQTT broker is reported under the option that set it, such as `webhookUrl`,
  *  as the other refusals of these options are.
  */
@@ -30,23 +34,44 @@ final readonly class LinkCheck
 
     public function __construct(
         private ValidatorInterface $validator,
-        private UrlChecker $urlChecker
+        private UrlChecker $urlChecker,
+        private ShortenerAddresses $shortenerAddresses
     ) {
     }
 
     /**
-     * Runs the constraints, then makes sure the target URL answers. The URL of a changed link is checked only
-     *  when it differs from the previous one: the stored one was checked when it was set.
+     * Runs the constraints, then makes sure the target URL leads elsewhere than the shortener and answers.
+     *  The URL of a changed link is checked only when it differs from the previous one: the stored one was checked
+     *  when it was set. The shortener is ruled out before any request leaves for it.
      * @param string|null $previousUrl URL of the link before the change, null for a new link.
      * @throws ValidationFailed When at least one constraint fails, with every violation by field.
+     * @throws SelfReferencingUrl When the target URL leads to the website or the API of the shortener.
      * @throws UnreachableUrl When the target URL does not answer.
      */
     public function check(Link $link, ?string $previousUrl = null): void
     {
         ValidationFailed::throwOnViolations($this->validator->validate($link), self::DESTINATION_FIELDS);
 
-        if ($link->url !== $previousUrl) {
-            $this->urlChecker->check($link->url);
+        if ($link->url === $previousUrl) {
+            return;
         }
+
+        if ($this->isShortenerUrl($link->url)) {
+            throw new SelfReferencingUrl();
+        }
+
+        $this->urlChecker->check($link->url);
+    }
+
+    /**
+     * Tells whether the URL leads to one of the addresses of the shortener.
+     *
+     * @author Claude
+     */
+    private function isShortenerUrl(string $url): bool
+    {
+        $covers = static fn (string $address): bool => ShortenerAddress::fromUrl($address)?->covers($url) === true;
+
+        return array_any($this->shortenerAddresses->list(), $covers);
     }
 }

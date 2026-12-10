@@ -13,6 +13,7 @@
     <php>
         <ini name="display_errors" value="1" />
         <ini name="error_reporting" value="-1" />
+        <env name="FRONTEND_URL" value="https://raven.example.org/shortener" force="true" />
         <env name="ENCRYPTION_KEY" value="ApE5dXMgPLKiKQbEWy0YrvSGjrO6tjGkYEXscyraHx0=" force="true" />
 
         <server name="ENVIRONMENT" value="phpunit" force="true" />

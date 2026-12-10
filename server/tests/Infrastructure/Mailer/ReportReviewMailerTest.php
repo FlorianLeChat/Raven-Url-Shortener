@@ -128,7 +128,7 @@ final class ReportReviewMailerTest extends KernelTestCase
         self::assertStringContainsString('Well spotted, thank you!', (string) $emails[0]->getHtmlBody());
         self::assertStringContainsString('>test3</code>', (string) $emails[0]->getHtmlBody());
         self::assertStringContainsString('src="cid:raven.png"', (string) $emails[0]->getHtmlBody());
-        self::assertStringContainsString('href="http://localhost:3000"', (string) $emails[0]->getHtmlBody());
+        self::assertStringContainsString('href="https://raven.example.org/shortener"', (string) $emails[0]->getHtmlBody());
         self::assertSame(['raven.png', 'inline'], [$logo->getFilename(), $logo->getDisposition()]);
         self::assertStringContainsString('Link: test3', (string) $emails[0]->getTextBody());
         self::assertStringContainsString('Next step: Nothing else to do.', (string) $emails[0]->getTextBody());

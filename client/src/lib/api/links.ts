@@ -3,13 +3,14 @@ import { getLocale } from "#lib/locales/runtime.js";
 import type { Link, ApiError, LinkInput } from "./types.js";
 
 /**
- * Outcome of a creation request: the link, the error body of the API, or `network` when no answer came back.
+ * Outcome of a creation request: the link, the status and error body of the API, or `network` when no answer came
+ * back. The status tells an address leading back to the shortener (`418`) from the other refusals.
  *
  * @author Claude
  */
 type CreateLinkResult =
     | { ok: true; link: Link }
-    | { ok: false; error: ApiError }
+    | { ok: false; status: number; error: ApiError }
     | { ok: false; error: "network" };
 
 /**
@@ -115,7 +116,7 @@ export const createLink = async ( input: LinkInput ): Promise<CreateLinkResult> 
             return { ok: true, link: ( await response.json() ) as Link };
         }
 
-        return { ok: false, error: ( await response.json() ) as ApiError };
+        return { ok: false, status: response.status, error: ( await response.json() ) as ApiError };
     }
     catch
     {

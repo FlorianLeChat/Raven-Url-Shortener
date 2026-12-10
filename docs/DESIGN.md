@@ -983,6 +983,10 @@ prerendered unchecked and reads the stored consent once mounted.
 - **Failed link:** the row tinted red-50 (red-950 at 30% dark), the address, a red message with an error icon, a
   red "Failed" badge, and "Fix" and "Retry" xs buttons, the badge and buttons on one line under 768px; fixing turns
   the address into an input in place. The line saying the other links are kept shows only when one was created.
+- **Address leading back to the shortener** (`418` from the API): the failed row, still red since the reader must
+  fix it, with a 14px zinc-700 (zinc-300 dark) line of the raven above the red message, led by the 24px raven mark
+  (6px corners) that tilts its head once, as on the error page, unless the reader asked to reduce motion; the badge
+  reads "418 I'm a teapot" instead of "Failed". The message of the API stays plain beneath the joke.
 
 #### Secrets Alert
 A Flowbite `Alert` above the results card when API keys or webhook secrets were issued: amber-50 fill, amber-300

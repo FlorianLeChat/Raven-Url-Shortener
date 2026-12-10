@@ -28,6 +28,7 @@ use App\Infrastructure\Messaging\MqttClientFactory;
 use App\Infrastructure\Messaging\LinkEventNotifier;
 use App\Infrastructure\Console\Command\StatusCommand;
 use App\Infrastructure\Messaging\LinkDestinationGuard;
+use App\Infrastructure\Http\RequestShortenerAddresses;
 use App\Infrastructure\Console\Command\UserReportSummary;
 use App\Infrastructure\Messaging\LinkEventDeliveryHandler;
 use Egulias\EmailValidator\Validation\DNSGetRecordWrapper;
@@ -74,6 +75,9 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set(EmailRenderer::class)
         ->bind('string $logoPath', '%kernel.project_dir%/templates/emails/images/raven.png')
+        ->bind('string $siteUrl', '%env(string:FRONTEND_URL)%');
+
+    $services->set(RequestShortenerAddresses::class)
         ->bind('string $siteUrl', '%env(string:FRONTEND_URL)%');
 
     $services->set(ReportReviewMailer::class)

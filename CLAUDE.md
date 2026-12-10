@@ -5,7 +5,7 @@ Raven Url Shortener is a URL shortener split into two applications: a SvelteKit 
 ## Environment
 
 - Local PHP is Windows PHP 8.5 with no coverage driver (no Xdebug, no PCOV). Docker is not installed. GitLab CI (`.gitlab/.gitlab-ci.yml`) runs PHP 8.4 with Xdebug and is the reference for coverage.
-- `ENVIRONMENT` (`server/.env`) names the deployment: `production` and `test` run the Symfony `prod` environment, `development` the `dev` one. The tests use `phpunit`, the Symfony `test` environment: SQLite (`server/var/data.db`), loading `.env` and the values of `phpunit.xml` (the test `ENCRYPTION_KEY`), never `.env.local`.
+- `ENVIRONMENT` (`server/.env`) names the deployment: `production` and `test` run the Symfony `prod` environment, `development` the `dev` one. The tests use `phpunit`, the Symfony `test` environment: SQLite (`server/var/data.db`), loading `.env` and the values of `phpunit.xml` (the test `ENCRYPTION_KEY` and `FRONTEND_URL`), never `.env.local`.
 - The client is prerendered by `adapter-static`: nothing in it may require a server at runtime, and there is no `+page.server.ts`. Its environment variables are `PUBLIC_` prefixed, imported from `$app/env/public` and inlined at build time, so changing one means rebuilding and redeploying the GitLab Pages site.
 - Never run `composer update` or `composer require` without `--no-plugins`: Symfony Flex then applies recipes and creates or rewrites files (`compose.yaml`, `.env.*`, `config/bundles.php`, `<env>` variables in `phpunit.xml`, auto-scripts in `composer.json`...). To refresh only the lock hash, run `composer update --lock --no-plugins`.
 
@@ -105,6 +105,7 @@ PhpStorm also runs EA Extended and SonarLint inspections. Code must be free of t
 - `docs/PRODUCT.md` holds the product truth (users, purpose, positioning, constraints, brand commitments) and `docs/DESIGN.md` the visual system (tokens, components, rules), with its sidecar `.impeccable/design.json`. Impeccable reads both before any design work.
 - **Every business change updates `docs/PRODUCT.md`, and every design change updates `docs/DESIGN.md`, in the same commit**: a new audience or workflow, a feature, a product constraint, a token, a component or a visual rule. Create the file through Impeccable (`init` for PRODUCT.md, `document` for DESIGN.md) when it does not exist yet.
 - Impeccable resolves these records from the repository root: a `--target` inside `server/` or `client/` makes that folder the project root, where it finds neither file.
+- `README.md` carries a Mermaid `sequenceDiagram` of the user's journey, once in French and once in English, at the end of each introduction. It follows what a user does (shorten, open a short link, report), not the technical stack: one `actor`, features as participants, first person messages. **Every development that changes what a user does or receives updates both diagrams in the same commit**, kept identical in meaning and limited to the basic syntax that renders on GitLab and GitHub.
 
 ## Client
 
