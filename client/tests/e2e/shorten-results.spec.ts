@@ -39,6 +39,13 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
         await context.grantPermissions( [ "clipboard-read", "clipboard-write" ] );
     }
 
+    await page.addInitScript( () =>
+    {
+        Object.defineProperty( navigator, "canShare", { value: () => true } );
+        Object.defineProperty( navigator, "share", {
+            value: async ( data: ShareData ) => Reflect.set( window, "shared", data.url )
+        } );
+    } );
     await serveCaptcha( page );
     await page.route( api( "/v1/link" ), async ( route ) =>
     {
@@ -99,6 +106,19 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
 
     await page.getByRole( "button", { name: "PNG, 512 px" } ).click();
     expect( ( await qrCode ).suggestedFilename() ).toBe( "raven-docs.png" );
+
+    const docsUrl = encodeURIComponent( `${ baseURL }/redirect/docs` );
+    const shareMenu = page.getByRole( "dialog", { name: "Share docs" } );
+
+    await page.getByRole( "listitem" ).filter( { has: shortLink } ).getByRole( "button", { name: "Share" } ).click();
+    await expect( shareMenu.getByRole( "link" ) ).toHaveCount( 8 );
+    await expect( shareMenu.getByRole( "link", { name: "Bluesky" } ) )
+        .toHaveAttribute( "href", `https://bsky.app/intent/compose?text=${ docsUrl }` );
+    await expect( shareMenu.getByRole( "link", { name: "Bluesky" } ) ).toHaveAttribute( "target", "_blank" );
+    await expect( shareMenu.getByRole( "link", { name: "Email" } ) ).toHaveAttribute( "href", `mailto:?body=${ docsUrl }` );
+    await shareMenu.getByRole( "button", { name: "Other apps..." } ).click();
+    await expect( shareMenu ).toBeHidden();
+    expect( await page.evaluate( () => Reflect.get( window, "shared" ) ) ).toBe( `${ baseURL }/redirect/docs` );
 
     await page.getByRole( "button", { name: "Copy all links" } ).click();
     await expect( page.getByRole( "button", { name: "Copied" } ) ).toBeVisible();

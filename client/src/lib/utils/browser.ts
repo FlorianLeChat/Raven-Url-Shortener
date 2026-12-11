@@ -41,3 +41,20 @@ export const downloadFile = ( fileName: string, content: string ) =>
         URL.revokeObjectURL( href );
     }
 };
+
+/**
+ * Tells whether the browser can hand a link to the share sheet of the operating system.
+ *
+ * @param url Link to share.
+ * @author Claude
+ */
+export const canShareNatively = ( url: string ): boolean => "canShare" in navigator && navigator.canShare( { url } );
+
+/**
+ * Opens the share sheet of the operating system on a link. Closing the sheet without sharing rejects the promise
+ * of the browser, which is no error for the reader, so it is ignored.
+ *
+ * @param url Link to share.
+ * @author Claude
+ */
+export const shareNatively = ( url: string ): Promise<void> => navigator.share( { url } ).catch( () => undefined );
