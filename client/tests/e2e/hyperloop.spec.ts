@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.js";
 
 test( "Opens the hidden terminal with its secret word, sleeps once, then teaches the raven its word", async ( { page } ) =>
 {

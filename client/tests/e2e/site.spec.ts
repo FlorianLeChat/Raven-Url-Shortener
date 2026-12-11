@@ -1,0 +1,103 @@
+import { test, expect } from "./fixtures.js";
+import { API_URL } from "./environment.js";
+
+/**
+ * Smallest height WCAG 2.2 accepts for a pointer target, in CSS pixels.
+ *
+ * @author Claude
+ */
+const MIN_TARGET_SIZE = 24;
+
+/**
+ * Titles of the legal documents the footer links to, in its order.
+ *
+ * @author Claude
+ */
+const LEGAL_PAGES = [ "Legal notice", "Terms of use", "Privacy policy" ];
+
+test( "Presents the home page, its header and its footer, then leads to the shortener", async ( { page, isMobile } ) =>
+{
+    await page.goto( "/", { waitUntil: "networkidle" } );
+    await expect( page ).toHaveTitle( "Raven Url Shortener" );
+    await expect( page.locator( "meta[property=\"og:title\"]" ) ).toHaveAttribute( "content", "Raven Url Shortener" );
+    await expect( page.locator( "meta[name=\"description\"]" ) ).toHaveAttribute( "content", /^A self-hosted URL shortener/ );
+    await expect( page.getByRole( "link", { name: "Skip to content" } ) ).toHaveAttribute( "href", "#content" );
+    await expect( page.getByRole( "heading", { level: 1, name: "Short links watched by a raven, without a single cookie" } ) )
+        .toBeVisible();
+    await expect( page.getByRole( "heading", { name: "What the raven does for you" } ) ).toBeVisible();
+
+    const footer = page.getByRole( "contentinfo" );
+    const authorLink = footer.getByRole( "link", { name: "Florian Trayon" } );
+
+    await expect( footer.getByText( "All rights reserved." ) ).toBeVisible();
+    await expect( footer.getByText( "Version 1.2.3." ) ).toBeVisible();
+    await expect( footer.getByRole( "link", { name: "ALTCHA" } ) ).toHaveAttribute( "target", "_blank" );
+    await expect( authorLink ).toHaveAttribute( "href", "https://www.florian-trayon.fr/" );
+    await expect( authorLink ).toHaveAttribute( "rel", "external noopener noreferrer author" );
+
+    if ( isMobile )
+    {
+        await page.getByRole( "button", { name: "Open the menu" } ).click();
+    }
+
+    const navigation = page.getByRole( isMobile ? "dialog" : "navigation", { name: "Main navigation" } );
+    const documentation = navigation.getByRole( "link", { name: "API documentation" } );
+
+    await expect( navigation.getByText( "Soon" ) ).toBeVisible();
+    await expect( navigation.getByRole( "link", { name: "Manage a link" } ) ).toHaveCount( 0 );
+    await expect( documentation ).toHaveAttribute( "href", `${ API_URL }/docs` );
+    await expect( documentation ).toHaveAttribute( "target", "_blank" );
+
+    if ( isMobile )
+    {
+        await page.keyboard.press( "Escape" );
+        await expect( navigation ).toBeHidden();
+    }
+
+    await page.getByRole( "main" ).getByRole( "link", { name: "Shorten links" } ).click();
+    await expect( page ).toHaveURL( /\/shorten$/ );
+    await expect( page ).toHaveTitle( "Shorten links · Raven Url Shortener" );
+    await expect( page.getByRole( "heading", { level: 1, name: "Shorten links" } ) ).toBeVisible();
+
+    if ( !isMobile )
+    {
+        await expect( navigation.getByRole( "link", { name: "Shorten links" } ) ).toHaveAttribute( "aria-current", "page" );
+    }
+} );
+
+test( "Opens each legal document from the footer, under a header that stays in view", async ( { page } ) =>
+{
+    await page.goto( "/", { waitUntil: "networkidle" } );
+
+    const legalLinks = page.getByRole( "navigation", { name: "Legal links" } );
+
+    for ( const title of LEGAL_PAGES )
+    {
+        const link = legalLinks.getByRole( "link", { name: title } );
+
+        expect( Math.round( ( await link.boundingBox() )?.height ?? 0 ) ).toBeGreaterThanOrEqual( MIN_TARGET_SIZE );
+        await link.click();
+        await expect( page.getByRole( "heading", { level: 1, name: title } ) ).toBeVisible();
+        await expect( page ).toHaveTitle( `${ title } · Raven Url Shortener` );
+        await expect( link ).toHaveAttribute( "aria-current", "page" );
+    }
+
+    await expect( page.getByText( "it may load Umami, an open-source audience measurement tool" ) ).toBeVisible();
+    await legalLinks.scrollIntoViewIfNeeded();
+    await expect( page.getByRole( "banner" ) ).toBeInViewport();
+
+    await page.getByRole( "link", { name: "Raven Url Shortener" } ).click();
+    await expect( page ).toHaveTitle( "Raven Url Shortener" );
+} );
+
+test( "Shows the error page on an unknown address, then leads back to the home page", async ( { page } ) =>
+{
+    await page.goto( "/nowhere/at-all", { waitUntil: "networkidle" } );
+    await expect( page ).toHaveTitle( "This branch is empty · Raven Url Shortener" );
+    await expect( page.getByRole( "heading", { level: 1, name: "Caw?! This branch is empty" } ) ).toBeVisible();
+    await expect( page.getByText( "/nowhere/at-all", { exact: true } ) ).toBeVisible();
+
+    await page.getByRole( "link", { name: "Back to the home page" } ).click();
+    await expect( page.getByRole( "heading", { level: 1, name: "Short links watched by a raven, without a single cookie" } ) )
+        .toBeVisible();
+} );

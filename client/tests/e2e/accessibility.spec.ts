@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { test, expect } from "@playwright/test";
+import { api, test, expect, linkBody, goToOptions, fulfillError, serveCaptcha } from "./fixtures.js";
 
 /**
  * Rule sets checked, which are the WCAG levels the site claims to meet. `best-practice` is left out: it mixes
@@ -26,6 +26,13 @@ const ROUTES = [ "/", "/shorten", "/legal", "/privacy", "/terms", "/redirect/doc
 const DARK_CLASS = /\bdark\b/;
 
 /**
+ * Switches of the options step, in their order on the page; each one opens the fields of its section.
+ *
+ * @author Claude
+ */
+const OPTIONS = [ "Password", "Expiry date", "Visit limit", "API management", "Webhook", "MQTT broker" ];
+
+/**
  * Runs axe over the page currently open and expects no violation, each one named with its rule and the
  * number of elements it hits so a failure says what broke without opening the report.
  *
@@ -48,16 +55,9 @@ const audit = async ( page: Page ): Promise<void> =>
  */
 test( "Finds no accessibility violation on any page, in the light and the dark theme", async ( { page } ) =>
 {
-    await page.route( "**/v1/link/docs", ( route ) => route.fulfill( { json: {
-        id: "0193b6a0-0000-7000-8000-000000000000",
-        url: "https://www.example.org/guide",
-        slug: "docs",
-        enabled: true,
-        trusted: false,
-        reported: false,
-        createdAt: { date: "2026-12-06 10:00:00.000000", timezone: "UTC", timezone_type: 3 },
+    await page.route( api( "/v1/link/docs" ), ( route ) => route.fulfill( { json: linkBody( {
         updatedAt: { date: "2026-12-07 10:00:00.000000", timezone: "UTC", timezone_type: 3 }
-    } } ) );
+    } ) } ) );
 
     for ( const colorScheme of [ "light", "dark" ] as const )
     {
@@ -71,5 +71,56 @@ test( "Finds no accessibility violation on any page, in the light and the dark t
             await ( colorScheme === "dark" ? html : html.not ).toHaveClass( DARK_CLASS );
             await audit( page );
         }
+    }
+} );
+
+/**
+ * Audits the steps of the shortener the prerendered pages never show: the options with every section open and its
+ * problems on screen, then the results holding a created link with its secrets and a refused one.
+ *
+ * @author Claude
+ */
+test( "Finds no accessibility violation in the options and the results of the shortener, in both themes", async ( { page } ) =>
+{
+    await serveCaptcha( page );
+    await page.route( api( "/v1/link" ), async ( route ) =>
+    {
+        const { url } = route.request().postDataJSON() as { url: string };
+
+        if ( url.endsWith( "/missing" ) )
+        {
+            await fulfillError( route, 400, "The request is invalid.", { url: "The address does not answer (error 404)." } );
+
+            return;
+        }
+
+        await route.fulfill( { status: 201, json: linkBody( { options: { apiKey: "kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s=" } } ) } );
+    } );
+
+    for ( const colorScheme of [ "light", "dark" ] as const )
+    {
+        await page.emulateMedia( { reducedMotion: "reduce", colorScheme } );
+        await goToOptions( page, [ "https://www.example.org/guide", "https://www.example.org/missing" ] );
+
+        for ( const option of OPTIONS )
+        {
+            await page.getByRole( "checkbox", { name: option, exact: true } ).press( "Space" );
+        }
+
+        await page.getByRole( "textbox", { name: "HTTPS address" } ).fill( "http://hooks.example.org" );
+        await audit( page );
+
+        for ( const option of OPTIONS.slice( 0, 2 ) )
+        {
+            await page.getByRole( "checkbox", { name: option, exact: true } ).press( "Space" );
+        }
+
+        await page.getByRole( "textbox", { name: "HTTPS address" } ).fill( "https://hooks.example.org" );
+        await page.getByRole( "textbox", { name: "Broker address" } ).fill( "mqtts://broker.example.org" );
+        await page.getByRole( "textbox", { name: "Topic" } ).fill( "raven" );
+        await page.getByRole( "checkbox", { name: "I have read and accept the legal notice" } ).check();
+        await page.getByRole( "button", { name: "Create the 2 links" } ).click();
+        await expect( page.getByText( "1 of 2 links created. Fix the others below and try again." ) ).toBeVisible();
+        await audit( page );
     }
 } );

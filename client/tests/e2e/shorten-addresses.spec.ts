@@ -1,0 +1,124 @@
+import type { Locator } from "@playwright/test";
+import { api, test, expect } from "./fixtures.js";
+
+/**
+ * Delay after which a custom slug typed by the reader is checked with the API, plus a margin.
+ *
+ * @author Claude
+ */
+const SLUG_CHECK_DELAY = 600;
+
+/**
+ * Pastes a text into a field as the clipboard of the browser would, with a `paste` event carrying the text. The event is
+ * a plain `Event` given a `clipboardData`: Firefox drops the data passed to the constructor of a `ClipboardEvent`.
+ *
+ * @param field Field receiving the paste.
+ * @param text Pasted text.
+ * @author Claude
+ */
+const pasteInto = ( field: Locator, text: string ) => field.evaluate( ( element, value ) =>
+{
+    const data = new DataTransfer();
+    const event = new Event( "paste", { bubbles: true, cancelable: true } );
+
+    data.setData( "text/plain", value );
+    Object.defineProperty( event, "clipboardData", { value: data } );
+    element.dispatchEvent( event );
+}, text );
+
+test( "Collects the addresses typed, pasted and added in place, within the limit of ten", async ( { page } ) =>
+{
+    await page.goto( "/shorten", { waitUntil: "networkidle" } );
+
+    const paste = page.getByLabel( "Address to shorten" );
+    const continueButton = page.getByRole( "button", { name: "Continue to options" } );
+    const pastedLines = Array.from( { length: 10 }, ( _, index ) => `https://example.org/page-${ index }` ).join( "\n" );
+
+    await expect( page.getByText( "The nest is empty. Paste an address above to start." ) ).toBeVisible();
+    await expect( continueButton ).toBeDisabled();
+
+    await paste.fill( "example.org/typed" );
+    await paste.press( "Enter" );
+    await expect( page.getByLabel( "Address 1", { exact: true } ) ).toHaveValue( "example.org/typed" );
+    await expect( page.getByText( "The address must start with http:// or https://" ) ).toBeVisible();
+    await expect( page.getByText( "1 address to fix before you continue" ) ).toBeVisible();
+
+    await page.getByRole( "button", { name: "Add an empty row" } ).click();
+    await expect( page.getByText( "Enter an address." ) ).toBeHidden();
+
+    await pasteInto( paste, pastedLines );
+    await expect( page.getByText( "10 addresses out of 10" ) ).toBeVisible();
+    await expect( page.getByText( "2 lines were left out: the list holds 10 addresses at most." ) ).toBeVisible();
+    await expect( page.getByLabel( "Address 3", { exact: true } ) ).toHaveValue( "https://example.org/page-0" );
+    await expect( paste ).toBeDisabled();
+    await expect( page.getByRole( "button", { name: "Add an empty row" } ) ).toBeDisabled();
+
+    await continueButton.click();
+    await expect( page.getByText( "Enter an address." ) ).toBeVisible();
+    await expect( page.getByText( "2 addresses to fix before you continue" ) ).toBeVisible();
+
+    await page.getByRole( "button", { name: "Remove address 2" } ).click();
+    await page.getByLabel( "Address 1", { exact: true } ).fill( "https://example.org/typed" );
+    await expect( page.getByText( "9 addresses out of 10" ) ).toBeVisible();
+    await expect( page.getByText( "to fix before you continue" ) ).toBeHidden();
+    await expect( paste ).toBeEnabled();
+
+    await page.getByRole( "button", { name: "Clear all" } ).click();
+    await expect( page.getByText( "The nest is empty. Paste an address above to start." ) ).toBeVisible();
+    await expect( continueButton ).toBeDisabled();
+} );
+
+test( "Checks a custom slug once the reader stops typing, asks once per slug, and keeps the rows between the steps", async ( { page, baseURL } ) =>
+{
+    const checkedSlugs: string[] = [];
+
+    await page.clock.install();
+    await page.route( api( "/v1/slug" ), async ( route ) =>
+    {
+        const { slug } = route.request().postDataJSON() as { slug: string };
+
+        checkedSlugs.push( slug );
+        await route.fulfill( { json: { available: slug !== "taken" } } );
+    } );
+
+    await page.goto( "/shorten", { waitUntil: "networkidle" } );
+
+    const paste = page.getByLabel( "Address to shorten" );
+    const slug = page.getByLabel( "Short link for address 1" );
+    const takenMessage = page.getByText( "Another link already uses this short link." );
+
+    await paste.fill( "https://www.example.org/guide" );
+    await paste.press( "Enter" );
+    await expect( page.getByText( `${ new URL( baseURL ?? "" ).host }/redirect/`, { exact: true } ) ).toBeVisible();
+
+    await slug.fill( "not a slug" );
+    await expect( page.getByText( "Use letters, digits and hyphens only, 50 characters at most." ) ).toBeVisible();
+    await expect( slug ).toHaveAttribute( "aria-invalid", "true" );
+
+    await slug.fill( "tak" );
+    await slug.fill( "taken" );
+    await page.clock.runFor( SLUG_CHECK_DELAY );
+    await expect( takenMessage ).toBeVisible();
+    await expect( slug ).toHaveAttribute( "aria-invalid", "true" );
+
+    await slug.fill( "docs" );
+    await expect( takenMessage ).toBeHidden();
+    await page.clock.runFor( SLUG_CHECK_DELAY );
+    await expect.poll( () => checkedSlugs ).toEqual( [ "taken", "docs" ] );
+
+    await slug.fill( "taken" );
+    await page.clock.runFor( SLUG_CHECK_DELAY );
+    await expect( takenMessage ).toBeVisible();
+    await slug.fill( "docs" );
+    await page.clock.runFor( SLUG_CHECK_DELAY );
+
+    await page.getByRole( "button", { name: "Continue to options" } ).click();
+    await expect( page.getByRole( "heading", { level: 1, name: "Link options" } ) ).toBeFocused();
+    await expect( page.getByRole( "list", { name: "Steps" } ).getByRole( "listitem" ).nth( 1 ) )
+        .toHaveAttribute( "aria-current", "step" );
+
+    await page.getByRole( "button", { name: "Edit addresses" } ).click();
+    await expect( page.getByLabel( "Address 1", { exact: true } ) ).toHaveValue( "https://www.example.org/guide" );
+    await expect( slug ).toHaveValue( "docs" );
+    expect( checkedSlugs ).toEqual( [ "taken", "docs" ] );
+} );

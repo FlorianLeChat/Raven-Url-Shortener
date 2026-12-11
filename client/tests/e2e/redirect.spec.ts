@@ -1,54 +1,29 @@
-import { serveCaptcha } from "./mocks.js";
-import { test, expect, type Page } from "@playwright/test";
-
-const LINK_ID = "0193b6a0-0000-7000-8000-000000000000";
-const TARGET = "https://www.example.org/guide";
+import type { Route } from "@playwright/test";
+import { api, test, expect, TARGET, LINK_ID, linkBody, serveTarget, fulfillError, serveCaptcha } from "./fixtures.js";
 
 /**
- * Builds a link as `GET /v1/link/{identifier}` answers it.
+ * Identifier the API gives the link of a request, taken from the last segment of its address.
  *
- * @param overrides Fields that differ from an enabled, unreported and untrusted link to the target.
+ * @param route Intercepted `GET /v1/link/{identifier}` request.
  * @author Claude
  */
-const linkBody = ( overrides: Record<string, unknown> = {} ) => ( {
-    id: LINK_ID,
-    url: TARGET,
-    slug: "docs",
-    enabled: true,
-    trusted: false,
-    reported: false,
-    createdAt: { date: "2026-12-06 10:00:00.000000", timezone: "UTC", timezone_type: 3 },
-    updatedAt: null,
-    options: {
-        visits: 0,
-        apiKey: null,
-        expiresAt: null,
-        maxVisits: null,
-        passwordProtected: false,
-        maxVisitsAction: "expire",
-        webhook: null,
-        mqtt: null
-    },
-    ...overrides
-} );
+const identifierOf = ( route: Route ): string => new URL( route.request().url() ).pathname.split( "/" ).pop() ?? "";
 
-/**
- * Answers the destination of the links with a blank page, so following a link never leaves the suite.
- *
- * @param page Page of the test.
- * @author Claude
- */
-const serveTarget = ( page: Page ) =>
-    page.route( "https://www.example.org/**", ( route ) => route.fulfill( { contentType: "text/html", body: "<title>Target</title>" } ) );
-
-test( "Follows a bare short link through the warning, reports it, trusts it, then skips the warning by slug and by UUID", async ( { page } ) =>
+test( "Follows a bare short link through the warning, reports it, then remembers the trust given to one link or to all", async ( { page } ) =>
 {
     const reports: unknown[] = [];
 
     await serveTarget( page );
     await serveCaptcha( page );
-    await page.route( "**/v1/link/*", ( route ) => route.fulfill( { json: linkBody() } ) );
-    await page.route( `**/v1/link/${ LINK_ID }/report`, async ( route ) =>
+    await page.route( api( "/v1/link/*" ), async ( route ) =>
+    {
+        const identifier = identifierOf( route );
+        const isFirstLink = identifier === "docs" || identifier === LINK_ID;
+        const otherLink = { id: `0193b6a0-0000-7000-8000-00000000${ identifier.padStart( 4, "0" ) }`, slug: identifier };
+
+        await route.fulfill( { json: linkBody( isFirstLink ? {} : otherLink ) } );
+    } );
+    await page.route( api( `/v1/link/${ LINK_ID }/report` ), async ( route ) =>
     {
         const body = route.request().postDataJSON() as { email?: string };
 
@@ -56,14 +31,7 @@ test( "Follows a bare short link through the warning, reports it, trusts it, the
 
         if ( body.email !== undefined )
         {
-            await route.fulfill( {
-                status: 400,
-                json: {
-                    code: 400,
-                    message: "The request is invalid.",
-                    errors: { email: [ { code: "UNDELIVERABLE_ERROR", message: "The domain of this email address cannot receive mail." } ] }
-                }
-            } );
+            await fulfillError( route, 400, "The request is invalid.", { email: "The domain of this email address cannot receive mail." } );
 
             return;
         }
@@ -117,29 +85,40 @@ test( "Follows a bare short link through the warning, reports it, trusts it, the
 
     await page.goto( "/redirect/docs" );
     await expect( page ).toHaveURL( TARGET );
-
     await page.goto( `/redirect/${ LINK_ID }` );
+    await expect( page ).toHaveURL( TARGET );
+
+    await page.goto( "/redirect/1" );
+    await expect( page.getByRole( "heading", { name: "Hold on. Check where this link leads" } ) ).toBeVisible();
+    await page.getByText( "Trust every link", { exact: true } ).click();
+    await page.getByRole( "button", { name: "Continue to www.example.org" } ).click();
+    await expect( page ).toHaveURL( TARGET );
+
+    await page.goto( "/redirect/2" );
     await expect( page ).toHaveURL( TARGET );
 } );
 
-test( "Asks the password of a protected link and shows the refusal of the API", async ( { page } ) =>
+test( "Asks the password of a protected link and shows the refusals of the API", async ( { page } ) =>
 {
     await serveTarget( page );
-    await page.route( "**/v1/link/secret", async ( route ) =>
+    await page.route( api( "/v1/link/secret" ), async ( route ) =>
     {
         const authorization = await route.request().headerValue( "Authorization" );
 
-        if ( authorization === "Password right-password" )
+        switch ( authorization )
         {
-            await route.fulfill( { json: linkBody( { trusted: true } ) } );
-
-            return;
+            case null:
+                await fulfillError( route, 401, "A password is required." );
+                break;
+            case "Password right-password":
+                await route.fulfill( { json: linkBody( { trusted: true } ) } );
+                break;
+            case "Password guess-10":
+                await fulfillError( route, 429, "Too many wrong passwords. Try again in 15 minutes." );
+                break;
+            default:
+                await fulfillError( route, 403, "The password you provided for the shortcut link is invalid." );
         }
-
-        const isWrong = authorization !== null;
-        const message = isWrong ? "The password you provided for the shortcut link is invalid." : "A password is required.";
-
-        await route.fulfill( { status: isWrong ? 403 : 401, json: { code: isWrong ? 403 : 401, message } } );
     } );
 
     await page.goto( "/redirect/secret" );
@@ -154,6 +133,10 @@ test( "Asks the password of a protected link and shows the refusal of the API", 
     await expect( page.getByText( "The password you provided for the shortcut link is invalid." ) ).toBeVisible();
     await expect( field ).toHaveAttribute( "aria-invalid", "true" );
 
+    await field.fill( "guess-10" );
+    await unlock.click();
+    await expect( page.getByText( "Too many wrong passwords. Try again in 15 minutes." ) ).toBeVisible();
+
     await page.getByRole( "button", { name: "Show the password" } ).click();
     await expect( field ).toHaveAttribute( "type", "text" );
     await field.fill( "right-password" );
@@ -166,14 +149,12 @@ test( "Explains on the page why a link cannot be followed, and tries again after
     let isServerDown = true;
 
     await serveTarget( page );
-    await page.route( "**/v1/link/*", async ( route ) =>
+    await page.route( api( "/v1/link/*" ), async ( route ) =>
     {
-        const identifier = new URL( route.request().url() ).pathname.split( "/" ).pop();
-
-        switch ( identifier )
+        switch ( identifierOf( route ) )
         {
             case "missing":
-                await route.fulfill( { status: 404, json: { code: 404, message: "The requested resource was not found." } } );
+                await fulfillError( route, 404, "The requested resource was not found." );
                 break;
             case "off":
                 await route.fulfill( { json: linkBody( { enabled: false } ) } );
@@ -182,7 +163,10 @@ test( "Explains on the page why a link cannot be followed, and tries again after
                 await route.fulfill( { json: linkBody( { reported: true } ) } );
                 break;
             case "old":
-                await route.fulfill( { status: 410, json: { code: 410, message: "The specified shortcut link has expired." } } );
+                await fulfillError( route, 410, "The specified shortcut link has expired." );
+                break;
+            case "broken":
+                await fulfillError( route, 500, "An internal error occurred." );
                 break;
             case "script":
                 await route.fulfill( { json: linkBody( { url: "javascript:alert(1)" } ) } );
@@ -212,6 +196,10 @@ test( "Explains on the page why a link cannot be followed, and tries again after
     await page.goto( "/redirect/old" );
     await expect( page.getByRole( "heading", { name: "This link is closed" } ) ).toBeVisible();
     await expect( page.getByText( "The specified shortcut link has expired." ) ).toBeVisible();
+
+    await page.goto( "/redirect/broken" );
+    await expect( page.getByRole( "heading", { name: "The raven could not check this link" } ) ).toBeVisible();
+    await expect( page.getByText( "An internal error occurred." ) ).toBeVisible();
 
     await page.goto( "/redirect/script" );
     await expect( page.getByRole( "heading", { name: "This link cannot be opened" } ) ).toBeVisible();

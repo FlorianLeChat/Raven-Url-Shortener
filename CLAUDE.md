@@ -150,6 +150,7 @@ PhpStorm also runs EA Extended and SonarLint inspections. Code must be free of t
 - Add tests sparingly: every test runs on every project of the config. Before writing a new `test(...)`, extend the one that already reaches the same page in the same state. A spec that asserts nothing a component could break, repeats the case above it or only proves the framework works is deleted rather than kept for the count. Never force a viewport with `setViewportSize`: branch on `isMobile` when a behaviour really differs.
 - Assert on the English strings (the config pins `locale: "en-GB"`), through accessible queries (`getByRole`, `getByLabel`, `getByText`) rather than CSS selectors.
 - Mock every call to the API or a third party with `page.route()`. No spec ever reaches a real host, and nothing in `client/src/` knows the suite exists.
+- Specs import `test` and `expect` from `tests/e2e/fixtures.ts`, which fails a test when a request to another host gets no mock, along with the shared mocks (`api()`, `linkBody()`, `serveCaptcha()`...). The site is built with `BUILD_ENV` from `tests/e2e/environment.ts` (CAPTCHA on, analytics off, API on a `.test` host), never with the developer's `.env.local`.
 
 ### Dev server
 
