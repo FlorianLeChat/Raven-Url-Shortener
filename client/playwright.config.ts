@@ -1,9 +1,11 @@
+import { BUILD_ENV } from "./tests/e2e/environment.js";
 import { devices, defineConfig, type PlaywrightTestConfig } from "@playwright/test";
 
 /**
  * Port of the preview server the suite builds and starts. It differs from the default `vite preview` port, and the suite
  * never reuses a running server: a preview started earlier keeps the file list of an older build and answers
- * 404 for the new chunks, so the page never hydrates.
+ * 404 for the new chunks, so the page never hydrates. The build receives `BUILD_ENV`, so every run, local or in the
+ * CI, tests the same site.
  *
  * @author Claude
  */
@@ -26,6 +28,7 @@ export default defineConfig( {
     reporter: process.env.CI ? [ [ "list" ], [ "junit", { outputFile: "playwright-report.xml" } ] ] : "html",
     outputDir: "test-results/",
     webServer: {
+        env: BUILD_ENV,
         port,
         command: `vite build && vite preview --port ${ port } --strictPort`,
         reuseExistingServer: false

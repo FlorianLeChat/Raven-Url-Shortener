@@ -1,0 +1,211 @@
+import { readFile } from "node:fs/promises";
+import type { Page, Download } from "@playwright/test";
+import { api, test, expect, linkBody, goToOptions, fulfillError, serveCaptcha } from "./fixtures.js";
+
+const API_KEY = "kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s=";
+const WEBHOOK_SECRET = "whsec_4f9a1c7e2b8d";
+
+/**
+ * Reads the text of a file the page offered to download.
+ *
+ * @param download Download caught by `page.waitForEvent( "download" )`.
+ * @author Claude
+ */
+const readDownload = async ( download: Download ): Promise<string> => readFile( await download.path(), "utf8" );
+
+/**
+ * Line breaks the clipboard of Windows writes, read back as the `\n` the page copied.
+ *
+ * @author Claude
+ */
+const WINDOWS_LINE_BREAK = /\r\n/g;
+
+/**
+ * Reads the text the page copied to the clipboard.
+ *
+ * @param page Page of the test, granted the clipboard permissions, which only Chromium knows.
+ * @author Claude
+ */
+const readClipboard = async ( page: Page ): Promise<string> =>
+    ( await page.evaluate( () => navigator.clipboard.readText() ) ).replace( WINDOWS_LINE_BREAK, "\n" );
+
+test( "Hands out the created links with their rules, secrets and QR codes, then starts again", async ( { page, context, baseURL, browserName } ) =>
+{
+    const host = new URL( baseURL ?? "" ).host;
+    const canReadClipboard = browserName === "chromium";
+
+    if ( canReadClipboard )
+    {
+        await context.grantPermissions( [ "clipboard-read", "clipboard-write" ] );
+    }
+
+    await serveCaptcha( page );
+    await page.route( api( "/v1/link" ), async ( route ) =>
+    {
+        const { url } = route.request().postDataJSON() as { url: string };
+        const isFirst = url.endsWith( "/guide" );
+        const body = isFirst
+            ? linkBody( { options: {
+                apiKey: API_KEY,
+                maxVisits: 100,
+                passwordProtected: true,
+                webhook: { url: "https://hooks.example.org/", secret: WEBHOOK_SECRET, enabled: true, events: [] }
+            } } )
+            : linkBody( { url, slug: "report" } );
+
+        await route.fulfill( { status: 201, json: body } );
+    } );
+
+    await goToOptions( page, [ "https://www.example.org/guide", "https://docs.example.org/" ] );
+    await page.getByRole( "checkbox", { name: "I have read and accept the legal notice" } ).check();
+    await page.getByRole( "button", { name: "Create the 2 links" } ).click();
+
+    await expect( page.getByRole( "heading", { level: 1, name: "Thank you! Your links are ready" } ) ).toBeFocused();
+    await expect( page.getByText( "All 2 links are ready, and the raven is on watch." ) ).toBeVisible();
+    await expect( page.getByRole( "list", { name: "Steps" } ).getByRole( "listitem" ).nth( 2 ) )
+        .toHaveAttribute( "aria-current", "step" );
+
+    const shortLink = page.getByRole( "link", { name: `${ host }/redirect/docs` } );
+
+    await expect( shortLink ).toHaveAttribute( "href", `${ baseURL }/redirect/docs` );
+    await expect( shortLink ).toHaveAttribute( "target", "_blank" );
+    await expect( page.getByText( "Password", { exact: true } ) ).toBeVisible();
+    await expect( page.getByText( "0 / 100 visits" ) ).toBeVisible();
+    await expect( page.getByText( "No rule" ) ).toBeVisible();
+
+    await expect( page.getByText( "API keys and webhook secrets are shown only once." ) ).toBeVisible();
+
+    const secretsFile = page.waitForEvent( "download" );
+
+    await page.getByRole( "button", { name: "Download (.txt)" } ).click();
+    expect( ( await secretsFile ).suggestedFilename() ).toBe( "raven-links.txt" );
+    expect( await readDownload( await secretsFile ) ).toBe( [
+        `${ baseURL }/redirect/docs`,
+        "Target: https://www.example.org/guide",
+        `API key: ${ API_KEY }`,
+        `Webhook secret: ${ WEBHOOK_SECRET }`,
+        "",
+        `${ baseURL }/redirect/report`,
+        "Target: https://docs.example.org/",
+        ""
+    ].join( "\n" ) );
+
+    await expect( page.getByRole( "button", { name: "Hide the details of docs" } ) ).toHaveAttribute( "aria-expanded", "true" );
+    await expect( page.getByText( API_KEY ) ).toBeVisible();
+    await expect( page.getByText( WEBHOOK_SECRET ) ).toBeVisible();
+    await expect( page.getByRole( "img", { name: `QR code for ${ baseURL }/redirect/docs` } ) ).toBeVisible();
+
+    const qrCode = page.waitForEvent( "download" );
+
+    await page.getByRole( "button", { name: "PNG, 512 px" } ).click();
+    expect( ( await qrCode ).suggestedFilename() ).toBe( "raven-docs.png" );
+
+    await page.getByRole( "button", { name: "Copy all links" } ).click();
+    await expect( page.getByRole( "button", { name: "Copied" } ) ).toBeVisible();
+
+    if ( canReadClipboard )
+    {
+        expect( await readClipboard( page ) ).toBe( `${ baseURL }/redirect/docs\n${ baseURL }/redirect/report` );
+        await page.getByRole( "button", { name: "Copy the API key of docs" } ).click();
+        expect( await readClipboard( page ) ).toBe( API_KEY );
+    }
+
+    await page.getByRole( "button", { name: "Show the details of report" } ).click();
+    await expect( page.getByText( "No API key or webhook secret for this link." ) ).toBeVisible();
+
+    await page.getByRole( "button", { name: "Shorten more links" } ).click();
+    await expect( page.getByText( "The nest is empty. Paste an address above to start." ) ).toBeVisible();
+} );
+
+test( "Lets the reader fix and retry the refused addresses, and says so when no link was created", async ( { page, baseURL } ) =>
+{
+    let isNetworkDown = true;
+    let isCaptchaDown = false;
+
+    await serveCaptcha( page );
+    await page.route( api( "/v1/captcha" ), async ( route ) =>
+    {
+        if ( !isCaptchaDown )
+        {
+            await route.fallback();
+
+            return;
+        }
+
+        isCaptchaDown = false;
+        await fulfillError( route, 500, "The server failed." );
+    } );
+    await page.route( api( "/v1/link" ), async ( route ) =>
+    {
+        const { url } = route.request().postDataJSON() as { url: string };
+
+        if ( url.endsWith( "/missing" ) )
+        {
+            await fulfillError( route, 400, "The request is invalid.", { url: "The address does not answer (error 404)." } );
+
+            return;
+        }
+
+        if ( url.endsWith( "/later" ) && isNetworkDown )
+        {
+            isNetworkDown = false;
+            await route.abort();
+
+            return;
+        }
+
+        if ( url.startsWith( baseURL ?? "" ) )
+        {
+            await fulfillError( route, 418, "The specified URL leads to the URL shortener itself." );
+
+            return;
+        }
+
+        await route.fulfill( { status: 201, json: linkBody( { url, slug: new URL( url ).pathname.slice( 1 ) } ) } );
+    } );
+
+    await goToOptions( page, [ "https://www.example.org/guide", "https://www.example.org/missing", "https://www.example.org/later" ] );
+    await page.getByRole( "checkbox", { name: "I have read and accept the legal notice" } ).check();
+    await page.getByRole( "button", { name: "Create the 3 links" } ).click();
+
+    await expect( page.getByRole( "heading", { level: 1, name: "Thank you! Your links are ready" } ) ).toBeFocused();
+    await expect( page.getByText( "1 of 3 links created. Fix the others below and try again." ) ).toBeVisible();
+    await expect( page.getByText( "This does not affect the other links." ) ).toHaveCount( 2 );
+
+    const refused = page.getByRole( "listitem" ).filter( { hasText: "The address does not answer (error 404)." } );
+    const unreachable = page.getByRole( "listitem" ).filter( { hasText: "https://www.example.org/later" } );
+
+    await expect( refused.getByText( "https://www.example.org/missing" ) ).toBeVisible();
+    await expect( refused.getByText( "Failed" ) ).toBeVisible();
+    await refused.getByRole( "button", { name: "Fix" } ).click();
+    await refused.getByRole( "textbox", { name: "Corrected address" } ).fill( "https://www.example.org/found" );
+    await refused.getByRole( "button", { name: "Try again" } ).click();
+    await expect( page.getByRole( "link", { name: "https://www.example.org/found" } ) ).toBeVisible();
+
+    await expect( unreachable.getByText( "The server could not be reached. Check your connection and try again." ) ).toBeVisible();
+    await unreachable.getByRole( "button", { name: "Try again" } ).click();
+    await expect( page.getByText( "All 3 links are ready, and the raven is on watch." ) ).toBeVisible();
+    await expect( page.getByText( "Failed" ) ).toBeHidden();
+
+    isCaptchaDown = true;
+    await page.getByRole( "button", { name: "Shorten more links" } ).click();
+
+    const paste = page.getByLabel( "Address to shorten" );
+
+    for ( const address of [ "https://www.example.org/guide", `${ baseURL }/redirect/docs` ] )
+    {
+        await paste.fill( address );
+        await paste.press( "Enter" );
+    }
+
+    await page.getByRole( "button", { name: "Continue to options" } ).click();
+    await page.getByRole( "button", { name: "Create the 2 links" } ).click();
+
+    await expect( page.getByRole( "heading", { level: 1, name: "Caw... No link was created" } ) ).toBeFocused();
+    await expect( page.getByText( "The raven could not create any of the 2 links. Fix them below and try again." ) ).toBeVisible();
+    await expect( page.getByText( "The anti-robot check failed. Try again." ) ).toBeVisible();
+    await expect( page.getByText( "The specified URL leads to the URL shortener itself." ) ).toBeVisible();
+    await expect( page.getByText( "The raven won't fly in circles" ) ).toBeVisible();
+    await expect( page.getByText( "418 I'm a teapot" ) ).toBeVisible();
+    await expect( page.getByText( "This does not affect the other links." ) ).toBeHidden();
+} );
