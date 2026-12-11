@@ -48,6 +48,7 @@ sequenceDiagram
     Raccourcisseur-->>Utilisateur: Les adresses refusées, à corriger sur place
     Utilisateur->>Raccourcisseur: Je choisis les options (mot de passe, expiration, limite de visites...)
     Raccourcisseur-->>Utilisateur: Mes liens courts, leurs QR codes et leurs clés d'API à enregistrer
+    Utilisateur->>Raccourcisseur: Je partage un lien court sur un réseau social, par courriel ou par une autre application
 
     Utilisateur->>Redirection: J'ouvre un lien court
     Redirection-->>Utilisateur: Le mot de passe si le lien en a un, puis un avertissement ou la destination
@@ -88,6 +89,7 @@ sequenceDiagram
     Shortener-->>User: The refused addresses, to fix in place
     User->>Shortener: I pick the options (password, expiration, visit limit...)
     Shortener-->>User: My short links, their QR codes and their API keys to save
+    User->>Shortener: I share a short link on a social network, by email or through another app
 
     User->>Redirection: I open a short link
     Redirection-->>User: The password if the link has one, then a warning or the destination

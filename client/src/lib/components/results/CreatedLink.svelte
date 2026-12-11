@@ -1,14 +1,15 @@
 <script lang="ts">
     /**
-     * One created link: the short link and its target, the rules it follows, and a details panel with its
-     * QR code, its API key and its webhook secret. The panel of the first link starts open so the secrets
-     * shown only once are in view. Both links open in a new tab, so following one never closes the page holding
-     * those secrets. The target link is 24px tall, the smallest target WCAG 2.2 allows, since it sits right under
-     * the short link on a phone.
+     * One created link: the short link and its target, the rules it follows, its copy and share buttons, and a
+     * details panel with its QR code, its API key and its webhook secret. The panel of the first link starts open so
+     * the secrets shown only once are in view. Both links open in a new tab, so following one never closes the page
+     * holding those secrets. The target link is 24px tall, the smallest target WCAG 2.2 allows, since it sits right
+     * under the short link on a phone. The expand button is 34px square, the height of the xs text buttons beside it.
      *
      * @author Claude
      */
     import QrCode from "./QrCode.svelte";
+    import ShareMenu from "./ShareMenu.svelte";
     import SecretRow from "./SecretRow.svelte";
     import * as m from "#lib/locales/messages.js";
     import { isHttpUrl } from "#lib/utils/url.js";
@@ -80,8 +81,10 @@
         <div class="flex gap-1.5 md:justify-end">
             <CopyButton text={url} label={m.results_copy()} />
 
+            <ShareMenu {url} slug={link.slug} />
+
             <Button
-                class="size-8 p-0"
+                class="size-8.5 p-0"
                 size="xs"
                 color="alternative"
                 onclick={() => ( expanded = !expanded )}

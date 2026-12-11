@@ -976,9 +976,14 @@ prerendered unchecked and reads the stored consent once mounted.
 
 #### Result Rows
 - **Created link:** short link in mono medium primary-700 (primary-400 dark) with its prefix in muted zinc, the
-  target URL below in 14px muted, option badges, a green "Active" badge, a copy button and a 32px expand button.
+  target URL below in 14px muted, option badges, a green "Active" badge, a copy button, a share button and a 34px
+  expand button.
   Expanded, a zinc-50 panel (zinc-950 at 60% dark; 8px corners, 14px padding, 1px border) holds a 112px QR code on a
   white 6px tile with its download button, and the secret rows.
+- **Share menu:** the xs alternative "Share" button opens a Flowbite `Dropdown` (208px, zinc-800 in dark mode) under
+  its right edge, labelled as a dialog after the slug, in two groups divided by a hairline: the networks (X, Facebook,
+  LinkedIn, Bluesky, Mastodon, WhatsApp, Telegram), each a 16px zinc-700 (zinc-300 dark) brand mark beside its name,
+  then "Email" with a mail icon and, when the browser can share, "Other apps..." with a three-dot icon.
 - **Secret row:** muted label, the value in a white mono 12px box (6px corners, 1px border) and an icon copy button.
 - **Failed link:** the row tinted red-50 (red-950 at 30% dark), the address, a red message with an error icon, a
   red "Failed" badge, and "Fix" and "Retry" xs buttons, the badge and buttons on one line under 768px; fixing turns
@@ -996,7 +1001,9 @@ saves the secrets as a text file; the button sits beside the text from 640px and
 #### Icons
 `Icon.svelte` draws one path from `config/icons.ts` in a 24px viewBox, 2px stroke, round caps and joins,
 `currentColor`,
-always `aria-hidden`; the accessible name comes from the visible label or the control's `aria-label`.
+always `aria-hidden`; the accessible name comes from the visible label or the control's `aria-label`. The logos of
+the networks a stroke cannot draw are the one exception: `BrandIcon.svelte` fills a Simple Icons mark from
+`config/brands.ts` in the same 24px viewBox and `currentColor`, never in the brand's own colours, also `aria-hidden`.
 
 ### Emails
 
@@ -1048,7 +1055,8 @@ always `aria-hidden`; the accessible name comes from the visible label or the co
 - **Do** build a panel as the card recipe (12px corners, 1px zinc-200 border, white, xs shadow) and divide it with
   hairlines.
 - **Do** set slugs, prefixes, hosts, secrets and technical endpoints in Geist Mono.
-- **Do** draw icons from `config/icons.ts` through `Icon.svelte`, 24px grid, 2px stroke.
+- **Do** draw icons from `config/icons.ts` through `Icon.svelte`, 24px grid, 2px stroke, and the logo of a network
+  from `config/brands.ts` through `BrandIcon.svelte`, filled in `currentColor`.
 
 #### Don't:
 - **Don't** write `blue-*` or a hex colour in a component; the primary hue must stay changeable in `app.css`
