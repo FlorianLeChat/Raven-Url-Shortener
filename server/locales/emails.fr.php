@@ -32,5 +32,12 @@ return [
     'summary.field.review' => 'Examiner un signalement',
     'summary.footer' => "Vous recevez ce résumé quotidien car cette adresse est le compte SMTP de l'API.",
     'summary.status' => 'En attente',
-    'summary.subject' => '{1} 1 signalement à examiner|]1,Inf[ %count% signalements à examiner'
+    'summary.subject' => '{1} 1 signalement à examiner|]1,Inf[ %count% signalements à examiner',
+    'trust_summary.field.api' => "API d'administration",
+    'trust_summary.field.list' => 'Lister les demandes de confiance',
+    'trust_summary.field.review' => 'Examiner une demande de confiance',
+    'trust_summary.footer' => "Vous recevez ce résumé quotidien car cette adresse est le compte SMTP de l'API.",
+    'trust_summary.status' => 'En attente',
+    'trust_summary.subject' => '{1} 1 demande de confiance à examiner'
+        . '|]1,Inf[ %count% demandes de confiance à examiner'
 ];

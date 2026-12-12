@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Responder;
 
 use App\Domain\Link\Entity\Link;
+use App\Domain\Link\ValueObject\LinkPage;
 use App\Domain\Link\ValueObject\WebhookPing;
+use App\Domain\Link\ValueObject\ManagedLink;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
@@ -29,6 +31,36 @@ final readonly class LinkResponder
     public function link(Link $link): JsonResponse
     {
         return new JsonResponse(LinkNormalizer::normalize($link), Response::HTTP_OK);
+    }
+
+    /**
+     * Answers the link read by its owner with its latest trust request, `null` when it has none.
+     *
+     * @author Claude
+     */
+    public function managed(ManagedLink $managedLink): JsonResponse
+    {
+        $trustRequest = $managedLink->trustRequest;
+        $body = LinkNormalizer::normalize($managedLink->link) + [
+            'trustRequest' => $trustRequest !== null ? TrustRequestResponder::summarize($trustRequest) : null
+        ];
+
+        return new JsonResponse($body, Response::HTTP_OK);
+    }
+
+    /**
+     * Answers a page of links searched by an administrator, with the number of links matching on every page.
+     *
+     * @author Claude
+     */
+    public function page(LinkPage $linkPage): JsonResponse
+    {
+        return new JsonResponse([
+            'items' => array_map(LinkNormalizer::normalize(...), $linkPage->links),
+            'total' => $linkPage->total,
+            'page' => $linkPage->page,
+            'pageSize' => $linkPage->pageSize
+        ], Response::HTTP_OK);
     }
 
     /**

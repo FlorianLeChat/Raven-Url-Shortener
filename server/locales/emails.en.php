@@ -30,5 +30,11 @@ return [
     'summary.field.review' => 'Review a report',
     'summary.footer' => 'You receive this daily summary because this address is the SMTP account of the API.',
     'summary.status' => 'Pending',
-    'summary.subject' => '{1} 1 report to review|]1,Inf[ %count% reports to review'
+    'summary.subject' => '{1} 1 report to review|]1,Inf[ %count% reports to review',
+    'trust_summary.field.api' => 'Administrator API',
+    'trust_summary.field.list' => 'List the trust requests',
+    'trust_summary.field.review' => 'Review a trust request',
+    'trust_summary.footer' => 'You receive this daily summary because this address is the SMTP account of the API.',
+    'trust_summary.status' => 'Pending',
+    'trust_summary.subject' => '{1} 1 trust request to review|]1,Inf[ %count% trust requests to review'
 ];

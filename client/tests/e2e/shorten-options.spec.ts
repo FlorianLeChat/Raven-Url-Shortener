@@ -72,8 +72,8 @@ test( "Validates the options, sums them up, then sends them with every address",
 
     await expect( webhook ).toBeDisabled();
     await expect( mqtt ).toBeDisabled();
-    await page.getByRole( "checkbox", { name: "API management" } ).press( "Space" );
-    await expect( tips.getByText( "Turn on API management to change or delete the links later. (applied)" ) ).toBeVisible();
+    await page.getByRole( "checkbox", { name: "Link management" } ).press( "Space" );
+    await expect( tips.getByText( "Turn on link management to change or delete the links later, on this site or through the API. (applied)" ) ).toBeVisible();
 
     await webhook.press( "Space" );
 

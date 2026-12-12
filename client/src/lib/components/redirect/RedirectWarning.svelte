@@ -27,8 +27,8 @@
 
     const facts = $derived( [
         { label: m.redirect_fact_slug(), value: link.slug, isMachine: true },
-        { label: m.redirect_fact_created(), value: formatApiDate( link.createdAt ), isMachine: false },
-        { label: m.redirect_fact_updated(), value: link.updatedAt ? formatApiDate( link.updatedAt ) : null, isMachine: false }
+        { label: m.common_created(), value: formatApiDate( link.createdAt ), isMachine: false },
+        { label: m.common_updated(), value: link.updatedAt ? formatApiDate( link.updatedAt ) : null, isMachine: false }
     ] );
 
     const trustChoices: { value: TrustChoice; title: () => string; help: () => string }[] = [

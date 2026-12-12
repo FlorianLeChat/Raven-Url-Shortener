@@ -43,8 +43,7 @@ test( "Presents the home page, its header and its footer, then leads to the shor
     const navigation = page.getByRole( isMobile ? "dialog" : "navigation", { name: "Main navigation" } );
     const documentation = navigation.getByRole( "link", { name: "API documentation" } );
 
-    await expect( navigation.getByText( "Soon" ) ).toBeVisible();
-    await expect( navigation.getByRole( "link", { name: "Manage a link" } ) ).toHaveCount( 0 );
+    await expect( navigation.getByRole( "link", { name: "Manage a link" } ) ).toHaveAttribute( "href", /manage$/ );
     await expect( documentation ).toHaveAttribute( "href", `${ API_URL }/docs` );
     await expect( documentation ).toHaveAttribute( "target", "_blank" );
 

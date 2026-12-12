@@ -69,6 +69,7 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
 
     await expect( page.getByRole( "heading", { level: 1, name: "Thank you! Your links are ready" } ) ).toBeFocused();
     await expect( page.getByText( "All 2 links are ready, and the raven is on watch." ) ).toBeVisible();
+    await expect( page ).toHaveURL( /\/shorten\?step=results$/ );
     await expect( page.getByRole( "list", { name: "Steps" } ).getByRole( "listitem" ).nth( 2 ) )
         .toHaveAttribute( "aria-current", "step" );
 
@@ -133,8 +134,14 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
     await page.getByRole( "button", { name: "Show the details of report" } ).click();
     await expect( page.getByText( "No API key or webhook secret for this link." ) ).toBeVisible();
 
+    await page.goBack();
+    await expect( page.getByLabel( "Address 1", { exact: true } ) ).toHaveValue( "https://www.example.org/guide" );
+    await page.goForward();
+    await expect( page.getByText( "All 2 links are ready, and the raven is on watch." ) ).toBeVisible();
+
     await page.getByRole( "button", { name: "Shorten more links" } ).click();
     await expect( page.getByText( "The nest is empty. Paste an address above to start." ) ).toBeVisible();
+    await expect( page ).toHaveURL( /\/shorten$/ );
 } );
 
 test( "Lets the reader fix and retry the refused addresses, and says so when no link was created", async ( { page, baseURL } ) =>

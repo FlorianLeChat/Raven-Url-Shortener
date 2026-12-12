@@ -1,0 +1,85 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Action\Trust;
+
+use App\Tests\TestHelperTrait;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+
+/**
+ * Tests of `POST /v1/link/{id|slug}/trust-request`.
+ *
+ * @author Claude
+ */
+final class RequestLinkTrustActionTest extends WebTestCase
+{
+    use TestHelperTrait;
+
+    private const array LINK1_HEADERS = ['HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='];
+
+    protected KernelBrowser $client;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->client = self::createClient();
+
+        self::loadFixtures($this->client->getKernel()->getProjectDir());
+    }
+
+    public function testRequestTrustRefused(): void
+    {
+        $this->client->request('POST', '/v1/link/test1/trust-request', ['reason' => 'My own video channel']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+
+        $this->client->request('POST', '/v1/link/test1/trust-request', ['reason' => 'Short'], server: self::LINK1_HEADERS);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString('"reason":[{"code":"TOO_SHORT_ERROR"', (string) $this->client->getResponse()->getContent());
+
+        $this->client->request('POST', '/v1/link/test4/trust-request', ['reason' => 'My own video channel'], server: [
+            'HTTP_Authorization' => 'Bearer test_admin_api_key'
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertErrorBody('{"code":409,"message":"The specified shortcut link is already trusted."}', $this->client->getResponse()->getContent());
+    }
+
+    public function testRequestTrustWithSuccess(): void
+    {
+        $this->client->request('POST', '/v1/link/test1/trust-request', ['reason' => '  My own video channel  '], server: self::LINK1_HEADERS);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $body = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+
+        self::assertSame('My own video channel', $body['reason']);
+        self::assertSame('pending', $body['status']);
+        self::assertSame('test1', $body['link']['slug']);
+        self::assertNull($body['reviewedAt']);
+        self::assertSame([], self::getWebhookEvents(self::LINK_WEBHOOK));
+        self::assertSame(['link.trust_requested'], self::getWebhookEvents(self::OPERATOR_WEBHOOK));
+        self::assertSame(
+            ['request' => $body['id'], 'reason' => 'My own video channel'],
+            self::getWebhookRequests(self::OPERATOR_WEBHOOK)[0]['body']['data']
+        );
+
+        $this->client->request('POST', '/v1/link/test1/trust-request', ['reason' => 'My own video channel'], server: self::LINK1_HEADERS);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertErrorBody('{"code":409,"message":"A trust request of this shortcut link already waits for an administrator."}', $this->client->getResponse()->getContent());
+
+        $this->client->request('GET', '/v1/link/test1/manage', server: self::LINK1_HEADERS);
+
+        $managed = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+
+        self::assertSame($body['id'], $managed['trustRequest']['id']);
+        self::assertSame('pending', $managed['trustRequest']['status']);
+        self::assertArrayNotHasKey('link', $managed['trustRequest']);
+    }
+}

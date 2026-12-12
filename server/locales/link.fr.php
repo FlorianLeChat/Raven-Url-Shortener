@@ -2,6 +2,7 @@
 
 return [
     'disabled' => 'Le lien raccourci spécifié a été désactivé par son propriétaire ou par un administrateur.',
+    'disabled_after_review' => 'Le lien raccourci spécifié a été désactivé par un administrateur après l\'examen d\'un signalement. Il ne peut pas être réactivé.',
     'expired' => 'Le lien raccourci spécifié a expiré.',
     'max_visits_reached' => 'Le lien raccourci spécifié a atteint son nombre maximal de visites.',
     'password.invalid' => 'Le mot de passe que vous avez fourni pour le lien raccourci est invalide. Veuillez le vérifier et réessayer.',

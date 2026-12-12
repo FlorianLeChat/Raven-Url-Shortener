@@ -1,0 +1,147 @@
+import { PUBLIC_API_URL } from "$app/env/public";
+import { getLocale } from "#lib/locales/runtime.js";
+import type { Link, ApiError, LinkPage, LinkField, ManagedLink, TrustRequestSummary } from "./types.js";
+
+/**
+ * Outcome of a management request: the answer, the status and error body of the API, or `network` when no answer came
+ * back. The status tells a missing link (`404`) from a refused key (`401`, `403`).
+ *
+ * @author Claude
+ */
+export type ManageResult<T> =
+    | { ok: true; data: T }
+    | { ok: false; status: number; error: ApiError }
+    | { ok: false; error: "network" };
+
+/**
+ * Sends a request to an endpoint that manages a link, with the API key of the link or the administrator API key in
+ * the `Authorization` header. A `204` answer carries no body and gives `undefined`.
+ *
+ * @param path Path of the endpoint, from `/v1`.
+ * @param key API key of the link or administrator API key.
+ * @param method HTTP method of the endpoint.
+ * @param body JSON body, if the endpoint reads one.
+ * @returns The answer or the reason of the failure.
+ * @author Claude
+ */
+const send = async <T>( path: string, key: string, method = "GET", body?: object ): Promise<ManageResult<T>> =>
+{
+    const headers: Record<string, string> = { "Authorization": `Bearer ${ key }`, "Accept-Language": getLocale() };
+
+    if ( body !== undefined )
+    {
+        headers[ "Content-Type" ] = "application/json";
+    }
+
+    try
+    {
+        const response = await fetch( `${ PUBLIC_API_URL }/v1${ path }`, {
+            body: body === undefined ? undefined : JSON.stringify( body ),
+            cache: "no-store",
+            method,
+            headers
+        } );
+
+        if ( response.status === 204 )
+        {
+            return { ok: true, data: undefined as T };
+        }
+
+        if ( response.ok )
+        {
+            return { ok: true, data: ( await response.json() ) as T };
+        }
+
+        return { ok: false, status: response.status, error: ( await response.json() ) as ApiError };
+    }
+    catch
+    {
+        return { ok: false, error: "network" };
+    }
+};
+
+/**
+ * Path of a link, its identifier encoded.
+ *
+ * @author Claude
+ */
+const linkPath = ( identifier: string ): string => `/link/${ encodeURIComponent( identifier ) }`;
+
+/**
+ * Reads a link and its latest trust request through `GET /v1/link/{identifier}/manage`, which counts no visit.
+ *
+ * @param identifier UUID or slug of the link.
+ * @param key API key of the link or administrator API key.
+ * @author Claude
+ */
+export const getManagedLink = ( identifier: string, key: string ): Promise<ManageResult<ManagedLink>> =>
+    send( `${ linkPath( identifier ) }/manage`, key );
+
+/**
+ * Searches the links of the instance through `GET /v1/link`, reserved to the administrators.
+ *
+ * @param key Administrator API key.
+ * @param query Part of a slug or a target URL, or a UUID; empty for every link.
+ * @param page Page of results, from 1.
+ * @author Claude
+ */
+export const searchLinks = ( key: string, query: string, page: number ): Promise<ManageResult<LinkPage>> =>
+    send( `/link?${ new URLSearchParams( { query, page: String( page ) } ).toString() }`, key );
+
+/**
+ * Changes one field of a link through `PATCH /v1/link/{identifier}`. An empty value removes the password, the
+ * expiration date or the visit limit.
+ *
+ * @param id UUID of the link.
+ * @param key API key of the link or administrator API key.
+ * @param field Field to change.
+ * @param value New value of the field.
+ * @author Claude
+ */
+export const patchLink = ( id: string, key: string, field: LinkField, value: string ): Promise<ManageResult<Link>> =>
+    send( linkPath( id ), key, "PATCH", { field, value } );
+
+/**
+ * Replaces the slug, the UUID or the API key of a link through `POST /v1/link/{identifier}/<part>/<action>`. The
+ * answer of a key rotation carries the new key, shown once.
+ *
+ * @param id UUID of the link.
+ * @param key API key of the link or administrator API key.
+ * @param part Part of the link to replace.
+ * @author Claude
+ */
+export const replaceLinkPart = ( id: string, key: string, part: "slug" | "id" | "api-key" ): Promise<ManageResult<Link>> =>
+    send( `${ linkPath( id ) }/${ part }/${ part === "api-key" ? "rotate" : "regenerate" }`, key, "POST" );
+
+/**
+ * Disables or enables a link through `POST /v1/link/{identifier}/{state}`.
+ *
+ * @param id UUID of the link.
+ * @param key API key of the link or administrator API key.
+ * @param enabled Whether the link redirects its visitors.
+ * @author Claude
+ */
+export const setLinkEnabled = ( id: string, key: string, enabled: boolean ): Promise<ManageResult<Link>> =>
+    send( `${ linkPath( id ) }/${ enabled ? "enable" : "disable" }`, key, "POST" );
+
+/**
+ * Asks the administrator to trust a link through `POST /v1/link/{identifier}/trust-request`. The answer describes
+ * the request and its link, read here as the request alone.
+ *
+ * @param id UUID of the link.
+ * @param key API key of the link or administrator API key.
+ * @param reason Why the link deserves the trust, 10 to 500 characters.
+ * @author Claude
+ */
+export const requestTrust = ( id: string, key: string, reason: string ): Promise<ManageResult<TrustRequestSummary>> =>
+    send( `${ linkPath( id ) }/trust-request`, key, "POST", { reason } );
+
+/**
+ * Deletes a link for good through `DELETE /v1/link/{identifier}`.
+ *
+ * @param id UUID of the link.
+ * @param key API key of the link or administrator API key.
+ * @author Claude
+ */
+export const deleteLink = ( id: string, key: string ): Promise<ManageResult<undefined>> =>
+    send( linkPath( id ), key, "DELETE" );

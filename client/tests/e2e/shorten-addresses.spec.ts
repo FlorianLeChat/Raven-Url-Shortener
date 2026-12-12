@@ -68,7 +68,7 @@ test( "Collects the addresses typed, pasted and added in place, within the limit
     await expect( continueButton ).toBeDisabled();
 } );
 
-test( "Checks a custom slug once the reader stops typing, asks once per slug, and keeps the rows between the steps", async ( { page, baseURL } ) =>
+test( "Checks a custom slug once the reader stops typing, asks once per slug, and keeps the rows between the steps and through the history", async ( { page, baseURL } ) =>
 {
     const checkedSlugs: string[] = [];
 
@@ -84,8 +84,8 @@ test( "Checks a custom slug once the reader stops typing, asks once per slug, an
     await page.goto( "/shorten", { waitUntil: "networkidle" } );
 
     const paste = page.getByLabel( "Address to shorten" );
-    const slug = page.getByLabel( "Short link for address 1" );
-    const takenMessage = page.getByText( "Another link already uses this short link." );
+    const slug = page.getByLabel( "Slug for address 1" );
+    const takenMessage = page.getByText( "Another link already uses this slug." );
 
     await paste.fill( "https://www.example.org/guide" );
     await paste.press( "Enter" );
@@ -117,8 +117,17 @@ test( "Checks a custom slug once the reader stops typing, asks once per slug, an
     await expect( page.getByRole( "list", { name: "Steps" } ).getByRole( "listitem" ).nth( 1 ) )
         .toHaveAttribute( "aria-current", "step" );
 
+    await expect( page ).toHaveURL( /\/shorten\?step=options$/ );
+
+    const optionsHeading = page.getByRole( "heading", { level: 1, name: "Link options" } );
+
     await page.getByRole( "button", { name: "Edit addresses" } ).click();
     await expect( page.getByLabel( "Address 1", { exact: true } ) ).toHaveValue( "https://www.example.org/guide" );
+    await expect( slug ).toHaveValue( "docs" );
+    await expect( page ).toHaveURL( /\/shorten$/ );
+    await page.goForward();
+    await expect( optionsHeading ).toBeVisible();
+    await page.goBack();
     await expect( slug ).toHaveValue( "docs" );
     expect( checkedSlugs ).toEqual( [ "taken", "docs" ] );
 } );

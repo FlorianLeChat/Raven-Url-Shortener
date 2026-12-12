@@ -23,6 +23,11 @@ interface ReportRepository
     public function hasReported(Link $link, string $email): bool;
 
     /**
+     * Tells whether an administrator accepted a report of the link, which disabled it.
+     */
+    public function hasAccepted(Link $link): bool;
+
+    /**
      * Writes the new or changed report at once.
      */
     public function save(Report $report): void;

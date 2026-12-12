@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Domain\AccessKey\Exception;
 
-use App\Domain\Shared\DomainException;
+use App\Domain\Shared\Conflict;
 
 /**
  * Refusal of the revocation of a key already revoked.
  */
-final class AccessKeyAlreadyRevoked extends DomainException
+final class AccessKeyAlreadyRevoked extends Conflict
 {
     public function __construct()
     {

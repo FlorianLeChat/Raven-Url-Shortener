@@ -19,6 +19,7 @@
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import { shortUrlPrefix } from "#lib/utils/links.js";
     import { MAX_ADDRESSES } from "#lib/config/shortener.js";
+    import { continueToOptions } from "#lib/utils/history.js";
     import { shortener } from "#lib/state/shortener.svelte.js";
 
     let draft = $state( "" );
@@ -164,7 +165,7 @@
         color="primary"
         shadow
         disabled={shortener.rows.length === 0}
-        onclick={() => shortener.goToOptions()}
+        onclick={continueToOptions}
     >
         {m.addresses_continue()}
         <Icon name="forward" />

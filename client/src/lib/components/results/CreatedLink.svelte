@@ -75,11 +75,11 @@
         </div>
 
         <div>
-            <Badge color="green" rounded>{m.results_state_active()}</Badge>
+            <Badge color="green" rounded>{m.common_active()}</Badge>
         </div>
 
         <div class="flex gap-1.5 md:justify-end">
-            <CopyButton text={url} label={m.results_copy()} />
+            <CopyButton text={url} label={m.common_copy()} />
 
             <ShareMenu {url} slug={link.slug} />
 

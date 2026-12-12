@@ -1,0 +1,28 @@
+{#
+ # Daily summary of the trust requests sent to the administrator. Variable: `count`, the number of trust requests
+ # waiting for a review.
+ #}
+{% extends 'emails/layout.html.twig' %}
+
+{% block tone %}pending{% endblock %}
+
+{% block status %}{{ 'trust_summary.status'|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block heading %}{{ subject }}{% endblock %}
+
+{% block facts %}
+    {% include 'emails/_fact.html.twig' with {
+        label: 'trust_summary.field.list'|trans({}, 'emails', locale),
+        value: 'php bin/console app:trust-request list', code: true
+    } only %}
+    {% include 'emails/_fact.html.twig' with {
+        label: 'trust_summary.field.review'|trans({}, 'emails', locale),
+        value: 'php bin/console app:trust-request review <id> <accepted|rejected>', code: true
+    } only %}
+    {% include 'emails/_fact.html.twig' with {
+        label: 'trust_summary.field.api'|trans({}, 'emails', locale),
+        value: 'PATCH /v1/trust-request/{id}', code: true
+    } only %}
+{% endblock %}
+
+{% block footer %}{{ 'trust_summary.footer'|trans({}, 'emails', locale) }}{% endblock %}

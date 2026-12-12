@@ -1,0 +1,107 @@
+<script lang="ts" generics="T">
+    /**
+     * One action on a managed link: its title, what it changes, and its button. An action that cannot be undone,
+     * such as replacing the slug or deleting the link, asks once more in place, the button giving way to a
+     * confirmation and a cancel button, rather than in a dialog: the reader keeps the description in view while they
+     * decide. A refusal of the API shows under the description in its own words.
+     *
+     * @author Claude
+     */
+    import P from "flowbite-svelte/P.svelte";
+    import * as m from "#lib/locales/messages.js";
+    import Icon from "#lib/components/ui/Icon.svelte";
+    import Button from "flowbite-svelte/Button.svelte";
+    import Heading from "flowbite-svelte/Heading.svelte";
+    import Spinner from "flowbite-svelte/Spinner.svelte";
+    import type { IconName } from "#lib/config/icons.js";
+    import type { ManageResult } from "#lib/api/manage.js";
+
+    let {
+        title,
+        description,
+        label,
+        icon,
+        confirmation,
+        disabled = false,
+        run,
+        ondone
+    }: {
+        title: string;
+        description: string;
+        label: string;
+        icon: IconName;
+        confirmation?: string;
+        disabled?: boolean;
+        run: () => Promise<ManageResult<T>>;
+        ondone: ( data: T ) => void;
+    } = $props();
+
+    const titleId = $props.id();
+
+    let confirming = $state( false );
+    let running = $state( false );
+    let error = $state<string | null>( null );
+
+    /**
+     * Runs the action, or asks for the confirmation first when the action needs one.
+     *
+     * @author Claude
+     */
+    const start = async (): Promise<void> =>
+    {
+        if ( confirmation !== undefined && !confirming )
+        {
+            confirming = true;
+
+            return;
+        }
+
+        running = true;
+        error = null;
+
+        const result = await run();
+
+        running = false;
+        confirming = false;
+
+        if ( result.ok )
+        {
+            ondone( result.data );
+        }
+        else
+        {
+            error = result.error === "network" ? m.common_error_network() : result.error.message;
+        }
+    };
+</script>
+
+<div class="grid gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" role="group" aria-labelledby={titleId}>
+    <div class="min-w-0">
+        <Heading class="text-sm font-medium text-zinc-950 dark:text-zinc-50" tag="h3" id={titleId}>{title}</Heading>
+
+        <P class="mt-0.5 max-w-prose text-sm text-zinc-600 dark:text-zinc-400">{description}</P>
+
+        {#if error}
+            <P class="mt-1.5 flex items-start gap-1.5 text-sm text-red-700 dark:text-red-400" role="alert">
+                <Icon name="error" class="mt-0.5 size-3.5" />
+                {error}
+            </P>
+        {/if}
+    </div>
+
+    <div class="flex flex-wrap gap-2 max-sm:flex-col-reverse sm:justify-end">
+        {#if confirming}
+            <Button color="alternative" disabled={running} onclick={() => ( confirming = false )}>{m.manage_action_cancel()}</Button>
+        {/if}
+
+        <Button class="gap-2" color="alternative" disabled={disabled || running} onclick={start}>
+            {#if running}
+                <Spinner class="me-1" size="4" color="gray" />
+            {:else}
+                <Icon name={icon} />
+            {/if}
+
+            {confirming && confirmation ? confirmation : label}
+        </Button>
+    </div>
+</div>

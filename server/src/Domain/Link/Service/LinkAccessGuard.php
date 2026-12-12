@@ -15,7 +15,8 @@ use App\Domain\Link\Exception\ApiKeyRequired;
 
 /**
  * Decides whether a caller may manage a link (update, delete, test its destinations): the caller presents
- *  the API key of the link, and the link is neither disabled nor locked by a pending report.
+ *  the API key of the link, and the link is neither disabled nor locked by a pending report. Reading a link
+ *  for its management and switching it on or off accept a disabled link (see checkOwnership()).
  */
 final readonly class LinkAccessGuard
 {
@@ -68,6 +69,21 @@ final readonly class LinkAccessGuard
         if (!$link->enabled) {
             throw new LinkDisabled();
         }
+
+        if ($link->reported) {
+            throw new LinkReported();
+        }
+    }
+
+    /**
+     * Checks the API key and the pending reports, but accepts a disabled link, so its owner can read it
+     *  and enable it again (see ManageLinkService).
+     * @throws ApiKeyRequired|InvalidApiKey
+     * @throws LinkReported When a report of the link still waits for an administrator.
+     */
+    public function checkOwnership(Caller $caller, Link $link): void
+    {
+        $this->checkApiKey($caller, $link);
 
         if ($link->reported) {
             throw new LinkReported();

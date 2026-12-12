@@ -1,0 +1,215 @@
+import type { Route } from "@playwright/test";
+import { api, test, expect, LINK_ID, linkBody, fulfillError } from "./fixtures.js";
+
+/**
+ * API key the creator of the mocked link signs in with.
+ *
+ * @author Claude
+ */
+const OWNER_KEY = "owner-key-0000000000000000000000000000000=";
+
+/**
+ * API key a rotation issues, which replaces the key of the creator.
+ *
+ * @author Claude
+ */
+const NEW_KEY = "rotated-key-000000000000000000000000000000=";
+
+/**
+ * Administrator API key of the mocked instance.
+ *
+ * @author Claude
+ */
+const ADMIN_KEY = "admin-key-0000000000000000000000000000000=";
+
+/**
+ * Key a request sends in its `Authorization` header.
+ *
+ * @param route Intercepted request.
+ * @author Claude
+ */
+const keyOf = ( route: Route ): string => ( route.request().headers().authorization ?? "" ).replace( "Bearer ", "" );
+
+test( "Lets the creator sign in with the API key, change and rotate the link, ask for trust, then delete it", async ( { page } ) =>
+{
+    const keys: string[] = [];
+    const patches: unknown[] = [];
+    let link = linkBody( { trustRequest: null } );
+
+    await page.route( api( "/v1/link/docs/manage" ), async ( route ) =>
+    {
+        if ( keyOf( route ) !== OWNER_KEY )
+        {
+            await fulfillError( route, 403, "The provided API key is invalid. Please check it and try again." );
+
+            return;
+        }
+
+        await route.fulfill( { json: link } );
+    } );
+    await page.route( api( `/v1/link/${ LINK_ID }` ), async ( route ) =>
+    {
+        keys.push( `${ route.request().method() } ${ keyOf( route ) }` );
+
+        if ( route.request().method() === "DELETE" )
+        {
+            await route.fulfill( { status: 204 } );
+
+            return;
+        }
+
+        const { field, value } = route.request().postDataJSON() as { field: string; value: string };
+
+        patches.push( { field, value } );
+
+        if ( field === "slug" )
+        {
+            await fulfillError( route, 400, "An error occurred during data validation.", { value: "This slug is already taken." } );
+
+            return;
+        }
+
+        link = { ...link, url: value };
+        await route.fulfill( { json: link } );
+    } );
+    await page.route( api( `/v1/link/${ LINK_ID }/api-key/rotate` ), ( route ) =>
+        route.fulfill( { json: linkBody( { url: link.url, options: { apiKey: NEW_KEY } } ) } ) );
+    await page.route( api( `/v1/link/${ LINK_ID }/disable` ), async ( route ) =>
+    {
+        keys.push( `POST ${ keyOf( route ) }` );
+        await route.fulfill( { json: linkBody( { url: link.url, enabled: false } ) } );
+    } );
+    await page.route( api( `/v1/link/${ LINK_ID }/enable` ), ( route ) =>
+        route.fulfill( { json: linkBody( { url: link.url } ) } ) );
+    await page.route( api( `/v1/link/${ LINK_ID }/trust-request` ), ( route ) => route.fulfill( { status: 201, json: {
+        id: "0193b6a0-0000-7000-8000-00000000aaaa",
+        reason: ( route.request().postDataJSON() as { reason: string } ).reason,
+        status: "pending",
+        reviewedAt: null,
+        createdAt: { date: "2026-12-11 10:00:00.000000", timezone: "UTC", timezone_type: 3 }
+    } } ) );
+
+    await page.goto( "/manage", { waitUntil: "networkidle" } );
+    await expect( page ).toHaveTitle( "Manage a link · Raven Url Shortener" );
+
+    await page.getByLabel( "Short link" ).fill( "https://url.example.org/redirect/docs" );
+    await page.getByLabel( "API key of the link" ).fill( "wrong-key" );
+    await page.getByRole( "button", { name: "Open the link" } ).click();
+    await expect( page.getByText( "The provided API key is invalid. Please check it and try again." ) ).toBeVisible();
+
+    await page.getByLabel( "API key of the link" ).fill( OWNER_KEY );
+    await page.getByRole( "button", { name: "Open the link" } ).click();
+    await expect( page.getByRole( "heading", { level: 1, name: "Under the wing. Manage this link" } ) ).toBeFocused();
+    await expect( page.getByRole( "heading", { level: 2, name: /\/redirect\/docs$/ } ) ).toBeVisible();
+    await expect( page ).toHaveURL( /\/manage\?link=docs$/ );
+    await expect( page.getByText( LINK_ID ) ).toBeVisible();
+
+    const url = page.getByRole( "textbox", { name: "Target address" } );
+
+    await url.fill( "https://www.example.org/new" );
+    await url.press( "Enter" );
+    await expect( page.getByText( "Saved." ) ).toBeVisible();
+    await expect( page.getByText( "https://www.example.org/new", { exact: true } ) ).toBeVisible();
+
+    const slug = page.getByRole( "textbox", { name: "Slug" } );
+
+    await slug.fill( "taken" );
+    await slug.press( "Enter" );
+    await expect( slug ).toHaveAttribute( "aria-invalid", "true" );
+    await expect( page.getByText( "This slug is already taken." ) ).toBeVisible();
+    expect( patches ).toEqual( [ { field: "url", value: "https://www.example.org/new" }, { field: "slug", value: "taken" } ] );
+
+    await page.getByRole( "button", { name: "Replace the key" } ).click();
+    await expect( page.getByText( "The new API key is shown only once." ) ).toBeVisible();
+    await expect( page.getByText( NEW_KEY ) ).toBeVisible();
+
+    await page.getByRole( "button", { name: "Disable", exact: true } ).click();
+    await expect( page.getByText( "The link is disabled: enable it to change its settings." ) ).toBeVisible();
+    await expect( url ).toBeDisabled();
+    await page.getByRole( "button", { name: "Enable", exact: true } ).click();
+    await expect( url ).toBeEnabled();
+
+    const reason = page.getByLabel( "Why should the administrator trust this link?" );
+
+    await reason.fill( "My own documentation, linked from my website." );
+    await page.getByRole( "button", { name: "Ask for trust" } ).click();
+    await expect( page.getByText( "Pending" ) ).toBeVisible();
+    await expect( page.getByText( "My own documentation, linked from my website." ) ).toBeVisible();
+
+    await page.getByRole( "button", { name: "Delete", exact: true } ).click();
+    await page.getByRole( "button", { name: "Cancel" } ).click();
+    await page.getByRole( "button", { name: "Delete", exact: true } ).click();
+    await page.getByRole( "button", { name: "Delete for good" } ).click();
+    await expect( page.getByRole( "status" ) ).toHaveText( "The link docs is deleted." );
+    await expect( page.getByRole( "button", { name: "Open the link" } ) ).toBeVisible();
+    await expect( page ).toHaveURL( /\/manage$/ );
+    expect( keys ).toEqual( [ `PATCH ${ OWNER_KEY }`, `PATCH ${ OWNER_KEY }`, `POST ${ NEW_KEY }`, `DELETE ${ NEW_KEY }` ] );
+} );
+
+test( "Lets the administrator search every link, open one and come back to the results, with the browser history too", async ( { page } ) =>
+{
+    const searches: string[] = [];
+    const reported = linkBody( { id: "0193b6a0-0000-7000-8000-00000000bbbb", slug: "flagged", reported: true } );
+
+    await page.route( `${ api( "/v1/link" ) }?*`, async ( route ) =>
+    {
+        const params = new URL( route.request().url() ).searchParams;
+
+        searches.push( `${ params.get( "query" ) }:${ params.get( "page" ) }:${ keyOf( route ) }` );
+        await route.fulfill( { json: { items: [ linkBody(), reported ], total: 25, page: Number( params.get( "page" ) ), pageSize: 20 } } );
+    } );
+    await page.route( api( `/v1/link/${ LINK_ID }/manage` ), ( route ) => route.fulfill( { json: linkBody( { trustRequest: null } ) } ) );
+    await page.route( api( "/v1/link/docs/manage" ), ( route ) => route.fulfill( { json: linkBody( { trustRequest: null } ) } ) );
+    await page.route( api( `/v1/link/${ reported.id }/manage` ), ( route ) => fulfillError( route, 403, "The specified shortcut link has been reported by one or more users." ) );
+
+    await page.goto( "/manage", { waitUntil: "networkidle" } );
+    await page.getByText( "I run this instance" ).click();
+    await expect( page.getByLabel( "Short link" ) ).toHaveCount( 0 );
+    await page.getByRole( "textbox", { name: "Administrator API key" } ).fill( ADMIN_KEY );
+    await page.getByRole( "button", { name: "Open the links" } ).click();
+    await expect( page.getByRole( "heading", { level: 1, name: "The whole flock. Find a link" } ) ).toBeFocused();
+    await expect( page.getByText( "25 links" ) ).toBeVisible();
+    await expect( page.getByText( "Page 1 of 2" ) ).toBeVisible();
+
+    await page.getByRole( "button", { name: "Next" } ).click();
+    await expect( page.getByText( "Page 2 of 2" ) ).toBeVisible();
+    await page.getByRole( "searchbox", { name: "Search the links" } ).fill( "docs" );
+    await page.getByRole( "button", { name: "Search", exact: true } ).click();
+    await expect( page.getByText( "Page 1 of 2" ) ).toBeVisible();
+    expect( searches ).toEqual( [ `:1:${ ADMIN_KEY }`, `:2:${ ADMIN_KEY }`, `docs:1:${ ADMIN_KEY }` ] );
+
+    await page.getByRole( "button", { name: "Manage flagged" } ).click();
+    await expect( page.getByText( "The specified shortcut link has been reported by one or more users." ) ).toBeVisible();
+
+    const managed = page.getByText( "You manage this link with the administrator API key. Every change applies at once." );
+    const searchbox = page.getByRole( "searchbox", { name: "Search the links" } );
+
+    await page.getByRole( "button", { name: "Manage docs" } ).click();
+    await expect( managed ).toBeVisible();
+    await expect( page ).toHaveURL( /\/manage\?q=docs&link=docs$/ );
+    await page.goBack();
+    await expect( searchbox ).toHaveValue( "docs" );
+    await page.goForward();
+    await expect( managed ).toBeVisible();
+    await page.getByRole( "button", { name: "Back to the search" } ).click();
+    await expect( searchbox ).toHaveValue( "docs" );
+    await expect( page ).toHaveURL( /\/manage\?q=docs$/ );
+
+    await page.goBack();
+    await expect( searchbox ).toHaveValue( "" );
+    await expect( page.getByText( "Page 2 of 2" ) ).toBeVisible();
+    expect( searches ).toEqual( [ `:1:${ ADMIN_KEY }`, `:2:${ ADMIN_KEY }`, `docs:1:${ ADMIN_KEY }`, `:2:${ ADMIN_KEY }` ] );
+
+    await page.getByRole( "button", { name: "Forget the key" } ).click();
+    await expect( page.getByRole( "button", { name: "Open the link" } ) ).toBeVisible();
+    await expect( page ).toHaveURL( /\/manage$/ );
+
+    await page.goto( "/manage?link=docs", { waitUntil: "networkidle" } );
+    await expect( page.getByLabel( "Short link" ) ).toHaveValue( "docs" );
+    await page.getByText( "I run this instance" ).click();
+    await page.getByRole( "textbox", { name: "Administrator API key" } ).fill( ADMIN_KEY );
+    await page.getByRole( "button", { name: "Open the links" } ).click();
+    await expect( managed ).toBeVisible();
+    await page.goBack();
+    await expect( searchbox ).toBeVisible();
+} );

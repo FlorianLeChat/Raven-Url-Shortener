@@ -1,0 +1,87 @@
+<script lang="ts">
+    /**
+     * Settings of a managed link, one field a row: the target address, the slug, the password, the expiration date
+     * and the visit limit. The API refuses to change a disabled link, so its fields stay locked until it is enabled
+     * again, and the card says so. The current password is never shown: only whether the link has one.
+     *
+     * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
+     *
+     * @author Claude
+     */
+    import P from "flowbite-svelte/P.svelte";
+    import type { Link } from "#lib/api/types.js";
+    import * as m from "#lib/locales/messages.js";
+    import SettingField from "./SettingField.svelte";
+    import Heading from "flowbite-svelte/Heading.svelte";
+    import { formatApiDate, formatNumber } from "#lib/utils/format.js";
+
+    let { link }: { link: Link } = $props();
+
+    const titleId = $props.id();
+    const expiresAt = $derived( link.options.expiresAt );
+    const maxVisits = $derived( link.options.maxVisits );
+</script>
+
+<section
+    class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
+    aria-labelledby={titleId}
+>
+    <div class="border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+        <Heading class="text-base font-semibold text-zinc-950 dark:text-zinc-50" tag="h2" id={titleId}>
+            {m.manage_settings_title()}
+        </Heading>
+
+        <P class="mt-1 max-w-prose text-sm text-zinc-600 dark:text-zinc-400">
+            {link.enabled ? m.manage_settings_lead() : m.manage_settings_locked()}
+        </P>
+    </div>
+
+    <div class="divide-y divide-zinc-200 dark:divide-zinc-800">
+        <SettingField
+            field="url"
+            type="url"
+            label={m.manage_setting_url()}
+            help={m.manage_setting_url_help()}
+            initial={link.url}
+            disabled={!link.enabled}
+        />
+
+        <SettingField
+            field="slug"
+            label={m.manage_setting_slug()}
+            help={m.manage_setting_slug_help()}
+            initial={link.slug}
+            disabled={!link.enabled}
+        />
+
+        <SettingField
+            field="password"
+            type="password"
+            label={m.manage_setting_password()}
+            help={link.options.passwordProtected ? m.manage_setting_password_set() : m.manage_setting_password_unset()}
+            isSet={link.options.passwordProtected}
+            disabled={!link.enabled}
+        />
+
+        <SettingField
+            field="expiresAt"
+            type="datetime-local"
+            label={m.manage_setting_expires()}
+            help={expiresAt ? m.manage_setting_expires_set( { date: formatApiDate( expiresAt ) } ) : m.manage_setting_expires_unset()}
+            isSet={expiresAt !== null}
+            disabled={!link.enabled}
+        />
+
+        <SettingField
+            field="maxVisits"
+            type="number"
+            label={m.manage_setting_visits()}
+            help={maxVisits === null
+                ? m.manage_setting_visits_unset()
+                : m.manage_setting_visits_set( { visits: formatNumber( link.options.visits ), max: formatNumber( maxVisits ) } )}
+            initial={maxVisits === null ? "" : String( maxVisits )}
+            isSet={maxVisits !== null}
+            disabled={!link.enabled}
+        />
+    </div>
+</section>

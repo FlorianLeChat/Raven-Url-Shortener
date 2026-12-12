@@ -135,12 +135,13 @@ info:
         | `link.trusted` | an update, a review or the administrator makes the link trusted | `{}` |
         | `link.reported` | someone reports the link (operator only) | `{"report": "<id>", "reason": "..."}` |
         | `link.report_reviewed` | an administrator reviews a report | `{"report": "<id>", "status": "..."}` |
+        | `link.trust_requested` | the owner asks for trust (operator only) | `{"request": "<id>", "reason": "..."}` |
         | `link.ping` | a destination of the link is verified or tested | `{"challenge": "..."}` or `{}` |
 
-        The `fields` of `link.updated` are named as in the link. An update of the owner can change `url`, `slug`,
-        `trusted`, `options.password`, `options.expiresAt`, `options.maxVisits`, `options.maxVisitsAction`,
-        `options.apiManagement`, `options.apiKey`, `options.webhook` and `options.mqtt`; the administrator
-        changes `enabled` or `trusted` from the console.
+        The `fields` of `link.updated` are named as in the link. An update of the owner can change `id`, `url`,
+        `slug`, `enabled`, `trusted`, `options.password`, `options.expiresAt`, `options.maxVisits`,
+        `options.maxVisitsAction`, `options.apiManagement`, `options.apiKey`, `options.webhook` and
+        `options.mqtt`; the administrator changes `enabled` or `trusted` from the console.
 
         The expiration events are checked every hour. The events of a request are queued once its response
         is sent and delivered by a background worker: a slow endpoint never delays the API. A failed delivery
@@ -268,6 +269,13 @@ info:
         `PATCH /v1/report/{report}` does, and emails the outcome to a reporter who left an address. `--trusted`,
         with `rejected`, also makes the link trusted.
 
+        ## Trust requests
+
+        `app:trust-request list` lists the pending trust requests with the host of each link, or those of another
+        status with `--status=accepted`, `--status=rejected` or `--status=all`.
+        `app:trust-request review <UUID> accepted|rejected` reviews a request as `PATCH /v1/trust-request/{id}`
+        does: an accepted request makes the link trusted.
+
         ## Access keys
 
         `app:access-key` manages the keys sent in the `X-RVN-Api-Key` header.
@@ -302,6 +310,8 @@ info:
         | `app:api-keys-rotation` | every day | replaces the link API keys expired for more than a day |
         | `app:reports-summary` | every day | emails the administrator the number of pending reports |
         | `app:reports-cleanup` | every day | erases reporter emails after 30 days, deletes reports after a year |
+        | `app:trust-requests-summary` | every day | emails the administrator the number of pending trust requests |
+        | `app:trust-requests-cleanup` | every day | deletes the trust requests reviewed for more than a year |
         | `app:failed-messages-cleanup` | every day | deletes the failed messages kept for more than 30 days |
 
         `app:shortcut-cleanup` deletes a link expired for more than a day, a link left unvisited for a year
@@ -328,6 +338,10 @@ tags:
         description: >-
             Reports of malicious links. A link with a pending report is locked until an administrator
             accepts or rejects the report.
+    -   name: Trust request
+        description: >-
+            Requests of the link owners asking an administrator to trust their link, so it skips the warning
+            page. Filing one requires the API key of the link; listing and reviewing them, the administrator API key.
     -   name: Access key
         description: >-
             Keys an administrator hands to trusted people, sent in the `X-RVN-Api-Key` header, each with its own
@@ -509,6 +523,126 @@ paths:
                 '500':
                     $ref: '#/components/responses/InternalServerError'
     /v1/link:
+        get:
+            tags:
+                - Link
+            operationId: searchLinks
+            summary: 'Search the short links'
+            description: |
+                Search the short links of the instance, 20 per page, the most recent first: those whose slug or
+                target URL holds `query`, case ignored, or whose UUID is `query`. An empty `query` lists every link.
+                Reserved to the administrators: the request requires the administrator API key, which then manages
+                any link found without its API key.
+            security:
+                -   AdminApiKeyAuth: []
+            parameters:
+                -   in: query
+                    name: query
+                    required: false
+                    description: 'Part of a slug or of a target URL, or a UUID. Surrounding spaces are removed.'
+                    schema:
+                        type: string
+                        maxLength: 255
+                        default: ''
+                -   in: query
+                    name: page
+                    required: false
+                    description: 'Number of the page, from 1.'
+                    schema:
+                        type: integer
+                        minimum: 1
+                        default: 1
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl "https://api.url.florian-dev.fr/v1/link?query=example.org&page=1" \
+                            -H "Authorization: Bearer <administrator API key>"
+            responses:
+                '200':
+                    description: 'Page of links'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                required:
+                                    - items
+                                    - total
+                                    - page
+                                    - pageSize
+                                properties:
+                                    items:
+                                        type: array
+                                        items:
+                                            $ref: '#/components/schemas/Link'
+                                    total:
+                                        type: integer
+                                        description: 'Number of links matching the search, on every page.'
+                                    page:
+                                        type: integer
+                                        description: 'Number of the page answered.'
+                                    pageSize:
+                                        type: integer
+                                        description: 'Most links on a page.'
+                            example:
+                                items:
+                                    -   id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d9
+                                        url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+                                        slug: test1
+                                        enabled: true
+                                        trusted: false
+                                        reported: false
+                                        options:
+                                            passwordProtected: false
+                                            expiresAt: null
+                                            visits: 0
+                                            maxVisits: null
+                                            maxVisitsAction: expire
+                                            apiKey: null
+                                            webhook: null
+                                            mqtt: null
+                                        createdAt:
+                                            date: '2026-12-11 20:44:12.000000'
+                                            timezone_type: 3
+                                            timezone: Europe/Paris
+                                        updatedAt: null
+                                        visitedAt: null
+                                total: 1
+                                page: 1
+                                pageSize: 20
+                '400':
+                    description: 'Query too long or page below 1'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ValidationError'
+                            example:
+                                code: 400
+                                message: 'An error occurred during data validation.'
+                                errors:
+                                    page:
+                                        -   code: TOO_LOW_ERROR
+                                            value: 0
+                                            message: 'This value should be greater than or equal to 1.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    $ref: '#/components/responses/AdminApiKeyInvalid'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
         post:
             tags:
                 - Link
@@ -1416,6 +1550,235 @@ paths:
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
                     $ref: '#/components/responses/InternalServerError'
+    /v1/link/{identifier}/id/regenerate:
+        parameters:
+            -   $ref: '#/components/parameters/Link'
+        post:
+            tags:
+                - Link
+            operationId: regenerateLinkId
+            summary: 'Replace the UUID of a short link with a random one'
+            description: |
+                Replace the UUID of a short link with a new random UUID v7. The short URL under the former UUID
+                stops working at once, while the slug, the options, the API key, the webhook, the MQTT broker and
+                the reports stay on the link. The operator MQTT broker publishes the later events under the new UUID.
+
+                A disabled or reported link cannot be regenerated. The request sends `link.updated` with
+                the `id` field, the link carrying its new UUID.
+            security:
+                -   ApiKeyAuth: []
+                -   AdminApiKeyAuth: []
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl -X POST https://api.url.florian-dev.fr/v1/link/my-link/id/regenerate \
+                            -H "Authorization: Bearer kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s="
+            responses:
+                '200':
+                    description: 'UUID replaced'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Link'
+                            example:
+                                id: 019b0e2c-5d43-7a1f-9c8e-3b6f2a1d4e07
+                                url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+                                slug: test1
+                                enabled: true
+                                trusted: false
+                                reported: false
+                                options:
+                                    passwordProtected: false
+                                    expiresAt: null
+                                    visits: 0
+                                    maxVisits: null
+                                    maxVisitsAction: expire
+                                    apiKey: null
+                                    webhook: null
+                                    mqtt: null
+                                createdAt:
+                                    date: '2026-12-11 20:14:51.000000'
+                                    timezone_type: 3
+                                    timezone: Europe/Paris
+                                updatedAt:
+                                    date: '2026-12-11 20:14:52.000000'
+                                    timezone_type: 3
+                                    timezone: Europe/Paris
+                                visitedAt: null
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    $ref: '#/components/responses/ManagementForbidden'
+                '404':
+                    $ref: '#/components/responses/LinkNotFound'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+    /v1/link/{identifier}/manage:
+        parameters:
+            -   $ref: '#/components/parameters/Link'
+        get:
+            tags:
+                - Link
+            operationId: getManagedLink
+            summary: 'Read a short link for its management'
+            description: |
+                Read a short link with its API key, as its owner does before changing it, with its latest trust
+                request in `trustRequest`. Unlike `GET /v1/link/{identifier}`, the request counts no visit,
+                asks no password and sends no event.
+
+                A disabled link is answered, so its owner can enable it again. A reported link is refused
+                until an administrator reviews its report.
+            security:
+                -   ApiKeyAuth: []
+                -   AdminApiKeyAuth: []
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl https://api.url.florian-dev.fr/v1/link/my-link/manage \
+                            -H "Authorization: Bearer kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s="
+            responses:
+                '200':
+                    description: 'Link details'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ManagedLink'
+                            example:
+                                id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d0
+                                url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+                                slug: test2
+                                enabled: false
+                                trusted: false
+                                reported: false
+                                options:
+                                    passwordProtected: false
+                                    expiresAt: null
+                                    visits: 0
+                                    maxVisits: null
+                                    maxVisitsAction: expire
+                                    apiKey: null
+                                    webhook: null
+                                    mqtt: null
+                                createdAt:
+                                    date: '2026-12-11 19:58:17.000000'
+                                    timezone_type: 3
+                                    timezone: Europe/Paris
+                                updatedAt: null
+                                visitedAt: null
+                                trustRequest:
+                                    id: 019b0e31-7a2c-7f40-8d1e-6c5b4a3f2e10
+                                    reason: 'My own video channel, linked from my website.'
+                                    status: pending
+                                    reviewedAt: null
+                                    createdAt:
+                                        date: '2026-12-11 20:31:05.000000'
+                                        timezone_type: 3
+                                        timezone: Europe/Paris
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    $ref: '#/components/responses/ManagementForbidden'
+                '404':
+                    $ref: '#/components/responses/LinkNotFound'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+    /v1/link/{identifier}/{state}:
+        parameters:
+            -   $ref: '#/components/parameters/Link'
+            -   name: state
+                in: path
+                required: true
+                description: '`disable` stops the redirection of the link, `enable` restores it.'
+                schema:
+                    type: string
+                    enum:
+                        - enable
+                        - disable
+        post:
+            tags:
+                - Link
+            operationId: setLinkState
+            summary: 'Disable or enable a short link'
+            description: |
+                Disable a short link, so its redirection page tells the visitors it is disabled, or enable it
+                again. The link keeps its slug, its options and its API key meanwhile. Asking for the current
+                state changes nothing and sends no event; otherwise the request sends `link.updated` with
+                the `enabled` field.
+
+                A reported link waits for the review of its report. A link an administrator disabled by
+                accepting a report cannot be enabled again by its owner: the request is refused with `403`.
+            security:
+                -   ApiKeyAuth: []
+                -   AdminApiKeyAuth: []
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl -X POST https://api.url.florian-dev.fr/v1/link/my-link/disable \
+                            -H "Authorization: Bearer kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s="
+            responses:
+                '200':
+                    description: 'Link disabled or enabled'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Link'
+                            example:
+                                id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d9
+                                url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+                                slug: test1
+                                enabled: false
+                                trusted: false
+                                reported: false
+                                options:
+                                    passwordProtected: false
+                                    expiresAt: null
+                                    visits: 0
+                                    maxVisits: null
+                                    maxVisitsAction: expire
+                                    apiKey: null
+                                    webhook: null
+                                    mqtt: null
+                                createdAt:
+                                    date: '2026-12-11 19:58:18.000000'
+                                    timezone_type: 3
+                                    timezone: Europe/Paris
+                                updatedAt:
+                                    date: '2026-12-11 19:58:18.000000'
+                                    timezone_type: 3
+                                    timezone: Europe/Paris
+                                visitedAt: null
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    $ref: '#/components/responses/ManagementForbidden'
+                '404':
+                    $ref: '#/components/responses/LinkNotFound'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
     /v1/link/{identifier}/api-key/rotate:
         parameters:
             -   $ref: '#/components/parameters/Link'
@@ -1842,6 +2205,345 @@ paths:
                             example:
                                 code: 409
                                 message: 'This report has already been reviewed by an administrator.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '413':
+                    $ref: '#/components/responses/PayloadTooLarge'
+                '415':
+                    $ref: '#/components/responses/UnsupportedMediaType'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+    /v1/link/{identifier}/trust-request:
+        parameters:
+            -   $ref: '#/components/parameters/Link'
+        post:
+            tags:
+                - Trust request
+            operationId: requestLinkTrust
+            summary: 'Ask the administrator to trust a short link'
+            description: |
+                Ask the administrator to mark a short link as trusted, so it skips the warning page, with the
+                reason of the request. An administrator accepts or rejects it with `PATCH /v1/trust-request/{id}`
+                or the `app:trust-request` console command; `app:trust-requests-summary` emails them the number
+                of pending requests every day.
+
+                A link waits for one request at a time: a second one is refused with `409` until the first is
+                reviewed, and so is a request for a link that is already trusted. A disabled or reported link
+                cannot be requested. The request sends `link.trust_requested` with its reason to the operator only.
+            security:
+                -   ApiKeyAuth: []
+                -   AdminApiKeyAuth: []
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl -X POST https://api.url.florian-dev.fr/v1/link/my-link/trust-request \
+                            -H "Authorization: Bearer kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s=" \
+                            -H "Content-Type: application/json" \
+                            -d '{"reason": "My own video channel, linked from my website."}'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required:
+                                - reason
+                            properties:
+                                reason:
+                                    $ref: '#/components/schemas/TrustRequestReason'
+            responses:
+                '201':
+                    description: 'Trust request filed'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/TrustRequest'
+                            example:
+                                link:
+                                    id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d9
+                                    url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+                                    slug: test1
+                                    enabled: true
+                                    trusted: false
+                                    reported: false
+                                    options:
+                                        passwordProtected: false
+                                        expiresAt: null
+                                        visits: 0
+                                        maxVisits: null
+                                        maxVisitsAction: expire
+                                        apiKey: null
+                                        webhook: null
+                                        mqtt: null
+                                    createdAt:
+                                        date: '2026-12-11 20:31:04.000000'
+                                        timezone_type: 3
+                                        timezone: Europe/Paris
+                                    updatedAt: null
+                                    visitedAt: null
+                                id: 019b0e31-7a2c-7f40-8d1e-6c5b4a3f2e10
+                                reason: 'My own video channel, linked from my website.'
+                                status: pending
+                                reviewedAt: null
+                                createdAt:
+                                    date: '2026-12-11 20:31:05.000000'
+                                    timezone_type: 3
+                                    timezone: Europe/Paris
+                '400':
+                    description: 'Reason too short or too long'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ValidationError'
+                            example:
+                                code: 400
+                                message: 'An error occurred during data validation.'
+                                errors:
+                                    reason:
+                                        -   code: TOO_SHORT_ERROR
+                                            value: Short
+                                            message: >-
+                                                This value is too short. It should have 10 characters or more.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    $ref: '#/components/responses/ManagementForbidden'
+                '404':
+                    $ref: '#/components/responses/LinkNotFound'
+                '409':
+                    description: 'Link already trusted, or a request of the link already pending'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            examples:
+                                alreadyTrusted:
+                                    summary: 'Link already trusted'
+                                    value:
+                                        code: 409
+                                        message: 'The specified shortcut link is already trusted.'
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                                pending:
+                                    summary: 'Request already pending'
+                                    value:
+                                        code: 409
+                                        message: >-
+                                            A trust request of this shortcut link already waits for an administrator.
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '413':
+                    $ref: '#/components/responses/PayloadTooLarge'
+                '415':
+                    $ref: '#/components/responses/UnsupportedMediaType'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+    /v1/trust-request:
+        get:
+            tags:
+                - Trust request
+            operationId: listTrustRequests
+            summary: 'List the trust requests'
+            description: |
+                List the trust requests with their link, the oldest first: the pending ones by default.
+                Reserved to the administrators: the request requires the administrator API key.
+            security:
+                -   AdminApiKeyAuth: []
+            parameters:
+                -   in: query
+                    name: status
+                    required: false
+                    description: 'Status of the listed requests: `pending` by default, every request when empty.'
+                    schema:
+                        type: string
+                        enum:
+                            - ''
+                            - pending
+                            - accepted
+                            - rejected
+                        default: pending
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl https://api.url.florian-dev.fr/v1/trust-request \
+                            -H "Authorization: Bearer <administrator API key>"
+            responses:
+                '200':
+                    description: 'Trust requests of the status'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: '#/components/schemas/TrustRequest'
+                '400':
+                    description: 'Unknown status'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ValidationError'
+                            example:
+                                code: 400
+                                message: 'An error occurred during data validation.'
+                                errors:
+                                    status:
+                                        -   code: NO_SUCH_CHOICE_ERROR
+                                            value: unknown
+                                            message: 'The value you selected is not a valid choice.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    $ref: '#/components/responses/AdminApiKeyInvalid'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+    /v1/trust-request/{id}:
+        parameters:
+            -   in: path
+                name: id
+                required: true
+                description: 'The UUID v7 of the trust request.'
+                schema:
+                    type: string
+                    format: uuid
+                example: 019b0e31-7a2c-7f40-8d1e-6c5b4a3f2e10
+        patch:
+            tags:
+                - Trust request
+            operationId: reviewTrustRequest
+            summary: 'Accept or reject a trust request'
+            description: |
+                Close a pending trust request with the decision of an administrator. Reserved to the
+                administrators: the request requires the administrator API key. The `app:trust-request` console
+                command lists and reviews the requests from the server as well.
+
+                - `accepted`: the link is marked as trusted and skips the warning page. The review sends
+                  `link.updated` with the `trusted` field and `link.trusted`.
+                - `rejected`: the link stays as it is, and its owner can send a new request.
+
+                Each request is reviewed once: a request already accepted or rejected returns `409`.
+            security:
+                -   AdminApiKeyAuth: []
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl -X PATCH \
+                            https://api.url.florian-dev.fr/v1/trust-request/019b0e31-7a2c-7f40-8d1e-6c5b4a3f2e10 \
+                            -H "Authorization: Bearer <administrator API key>" \
+                            -H "Content-Type: application/json" \
+                            -d '{"status": "accepted"}'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required:
+                                - status
+                            properties:
+                                status:
+                                    type: string
+                                    enum:
+                                        - accepted
+                                        - rejected
+                                    description: 'The decision of the administrator.'
+            responses:
+                '200':
+                    description: 'Trust request reviewed'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/TrustRequest'
+                '400':
+                    description: 'Invalid decision'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ValidationError'
+                            example:
+                                code: 400
+                                message: 'An error occurred during data validation.'
+                                errors:
+                                    status:
+                                        -   code: NO_SUCH_CHOICE_ERROR
+                                            value: pending
+                                            message: 'The value you selected is not a valid choice.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    $ref: '#/components/responses/AdminApiKeyInvalid'
+                '404':
+                    description: 'Trust request not found'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                code: 404
+                                message: 'The requested resource was not found.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '409':
+                    description: 'Trust request already reviewed'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                code: 409
+                                message: 'This trust request has already been reviewed by an administrator.'
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '413':
                     $ref: '#/components/responses/PayloadTooLarge'
@@ -2545,7 +3247,9 @@ components:
                                     according to the security policy.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         ManagementForbidden:
-            description: 'API key invalid, link disabled or reported, or private API key or origin refused'
+            description: >-
+                API key invalid, link disabled or reported, link disabled after a review enabled by its owner,
+                or private API key or origin refused
             headers:
                 X-RVN-Request-Id:
                     $ref: '#/components/headers/X-RVN-Request-Id'
@@ -2569,6 +3273,14 @@ components:
                                 message: >-
                                     The specified shortcut link has been disabled by its owner
                                     or by an administrator.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        disabledAfterReview:
+                            summary: 'Link disabled after a review, enabled by its owner'
+                            value:
+                                code: 403
+                                message: >-
+                                    The specified shortcut link was disabled by an administrator after a review
+                                    of a report. It cannot be enabled again.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         reported:
                             summary: 'Link reported'
@@ -3099,6 +3811,70 @@ components:
                     allOf:
                         -   $ref: '#/components/schemas/NullableDateTime'
                     title: 'The last update date of the report'
+        ManagedLink:
+            allOf:
+                -   $ref: '#/components/schemas/Link'
+                -   type: object
+                    required:
+                        - trustRequest
+                    properties:
+                        trustRequest:
+                            allOf:
+                                -   $ref: '#/components/schemas/NullableTrustRequestSummary'
+                            description: 'The latest trust request of the link, or null when its owner never sent one.'
+        TrustRequestSummary:
+            type: object
+            required:
+                - id
+                - reason
+                - status
+                - reviewedAt
+                - createdAt
+            properties:
+                id:
+                    type: string
+                    format: uuid
+                    title: 'The unique identifier of the trust request'
+                reason:
+                    $ref: '#/components/schemas/TrustRequestReason'
+                status:
+                    type: string
+                    enum:
+                        - pending
+                        - accepted
+                        - rejected
+                    title: 'The review state of the trust request'
+                    description: >-
+                        An accepted request marks its link as trusted, so it skips the warning page. A rejected one
+                        changes nothing, and its owner can send a new request.
+                reviewedAt:
+                    allOf:
+                        -   $ref: '#/components/schemas/NullableDateTime'
+                    title: 'The review date of the trust request'
+                createdAt:
+                    allOf:
+                        -   $ref: '#/components/schemas/DateTime'
+                    title: 'The creation date of the trust request'
+        NullableTrustRequestSummary:
+            type: object
+            nullable: true
+            allOf:
+                -   $ref: '#/components/schemas/TrustRequestSummary'
+        TrustRequest:
+            allOf:
+                -   $ref: '#/components/schemas/TrustRequestSummary'
+                -   type: object
+                    required:
+                        - link
+                    properties:
+                        link:
+                            $ref: '#/components/schemas/Link'
+        TrustRequestReason:
+            type: string
+            minLength: 10
+            maxLength: 500
+            description: 'Why the owner asks for their link to be trusted, surrounding spaces removed.'
+            example: 'My own video channel, linked from my website.'
         AccessKey:
             type: object
             required:

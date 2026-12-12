@@ -35,6 +35,11 @@ final class DoctrineReportRepository extends ServiceEntityRepository implements 
         return $this->count(['link' => $link, 'email' => $email]) > 0;
     }
 
+    public function hasAccepted(Link $link): bool
+    {
+        return $this->count(['link' => $link, 'status' => ReportStatus::Accepted]) > 0;
+    }
+
     /**
      * @throws UniqueConstraintViolationException|ORMException
      */

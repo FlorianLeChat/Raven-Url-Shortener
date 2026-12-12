@@ -16,6 +16,7 @@
     import { isSingular } from "#lib/utils/format.js";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
+    import { startAgain } from "#lib/utils/history.js";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import { downloadFile } from "#lib/utils/browser.js";
     import { shortener } from "#lib/state/shortener.svelte.js";
@@ -124,7 +125,7 @@
 <div class="mt-6 flex flex-wrap items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch">
     <p class="text-sm text-zinc-600 dark:text-zinc-400">{m.results_no_account()}</p>
 
-    <Button class={`gap-2 ${ GLOW_BUTTON }`} color="primary" shadow onclick={() => shortener.reset()}>
+    <Button class={`gap-2 ${ GLOW_BUTTON }`} color="primary" shadow onclick={startAgain}>
         <Icon name="add" />
         {m.results_again()}
     </Button>

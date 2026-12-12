@@ -30,6 +30,7 @@ use App\Infrastructure\Console\Command\StatusCommand;
 use App\Infrastructure\Messaging\LinkDestinationGuard;
 use App\Infrastructure\Http\RequestShortenerAddresses;
 use App\Infrastructure\Console\Command\UserReportSummary;
+use App\Infrastructure\Console\Command\TrustRequestSummary;
 use App\Infrastructure\Messaging\LinkEventDeliveryHandler;
 use Egulias\EmailValidator\Validation\DNSGetRecordWrapper;
 use App\Infrastructure\Console\Command\FailedMessageCleanup;
@@ -68,6 +69,12 @@ return static function (ContainerConfigurator $container): void {
         ->arg('$failedTransport', service('messenger.transport.failed'));
 
     $services->set(UserReportSummary::class)
+        ->bind('bool $isSmtpEnabled', '%env(bool:SMTP_ENABLED)%')
+        ->bind('string $smtpUsername', '%env(string:SMTP_USERNAME)%')
+        ->bind('string $locale', '%kernel.default_locale%')
+        ->tag('console.command');
+
+    $services->set(TrustRequestSummary::class)
         ->bind('bool $isSmtpEnabled', '%env(bool:SMTP_ENABLED)%')
         ->bind('string $smtpUsername', '%env(string:SMTP_USERNAME)%')
         ->bind('string $locale', '%kernel.default_locale%')

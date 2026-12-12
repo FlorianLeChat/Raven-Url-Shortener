@@ -383,8 +383,8 @@ components:
 Scope: two surfaces that share a name and a zinc palette but not a rulebook.
 
 - **Web front-end**: the prerendered SvelteKit site in `client/` (Tailwind CSS 4, `flowbite-svelte`, Geist): a home
-  page that presents the service, the three-step shortener on `/shorten`, the redirection page of a short link
-  (`/redirect/<slug or uuid>`) and the legal pages (`/legal`, `/terms`, `/privacy`). Source: `client/src/app.css`, `client/src/app.html`, `client/src/lib/components/` and
+  page that presents the service, the three-step shortener on `/shorten`, the management page of a link on `/manage`,
+  the redirection page of a short link (`/redirect/<slug or uuid>`) and the legal pages (`/legal`, `/terms`, `/privacy`). Source: `client/src/app.css`, `client/src/app.html`, `client/src/lib/components/` and
   `client/src/lib/config/icons.ts`. Its tokens carry the `web-` prefix.
 - **Emails**: the HTML and plain-text emails the API sends (the outcome of a report review to the reporter, the daily
   summary of pending reports to the administrator). Source: `server/templates/emails/`, texts in
@@ -490,8 +490,9 @@ solid colour, never a gradient; at 30px and above it keeps the 3:1 of large text
 - **Keyword Sunrise** (web-keyword-sunrise, web-keyword-sunrise-dark in dark mode): the way in, on the home page
   ("Short links") and the addresses step ("Feed the raven.").
 - **Keyword Iris** (web-keyword-iris, web-keyword-iris-dark in dark mode): what the reader chooses or reads with
-  care, on the options step, the three legal pages, and the warning ("Hold on.") and password ("Locked.") screens of
-  the redirection page.
+  care, on the options step, the three legal pages, the warning ("Hold on.") and password ("Locked.") screens of
+  the redirection page, and the three screens of the management page ("Back to the nest.", "The whole flock.", "In
+  hand.").
 - **Keyword Rose** (web-keyword-rose, web-keyword-rose-dark in dark mode): the thanks that open the results step
   (a "Caw..." when no link was created), and the "Caw?!" of the error page and of a short link that cannot be
   followed.
@@ -847,8 +848,7 @@ Controls are `flowbite-svelte` components imported by subpath, restyled through 
   hairline, content in the page column. Brand on the left (16px semibold name beside the raven mark of the emails, a
   28px tile with 8px corners, 10px gap), then from 1024px a 14px nav: the shortener link, the link management entry and
   the API documentation link (6px 10px, 6px corners, zinc-600, zinc-100 fill and ink on hover; the current page in
-  medium weight and ink, with `aria-current="page"`). Link management is not built yet: its entry is a disabled
-  alternative button with a gray "Soon" badge, not a link. Under 1024px a 36px light menu button with an `aria-label`
+  medium weight and ink, with `aria-current="page"`). Under 1024px a 36px light menu button with an `aria-label`
   opens the same three entries in a Flowbite `Dropdown` (256px, zinc-800 in dark mode), aligned to its right edge;
   Escape closes it. On the right a 36px-high "EN"/"FR" alternative button and a 36px light icon button for the theme.
   Under 1024px the menu, locale and theme buttons are 40px touch targets, 4px apart (6px from 640px), and the bar
@@ -924,6 +924,38 @@ no view transition.
   not a web address, server unreachable); a missing link names the identifier in mono. An unreachable server
   offers "Try again" as the only, primary, button. No toast is used anywhere on the site.
 
+#### Management Page
+`ManagePage.svelte` renders one screen at a time, each opened by an iris keyword title and its lead, rising in as it
+replaces the previous one; every screen but the first takes the focus on its title. No dialog and no toast.
+- **Sign-in:** a 576px card holding a "Who are you?" fieldset of two radio cards (the creator, the administrator;
+  two columns from 640px), the link field in mono (the creator only), the key field in mono with its reveal button,
+  and the primary glowing "Open the link" button with a key icon, right-aligned (full width under 640px). A refusal
+  of the API turns the field it concerns red with its message. After a deletion, a line with a primary check icon
+  above the card names the deleted slug.
+- **Search:** one top-level card: a search bar (label, search field, alternative "Search" button) closed by a
+  hairline, a list of links divided by hairlines (the slug in mono medium ink, the target in 14px muted, both
+  truncated, then the state badges and an xs alternative "Manage" button; two columns from 768px), and a footer bar
+  with the count and the previous and next xs buttons around "Page n of m". A refused link says why on its own row,
+  in red with an error icon. The alternative "Forget the key" button sits under the card, right-aligned.
+- **Link:** the title with the alternative "Back to the search" (administrator) or "Forget the key" (creator)
+  button on its right; the amber secrets alert holding a secret row once a rotation issued a key; then from 1024px a
+  two-column grid (`minmax(0,1fr) 22rem`, 24px gap): the settings and actions cards on the left, the overview and
+  trust cards on the right. Under 1024px the overview comes first and the trust last.
+- **Overview:** a top-level card whose bar holds the short link in mono medium primary with its prefix in muted zinc,
+  wrapping between the two, the target in 14px muted text, never a link, the state badges and a copy button; then a
+  `<dl>` of facts (the UUID in mono small, the dates, the visits in mono, the password).
+- **State badges:** green "Active" or gray "Disabled", gray "Under review" for a reported link, primary "Trusted".
+- **Settings:** a top-level card, one form a row divided by hairlines: the label, the field (mono but for the target
+  and the password), an alternative "Save" button and, for an optional value that is set, "Remove"; the helper line
+  under it turns red with the refusal of the API or into "Saved." with a primary check. A disabled link locks every
+  field and the card lead says why.
+- **Actions:** a top-level card of rows (14px medium title, 14px muted description, an alternative button with its
+  icon on the right). Replacing the slug or the UUID and deleting swap the button for "Cancel" and a confirmation
+  button in place. Deleting stays an alternative button: red marks what the reader must fix, not a destructive action.
+- **Trust:** a top-level card: a shield line once the link is trusted, a gray "Pending" badge with the date and the
+  reason quoted under a 1px start border while a request waits, otherwise the reason textarea with its counter and an
+  alternative "Ask for trust" button with a shield icon.
+
 #### Page Title
 `PageTitle.svelte`: the one `<h1>` of a page, a Flowbite `Heading` at 30px. It may open with a keyword on its own
 line, in a keyword colour, inside the same `<h1>` so the accessible name reads "Thank you! Your links are ready".
@@ -958,7 +990,7 @@ API option is on.
 #### Raven's Advice
 A Flowbite `Alert` 20px above the options card, in the primary tints, with a 2px-stroke shield icon, a bold title
 ("The raven's advice", "A well-guarded nest. The raven approves." once every tip is followed) and a list of three
-good practices (password, an expiry date or a visit limit, API management), 6px apart. A followed tip opens with a
+good practices (password, an expiry date or a visit limit, link management), 6px apart. A followed tip opens with a
 14px check, a pending one with a 6px dot at 60% opacity; the state is also read out ("applied"). It is a `note`,
 not an `alert`, so it never interrupts a screen reader, and it stores nothing.
 

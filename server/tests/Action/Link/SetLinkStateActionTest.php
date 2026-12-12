@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Action\Link;
+
+use App\Tests\TestHelperTrait;
+use App\Domain\Report\Entity\Report;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+
+/**
+ * Tests of `POST /v1/link/{id|slug}/enable` and `POST /v1/link/{id|slug}/disable`.
+ *
+ * @author Claude
+ */
+final class SetLinkStateActionTest extends WebTestCase
+{
+    use TestHelperTrait;
+
+    private const string LINK1_AUTHORIZATION = 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28=';
+
+    private const string LINK3_AUTHORIZATION = 'Bearer wJY8ad9DVlKD+Sn4/ZjBALwI+qcFebozUFZnb2EFfBI=';
+
+    private const string ADMIN_AUTHORIZATION = 'Bearer test_admin_api_key';
+
+    protected KernelBrowser $client;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->client = self::createClient();
+
+        self::loadFixtures($this->client->getKernel()->getProjectDir());
+    }
+
+    /**
+     * Sends the change of state with the `Authorization` header and answers the decoded body.
+     *
+     * @return array<string, mixed>
+     *
+     * @author Claude
+     */
+    private function setState(string $identifier, string $state, string $authorization): array
+    {
+        $this->client->request('POST', sprintf('/v1/link/%s/%s', $identifier, $state), server: [
+            'HTTP_Authorization' => $authorization
+        ]);
+
+        return (array) json_decode((string) $this->client->getResponse()->getContent(), true);
+    }
+
+    /**
+     * Accepts the report of ReportFixture, against `test3`, as the administrator: the link is then disabled.
+     *
+     * @author Claude
+     */
+    private function acceptFixtureReport(): void
+    {
+        /** @var EntityManagerInterface $entityManager */
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $report = $entityManager->getRepository(Report::class)->findOneBy(['email' => 'johndoe@domain.com']);
+
+        $this->client->request('PATCH', '/v1/report/' . $report?->id, ['status' => 'accepted'], server: [
+            'HTTP_Authorization' => self::ADMIN_AUTHORIZATION
+        ] + self::FORM_HEADERS);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+    }
+
+    public function testDisableAndEnableLinkWithSuccess(): void
+    {
+        $body = $this->setState('test1', 'disable', self::LINK1_AUTHORIZATION);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertFalse($body['enabled']);
+        self::assertNotNull($body['updatedAt']);
+
+        $this->setState('test1', 'disable', self::LINK1_AUTHORIZATION);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+
+        $body = $this->setState('test1', 'enable', self::LINK1_AUTHORIZATION);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertTrue($body['enabled']);
+        self::assertSame(['link.updated'], self::getWebhookEvents(self::LINK_WEBHOOK));
+        self::assertSame(['fields' => ['enabled']], self::getWebhookRequests(self::LINK_WEBHOOK)[0]['body']['data']);
+    }
+
+    public function testEnableLinkDisabledAfterReview(): void
+    {
+        $body = $this->setState('test3', 'disable', self::LINK3_AUTHORIZATION);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        self::assertStringContainsString('has been reported', (string) $body['message']);
+
+        $this->acceptFixtureReport();
+
+        $body = $this->setState('test3', 'enable', self::LINK3_AUTHORIZATION);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        self::assertSame('The specified shortcut link was disabled by an administrator after a review of a report. It cannot be enabled again.', $body['message']);
+
+        $body = $this->setState('test3', 'enable', self::ADMIN_AUTHORIZATION);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertTrue($body['enabled']);
+    }
+}

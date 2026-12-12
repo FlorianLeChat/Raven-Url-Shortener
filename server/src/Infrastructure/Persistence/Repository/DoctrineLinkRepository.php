@@ -14,7 +14,9 @@ use App\Domain\Link\Port\LinkRepository;
 use App\Domain\Report\Enum\ReportStatus;
 use Doctrine\ORM\Exception\ORMException;
 use Doctrine\Persistence\ManagerRegistry;
+use Doctrine\ORM\Mapping\MappingException;
 use Symfony\Bridge\Doctrine\Types\UuidType;
+use Doctrine\ORM\Mapping\ToOneOwningSideMapping;
 use Symfony\Component\Routing\Requirement\Requirement;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -97,6 +99,100 @@ final class DoctrineLinkRepository extends ServiceEntityRepository implements Li
     {
         $this->getEntityManager()->persist($link);
         $this->getEntityManager()->flush();
+    }
+
+    /**
+     * Lists the table and the column of each association joining an entity to a link, from its owning side.
+     *
+     * @return list<array{string, string}>
+     *
+     * @author Claude
+     */
+    private function getLinkJoinColumns(): array
+    {
+        $joinColumns = [];
+
+        foreach ($this->getEntityManager()->getMetadataFactory()->getAllMetadata() as $metadata) {
+            foreach ($metadata->getAssociationMappings() as $mapping) {
+                if ($mapping instanceof ToOneOwningSideMapping && $mapping->targetEntity === Link::class) {
+                    $joinColumns[] = [$metadata->getTableName(), $mapping->joinColumns[0]->name];
+                }
+            }
+        }
+
+        return $joinColumns;
+    }
+
+    /**
+     * Copies the row of the link under the new identifier, moves every join column referring to it, then deletes
+     *  the former row. The former row holds a placeholder slug meanwhile, since the slug is unique.
+     * @throws MappingException
+     * @throws Exception
+     *
+     * @author Claude
+     */
+    private function moveLink(Link $link, Uuid $id): void
+    {
+        $connection = $this->getEntityManager()->getConnection();
+        $metadata = $this->getEntityManager()->getClassMetadata(Link::class);
+        $table = $metadata->getTableName();
+        $idColumn = $metadata->getSingleIdentifierColumnName();
+        $slugColumn = $metadata->getColumnName('slug');
+        $columns = $metadata->getColumnNames();
+        $copiedValues = array_map(static fn (string $column): string => match ($column) {
+            $idColumn => ':newId',
+            $slugColumn => ':slug',
+            default => $column
+        }, $columns);
+        $ids = ['newId' => $id, 'oldId' => $link->id];
+        $idTypes = ['newId' => UuidType::NAME, 'oldId' => UuidType::NAME];
+
+        $connection->executeStatement(
+            sprintf('UPDATE %s SET %s = :placeholder WHERE %s = :oldId', $table, $slugColumn, $idColumn),
+            ['placeholder' => $id->toRfc4122(), 'oldId' => $link->id],
+            $idTypes
+        );
+        $connection->executeStatement(
+            sprintf(
+                'INSERT INTO %1$s (%2$s) SELECT %3$s FROM %1$s WHERE %4$s = :oldId',
+                $table,
+                implode(', ', $columns),
+                implode(', ', $copiedValues),
+                $idColumn
+            ),
+            $ids + ['slug' => $link->slug],
+            $idTypes
+        );
+
+        foreach ($this->getLinkJoinColumns() as [$joinTable, $joinColumn]) {
+            $connection->executeStatement(
+                sprintf('UPDATE %1$s SET %2$s = :newId WHERE %2$s = :oldId', $joinTable, $joinColumn),
+                $ids,
+                $idTypes
+            );
+        }
+
+        $connection->executeStatement(
+            sprintf('DELETE FROM %s WHERE %s = :oldId', $table, $idColumn),
+            ['oldId' => $link->id],
+            $idTypes
+        );
+    }
+
+    /**
+     * Written in SQL, in one transaction, since Doctrine never changes an identifier (see moveLink()). The entity
+     *  manager is then cleared, so no entity holding the former identifier is flushed afterwards.
+     * @throws MappingException
+     * @throws Exception
+     *
+     * @author Claude
+     */
+    public function replaceId(Link $link, Uuid $id): Link
+    {
+        $this->getEntityManager()->getConnection()->transactional(fn () => $this->moveLink($link, $id));
+        $this->getEntityManager()->clear();
+
+        return $this->findOneByIdentifier($id->toRfc4122()) ?? $link;
     }
 
     public function removeApiKey(LinkApiKey $apiKey): void

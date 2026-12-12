@@ -139,13 +139,6 @@ final class GetLinkActionTest extends WebTestCase
         return json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR)['options'];
     }
 
-    public function testGetLinkDetailsWithNoUrl(): void
-    {
-        $this->client->request('GET', '/v1/link');
-
-        self::assertResponseStatusCodeSame(Response::HTTP_METHOD_NOT_ALLOWED);
-    }
-
     public function testGetLinkDetailsWithInvalidUuid(): void
     {
         $this->client->request('GET', '/v1/link/111b8c4-0a2d-4f3e-bb5f-7a9e6c3d8f1b');

@@ -8,8 +8,9 @@ namespace App\Domain\Link\Enum;
  * Event sent to the webhooks and the MQTT broker when something happens to a link (see LinkEventNotifier).
  * The operator receives every event of every link, unless `ADMIN_WEBHOOK_EVENTS` or `ADMIN_MQTT_EVENTS` narrows them.
  *  A link creator picks among the events of their own link, except `link.reported`: warning the author
- *  of an abusive link of a report would let them move it before the review.
- *  `link.ping` is only sent to a destination of a link creator, to verify or test it.
+ *  of an abusive link of a report would let them move it before the review, and `link.trust_requested`, which only
+ *  tells the operator what the owner asked. `link.ping` is only sent to a destination of a link creator, to verify
+ *  or test it.
  */
 enum LinkEvent: string
 {
@@ -22,6 +23,7 @@ enum LinkEvent: string
     case Trusted = 'link.trusted';
     case Reported = 'link.reported';
     case ReportReviewed = 'link.report_reviewed';
+    case TrustRequested = 'link.trust_requested';
     case Ping = 'link.ping';
 
     /**
@@ -33,7 +35,7 @@ enum LinkEvent: string
     {
         return array_values(array_filter(
             self::cases(),
-            static fn (self $event): bool => $event !== self::Reported && $event !== self::Ping
+            static fn (self $event): bool => !in_array($event, [self::Reported, self::TrustRequested, self::Ping], true)
         ));
     }
 

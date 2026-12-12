@@ -1,7 +1,7 @@
 <script lang="ts">
     /**
      * Good practice banner of the second step: the raven's advice, one line per habit worth taking (a password, an end
-     * of life, API management), each ticked once the options in place follow it, and a calmer title once they all do.
+     * of life, link management), each ticked once the options in place follow it, and a calmer title once they all do.
      * It reads the options only and stores nothing. A pending tip is marked by a hand-written dot, which the icon set
      * lacks. The Flowbite `Alert` defaults to `role="alert"`, which would
      * interrupt a screen reader on every visit: this advice is a `note` instead.

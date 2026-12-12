@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Domain\Link\Service;
 
 use Exception;
+use DateTimeImmutable;
 use Random\RandomException;
 use App\Domain\Shared\Caller;
+use Symfony\Component\Uid\Uuid;
 use App\Domain\Link\Entity\Link;
 use App\Domain\Link\Enum\LinkEvent;
 use App\Domain\Link\Factory\LinkFactory;
@@ -16,7 +18,7 @@ use App\Domain\Link\Factory\LinkApiKeyFactory;
 use App\Domain\Link\Exception\LinkApiKeyMissing;
 
 /**
- * Replaces the slug or the API key of a link with a random one on behalf of its owner, then sends
+ * Replaces the slug, the UUID or the API key of a link with a random one on behalf of its owner, then sends
  *  `link.updated` with the field replaced. A disabled or reported link cannot be regenerated.
  */
 final readonly class RegenerateLinkService
@@ -46,6 +48,27 @@ final readonly class RegenerateLinkService
 
         $this->repository->save($link);
         $this->publisher->notify(LinkEvent::Updated, $link, ['fields' => ['slug']]);
+
+        return $link;
+    }
+
+    /**
+     * Gives the link a new random UUID v7 once its API key is checked: the short URL under the former UUID stops
+     *  working, while the slug, the options, the API key and the reports stay on the link.
+     * @throws Exception
+     *
+     * @author Claude
+     */
+    public function regenerateId(Caller $caller, Link $link): Link
+    {
+        $this->accessGuard->checkManagement($caller, $link);
+
+        $link->updatedAt = new DateTimeImmutable();
+
+        $this->repository->save($link);
+        $link = $this->repository->replaceId($link, Uuid::v7());
+
+        $this->publisher->notify(LinkEvent::Updated, $link, ['fields' => ['id']]);
 
         return $link;
     }

@@ -147,7 +147,7 @@
 
     {#if sent}
         <P class="flex items-start gap-2 p-4 text-sm text-zinc-950 dark:text-zinc-100" role="status">
-            <Icon name="check" class="mt-0.5 text-primary-700 dark:text-primary-400" />
+            <Icon name="check" class="mt-0.5 size-4 text-primary-700 dark:text-primary-400" />
             {m.report_sent()}
         </P>
     {:else}

@@ -1,0 +1,130 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Action\Trust;
+
+use App\Tests\TestHelperTrait;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+
+/**
+ * Tests of `GET /v1/trust-request` and `PATCH /v1/trust-request/{id}`, on a request of `test1` filed by its owner.
+ *
+ * @author Claude
+ */
+final class ReviewTrustRequestActionTest extends WebTestCase
+{
+    use TestHelperTrait;
+
+    private const array ADMIN_HEADERS = ['HTTP_Authorization' => 'Bearer test_admin_api_key'];
+
+    protected KernelBrowser $client;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->client = self::createClient();
+
+        self::loadFixtures($this->client->getKernel()->getProjectDir());
+    }
+
+    /**
+     * Files a trust request of `test1` with its API key and answers its identifier.
+     *
+     * @author Claude
+     */
+    private function requestTrust(): string
+    {
+        $this->client->request('POST', '/v1/link/test1/trust-request', ['reason' => 'My own video channel'], server: [
+            'HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='
+        ]);
+
+        return json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR)['id'];
+    }
+
+    /**
+     * Sends the decision on the request as the administrator and answers the decoded body.
+     *
+     * @return array<string, mixed>
+     *
+     * @author Claude
+     */
+    private function review(string $id, string $status): array
+    {
+        $this->client->request('PATCH', '/v1/trust-request/' . $id, ['status' => $status], server: self::ADMIN_HEADERS + self::FORM_HEADERS);
+
+        return (array) json_decode((string) $this->client->getResponse()->getContent(), true);
+    }
+
+    public function testListTrustRequests(): void
+    {
+        $this->client->request('GET', '/v1/trust-request');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+
+        $id = $this->requestTrust();
+
+        $this->client->request('GET', '/v1/trust-request', server: self::ADMIN_HEADERS);
+
+        self::assertResponseIsSuccessful();
+
+        $body = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+
+        self::assertCount(1, $body);
+        self::assertSame($id, $body[0]['id']);
+        self::assertSame('test1', $body[0]['link']['slug']);
+
+        $this->client->request('GET', '/v1/trust-request?status=accepted', server: self::ADMIN_HEADERS);
+
+        self::assertSame('[]', $this->client->getResponse()->getContent());
+
+        $this->client->request('GET', '/v1/trust-request?status=', server: self::ADMIN_HEADERS);
+
+        self::assertCount(1, json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR));
+
+        $this->client->request('GET', '/v1/trust-request?status=unknown', server: self::ADMIN_HEADERS);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString('"status":[{"code":"NO_SUCH_CHOICE_ERROR","value":"unknown"', (string) $this->client->getResponse()->getContent());
+    }
+
+    public function testAcceptTrustRequest(): void
+    {
+        $id = $this->requestTrust();
+
+        $body = $this->review($id, 'pending');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertArrayHasKey('status', $body['errors']);
+
+        $body = $this->review($id, 'accepted');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame('accepted', $body['status']);
+        self::assertNotNull($body['reviewedAt']);
+        self::assertTrue($body['link']['trusted']);
+        self::assertSame(['link.updated', 'link.trusted'], self::getWebhookEvents(self::LINK_WEBHOOK));
+
+        $body = $this->review($id, 'rejected');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame('This trust request has already been reviewed by an administrator.', $body['message']);
+    }
+
+    public function testRejectTrustRequest(): void
+    {
+        $body = $this->review($this->requestTrust(), 'rejected');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame('rejected', $body['status']);
+        self::assertFalse($body['link']['trusted']);
+        self::assertSame([], self::getWebhookEvents(self::LINK_WEBHOOK));
+
+        $this->requestTrust();
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+    }
+}
