@@ -16,6 +16,8 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
  * Tests of `POST /v1/link`.
+ *
+ * @author Florian Trayon
  */
 final class CreateLinkActionTest extends WebTestCase
 {
@@ -218,6 +220,24 @@ final class CreateLinkActionTest extends WebTestCase
 
     public function testCreateLinkWithApiManagement(): void
     {
+        $reminderErrors = [
+            '"reminderEmail":[{"code":"API_MANAGEMENT_REQUIRED_ERROR"' => ['reminderEmail' => 'owner@example.com'],
+            '"reminderEmail":[{"code":"REMINDER_UNAVAILABLE_ERROR"' => [
+                'apiManagement' => true,
+                'reminderEmail' => 'owner@example.com'
+            ]
+        ];
+
+        foreach ($reminderErrors as $error => $options) {
+            $this->client->request('POST', '/v1/link', server: self::JSON_HEADERS, content: json_encode([
+                'url' => 'https://www.google.com/',
+                'options' => $options
+            ], JSON_THROW_ON_ERROR));
+
+            self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+            self::assertStringContainsString($error, $this->client->getResponse()->getContent());
+        }
+
         $this->client->request('POST', '/v1/link', [
             'url' => 'https://www.google.com/',
             'options' => ['apiManagement' => 'true']
@@ -229,11 +249,16 @@ final class CreateLinkActionTest extends WebTestCase
         $apiKey = $content['options']['apiKey'];
 
         self::assertMatchesRegularExpression(self::API_KEY_PATTERN, $apiKey);
+        self::assertNotNull($content['options']['apiKeyExpiresAt']);
 
         $this->client->request('GET', '/v1/link/' . $content['id']);
 
         self::assertResponseIsSuccessful();
         self::assertNull($this->getResponseApiKey());
+
+        $publicOptions = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR)['options'];
+
+        self::assertNull($publicOptions['apiKeyExpiresAt']);
 
         $this->client->request('PATCH', '/v1/link/' . $content['id'], server: [
             'HTTP_Authorization' => 'Bearer ' . $apiKey
@@ -304,7 +329,7 @@ final class CreateLinkActionTest extends WebTestCase
 
         self::assertSame('https://webhook.example.com/new', $webhook['url']);
         self::assertNotContains('link.reported', $webhook['events']);
-        self::assertCount(8, $webhook['events']);
+        self::assertCount(10, $webhook['events']);
         self::assertTrue($webhook['enabled']);
         self::assertMatchesRegularExpression(self::API_KEY_PATTERN, $webhook['secret']);
         self::assertSame(['link.ping'], self::getWebhookEvents('https://webhook.example.com/new'));
@@ -362,7 +387,7 @@ final class CreateLinkActionTest extends WebTestCase
         self::assertSame('mqtts://new-broker.example.com:8884', $broker['url']);
         self::assertSame('home/raven', $broker['topic']);
         self::assertNull($broker['username']);
-        self::assertCount(8, $broker['events']);
+        self::assertCount(10, $broker['events']);
         self::assertArrayNotHasKey('password', $broker);
         self::assertSame(['home/raven/ping'], self::getMqttTopics('new-broker.example.com'));
     }

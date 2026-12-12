@@ -48,6 +48,15 @@ export const LINK_EVENTS: { value: LinkEvent; label: () => string }[] = [
     { value: "link.deleted", label: m.options_event_deleted },
     { value: "link.expiring", label: m.options_event_expiring },
     { value: "link.expired", label: m.options_event_expired },
+    { value: "link.api_key_expiring", label: m.options_event_api_key_expiring },
+    { value: "link.api_key_expired", label: m.options_event_api_key_expired },
     { value: "link.trusted", label: m.options_event_trusted },
     { value: "link.report_reviewed", label: m.options_event_report_reviewed }
 ];
+
+/**
+ * Longest reminder address the API accepts, in characters.
+ *
+ * @author Claude
+ */
+export const REMINDER_EMAIL_MAX_LENGTH = 100;

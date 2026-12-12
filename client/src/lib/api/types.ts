@@ -10,6 +10,8 @@ export type LinkEvent =
     | "link.deleted"
     | "link.expiring"
     | "link.expired"
+    | "link.api_key_expiring"
+    | "link.api_key_expired"
     | "link.trusted"
     | "link.report_reviewed";
 
@@ -47,6 +49,7 @@ export type LinkOptionsInput = {
     mqttUsername?: string;
     mqttPassword?: string;
     apiManagement?: boolean;
+    reminderEmail?: string;
     webhookEvents?: LinkEvent[];
     maxVisitsAction?: MaxVisitsAction;
 };
@@ -75,7 +78,8 @@ export type ReportInput = {
 };
 
 /**
- * Link answered by the API. The API key and the webhook secret are only filled in the response creating it.
+ * Link answered by the API. The API key and the webhook secret are only filled in the response creating it, and
+ * the expiration date of the key and the reminder address in the responses to its owner or the administrator.
  *
  * @author Claude
  */
@@ -91,12 +95,14 @@ export type Link = {
     options: {
         visits: number;
         apiKey: string | null;
+        apiKeyExpiresAt: ApiDate | null;
         expiresAt: ApiDate | null;
         maxVisits: number | null;
         passwordProtected: boolean;
         maxVisitsAction: MaxVisitsAction;
         webhook: { url: string; secret: string | null; enabled: boolean; events: LinkEvent[] } | null;
         mqtt: { url: string; topic: string; enabled: boolean; events: LinkEvent[] } | null;
+        reminder: { email: string; confirmed: boolean } | null;
     };
 };
 
@@ -174,4 +180,4 @@ export type LinkPage = {
  *
  * @author Claude
  */
-export type LinkField = "url" | "slug" | "password" | "expiresAt" | "maxVisits";
+export type LinkField = "url" | "slug" | "password" | "expiresAt" | "maxVisits" | "reminderEmail";

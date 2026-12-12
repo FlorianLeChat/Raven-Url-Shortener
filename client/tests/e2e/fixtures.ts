@@ -43,12 +43,14 @@ export const linkBody = ( overrides: Record<string, unknown> & { options?: Recor
     options: {
         visits: 0,
         apiKey: null,
+        apiKeyExpiresAt: null,
         expiresAt: null,
         maxVisits: null,
         passwordProtected: false,
         maxVisitsAction: "expire",
         webhook: null,
         mqtt: null,
+        reminder: null,
         ...overrides.options
     }
 } );

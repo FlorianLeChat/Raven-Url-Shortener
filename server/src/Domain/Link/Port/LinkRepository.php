@@ -10,6 +10,8 @@ use App\Domain\Link\Entity\LinkApiKey;
 
 /**
  * Storage of the links. Each method writes at once, except removeApiKey(), which the next save() writes.
+ *
+ * @author Florian Trayon
  */
 interface LinkRepository
 {
@@ -26,11 +28,15 @@ interface LinkRepository
 
     /**
      * Writes the new or changed link.
+     *
+     * @author Florian Trayon
      */
     public function save(Link $link): void;
 
     /**
      * Deletes the link with its reports and its API key.
+     *
+     * @author Florian Trayon
      */
     public function remove(Link $link): void;
 

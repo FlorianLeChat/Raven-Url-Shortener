@@ -10,6 +10,8 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
  * Tests of `POST /v1/slug`.
+ *
+ * @author Florian Trayon
  */
 final class CheckSlugActionTest extends WebTestCase
 {

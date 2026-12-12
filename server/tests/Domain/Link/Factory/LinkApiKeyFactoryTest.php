@@ -11,6 +11,8 @@ use App\Domain\Link\Factory\LinkApiKeyFactory;
 
 /**
  * Tests of LinkApiKeyFactory.
+ *
+ * @author Florian Trayon
  */
 final class LinkApiKeyFactoryTest extends TestCase
 {

@@ -11,11 +11,15 @@ use Doctrine\Bundle\FixturesBundle\Fixture;
 
 /**
  * Report filed against `link3`, the reported link of LinkFixture.
+ *
+ * @author Florian Trayon
  */
 final class ReportFixture extends Fixture
 {
     /**
      * Saves the report.
+     *
+     * @author Florian Trayon
      */
     public function load(ObjectManager $manager): void
     {

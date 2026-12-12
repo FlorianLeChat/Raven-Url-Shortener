@@ -22,6 +22,8 @@ use App\Domain\Link\Exception\TooManyPasswordAttempts;
 
 /**
  * Reads the details of a shortened link for a visitor.
+ *
+ * @author Florian Trayon
  */
 final readonly class GetLinkDetailsService
 {
@@ -41,6 +43,8 @@ final readonly class GetLinkDetailsService
      * @throws PasswordRequired When the caller presents no password.
      * @throws TooManyPasswordAttempts When the client or the link has no attempt left, even for the right password.
      * @throws InvalidPassword When the password does not match.
+     *
+     * @author Florian Trayon
      */
     private function checkPassword(Caller $caller, Link $link): void
     {
@@ -81,6 +85,8 @@ final readonly class GetLinkDetailsService
      * Stamps the visit date, which delays the deletion of a link left unvisited for a year.
      * The date is written once a day at most: a day is precise enough for that cleanup,
      *  and a popular link does not cost a database write per visit.
+     *
+     * @author Florian Trayon
      */
     private function saveLinkVisited(Link $link): void
     {
@@ -156,6 +162,8 @@ final readonly class GetLinkDetailsService
      *  When the creator chose `delete`, the visit taking the last one still gets the link, deleted right after.
      * A counted visit is written by its query alone: nothing flushes the link after it but its deletion,
      *  or the values the entity holds would overwrite the visits counted meanwhile.
+     *
+     * @author Florian Trayon
      */
     public function getLinkDetails(Caller $caller, Link $link): Link
     {

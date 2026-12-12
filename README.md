@@ -53,6 +53,9 @@ sequenceDiagram
 
     Utilisateur->>Gestion: J'ouvre mon lien avec sa clé d'API
     Gestion-->>Utilisateur: Mon lien, ses réglages et ses actions
+    Gestion-->>Utilisateur: L'expiration de sa clé d'API, et une alerte une semaine avant pour la remplacer à temps
+    Utilisateur->>Gestion: Je laisse une adresse de rappel, que je confirme depuis le courriel reçu
+    Gestion-->>Utilisateur: Un rappel par courriel une semaine et un jour avant l'expiration de la clé
     Utilisateur->>Gestion: Je le modifie, le désactive, remplace son alias, son UUID ou sa clé, ou le supprime
     Utilisateur->>Gestion: Je demande à l'administrateur de faire confiance à mon lien
     Gestion->>Administrateur: La demande de confiance attend sa revue
@@ -101,6 +104,9 @@ sequenceDiagram
 
     User->>Management: I open my link with its API key
     Management-->>User: My link, its settings and its actions
+    Management-->>User: When its API key expires, and a warning a week before to replace it in time
+    User->>Management: I leave a reminder email, which I confirm from the email I receive
+    Management-->>User: A reminder by email a week and a day before the key expires
     User->>Management: I change it, disable it, replace its slug, its UUID or its key, or delete it
     User->>Management: I ask the administrator to trust my link
     Management->>Administrator: The trust request waits for its review

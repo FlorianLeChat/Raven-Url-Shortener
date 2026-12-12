@@ -46,6 +46,6 @@ final class RotateLinkApiKeyAction extends AbstractController
     ): JsonResponse {
         $link = $this->service->rotateApiKey($caller, $link);
 
-        return $this->responder->link($link);
+        return $this->responder->owned($link);
     }
 }

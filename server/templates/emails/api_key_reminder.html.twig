@@ -1,0 +1,37 @@
+{#
+ # Reminder that the API key of a link expires soon, sent a week and a day before. Variables: `slug`, `expires_on`
+ #  and `rotation_deadline` (dates already formatted in the locale) and `manage_url`, the management page of the link.
+ #}
+{% extends 'emails/layout.html.twig' %}
+
+{% block tone %}pending{% endblock %}
+
+{% block status %}{{ 'api_key_reminder.status'|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block heading %}{{ 'api_key_reminder.heading'|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block facts %}
+    {% include 'emails/_fact.html.twig' with {
+        label: 'api_key_reminder.field.link'|trans({}, 'emails', locale), value: slug, code: true
+    } only %}
+    {% include 'emails/_fact.html.twig' with {
+        label: 'api_key_reminder.field.expires'|trans({}, 'emails', locale), value: expires_on
+    } only %}
+    {% include 'emails/_fact.html.twig' with {
+        label: 'api_key_reminder.field.rotation_deadline'|trans({}, 'emails', locale), value: rotation_deadline
+    } only %}
+{% endblock %}
+
+{% block content %}
+    <p class="body" style="margin: 20px 0 0; color: #3f3f46; font-size: 16px; line-height: 1.6;">
+        {{ 'api_key_reminder.body'|trans({}, 'emails', locale) }}
+    </p>
+    <p style="margin: 20px 0 0;">
+        <a class="link" href="{{ manage_url }}" style="color: #0058c2; font-size: 16px; font-weight: 600;
+            overflow-wrap: anywhere;">{{ 'api_key_reminder.open'|trans({}, 'emails', locale) }}</a>
+    </p>
+{% endblock %}
+
+{% block next %}{{ 'api_key_reminder.next'|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block footer %}{{ 'api_key_reminder.footer'|trans({}, 'emails', locale) }}{% endblock %}

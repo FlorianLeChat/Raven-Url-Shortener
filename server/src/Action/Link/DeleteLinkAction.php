@@ -18,6 +18,8 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 
 /**
  * Endpoint deleting a shortened link through its management API key.
+ *
+ * @author Florian Trayon
  */
 #[Route(
     '/v{version}/link/{identifier}',
@@ -36,6 +38,8 @@ final class DeleteLinkAction extends AbstractController
 
     /**
      * Deletes the link reached by its identifier or its slug and answers with an empty 204 response.
+     *
+     * @author Florian Trayon
      */
     public function __invoke(
         Caller $caller,

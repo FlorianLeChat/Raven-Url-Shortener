@@ -16,6 +16,8 @@ use Symfony\Bundle\FrameworkBundle\Console\Application;
 
 /**
  * Tests of the `app:shortcut-cleanup` command on the fixtures.
+ *
+ * @author Florian Trayon
  */
 final class OutdatedShortcutCleanupTest extends KernelTestCase
 {

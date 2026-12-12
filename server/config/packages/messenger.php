@@ -7,14 +7,17 @@ namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 use App\Infrastructure\Messaging\DeliverLinkEvent;
 use App\Infrastructure\Messaging\PublishLinkEvents;
 use App\Infrastructure\Messaging\SendReportOutcome;
+use App\Infrastructure\Messaging\SendApiKeyReminder;
+use App\Infrastructure\Messaging\SendReminderConfirmation;
 use App\Infrastructure\Messaging\LinkEventDeliveryHandler;
 use App\Infrastructure\Messaging\DeliveryAttemptMiddleware;
 use App\Infrastructure\Messaging\EncryptedMessageSerializer;
 
 /**
- * The events of the links and the emails of the report reviews leave the request through the `async` transport,
- *  a table of PostgreSQL read by the replicas of the `worker` service (`messenger:consume async`), apart from
- *  the periodic tasks of the `scheduler` service: a slow delivery never delays them.
+ * The events of the links, the emails of the report reviews and the reminder emails leave the request through
+ *  the `async` transport, a table of PostgreSQL read by the replicas of the `worker` service
+ *  (`messenger:consume async`), apart from the periodic tasks of the `scheduler` service: a slow delivery never
+ *  delays them.
  *  A delivery that fails throws, and the retry strategy of the transport tries it again after 1, 4 and 16 seconds;
  *  after the last retry the message waits in `failed` (`messenger:failed:show`) for 30 days
  *  (see FailedMessageCleanup). DeliveryAttemptMiddleware gives the handlers the number of the attempt.
@@ -59,6 +62,8 @@ return App::config([
                 DeliverLinkEvent::class => 'async',
                 PublishLinkEvents::class => 'async',
                 SendReportOutcome::class => 'async',
+                SendApiKeyReminder::class => 'async',
+                SendReminderConfirmation::class => 'async',
             ],
             'buses' => [
                 'messenger.bus.default' => [

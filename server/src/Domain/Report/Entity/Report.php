@@ -19,6 +19,8 @@ use Symfony\Component\Validator\Constraints as Assert;
  *  whose domain must be able to receive mail.
  * The locale of the report request picks the language of the email telling the reporter the outcome of the review.
  * Its status is indexed for the daily summary of the pending reports and the report command.
+ *
+ * @author Florian Trayon
  */
 #[ORM\Entity]
 #[ORM\Index(name: 'report_status_idx', fields: ['status'])]
@@ -63,6 +65,8 @@ class Report
 
     /**
      * Generates the identifier and stamps the creation date.
+     *
+     * @author Florian Trayon
      */
     public function __construct()
     {

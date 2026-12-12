@@ -14,8 +14,9 @@ use App\Domain\Link\Enum\LinkEvent;
 /**
  * Event of a link as the webhooks and the MQTT brokers receive it, built when the event happens:
  *  a link deleted meanwhile is still described as it was.
- * The link is described as the API describes it (see LinkNormalizer), without its API key, its webhook and its MQTT broker. Nothing describes the visitor:
- *  no IP address, no user agent.
+ * The link is described as the API describes it (see LinkNormalizer), without its API key, the expiration date of that
+ *  key, its webhook, its MQTT broker and its reminder address. Nothing describes the visitor: no IP address,
+ *  no user agent.
  */
 final readonly class LinkEventMessage
 {
@@ -51,7 +52,13 @@ final readonly class LinkEventMessage
         array $data = []
     ): self {
         $values = LinkNormalizer::normalize($link);
-        unset($values['options']['apiKey'], $values['options']['webhook'], $values['options']['mqtt']);
+        unset(
+            $values['options']['apiKey'],
+            $values['options']['apiKeyExpiresAt'],
+            $values['options']['webhook'],
+            $values['options']['mqtt'],
+            $values['options']['reminder']
+        );
 
         return new self(Uuid::v7(), $environment, $version, $event, new DateTimeImmutable(), $link->id, $values, $data);
     }

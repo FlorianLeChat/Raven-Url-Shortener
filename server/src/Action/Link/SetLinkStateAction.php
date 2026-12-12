@@ -54,6 +54,6 @@ final class SetLinkStateAction extends AbstractController
     ): JsonResponse {
         $link = $this->service->setEnabled($caller, $link, $state === self::ENABLE);
 
-        return $this->responder->link($link);
+        return $this->responder->owned($link);
     }
 }

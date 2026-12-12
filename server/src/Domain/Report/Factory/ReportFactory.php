@@ -11,11 +11,15 @@ use App\Domain\Report\Enum\ReportStatus;
 
 /**
  * Creates the reports filed by visitors and records the decision of the administrator reviewing them.
+ *
+ * @author Florian Trayon
  */
 final class ReportFactory
 {
     /**
      * Creates a pending report on the link, before its validation, and marks the link as reported.
+     *
+     * @author Florian Trayon
      */
     public static function create(Link $link, string $reason, ?string $email = null, string $locale = 'en'): Report
     {

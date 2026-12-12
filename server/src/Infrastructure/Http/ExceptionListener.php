@@ -17,6 +17,8 @@ use Symfony\Component\HttpKernel\Event\ExceptionEvent;
  *
  * @see https://symfony.com/doc/current/controller/error_pages.html#working-with-the-kernel-exception-event
  * @see https://symfony.com/doc/current/event_dispatcher.html#creating-an-event-listener
+ *
+ * @author Florian Trayon
  */
 final readonly class ExceptionListener
 {
@@ -28,6 +30,8 @@ final readonly class ExceptionListener
 
     /**
      * Logs a server error as critical, then sets the error response of the event.
+     *
+     * @author Florian Trayon
      */
     public function __invoke(ExceptionEvent $event): void
     {

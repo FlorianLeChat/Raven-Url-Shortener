@@ -2,9 +2,10 @@
     /**
      * One field of a managed link, saved on its own through `PATCH /v1/link/{identifier}`, since the API changes one
      * field a request. The API checks the value as on creation and its refusal shows under the field in its own
-     * words. An optional field (the password, the expiration date, the visit limit) can be removed, which sends an
-     * empty value. A date typed in the reader's time zone is sent as an ISO date, as the shortener does. The field
-     * starts from the saved value and follows it when a save changes it; a typed password is cleared once saved.
+     * words. An optional field (the password, the expiration date, the visit limit, the reminder address) can be
+     * removed, which sends an empty value. A date typed in the reader's time zone is sent as an ISO date, as the
+     * shortener does. The field starts from the saved value and follows it when a save changes it; a typed password
+     * is cleared once saved.
      *
      * @author Claude
      */
@@ -33,14 +34,14 @@
         label: string;
         help: string;
         initial?: string;
-        type?: "url" | "text" | "password" | "datetime-local" | "number";
+        type?: "url" | "text" | "email" | "password" | "datetime-local" | "number";
         isSet?: boolean;
         disabled?: boolean;
     } = $props();
 
     const fieldId = $props.id();
-    const isRemovable = $derived( field === "password" || field === "expiresAt" || field === "maxVisits" );
-    const isMachine = $derived( field !== "url" && field !== "password" );
+    const isRemovable = $derived( field !== "url" && field !== "slug" );
+    const isMachine = $derived( field === "slug" || field === "expiresAt" || field === "maxVisits" );
 
     let value = $derived( initial );
     let shown = $state( false );

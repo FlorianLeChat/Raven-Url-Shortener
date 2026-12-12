@@ -25,6 +25,8 @@ final class LinkOptionsRequest
 
     public ?bool $apiManagement;
 
+    public ?string $reminderEmail;
+
     public ?string $webhookUrl;
 
     /**

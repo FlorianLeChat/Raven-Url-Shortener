@@ -4,19 +4,24 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Persistence\Repository;
 
+use DateTimeImmutable;
 use Doctrine\ORM\QueryBuilder;
+use Doctrine\DBAL\Types\Types;
 use Symfony\Component\Uid\Uuid;
 use App\Domain\Link\Entity\LinkApiKey;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bridge\Doctrine\Types\UuidType;
+use App\Domain\Link\Port\ReminderTokenFinder;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 
 /**
- * Repository of the API keys.
+ * Repository of the API keys, and the adapter of ReminderTokenFinder.
  *
  * @extends ServiceEntityRepository<LinkApiKey>
+ *
+ * @author Florian Trayon
  */
-final class LinkApiKeyRepository extends ServiceEntityRepository
+final class LinkApiKeyRepository extends ServiceEntityRepository implements ReminderTokenFinder
 {
     public function __construct(ManagerRegistry $registry)
     {
@@ -62,5 +67,39 @@ final class LinkApiKeyRepository extends ServiceEntityRepository
             ->setParameter('id', $destinationId, UuidType::NAME)
             ->getQuery()
             ->getOneOrNullResult();
+    }
+
+    /**
+     * Finds the keys expiring after `$from`, up to `$until` included, with their link (see ApiKeyExpirationNotice).
+     *
+     * @return LinkApiKey[]
+     *
+     * @author Claude
+     */
+    public function findExpiringBetween(DateTimeImmutable $from, DateTimeImmutable $until): array
+    {
+        /** @var LinkApiKey[] */
+        return $this->createQueryBuilder('apiKey')
+            ->addSelect('link')
+            ->join('apiKey.link', 'link')
+            ->where('apiKey.expiresAt > :from')
+            ->andWhere('apiKey.expiresAt <= :until')
+            ->setParameter('from', $from, Types::DATETIMETZ_IMMUTABLE)
+            ->setParameter('until', $until, Types::DATETIMETZ_IMMUTABLE)
+            ->getQuery()
+            ->getResult();
+    }
+
+    public function findApiKeysByReminderToken(string $tokenHash): array
+    {
+        /** @var LinkApiKey[] */
+        return $this->createQueryBuilder('apiKey')
+            ->addSelect('link')
+            ->join('apiKey.link', 'link')
+            ->where('apiKey.reminderToken = :token')
+            ->setParameter('token', $tokenHash)
+            ->orderBy('link.slug')
+            ->getQuery()
+            ->getResult();
     }
 }

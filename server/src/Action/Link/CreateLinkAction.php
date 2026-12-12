@@ -18,6 +18,8 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 
 /**
  * Endpoint creating a shortened link.
+ *
+ * @author Florian Trayon
  */
 #[Route(
     '/v{version}/link',
@@ -39,6 +41,8 @@ final class CreateLinkAction extends AbstractController
      * When the CAPTCHA is enabled, it first checks its solution, with CaptchaVerifier.
      * Validation, URL reachability and slug uniqueness errors are raised by CreateLinkService.
      * @throws RandomException
+     *
+     * @author Florian Trayon
      */
     public function __invoke(
         Request $request,

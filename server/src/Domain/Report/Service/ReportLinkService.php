@@ -19,6 +19,8 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 /**
  * Files the report of a visitor against a link. A trusted link can be reported like any other:
  *  a trusted domain can still host a harmful page.
+ *
+ * @author Florian Trayon
  */
 final readonly class ReportLinkService
 {
@@ -34,6 +36,8 @@ final readonly class ReportLinkService
     /**
      * Runs the entity constraints on the report.
      * @throws ValidationFailed When at least one constraint fails, with every violation by field.
+     *
+     * @author Florian Trayon
      */
     private function validateReport(Report $report): void
     {
@@ -42,6 +46,8 @@ final readonly class ReportLinkService
 
     /**
      * @throws DuplicateReport When this email address has already reported the link.
+     *
+     * @author Florian Trayon
      */
     private function checkReportExists(Link $link, string $email): void
     {
@@ -53,6 +59,8 @@ final readonly class ReportLinkService
     /**
      * Only pending reports count: once an administrator has reviewed them, the link can be reported again.
      * @throws MaximumReportsReached When the link already has the maximum number of pending reports.
+     *
+     * @author Florian Trayon
      */
     private function checkMaximumReports(Link $link): void
     {
@@ -67,6 +75,8 @@ final readonly class ReportLinkService
      * Validates and saves the report. The email address is optional; when given, it can report the link once.
      * The language of the caller, negotiated from `Accept-Language`, is the language of the review outcome email.
      * `link.reported` reaches the operator only, with the reason but never the email address of the reporter.
+     *
+     * @author Florian Trayon
      */
     public function createReport(Caller $caller, Link $link, string $reason, string $email): Report
     {

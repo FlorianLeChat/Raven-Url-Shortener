@@ -23,6 +23,7 @@ use App\Infrastructure\Http\AdminRouteListener;
 use App\Infrastructure\Security\CaptchaVerifier;
 use App\Infrastructure\Http\AdminApiKeyListener;
 use App\Infrastructure\Mailer\ReportReviewMailer;
+use App\Infrastructure\Mailer\ReminderEmailMailer;
 use App\Infrastructure\Security\LinkPasswordGuard;
 use App\Infrastructure\Messaging\MqttClientFactory;
 use App\Infrastructure\Messaging\LinkEventNotifier;
@@ -91,6 +92,12 @@ return static function (ContainerConfigurator $container): void {
         ->bind('bool $isSmtpEnabled', '%env(bool:SMTP_ENABLED)%')
         ->tag('kernel.event_listener', ['event' => 'kernel.terminate', 'method' => 'dispatchQueuedOutcomes'])
         ->tag('kernel.event_listener', ['event' => 'console.terminate', 'method' => 'dispatchQueuedOutcomes']);
+
+    $services->set(ReminderEmailMailer::class)
+        ->bind('bool $isSmtpEnabled', '%env(bool:SMTP_ENABLED)%')
+        ->bind('string $siteUrl', '%env(string:FRONTEND_URL)%')
+        ->tag('kernel.event_listener', ['event' => 'kernel.terminate', 'method' => 'dispatchQueuedEmails'])
+        ->tag('kernel.event_listener', ['event' => 'console.terminate', 'method' => 'dispatchQueuedEmails']);
 
     $services->set(LinkEventNotifier::class)
         ->bind('bool $isWebhookEnabled', '%env(bool:ADMIN_WEBHOOK_ENABLED)%')

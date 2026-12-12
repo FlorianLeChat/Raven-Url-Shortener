@@ -30,6 +30,8 @@ use App\Infrastructure\Persistence\Repository\DoctrineLinkRepository;
  *  so the memory used does not grow with their number: a deleted link no longer matches the query,
  *  which reads the next batch from the start. `--dry-run` lists the links without deleting them, so its batches
  *  move forward instead.
+ *
+ * @author Florian Trayon
  */
 #[AsPeriodicTask('1 day', from: 'midnight', schedule: 'raven')]
 #[AsCommand('app:shortcut-cleanup', 'Deletes expired shortcut links from the database.')]
@@ -63,6 +65,8 @@ final class OutdatedShortcutCleanup extends Command
      *  below the visits already counted does not. Reads a batch of BATCH_SIZE links at most, from the offset.
      *
      * @return Link[]
+     *
+     * @author Florian Trayon
      */
     private function getExpiredLinks(int $offset): array
     {
@@ -89,6 +93,8 @@ final class OutdatedShortcutCleanup extends Command
     /**
      * Queues the deletion event and schedules the deletion of the link, without flushing it yet, unless it is a dry
      *  run. The output names the host of the target URL only: its path and query can carry personal data or tokens.
+     *
+     * @author Florian Trayon
      */
     private function deleteExpiredLink(SymfonyStyle $io, Link $link, bool $isDryRun): void
     {
@@ -111,6 +117,8 @@ final class OutdatedShortcutCleanup extends Command
     /**
      * Deletes every outdated link, batch after batch, until a batch comes back short.
      * @throws UniqueConstraintViolationException|ORMException
+     *
+     * @author Florian Trayon
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {

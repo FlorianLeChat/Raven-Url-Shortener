@@ -1,0 +1,145 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\Console\Command;
+
+use DateTimeImmutable;
+use DateTimeInterface;
+use App\Domain\Link\Enum\LinkEvent;
+use App\Domain\Link\Entity\LinkApiKey;
+use Psr\Cache\InvalidArgumentException;
+use Symfony\Contracts\Cache\ItemInterface;
+use Symfony\Contracts\Cache\CacheInterface;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\Console\Attribute\AsCommand;
+use App\Infrastructure\Messaging\LinkEventNotifier;
+use App\Infrastructure\Mailer\ReminderEmailMailer;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
+use App\Infrastructure\Persistence\Repository\LinkApiKeyRepository;
+
+/**
+ * Hourly task warning the owners of the links before their API key expires: `link.api_key_expiring` once a week before
+ *  the expiration and once a day before, then `link.api_key_expired` once it has passed, with the deadline of its
+ *  rotation (see LinkApiKey::GRACE_PERIOD_DAYS). The events never carry the key. A key whose owner confirmed
+ *  a reminder address also gets the two warnings by email (see ReminderEmailMailer).
+ * The cache remembers each notice sent for a key and its expiration date, so none is sent twice while a rotated key
+ *  gets its own notices. The events and the emails go out once the command ends (see LinkEventNotifier).
+ *
+ * @author Claude
+ */
+#[AsPeriodicTask('1 hour', schedule: 'raven')]
+#[AsCommand('app:api-key-expiration-notice', 'Warns the link owners before their API key expires.')]
+final class ApiKeyExpirationNotice extends Command
+{
+    /**
+     * Seconds the cache remembers a sent notice: longer than the week a key stays in the window of its first notice.
+     */
+    private const int NOTICE_LIFETIME = 864000;
+
+    public function __construct(
+        private readonly CacheInterface $cache,
+        private readonly LinkEventNotifier $notifier,
+        private readonly ReminderEmailMailer $reminderMailer,
+        private readonly LinkApiKeyRepository $repository
+    ) {
+        parent::__construct();
+    }
+
+    /**
+     * Records the notice of the key for its current expiration date.
+     *
+     * @param string $notice Name of the notice: `week`, `day` or `expired`.
+     * @return bool Whether the notice had not been sent yet.
+     * @throws InvalidArgumentException
+     */
+    private function markAsSent(LinkApiKey $apiKey, string $notice): bool
+    {
+        $isNew = false;
+        $key = sprintf(
+            'api_key_expiration_%s_%s_%d',
+            $notice,
+            $apiKey->id->toRfc4122(),
+            $apiKey->expiresAt->getTimestamp()
+        );
+
+        $this->cache->get($key, static function (ItemInterface $item) use (&$isNew): bool {
+            $item->expiresAfter(self::NOTICE_LIFETIME);
+            $isNew = true;
+
+            return true;
+        });
+
+        return $isNew;
+    }
+
+    /**
+     * Details of the event: the expiration date of the key and, once it has passed, the deadline of its rotation.
+     *
+     * @return array<string, string>
+     */
+    private static function describe(LinkApiKey $apiKey, LinkEvent $event): array
+    {
+        $data = ['expiresAt' => $apiKey->expiresAt->format(DateTimeInterface::ATOM)];
+
+        if ($event === LinkEvent::ApiKeyExpired) {
+            $data['rotationDeadline'] = $apiKey->getRotationDeadline()->format(DateTimeInterface::ATOM);
+        }
+
+        return $data;
+    }
+
+    /**
+     * Queues the event of each key that has not received the notice yet, and the reminder email of the warnings
+     *  before the expiration.
+     *
+     * @param LinkApiKey[] $apiKeys
+     * @throws InvalidArgumentException
+     */
+    private function notifyApiKeys(array $apiKeys, string $notice, LinkEvent $event): int
+    {
+        $count = 0;
+
+        foreach ($apiKeys as $apiKey) {
+            if ($this->markAsSent($apiKey, $notice)) {
+                $this->notifier->notify($event, $apiKey->link, self::describe($apiKey, $event));
+
+                if ($event === LinkEvent::ApiKeyExpiring) {
+                    $this->reminderMailer->queueReminder($apiKey);
+                }
+
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * Queues the notices. A key expiring within a week but more than a day ahead gets the weekly one, a key expiring
+     *  within a day the daily one, and a key expired within the last two days the expired one: the windows overlap
+     *  the hour between two runs many times over, so a late run still sends each notice.
+     * @throws InvalidArgumentException
+     */
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $io = new SymfonyStyle($input, $output);
+        $now = new DateTimeImmutable();
+        $tomorrow = $now->modify('+1 day');
+
+        $weekKeys = $this->repository->findExpiringBetween($tomorrow, $now->modify('+7 days'));
+        $dayKeys = $this->repository->findExpiringBetween($now, $tomorrow);
+        $expiredKeys = $this->repository->findExpiringBetween($now->modify('-2 days'), $now);
+
+        $expiring = $this->notifyApiKeys($weekKeys, 'week', LinkEvent::ApiKeyExpiring)
+            + $this->notifyApiKeys($dayKeys, 'day', LinkEvent::ApiKeyExpiring);
+        $expired = $this->notifyApiKeys($expiredKeys, 'expired', LinkEvent::ApiKeyExpired);
+
+        $io->success(sprintf('Sent %d expiring and %d expired API key event(s).', $expiring, $expired));
+
+        return Command::SUCCESS;
+    }
+}

@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Infrastructure\Console\Command;
+
+use DateTimeImmutable;
+use App\Tests\TestHelperTrait;
+use App\Domain\Link\Entity\Link;
+use Doctrine\ORM\EntityManagerInterface;
+use App\Tests\Mock\MessengerWorkerRunner;
+use App\Infrastructure\Messaging\LinkEventNotifier;
+use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
+
+/**
+ * Tests of the `app:api-key-expiration-notice` command, with the key of `test1` expiring within a week, the one
+ *  of `test2` within a day and the one of `test3` expired an hour ago.
+ *
+ * @author Claude
+ */
+final class ApiKeyExpirationNoticeTest extends KernelTestCase
+{
+    use TestHelperTrait;
+
+    public function testExecute(): void
+    {
+        $kernel = self::bootKernel();
+        $application = new Application($kernel);
+
+        self::loadFixtures($kernel->getProjectDir());
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $repository = $entityManager->getRepository(Link::class);
+        $apiKey = $repository->findOneBy(['slug' => 'test1'])->apiKey;
+        $apiKey->expiresAt = new DateTimeImmutable('+3 days');
+        $repository->findOneBy(['slug' => 'test2'])->apiKey->expiresAt = new DateTimeImmutable('+2 hours');
+        $repository->findOneBy(['slug' => 'test3'])->apiKey->expiresAt = new DateTimeImmutable('-1 hour');
+        $entityManager->flush();
+
+        $tester = new CommandTester($application->find('app:api-key-expiration-notice'));
+        $tester->execute([]);
+
+        $tester->assertCommandIsSuccessful();
+
+        self::assertStringContainsString('[OK] Sent 2 expiring and 1 expired API key event(s).', $tester->getDisplay());
+
+        self::getContainer()->get(LinkEventNotifier::class)->dispatchQueuedEvents();
+        self::getContainer()->get(MessengerWorkerRunner::class)->consume();
+
+        $request = self::getWebhookRequests(self::LINK_WEBHOOK)[0]['body'];
+        $operatorEvents = self::getWebhookEvents(self::OPERATOR_WEBHOOK);
+        sort($operatorEvents);
+
+        self::assertSame('link.api_key_expiring', $request['event']);
+        self::assertSame(['expiresAt' => $apiKey->expiresAt->format(DATE_ATOM)], $request['data']);
+        self::assertArrayNotHasKey('apiKeyExpiresAt', $request['link']['options']);
+        self::assertSame(
+            ['link.api_key_expired', 'link.api_key_expiring', 'link.api_key_expiring'],
+            $operatorEvents
+        );
+
+        $tester->execute([]);
+
+        self::assertStringContainsString('[OK] Sent 0 expiring and 0 expired API key event(s).', $tester->getDisplay());
+    }
+}

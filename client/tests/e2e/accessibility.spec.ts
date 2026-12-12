@@ -16,7 +16,7 @@ const STANDARDS = [ "wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa" ];
  *
  * @author Claude
  */
-const ROUTES = [ "/", "/shorten", "/manage", "/legal", "/privacy", "/terms", "/redirect/docs", "/nowhere/at-all" ];
+const ROUTES = [ "/", "/shorten", "/manage", "/reminder", "/legal", "/privacy", "/terms", "/redirect/docs", "/nowhere/at-all" ];
 
 /**
  * Class the theme script of `app.html` puts on the root element in the dark theme.

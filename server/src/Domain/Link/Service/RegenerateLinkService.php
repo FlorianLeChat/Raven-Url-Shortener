@@ -75,14 +75,15 @@ final readonly class RegenerateLinkService
 
     /**
      * Replaces the API key of the link once the current one is checked, and extends its validity by three months:
-     *  the former key is refused from then on, and the new one is returned once. The webhook and the MQTT broker
+     *  the former key is refused from then on, and the new one is returned once. A key expired for less than its
+     *  grace period can still be rotated (see LinkAccessGuard::checkRotation()). The webhook and the MQTT broker
      *  stay on the key. `link.updated` warns the owner, whose key someone else may have used.
      * @throws LinkApiKeyMissing When an administrator rotates the key of a link without API key.
      * @throws RandomException
      */
     public function rotateApiKey(Caller $caller, Link $link): Link
     {
-        $this->accessGuard->checkManagement($caller, $link);
+        $this->accessGuard->checkRotation($caller, $link);
 
         if ($link->apiKey === null) {
             throw new LinkApiKeyMissing();

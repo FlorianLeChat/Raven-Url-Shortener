@@ -17,6 +17,8 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
  * Tests of `GET /v1/link/{id|slug}`.
+ *
+ * @author Florian Trayon
  */
 final class GetLinkActionTest extends WebTestCase
 {

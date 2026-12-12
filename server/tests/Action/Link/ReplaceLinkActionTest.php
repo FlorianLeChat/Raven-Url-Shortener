@@ -14,6 +14,8 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
  * Tests of `PUT /v1/link/{id|slug}`.
+ *
+ * @author Florian Trayon
  */
 final class ReplaceLinkActionTest extends WebTestCase
 {

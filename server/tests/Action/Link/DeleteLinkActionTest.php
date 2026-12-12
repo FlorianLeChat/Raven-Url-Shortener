@@ -11,6 +11,8 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
  * Tests of `DELETE /v1/link/{id|slug}`.
+ *
+ * @author Florian Trayon
  */
 final class DeleteLinkActionTest extends WebTestCase
 {

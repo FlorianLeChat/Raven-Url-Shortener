@@ -9,6 +9,8 @@ use App\Domain\Link\TrustedDomains;
 
 /**
  * Tests of TrustedDomains.
+ *
+ * @author Florian Trayon
  */
 final class TrustedDomainsTest extends TestCase
 {

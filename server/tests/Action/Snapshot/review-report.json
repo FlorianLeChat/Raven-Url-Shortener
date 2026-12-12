@@ -14,8 +14,10 @@
             "maxVisits": null,
             "maxVisitsAction": "expire",
             "apiKey": null,
+            "apiKeyExpiresAt": null,
             "webhook": null,
-            "mqtt": null
+            "mqtt": null,
+            "reminder": null
         },
         "createdAt": {
             "date": "<date>",

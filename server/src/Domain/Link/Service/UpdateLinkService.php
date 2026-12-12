@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Domain\Link\Service;
 
 use Exception;
-use Random\RandomException;
 use App\Domain\Shared\Caller;
 use App\Domain\Link\Entity\Link;
 use App\Domain\Link\Enum\LinkEvent;
@@ -23,6 +22,8 @@ use App\Domain\AccessKey\Enum\AccessKeyCapability;
  * Updates a shortened link on behalf of its owner, then sends `link.updated` with the fields that changed,
  *  and `link.trusted` when the link becomes trusted.
  * An access key granting `trusted_links` keeps the link trusted whatever its new URL.
+ *
+ * @author Florian Trayon
  */
 final readonly class UpdateLinkService
 {
@@ -34,7 +35,8 @@ final readonly class UpdateLinkService
         'slug' => 'slug',
         'password' => 'options.password',
         'expiresAt' => 'options.expiresAt',
-        'maxVisits' => 'options.maxVisits'
+        'maxVisits' => 'options.maxVisits',
+        'reminderEmail' => 'options.reminder'
     ];
 
     public function __construct(
@@ -44,7 +46,8 @@ final readonly class UpdateLinkService
         private SlugAvailability $slugAvailability,
         private LinkCheck $linkCheck,
         private DestinationCheck $destinationCheck,
-        private LinkEventPublisher $publisher
+        private LinkEventPublisher $publisher,
+        private ReminderEmailSetting $reminderEmail
     ) {
     }
 
@@ -69,6 +72,7 @@ final readonly class UpdateLinkService
             'options.maxVisits' => $link->maxVisits,
             'options.maxVisitsAction' => $link->maxVisitsAction,
             'options.apiManagement' => $link->apiKey !== null,
+            'options.reminder' => $link->apiKey?->reminderEmail,
             'options.webhook' => $webhook !== null ? ['url' => $webhook->url, 'events' => $webhook->events] : null,
             'options.mqtt' => $broker !== null
                 ? [$broker->url, $broker->topic, $broker->username, $broker->events]
@@ -118,8 +122,12 @@ final readonly class UpdateLinkService
      * Updates the single field named by `field` once the API key is checked. A date, a number or a password
      *  is checked before the link is built with it (see ExpirationDate, LinkOptions), and the target URL
      *  only when it changes: the stored one was checked when it was set. An empty password removes it.
+     * `reminderEmail` sets the reminder address of the API key in the language of the caller, which gets its
+     *  confirmation email once the link is saved; an empty value removes it (see ReminderEmailSetting).
      * A disabled or reported link cannot be updated.
      * @throws Exception
+     *
+     * @author Florian Trayon
      */
     public function patchLink(Caller $caller, Link $link, string $field, string $value): Link
     {
@@ -145,12 +153,20 @@ final readonly class UpdateLinkService
             LinkOptions::checkPassword($value);
         }
 
-        $this->factory->patch($link, $field, $value);
+        $reminderToken = null;
+
+        if ($field === 'reminderEmail') {
+            $reminderToken = $this->reminderEmail->patch($link, $value, $caller->locale);
+        } else {
+            $this->factory->patch($link, $field, $value);
+        }
+
         self::applyAccessKeyTrust($caller, $link);
 
         $this->linkCheck->check($link, $previousUrl);
 
         $this->repository->save($link);
+        $this->reminderEmail->queueConfirmation($link, $reminderToken);
         $this->notifyUpdate($link, [self::PATCH_FIELDS[$field]], $wasTrusted);
 
         return $link;
@@ -162,7 +178,9 @@ final readonly class UpdateLinkService
      * `options.apiManagement` set to false deletes the API key, the webhook and the MQTT broker: the link can then
      *  no longer be managed, for good. A new password is reported as changed even when it matches the former one.
      * The target URL is checked only when it changes. A disabled or reported link cannot be updated.
-     * @throws RandomException
+     * @throws Exception
+     *
+     * @author Florian Trayon
      */
     public function replaceLink(Caller $caller, Link $link, ?string $url, ?string $slug, OptionsInput $optionsInput): Link
     {
@@ -183,6 +201,7 @@ final readonly class UpdateLinkService
         self::applyAccessKeyTrust($caller, $link);
         LinkWebhookFactory::apply($link, $options);
         LinkMqttBrokerFactory::apply($link, $options->mqtt);
+        $reminderToken = $this->reminderEmail->apply($link, $options->reminderEmail, $caller->locale);
 
         $this->linkCheck->check($link, $previousUrl);
         $this->destinationCheck->check($link);
@@ -195,6 +214,7 @@ final readonly class UpdateLinkService
         }
 
         $this->repository->save($link);
+        $this->reminderEmail->queueConfirmation($link, $reminderToken);
 
         $fields = self::getChangedFields($before, self::getUpdatableFields($link));
 

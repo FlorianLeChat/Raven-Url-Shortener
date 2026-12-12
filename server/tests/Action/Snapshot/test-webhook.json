@@ -10,6 +10,8 @@
             "link.deleted",
             "link.expiring",
             "link.expired",
+            "link.api_key_expiring",
+            "link.api_key_expired",
             "link.trusted",
             "link.report_reviewed"
         ],

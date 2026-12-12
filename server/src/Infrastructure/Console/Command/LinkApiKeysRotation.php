@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Console\Command;
 
-use DateTime;
+use DateTimeImmutable;
 use Random\RandomException;
 use Doctrine\DBAL\Types\Types;
 use App\Domain\Link\Entity\LinkApiKey;
@@ -21,11 +21,14 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use App\Infrastructure\Persistence\Repository\LinkApiKeyRepository;
 
 /**
- * Daily task rotating the API keys expired for more than a day.
- * The new keys are never disclosed: rotation ends API access to the links.
+ * Daily task rotating the API keys whose grace period is over (see LinkApiKey::GRACE_PERIOD_DAYS): until then,
+ *  their owner can still rotate them. The new keys are never disclosed: rotation ends API access to the links,
+ *  so their reminder address, which the owner can no longer remove, is erased with it.
  * The keys are read and rotated by batches of BATCH_SIZE, the entity manager cleared after each one,
  *  so the memory used does not grow with their number: a rotated key expires months later and no longer
  *  matches the query, which reads the next batch from the start.
+ *
+ * @author Florian Trayon
  */
 #[AsPeriodicTask('1 day', from: 'midnight', schedule: 'raven')]
 #[AsCommand('app:api-keys-rotation', 'Rotates expired API keys for shortcut links.')]
@@ -44,15 +47,18 @@ final class LinkApiKeysRotation extends Command
     }
 
     /**
-     * Finds the keys whose expiration date is more than a day old, BATCH_SIZE at most.
+     * Finds the keys whose grace period is over, BATCH_SIZE at most.
      *
      * @return LinkApiKey[]
+     *
+     * @author Florian Trayon
      */
     private function getExpiredApiKeys(): array
     {
+        $graceStart = new DateTimeImmutable(sprintf('-%d days', LinkApiKey::GRACE_PERIOD_DAYS));
         $query = $this->repository->createQueryBuilder('key');
-        $query->where($query->expr()->lte('key.expiresAt', ':oneDayAgo'))
-            ->setParameter('oneDayAgo', new DateTime('-1 day'), Types::DATETIME_MUTABLE)
+        $query->where($query->expr()->lte('key.expiresAt', ':graceStart'))
+            ->setParameter('graceStart', $graceStart, Types::DATETIMETZ_IMMUTABLE)
             ->setMaxResults(self::BATCH_SIZE);
 
         /** @var LinkApiKey[] */
@@ -60,15 +66,18 @@ final class LinkApiKeysRotation extends Command
     }
 
     /**
-     * Gives the key a new value and a new expiration date, without flushing it yet. The output names the key
-     *  by its identifier only: its hash is a credential.
+     * Gives the key a new value and a new expiration date and erases its reminder address, without flushing it yet.
+     *  The output names the key by its identifier only: its hash is a credential.
      * @throws RandomException
+     *
+     * @author Florian Trayon
      */
     private function rotateExpiredApiKey(SymfonyStyle $io, LinkApiKey $apiKey): void
     {
         $io->text(sprintf('Rotating API key \'%s\'...', $apiKey->id));
 
         $apiKey = LinkApiKeyFactory::rotate($apiKey);
+        $apiKey->clearReminder();
 
         $this->entityManager->persist($apiKey);
     }
@@ -76,6 +85,8 @@ final class LinkApiKeysRotation extends Command
     /**
      * Rotates every expired key, batch after batch, until a batch comes back short.
      * @throws UniqueConstraintViolationException|ORMException|RandomException
+     *
+     * @author Florian Trayon
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {

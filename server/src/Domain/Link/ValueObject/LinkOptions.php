@@ -14,8 +14,8 @@ use App\Domain\Link\Enum\MaxVisitsAction;
 
 /**
  * Options a creator sets on a link, read from the `options` object of the request body (see OptionsInput):
- *  password, expiration date, visit limit, management through an API key, and the webhook and the MQTT broker
- *  receiving the events of the link (see MqttBrokerOptions).
+ *  password, expiration date, visit limit, management through an API key, the address reminded before that key
+ *  expires, and the webhook and the MQTT broker receiving the events of the link (see MqttBrokerOptions).
  *  A form body sends them as `options[maxVisits]`, every value as text.
  * An option left out keeps the value of the link being replaced, or stays off on a new link.
  *  An empty value turns it off.
@@ -51,6 +51,8 @@ final readonly class LinkOptions
      * @param LinkEvent[]|null $webhookEvents Events of the webhook, empty for all of them,
      *  null to keep the current ones.
      * @param MqttBrokerOptions $mqtt Options of the MQTT broker, all null when the request sends none.
+     * @param string|null $reminderEmail Address reminded before the API key expires, empty to remove it,
+     *  null to keep the current one.
      */
     public function __construct(
         public ?string $password = null,
@@ -60,7 +62,8 @@ final readonly class LinkOptions
         public bool $apiManagement = false,
         public ?string $webhookUrl = null,
         public ?array $webhookEvents = null,
-        public MqttBrokerOptions $mqtt = new MqttBrokerOptions()
+        public MqttBrokerOptions $mqtt = new MqttBrokerOptions(),
+        public ?string $reminderEmail = null
     ) {
     }
 
@@ -161,9 +164,10 @@ final readonly class LinkOptions
     }
 
     /**
-     * Makes sure a destination comes with API management: it is managed through the API key of its link.
-     * @param string $field Option the violation names: `webhookUrl` or `mqttUrl`.
-     * @throws ValidationFailed When a destination URL is given to a link without API management.
+     * Makes sure a destination or a reminder address comes with API management: it is managed through the API key
+     *  of its link.
+     * @param string $field Option the violation names: `webhookUrl`, `mqttUrl` or `reminderEmail`.
+     * @throws ValidationFailed When a destination URL or an address is given to a link without API management.
      */
     public static function checkManagement(
         ?string $url,
@@ -213,6 +217,9 @@ final readonly class LinkOptions
 
         self::checkManagement($webhookUrl, $apiManagement, 'webhookUrl');
 
+        $reminderEmail = $options->getString('reminderEmail');
+        self::checkManagement($reminderEmail, $apiManagement, 'reminderEmail');
+
         return new self(
             $password,
             $expiresAt,
@@ -221,7 +228,8 @@ final readonly class LinkOptions
             $apiManagement,
             $webhookUrl,
             $webhookEvents,
-            MqttBrokerOptions::fromInput($options, $apiManagement)
+            MqttBrokerOptions::fromInput($options, $apiManagement),
+            $reminderEmail
         );
     }
 }

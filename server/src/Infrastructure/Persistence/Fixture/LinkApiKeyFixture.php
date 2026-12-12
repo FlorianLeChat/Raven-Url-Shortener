@@ -16,17 +16,22 @@ use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Common\DataFixtures\DependentFixtureInterface;
 
 /**
- * API keys of the test links, all of them long expired. Tests send the clear values hashed here.
+ * API keys of the test links, valid for three months. Tests send the clear values hashed here, and move the expiration
+ *  date of a key themselves to reach an expired one.
  * The key of `link1` holds a webhook and an MQTT broker subscribed to every event a creator can pick.
+ *
+ * @author Florian Trayon
  */
 final class LinkApiKeyFixture extends Fixture implements DependentFixtureInterface
 {
     /**
-     * Expiration date shared by every key, long past.
+     * Expiration date shared by every key, three months ahead as for a new key.
+     *
+     * @author Florian Trayon
      */
     private function getExpiresAt(): DateTimeImmutable
     {
-        return new DateTimeImmutable('2014-01-01 00:00:00');
+        return new DateTimeImmutable('+3 months');
     }
 
     /**
@@ -59,6 +64,8 @@ final class LinkApiKeyFixture extends Fixture implements DependentFixtureInterfa
 
     /**
      * Key of `link1`, the link every successful update and deletion goes through, with its webhook and its broker.
+     *
+     * @author Florian Trayon
      */
     private function createApiKeyWithoutIssue(): LinkApiKey
     {
@@ -74,6 +81,8 @@ final class LinkApiKeyFixture extends Fixture implements DependentFixtureInterfa
 
     /**
      * Key of `link2`, the disabled link.
+     *
+     * @author Florian Trayon
      */
     private function createDisabledApiKey(): LinkApiKey
     {
@@ -87,6 +96,8 @@ final class LinkApiKeyFixture extends Fixture implements DependentFixtureInterfa
 
     /**
      * Key of `link3`, the reported link.
+     *
+     * @author Florian Trayon
      */
     private function createReportedApiKey(): LinkApiKey
     {
@@ -100,6 +111,8 @@ final class LinkApiKeyFixture extends Fixture implements DependentFixtureInterfa
 
     /**
      * Saves the three keys.
+     *
+     * @author Florian Trayon
      */
     public function load(ObjectManager $manager): void
     {
@@ -111,6 +124,8 @@ final class LinkApiKeyFixture extends Fixture implements DependentFixtureInterfa
 
     /**
      * The keys need the links of LinkFixture.
+     *
+     * @author Florian Trayon
      */
     public function getDependencies(): array
     {

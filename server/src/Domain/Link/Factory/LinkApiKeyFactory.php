@@ -12,6 +12,8 @@ use App\Domain\Link\Entity\LinkApiKey;
 
 /**
  * Creates and rotates the API keys of the links.
+ *
+ * @author Florian Trayon
  */
 final class LinkApiKeyFactory
 {
@@ -19,6 +21,8 @@ final class LinkApiKeyFactory
      * Creates a key for the link, valid for three months.
      * The clear value stays on the returned key for the creation response only.
      * @throws RandomException
+     *
+     * @author Florian Trayon
      */
     public static function create(Link $link): LinkApiKey
     {
@@ -38,6 +42,8 @@ final class LinkApiKeyFactory
      * Like a new key, the clear value stays on the returned key for the response of the owner who asked for it:
      *  the daily rotation of the expired keys never discloses it.
      * @throws RandomException
+     *
+     * @author Florian Trayon
      */
     public static function rotate(LinkApiKey $apiKey): LinkApiKey
     {

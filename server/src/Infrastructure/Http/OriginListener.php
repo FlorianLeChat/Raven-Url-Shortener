@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Http;
 
 use Psr\Log\LoggerInterface;
+use App\Responder\DomainExceptionMapper;
 use App\Infrastructure\Logging\Credential;
 use App\Infrastructure\Logging\LogSanitizer;
 use Symfony\Component\HttpFoundation\Request;
@@ -28,6 +29,8 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  *  (see AdminApiKeyListener).
  * The checks run on `kernel.request`, after the routing, and the headers on `kernel.response`
  *  (see `config/services.php`).
+ *
+ * @author Florian Trayon
  */
 final readonly class OriginListener
 {
@@ -43,6 +46,8 @@ final readonly class OriginListener
 
     /**
      * @param string[] $allowedOrigins Allowed origins list for CORS requests, empty when none is configured.
+     *
+     * @author Florian Trayon
      */
     public function __construct(
         private bool $isPrivateApi,
@@ -56,6 +61,8 @@ final readonly class OriginListener
 
     /**
      * Tells whether the request comes from the loopback or a private IPv4 range.
+     *
+     * @author Florian Trayon
      */
     private function isLocalRequest(Request $request): bool
     {
@@ -70,6 +77,8 @@ final readonly class OriginListener
 
     /**
      * Tells whether the origin is listed, or whether every origin is allowed by `*`.
+     *
+     * @author Florian Trayon
      */
     private function isAllowedOrigin(string $headerOrigin): bool
     {
@@ -80,6 +89,8 @@ final readonly class OriginListener
      * Accepts an allowed origin and the local network. An access key granting `private_api` also accepts
      *  a request without origin, as scripts send, and the browser origins the key declares.
      * @throws AccessDeniedHttpException When the origin is not allowed and the request is not local.
+     *
+     * @author Florian Trayon
      */
     private function checkRequestOrigin(Request $request, string $headerOrigin, bool $hasPrivateApiAccess): void
     {
@@ -103,6 +114,8 @@ final readonly class OriginListener
      * The log only says whether a key was sent: a refused value can be a mistyped real key. The outcome of the private
      *  API key, sent or missing where required, is recorded for the logs (see Credential).
      * @throws AccessDeniedHttpException When the key is unknown, or missing where required.
+     *
+     * @author Florian Trayon
      */
     private function checkApiKey(Request $request, bool $isAdmin, bool $hasPrivateApiAccess): void
     {
@@ -131,6 +144,9 @@ final readonly class OriginListener
     /**
      * Allows every origin for a public API. A private API allows its own origins and those of the access key
      *  (see AccessKeyListener), echoed with `Vary: Origin` so no cache serves the header to another origin.
+     *  A browser client may read the rotation deadline of an expired API key (see DomainExceptionMapper).
+     *
+     * @author Florian Trayon
      */
     private function handleCorsHeaders(Request $request, Response $response, string $headerOrigin): void
     {
@@ -147,6 +163,7 @@ final readonly class OriginListener
 
         $response->headers->set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
         $response->headers->set('Access-Control-Allow-Headers', $allowedHeaders);
+        $response->headers->set('Access-Control-Expose-Headers', DomainExceptionMapper::ROTATION_DEADLINE_HEADER);
     }
 
     /**

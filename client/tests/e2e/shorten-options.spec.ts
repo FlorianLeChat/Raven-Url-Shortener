@@ -17,7 +17,11 @@ test( "Validates the options, sums them up, then sends them with every address",
         const body = route.request().postDataJSON() as { url: string };
 
         requests.push( body );
-        await route.fulfill( { status: 201, json: linkBody( { url: body.url, slug: `link-${ requests.length }` } ) } );
+        await route.fulfill( { status: 201, json: linkBody( {
+            url: body.url,
+            slug: `link-${ requests.length }`,
+            options: { reminder: { email: "owner@example.org", confirmed: false } }
+        } ) } );
     } );
 
     await goToOptions( page, [ "https://www.example.org/guide", "https://docs.example.org/" ] );
@@ -75,6 +79,14 @@ test( "Validates the options, sums them up, then sends them with every address",
     await page.getByRole( "checkbox", { name: "Link management" } ).press( "Space" );
     await expect( tips.getByText( "Turn on link management to change or delete the links later, on this site or through the API. (applied)" ) ).toBeVisible();
 
+    const reminder = page.getByRole( "textbox", { name: "Reminder email (optional)" } );
+
+    await reminder.fill( "owner" );
+    await expect( reminder ).toHaveAttribute( "aria-invalid", "true" );
+    await expect( page.getByText( "Enter an email address, such as name@example.org." ) ).toBeVisible();
+    await reminder.fill( "owner@example.org" );
+    await expect( summary.getByText( "Yes, with reminders" ) ).toBeVisible();
+
     await webhook.press( "Space" );
 
     const webhookUrl = page.getByRole( "textbox", { name: "HTTPS address" } );
@@ -105,6 +117,7 @@ test( "Validates the options, sums them up, then sends them with every address",
 
     await createButton.click();
     await expect( page.getByText( "All 2 links are ready, and the raven is on watch." ) ).toBeVisible();
+    await expect( page.getByText( /A confirmation email is on its way to owner@example\.org for these links\./ ) ).toBeVisible();
     expect( requests.map( ( request ) => request.url ) ).toEqual( [ "https://www.example.org/guide", "https://docs.example.org/" ] );
 
     const [ { options, captcha } ] = requests as { options: Record<string, unknown>; captcha: string }[];
@@ -120,6 +133,7 @@ test( "Validates the options, sums them up, then sends them with every address",
         maxVisits: 250,
         maxVisitsAction: "delete",
         apiManagement: true,
+        reminderEmail: "owner@example.org",
         webhookUrl: "https://hooks.example.org/raven",
         webhookEvents: [ "link.visited", "link.deleted" ],
         mqttUrl: "mqtts://broker.example.org:8883",
