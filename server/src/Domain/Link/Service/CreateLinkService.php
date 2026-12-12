@@ -18,6 +18,8 @@ use App\Domain\AccessKey\Enum\AccessKeyCapability;
 
 /**
  * Creates a shortened link from the request body.
+ *
+ * @author Florian Trayon
  */
 final readonly class CreateLinkService
 {
@@ -27,17 +29,21 @@ final readonly class CreateLinkService
         private LinkCheck $linkCheck,
         private SlugAvailability $slugAvailability,
         private DestinationCheck $destinationCheck,
-        private SlugGenerator $slugGenerator
+        private SlugGenerator $slugGenerator,
+        private ReminderEmailSetting $reminderEmail
     ) {
     }
 
     /**
      * Creates, validates and saves the link with the `options` of the request body (see LinkOptions),
      *  with an API key when `options.apiManagement` is set, and a webhook or an MQTT broker when
-     *  `options.webhookUrl` or `options.mqttUrl` is also given.
+     *  `options.webhookUrl` or `options.mqttUrl` is also given. An `options.reminderEmail` is set in the language
+     *  of the caller and gets its confirmation email once the link is saved (see ReminderEmailSetting).
      * The slug is random when none is given. An access key granting `trusted_links` marks the link as trusted.
      * @param OptionsInput $optionsInput The `options` object of the request body.
      * @throws RandomException
+     *
+     * @author Florian Trayon
      */
     public function createLink(Caller $caller, string $url, ?string $slug, OptionsInput $optionsInput): Link
     {
@@ -56,12 +62,14 @@ final readonly class CreateLinkService
 
         LinkWebhookFactory::apply($link, $options);
         LinkMqttBrokerFactory::apply($link, $options->mqtt);
+        $reminderToken = $this->reminderEmail->apply($link, $options->reminderEmail, $caller->locale);
 
         $this->linkCheck->check($link);
         $this->slugAvailability->ensureAvailable($link->slug);
         $this->destinationCheck->check($link);
 
         $this->repository->save($link);
+        $this->reminderEmail->queueConfirmation($link, $reminderToken);
 
         return $link;
     }

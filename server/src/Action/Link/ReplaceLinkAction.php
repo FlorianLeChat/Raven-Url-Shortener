@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Action\Link;
 
-use Random\RandomException;
+use Exception;
 use App\Domain\Shared\Caller;
 use App\Domain\Link\Entity\Link;
 use App\Responder\LinkResponder;
@@ -21,6 +21,8 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 
 /**
  * Endpoint replacing the values of a shortened link through its management API key.
+ *
+ * @author Florian Trayon
  */
 #[Route(
     '/v{version}/link/{identifier}',
@@ -39,7 +41,9 @@ final class ReplaceLinkAction extends AbstractController
 
     /**
      * Replaces the link with the request body, keeping the current value of every field left out.
-     * @throws RandomException
+     * @throws Exception
+     *
+     * @author Florian Trayon
      */
     public function __invoke(
         Caller $caller,
@@ -54,6 +58,6 @@ final class ReplaceLinkAction extends AbstractController
             $input->options->toInput()
         );
 
-        return $this->responder->link($updatedLink);
+        return $this->responder->owned($updatedLink);
     }
 }

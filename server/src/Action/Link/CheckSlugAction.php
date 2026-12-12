@@ -14,6 +14,8 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 
 /**
  * Endpoint telling the dashboard whether a custom slug is still free.
+ *
+ * @author Florian Trayon
  */
 #[Route(
     '/v{version}/slug',
@@ -32,6 +34,8 @@ final class CheckSlugAction extends AbstractController
     /**
      * Answers `{"available": true}` when no link uses the `slug` field of the request body yet, and refuses
      *  a missing or malformed slug with the violations of its field.
+     *
+     * @author Florian Trayon
      */
     public function __invoke(
         #[MapRequestPayload(validationFailedStatusCode: 400)] CheckSlugRequest $input = new CheckSlugRequest()

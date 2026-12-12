@@ -21,6 +21,8 @@ use Symfony\Component\Mailer\Exception\TransportException;
 /**
  * Tests of the `app:reports-summary` command, on the fixtures with SMTP disabled,
  *  then with a mocked mailer for the branches sending an email.
+ *
+ * @author Florian Trayon
  */
 final class UserReportSummaryTest extends KernelTestCase
 {

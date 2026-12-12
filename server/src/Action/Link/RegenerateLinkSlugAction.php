@@ -45,6 +45,6 @@ final class RegenerateLinkSlugAction extends AbstractController
     ): JsonResponse {
         $link = $this->service->regenerateSlug($caller, $link);
 
-        return $this->responder->link($link);
+        return $this->responder->owned($link);
     }
 }

@@ -9,21 +9,46 @@ use Doctrine\DBAL\Types\Types;
 use Symfony\Component\Uid\Uuid;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Types\UuidType;
+use App\Infrastructure\Validator\DeliverableEmail;
 use Symfony\Component\Validator\Constraints as Assert;
+use App\Infrastructure\Persistence\Type\EncryptedStringType;
 
 /**
  * Key granting access to the management API of a single link.
  * Only its SHA-256 hash is stored: the clear value is known to the request that created it, then lost.
- * It expires three months after its creation or its last rotation, asked by its owner, and is otherwise rotated
- *  by the `app:api-keys-rotation` command.
+ * It expires three months after its creation or its last rotation, asked by its owner. Once expired, it is refused
+ *  everywhere but on its own rotation for GRACE_PERIOD_DAYS, after which the `app:api-keys-rotation` command
+ *  replaces it.
  * The webhook and the MQTT broker of the link belong to its key: they are managed through the key,
  *  and go away with it.
- * Its expiration date is indexed for the rotation.
+ * Its owner may leave an address to be reminded by email before the key expires, once they confirmed it from the
+ *  email sent to it: the address is stored encrypted, with the language of the request that set it, and goes away
+ *  with the key. An address left unconfirmed for REMINDER_CONFIRMATION_DAYS is erased (see ReminderEmailCleanup).
+ * Its expiration date is indexed for the rotation, the request date of its reminder for that cleanup, and the
+ *  confirmation token, which the keys set to one address while its confirmation waited share.
+ *
+ * @author Florian Trayon
  */
 #[ORM\Entity]
 #[ORM\Index(name: 'link_api_key_expires_at_idx', fields: ['expiresAt'])]
+#[ORM\Index(name: 'link_api_key_reminder_requested_at_idx', fields: ['reminderRequestedAt'])]
+#[ORM\Index(name: 'link_api_key_reminder_token_idx', fields: ['reminderToken'])]
 class LinkApiKey
 {
+    /**
+     * Days an expired key can still be rotated by its owner, counted from its expiration date.
+     *
+     * @author Claude
+     */
+    public const int GRACE_PERIOD_DAYS = 30;
+
+    /**
+     * Days the owner has to confirm a reminder address before it is erased.
+     *
+     * @author Claude
+     */
+    public const int REMINDER_CONFIRMATION_DAYS = 7;
+
     #[ORM\Id]
     #[ORM\Column(type: UuidType::NAME, unique: true)]
     public private(set) Uuid $id;
@@ -76,11 +101,87 @@ class LinkApiKey
     public DateTimeImmutable $expiresAt;
 
     /**
+     * Address receiving the reminders of the expiration, null when the owner left none.
+     */
+    #[ORM\Column(type: EncryptedStringType::NAME, length: 255, nullable: true)]
+    #[Assert\Email]
+    #[Assert\Length(max: 100)]
+    #[Assert\NotBlank(allowNull: true, normalizer: 'trim')]
+    #[Assert\NoSuspiciousCharacters]
+    #[DeliverableEmail]
+    public ?string $reminderEmail = null;
+
+    /**
+     * Language of the request that set the address, the language of its emails.
+     */
+    #[ORM\Column(type: Types::STRING, length: 2, nullable: true)]
+    public ?string $reminderLocale = null;
+
+    /**
+     * SHA-256 hash of the token confirming the address, shared by the keys of one confirmation email, null once
+     *  it is confirmed.
+     */
+    #[ORM\Column(type: Types::STRING, length: 64, nullable: true)]
+    public ?string $reminderToken = null;
+
+    #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    public ?DateTimeImmutable $reminderRequestedAt = null;
+
+    #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    public ?DateTimeImmutable $reminderConfirmedAt = null;
+
+    /**
      * Generates the identifier and stamps the creation date.
+     *
+     * @author Florian Trayon
      */
     public function __construct()
     {
         $this->id = Uuid::v7();
         $this->createdAt = new DateTimeImmutable();
+    }
+
+    /**
+     * Tells whether the key has expired: it then only serves its own rotation, until getRotationDeadline().
+     *
+     * @author Claude
+     */
+    public function isExpired(): bool
+    {
+        return $this->expiresAt <= new DateTimeImmutable();
+    }
+
+    /**
+     * Last moment the owner can rotate the expired key: the end of its grace period.
+     *
+     * @author Claude
+     */
+    public function getRotationDeadline(): DateTimeImmutable
+    {
+        return $this->expiresAt->modify(sprintf('+%d days', self::GRACE_PERIOD_DAYS));
+    }
+
+    /**
+     * Tells whether the reminders of the expiration reach a confirmed address.
+     *
+     * @author Claude
+     */
+    public function hasConfirmedReminder(): bool
+    {
+        return $this->reminderEmail !== null && $this->reminderConfirmedAt !== null;
+    }
+
+    /**
+     * Forgets the reminder address, its language and its confirmation.
+     *
+     * @author Claude
+     */
+    public function clearReminder(): void
+    {
+        $this->reminderEmail = null;
+        $this->reminderLocale = null;
+        $this->reminderToken = null;
+        $this->reminderRequestedAt = null;
+        $this->reminderConfirmedAt = null;
     }
 }

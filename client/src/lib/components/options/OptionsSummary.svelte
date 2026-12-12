@@ -59,11 +59,13 @@
             : m.summary_max_visits_delete( { count } );
     } );
 
+    const apiManagement = $derived( options.reminderActive ? m.summary_api_reminder() : m.common_yes() );
+
     const rows = $derived( [
         { label: m.options_password_title(), value: options.passwordEnabled ? m.common_yes() : null },
         { label: m.options_expiration_title(), value: expiration },
         { label: m.options_max_visits_title(), value: visitLimit },
-        { label: m.options_api_title(), value: options.apiManagement ? m.common_yes() : null },
+        { label: m.options_api_title(), value: options.apiManagement ? apiManagement : null },
         { label: m.options_webhook_title(), value: options.webhookActive ? describeEvents( options.webhookEvents.length ) : null },
         { label: m.options_mqtt_title(), value: options.mqttActive ? describeEvents( options.mqttEvents.length ) : null }
     ] );

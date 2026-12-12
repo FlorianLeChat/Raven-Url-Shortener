@@ -1,0 +1,33 @@
+{#
+ # Confirmation of the address an owner left to be reminded before the API key of their link expires. Variables:
+ #  `slug` (the slugs of the links joined by commas), `link_field` (the translation key naming them, singular or
+ #  plural), `confirm_url` (the `/reminder` page of the website, the token in its fragment) and `days`, the delay
+ #  before an unconfirmed address is erased.
+ #}
+{% extends 'emails/layout.html.twig' %}
+
+{% block tone %}pending{% endblock %}
+
+{% block status %}{{ 'reminder_confirmation.status'|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block heading %}{{ 'reminder_confirmation.heading'|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block facts %}
+    {% include 'emails/_fact.html.twig' with {
+        label: link_field|trans({}, 'emails', locale), value: slug, code: true
+    } only %}
+{% endblock %}
+
+{% block content %}
+    <p class="body" style="margin: 20px 0 0; color: #3f3f46; font-size: 16px; line-height: 1.6;">
+        {{ 'reminder_confirmation.body'|trans({}, 'emails', locale) }}
+    </p>
+    <p style="margin: 20px 0 0;">
+        <a class="link" href="{{ confirm_url }}" style="color: #0058c2; font-size: 16px; font-weight: 600;
+            overflow-wrap: anywhere;">{{ 'reminder_confirmation.confirm'|trans({}, 'emails', locale) }}</a>
+    </p>
+{% endblock %}
+
+{% block next %}{{ 'reminder_confirmation.next'|trans({'%days%': days}, 'emails', locale) }}{% endblock %}
+
+{% block footer %}{{ 'reminder_confirmation.footer'|trans({}, 'emails', locale) }}{% endblock %}

@@ -16,20 +16,21 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 /**
  * Checks a new or changed link before it is saved: its entity constraints, then its target URL, which may neither
  *  lead back to the shortener nor fail to answer.
- * A violation of the webhook or the MQTT broker is reported under the option that set it, such as `webhookUrl`,
- *  as the other refusals of these options are.
+ * A violation of the webhook, the MQTT broker or the reminder address is reported under the option that set it,
+ *  such as `webhookUrl`, as the other refusals of these options are.
  */
 final readonly class LinkCheck
 {
     /**
-     * Option of the request setting each property of a destination.
+     * Option of the request setting each property of a destination or of the reminder address.
      */
     private const array DESTINATION_FIELDS = [
         'apiKey.webhook.url' => 'webhookUrl',
         'apiKey.mqttBroker.url' => 'mqttUrl',
         'apiKey.mqttBroker.topic' => 'mqttTopic',
         'apiKey.mqttBroker.username' => 'mqttUsername',
-        'apiKey.mqttBroker.password' => 'mqttPassword'
+        'apiKey.mqttBroker.password' => 'mqttPassword',
+        'apiKey.reminderEmail' => 'reminderEmail'
     ];
 
     public function __construct(

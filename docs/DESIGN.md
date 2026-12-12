@@ -481,7 +481,8 @@ State colours, each tied to one meaning.
   red-200 border, badge web-danger-badge-bg / web-danger-badge-text (red-900 / red-300 in dark mode).
 - **Ready Green**: the "Active" badge of a created link, web-success-badge-bg / web-success-badge-text (green-900 /
   green-300 in dark mode). Green never colours text outside a badge.
-- **Secret Amber**: the secrets alert of the results step only, web-warning-bg with a web-warning-border border and
+- **Secret Amber**: the secrets alert of the results step and of the management page, and the key alert of the
+  management page, web-warning-bg with a web-warning-border border and
   web-warning-text text; amber-950 at 40%, amber-800 and amber-200 in dark mode.
 
 #### Keyword
@@ -526,7 +527,7 @@ one zinc step darker (zinc-700, zinc-800, zinc-900): fields sit on zinc-800 with
 alternative buttons on zinc-900. Hand-written markup never names `gray-*`, so only Flowbite follows it.
 
 **The State Colour Rule.** Red marks what the reader must fix, green what is ready or live, amber the secrets that
-will not be shown again. None of the three appears for emphasis or decoration.
+will not be shown again and the API key about to lapse. None of the three appears for emphasis or decoration.
 
 **The Keyword Rule.** A keyword colour (`config/keywords.ts`) colours only the keyword line that opens a page title,
 never body text, a control or a state. It is a solid hue outside red, green and amber.
@@ -836,9 +837,12 @@ Controls are `flowbite-svelte` components imported by subpath, restyled through 
 - **Date reading:** the browser draws the expiry date field in its own language; under it, a 14px ink line spells
   the chosen date out in the language of the site ("That is Monday, 14 December 2026 at 22:00."), and describes the
   field.
-- **Field errors:** a field turns red only once the reader typed in it (password, webhook and broker addresses); an
-  option just switched on is empty, not wrong, and the summary asks to fill in or fix the options turned on. The
-  password reveal button is a 32px square inside the field.
+- **Field errors:** a field turns red only once the reader typed in it (password, webhook and broker addresses,
+  reminder email); an option just switched on is empty, not wrong, and the summary asks to fill in or fix the options
+  turned on. The password reveal button is a 32px square inside the field.
+- **Reminder email:** the link management section, when on, holds one optional email field with its helper line;
+  once filled, the summary reads "Yes, with reminders" and the results add a 14px muted line with a mail icon under
+  the alert, saying one confirmation email is on its way to it.
 
 #### Navigation
 - **Skip link:** the first stop of the keyboard, hidden until focused: "Skip to content" as a primary-700 button
@@ -931,30 +935,40 @@ replaces the previous one; every screen but the first takes the focus on its tit
   two columns from 640px), the link field in mono (the creator only), the key field in mono with its reveal button,
   and the primary glowing "Open the link" button with a key icon, right-aligned (full width under 640px). A refusal
   of the API turns the field it concerns red with its message. After a deletion, a line with a primary check icon
-  above the card names the deleted slug.
+  above the card names the deleted slug. A key expired within its grace period adds the key alert under the card,
+  which replaces it and opens the link.
 - **Search:** one top-level card: a search bar (label, search field, alternative "Search" button) closed by a
   hairline, a list of links divided by hairlines (the slug in mono medium ink, the target in 14px muted, both
   truncated, then the state badges and an xs alternative "Manage" button; two columns from 768px), and a footer bar
   with the count and the previous and next xs buttons around "Page n of m". A refused link says why on its own row,
   in red with an error icon. The alternative "Forget the key" button sits under the card, right-aligned.
 - **Link:** the title with the alternative "Back to the search" (administrator) or "Forget the key" (creator)
-  button on its right; the amber secrets alert holding a secret row once a rotation issued a key; then from 1024px a
-  two-column grid (`minmax(0,1fr) 22rem`, 24px gap): the settings and actions cards on the left, the overview and
-  trust cards on the right. Under 1024px the overview comes first and the trust last.
+  button on its right; the key alert from 7 days before the API key expires; the amber secrets alert holding a
+  secret row once a rotation issued a key; then from 1024px a two-column grid (`minmax(0,1fr) 22rem`, 24px gap):
+  the settings and actions cards on the left, the overview and trust cards on the right. Under 1024px the overview
+  comes first and the trust last.
 - **Overview:** a top-level card whose bar holds the short link in mono medium primary with its prefix in muted zinc,
   wrapping between the two, the target in 14px muted text, never a link, the state badges and a copy button; then a
-  `<dl>` of facts (the UUID in mono small, the dates, the visits in mono, the password).
+  `<dl>` of facts (the UUID in mono small, the dates, the expiration of the API key, the visits in mono, the
+  password).
 - **State badges:** green "Active" or gray "Disabled", gray "Under review" for a reported link, primary "Trusted".
-- **Settings:** a top-level card, one form a row divided by hairlines: the label, the field (mono but for the target
-  and the password), an alternative "Save" button and, for an optional value that is set, "Remove"; the helper line
-  under it turns red with the refusal of the API or into "Saved." with a primary check. A disabled link locks every
-  field and the card lead says why.
+- **Settings:** a top-level card, one form a row divided by hairlines: the label, the field (mono for the slug, the
+  date and the visit limit), an alternative "Save" button and, for an optional value that is set, "Remove"; the
+  helper line under it turns red with the refusal of the API or into "Saved." with a primary check. A disabled link
+  locks every field and the card lead says why.
+  The reminder email row shows only for a link with an API key, its helper saying whether the address is confirmed.
 - **Actions:** a top-level card of rows (14px medium title, 14px muted description, an alternative button with its
   icon on the right). Replacing the slug or the UUID and deleting swap the button for "Cancel" and a confirmation
   button in place. Deleting stays an alternative button: red marks what the reader must fix, not a destructive action.
 - **Trust:** a top-level card: a shield line once the link is trusted, a gray "Pending" badge with the date and the
   reason quoted under a 1px start border while a request waits, otherwise the reason textarea with its counter and an
   alternative "Ask for trust" button with a shield icon.
+
+#### Reminder Page
+The page of the confirmation email: the page title with an iris keyword, the lead in muted text, then the primary
+glowing "Confirm the address" button with a mail icon, disabled until the token is read from the address. A missing
+or refused token shows above it in red with an error icon; once confirmed, a line with a primary check icon and an
+alternative "Manage a link" button replace the button.
 
 #### Page Title
 `PageTitle.svelte`: the one `<h1>` of a page, a Flowbite `Heading` at 30px. It may open with a keyword on its own
@@ -1029,6 +1043,11 @@ prerendered unchecked and reads the stored consent once mounted.
 A Flowbite `Alert` above the results card when API keys or webhook secrets were issued: amber-50 fill, amber-300
 border, amber-900 text, 8px corners, 16px padding, a warning icon, a bold title and a light "download" button that
 saves the secrets as a text file; the button sits beside the text from 640px and below it on a phone.
+
+#### Key Alert
+`KeyRotationAlert.svelte`, a Flowbite `Alert` in the colours of the secrets alert: a warning icon, a bold title
+giving the date, one line saying what happens to an expired key, then an alternative button with a key icon that
+replaces the key (full width under 640px). A refusal of the API shows under the text in red with an error icon.
 
 #### Icons
 `Icon.svelte` draws one path from `config/icons.ts` in a 24px viewBox, 2px stroke, round caps and joins,

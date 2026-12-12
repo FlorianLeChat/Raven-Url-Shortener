@@ -12,7 +12,8 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
 /**
- * Builds the responses of the link endpoints, the link described by LinkNormalizer.
+ * Builds the responses of the link endpoints, the link described by LinkNormalizer. The responses to the owner of the
+ *  link, who sent its API key, and to the administrator also tell when that key expires (see LinkNormalizer).
  * It holds no state: a FrankenPHP worker keeps it from one request to the next.
  */
 final readonly class LinkResponder
@@ -22,15 +23,25 @@ final readonly class LinkResponder
      */
     public function created(Link $link): JsonResponse
     {
-        return new JsonResponse(LinkNormalizer::normalize($link), Response::HTTP_CREATED);
+        return new JsonResponse(LinkNormalizer::normalize($link, true), Response::HTTP_CREATED);
     }
 
     /**
-     * Answers the link read or changed.
+     * Answers the link read by anyone, without the expiration date of its API key.
      */
     public function link(Link $link): JsonResponse
     {
         return new JsonResponse(LinkNormalizer::normalize($link), Response::HTTP_OK);
+    }
+
+    /**
+     * Answers the link changed by its owner or by the administrator.
+     *
+     * @author Claude
+     */
+    public function owned(Link $link): JsonResponse
+    {
+        return new JsonResponse(LinkNormalizer::normalize($link, true), Response::HTTP_OK);
     }
 
     /**
@@ -41,7 +52,7 @@ final readonly class LinkResponder
     public function managed(ManagedLink $managedLink): JsonResponse
     {
         $trustRequest = $managedLink->trustRequest;
-        $body = LinkNormalizer::normalize($managedLink->link) + [
+        $body = LinkNormalizer::normalize($managedLink->link, true) + [
             'trustRequest' => $trustRequest !== null ? TrustRequestResponder::summarize($trustRequest) : null
         ];
 
@@ -55,8 +66,10 @@ final readonly class LinkResponder
      */
     public function page(LinkPage $linkPage): JsonResponse
     {
+        $normalize = static fn (Link $link): array => LinkNormalizer::normalize($link, true);
+
         return new JsonResponse([
-            'items' => array_map(LinkNormalizer::normalize(...), $linkPage->links),
+            'items' => array_map($normalize, $linkPage->links),
             'total' => $linkPage->total,
             'page' => $linkPage->page,
             'pageSize' => $linkPage->pageSize

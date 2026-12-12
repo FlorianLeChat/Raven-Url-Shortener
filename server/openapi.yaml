@@ -44,7 +44,9 @@ info:
         - **API key** (`Authorization: Bearer <key>`): created with the link when `options.apiManagement`
           is `true`, and returned only once, in the response creating the link or rotating its key. Store it:
           it cannot be read again. It is required to update or delete the link, and expires after three months
-          unless it is rotated before.
+          unless it is rotated before. Once expired, it is refused with `403` everywhere but on its own rotation,
+          which it can still ask for 30 days: the refusal gives the deadline in the
+          `X-RVN-Api-Key-Rotation-Deadline` header. After those 30 days, the key is replaced for good.
         - **Link password** (`Authorization: Password <password>`): required to read the details of a link
           protected by a password.
         - **Administrator API key** (`Authorization: Bearer <key>`): required by the administrator endpoints,
@@ -132,6 +134,8 @@ info:
         | `link.deleted` | the link is deleted | `{"reason": "owner", "admin", "cleanup" or "max_visits"}` |
         | `link.expiring` | the link expires within a day | `{}` |
         | `link.expired` | the expiration date has passed | `{}` |
+        | `link.api_key_expiring` | the API key expires within a week, then within a day | `{"expiresAt": "<date>"}` |
+        | `link.api_key_expired` | the API key has expired | `{"expiresAt": "<date>", "rotationDeadline": "<date>"}` |
         | `link.trusted` | an update, a review or the administrator makes the link trusted | `{}` |
         | `link.reported` | someone reports the link (operator only) | `{"report": "<id>", "reason": "..."}` |
         | `link.report_reviewed` | an administrator reviews a report | `{"report": "<id>", "status": "..."}` |
@@ -151,7 +155,8 @@ info:
         counts one failure when the last attempt fails.
 
         A webhook receives a `POST` request with this JSON body. The link is described as in the API responses,
-        without its API key, its webhook and its MQTT broker; nothing describes the visitor. `environment`
+        without its API key, the expiration date of that key, its webhook and its MQTT broker; nothing describes
+        the visitor. The API key events give the dates in `data`, never the key. `environment`
         names the deployment that sent the event (`production`, `test` or `development`) and `version`
         the version of the API. `occurredAt` is an ISO 8601 date.
 
@@ -306,8 +311,10 @@ info:
         | Command | When | Effect |
         | --- | --- | --- |
         | `app:link-expiration-notice` | every hour | sends `link.expiring` and `link.expired` |
+        | `app:api-key-expiration-notice` | every hour | sends `link.api_key_expiring` and `link.api_key_expired` |
         | `app:shortcut-cleanup` | every day | deletes the expired, unvisited or exhausted links |
-        | `app:api-keys-rotation` | every day | replaces the link API keys expired for more than a day |
+        | `app:api-keys-rotation` | every day | replaces the link API keys expired for more than 30 days |
+        | `app:reminder-emails-cleanup` | every day | erases the reminder emails left unconfirmed for 7 days |
         | `app:reports-summary` | every day | emails the administrator the number of pending reports |
         | `app:reports-cleanup` | every day | erases reporter emails after 30 days, deletes reports after a year |
         | `app:trust-requests-summary` | every day | emails the administrator the number of pending trust requests |
@@ -317,7 +324,8 @@ info:
         `app:shortcut-cleanup` deletes a link expired for more than a day, a link left unvisited for a year
         (counted from its creation when it was never visited), and a link out of visits whose creator chose
         to delete it then. `--dry-run` lists these links without deleting them. `app:reports-cleanup` counts
-        both delays from the review of a report and keeps a pending report whatever its age.
+        both delays from the review of a report and keeps a pending report whatever its age. `app:api-keys-rotation`
+        erases the reminder email of the keys it replaces, since their owner no longer holds the new key.
 servers:
     -   url: 'https://api.url.florian-dev.fr'
         description: 'Public API'
@@ -604,8 +612,10 @@ paths:
                                             maxVisits: null
                                             maxVisitsAction: expire
                                             apiKey: null
+                                            apiKeyExpiresAt: null
                                             webhook: null
                                             mqtt: null
+                                            reminder: null
                                         createdAt:
                                             date: '2026-12-11 20:44:12.000000'
                                             timezone_type: 3
@@ -762,8 +772,10 @@ paths:
                                             maxVisits: 10
                                             maxVisitsAction: delete
                                             apiKey: null
+                                            apiKeyExpiresAt: null
                                             webhook: null
                                             mqtt: null
+                                            reminder: null
                                         createdAt:
                                             date: '2026-11-28 09:06:10.154645'
                                             timezone_type: 3
@@ -786,6 +798,10 @@ paths:
                                             maxVisits: null
                                             maxVisitsAction: expire
                                             apiKey: kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s=
+                                            apiKeyExpiresAt:
+                                                date: '2027-03-05 20:09:32.000000'
+                                                timezone_type: 3
+                                                timezone: Europe/Paris
                                             webhook:
                                                 url: 'https://hooks.example.org/raven'
                                                 events:
@@ -794,6 +810,7 @@ paths:
                                                 enabled: true
                                                 secret: Zx8yW6vU4tS2rQ0pO9nM7lK5jI3hG1fE8dC6bA4zY2x=
                                             mqtt: null
+                                            reminder: null
                                         createdAt:
                                             date: '2026-11-28 09:06:10.154645'
                                             timezone_type: 3
@@ -888,8 +905,10 @@ paths:
                                     maxVisits: 10
                                     maxVisitsAction: expire
                                     apiKey: null
+                                    apiKeyExpiresAt: null
                                     webhook: null
                                     mqtt: null
+                                    reminder: null
                                 createdAt:
                                     date: '2026-11-28 09:06:10.154645'
                                     timezone_type: 3
@@ -1176,13 +1195,14 @@ paths:
                                         - password
                                         - expiresAt
                                         - maxVisits
+                                        - reminderEmail
                                     description: 'The field to update.'
                                 value:
                                     type: string
                                     description: >-
                                         The new value of the field, with the same constraints as on link creation:
                                         a password holds 8 to 72 bytes. An empty value removes the password,
-                                        the expiration date or the visit limit.
+                                        the expiration date, the visit limit or the reminder email.
                         examples:
                             url:
                                 summary: 'New target URL'
@@ -1507,8 +1527,13 @@ paths:
                                     maxVisits: null
                                     maxVisitsAction: expire
                                     apiKey: null
+                                    apiKeyExpiresAt:
+                                        date: '2027-03-05 20:09:32.000000'
+                                        timezone_type: 3
+                                        timezone: Europe/Paris
                                     webhook: null
                                     mqtt: null
+                                    reminder: null
                                 createdAt:
                                     date: '2026-12-05 20:09:34.000000'
                                     timezone_type: 3
@@ -1600,8 +1625,13 @@ paths:
                                     maxVisits: null
                                     maxVisitsAction: expire
                                     apiKey: null
+                                    apiKeyExpiresAt:
+                                        date: '2027-03-05 20:09:32.000000'
+                                        timezone_type: 3
+                                        timezone: Europe/Paris
                                     webhook: null
                                     mqtt: null
+                                    reminder: null
                                 createdAt:
                                     date: '2026-12-11 20:14:51.000000'
                                     timezone_type: 3
@@ -1671,8 +1701,15 @@ paths:
                                     maxVisits: null
                                     maxVisitsAction: expire
                                     apiKey: null
+                                    apiKeyExpiresAt:
+                                        date: '2027-03-05 20:09:32.000000'
+                                        timezone_type: 3
+                                        timezone: Europe/Paris
                                     webhook: null
                                     mqtt: null
+                                    reminder:
+                                        email: owner@example.org
+                                        confirmed: true
                                 createdAt:
                                     date: '2026-12-11 19:58:17.000000'
                                     timezone_type: 3
@@ -1758,8 +1795,13 @@ paths:
                                     maxVisits: null
                                     maxVisitsAction: expire
                                     apiKey: null
+                                    apiKeyExpiresAt:
+                                        date: '2027-03-05 20:09:32.000000'
+                                        timezone_type: 3
+                                        timezone: Europe/Paris
                                     webhook: null
                                     mqtt: null
+                                    reminder: null
                                 createdAt:
                                     date: '2026-12-11 19:58:18.000000'
                                     timezone_type: 3
@@ -1792,8 +1834,10 @@ paths:
                 it once in `options.apiKey`: store it, it cannot be read again. The former key is refused
                 from then on. The webhook and the MQTT broker of the link stay as they are.
 
-                Rotate the key before it expires to keep managing the link: an expired key is replaced every day
-                by a key that is never disclosed, which ends the management of the link through the API.
+                Rotate the key before it expires to keep managing the link. An expired key is refused everywhere
+                but here for 30 days, with its rotation deadline in the `X-RVN-Api-Key-Rotation-Deadline` header;
+                once they are over, the key is replaced by a key that is never disclosed, which ends the management
+                of the link through the API.
 
                 A disabled or reported link cannot be rotated. The request sends `link.updated` with
                 the `options.apiKey` field, so the owner learns that the key changed.
@@ -1832,8 +1876,13 @@ paths:
                                     maxVisits: null
                                     maxVisitsAction: expire
                                     apiKey: 'vJ+gxQkQ5lZ/lTOvdIJTVCRh4P+jsX1MYugqXC8KgUo='
+                                    apiKeyExpiresAt:
+                                        date: '2027-03-05 20:09:32.000000'
+                                        timezone_type: 3
+                                        timezone: Europe/Paris
                                     webhook: null
                                     mqtt: null
+                                    reminder: null
                                 createdAt:
                                     date: '2026-12-05 20:09:32.000000'
                                     timezone_type: 3
@@ -1949,8 +1998,10 @@ paths:
                                         maxVisits: null
                                         maxVisitsAction: expire
                                         apiKey: null
+                                        apiKeyExpiresAt: null
                                         webhook: null
                                         mqtt: null
+                                        reminder: null
                                     createdAt:
                                         date: '2026-11-28 09:06:10.154645'
                                         timezone_type: 3
@@ -2031,6 +2082,79 @@ paths:
                     $ref: '#/components/responses/InternalServerError'
                 '503':
                     $ref: '#/components/responses/CaptchaUnavailable'
+    /v1/reminder-email/confirm:
+        post:
+            tags:
+                - Link
+            operationId: confirmReminderEmail
+            summary: 'Confirm a reminder email'
+            description: |
+                Confirm the address the owner of a link left in `options.reminderEmail`, with the token of the email
+                sent to it. The website links there from that email, the token in the fragment of its URL. Only the
+                owner of the address holds the token, so nobody can subscribe someone else to the reminders.
+
+                The confirmation email leaves 2 minutes after the request: the links given the same address meanwhile,
+                such as the ones shortened together, share its token, and the email lists all their slugs. One token
+                confirms the address for all of them.
+
+                A token confirms once, within 7 days of the request that set the address: an address left
+                unconfirmed is erased after that delay. A confirmed address receives a reminder a week and a day
+                before the API key of the link expires, in the language of the request that set it. The reminders
+                name the link by its slug, never carry the key nor the target URL, and track nothing.
+            security:
+                -   {}
+                -   PrivateApiKeyAuth: []
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl -X POST https://api.url.florian-dev.fr/v1/reminder-email/confirm \
+                            -H "Content-Type: application/json" \
+                            -d '{"token": "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90"}'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required:
+                                - token
+                            properties:
+                                token:
+                                    type: string
+                                    pattern: '^[0-9a-f]{64}$'
+                                    description: 'The token of the confirmation email: 32 bytes in hexadecimal.'
+            responses:
+                '204':
+                    description: 'Address confirmed'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                '404':
+                    description: 'Token unknown, already used or older than 7 days'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                code: 404
+                                message: >-
+                                    This confirmation link is invalid or has expired. Set the reminder email again
+                                    to receive a new one.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '403':
+                    $ref: '#/components/responses/PrivateApiForbidden'
+                '415':
+                    $ref: '#/components/responses/UnsupportedMediaType'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
     /v1/report/{report}:
         parameters:
             -   in: path
@@ -2129,8 +2253,10 @@ paths:
                                         maxVisits: null
                                         maxVisitsAction: expire
                                         apiKey: null
+                                        apiKeyExpiresAt: null
                                         webhook: null
                                         mqtt: null
+                                        reminder: null
                                     createdAt:
                                         date: '2026-11-28 09:06:10.154645'
                                         timezone_type: 3
@@ -2280,8 +2406,10 @@ paths:
                                         maxVisits: null
                                         maxVisitsAction: expire
                                         apiKey: null
+                                        apiKeyExpiresAt: null
                                         webhook: null
                                         mqtt: null
+                                        reminder: null
                                     createdAt:
                                         date: '2026-12-11 20:31:04.000000'
                                         timezone_type: 3
@@ -2913,6 +3041,14 @@ components:
                 type: string
                 pattern: '^[0-9a-f]{24}$'
             example: 5f3a9c0e1b2d4f6a8c7e9b01
+        X-RVN-Api-Key-Rotation-Deadline:
+            description: >-
+                Last moment an expired API key can be rotated, sent with the `403` refusing it during its grace
+                period. Browsers can read it from any origin.
+            schema:
+                type: string
+                format: date-time
+            example: '2027-01-11T09:12:43+01:00'
         Retry-After:
             description: 'Seconds to wait before the next request.'
             schema:
@@ -2959,8 +3095,10 @@ components:
                             maxVisits: null
                             maxVisitsAction: expire
                             apiKey: null
+                            apiKeyExpiresAt: null
                             webhook: null
                             mqtt: null
+                            reminder: null
                         createdAt:
                             date: '2026-11-28 09:06:10.154645'
                             timezone_type: 3
@@ -3202,6 +3340,21 @@ components:
                                 code: 403
                                 message: 'The provided API key is invalid. Please check it and try again.'
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        expiredApiKey:
+                            summary: 'API key expired, still rotatable'
+                            value:
+                                code: 403
+                                message: >-
+                                    The API key has expired. Rotate it through
+                                    "POST /v1/link/{identifier}/api-key/rotate" before 2027-01-11T09:12:43+01:00,
+                                    or the link can no longer be managed.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        expiredApiKeyForGood:
+                            summary: 'API key expired for more than 30 days'
+                            value:
+                                code: 403
+                                message: 'The API key expired more than 30 days ago: the link can no longer be managed.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         invalidPrivateApiKey:
                             summary: 'Private API key or access key refused'
                             value:
@@ -3248,11 +3401,13 @@ components:
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         ManagementForbidden:
             description: >-
-                API key invalid, link disabled or reported, link disabled after a review enabled by its owner,
-                or private API key or origin refused
+                API key invalid or expired, link disabled or reported, link disabled after a review enabled
+                by its owner, or private API key or origin refused
             headers:
                 X-RVN-Request-Id:
                     $ref: '#/components/headers/X-RVN-Request-Id'
+                X-RVN-Api-Key-Rotation-Deadline:
+                    $ref: '#/components/headers/X-RVN-Api-Key-Rotation-Deadline'
                 Content-Language:
                     $ref: '#/components/headers/Content-Language'
             content:
@@ -3512,8 +3667,10 @@ components:
                 - maxVisits
                 - maxVisitsAction
                 - apiKey
+                - apiKeyExpiresAt
                 - webhook
                 - mqtt
+                - reminder
             properties:
                 passwordProtected:
                     type: boolean
@@ -3542,14 +3699,53 @@ components:
                     title: 'The API key of the link, returned only when the link is created or its key rotated'
                     description: >-
                         32 random bytes encoded in base64. Always `null` in the other responses.
+                apiKeyExpiresAt:
+                    allOf:
+                        -   $ref: '#/components/schemas/NullableDateTime'
+                    title: 'The expiration date of the API key of the link'
+                    description: >-
+                        Given to the owner of the link, who sent its API key, and to the administrator: `null` when
+                        the link has no API key, when anyone else reads the link, and in the events. The key can still
+                        be rotated for 30 days after this date.
                 webhook:
                     allOf:
                         -   $ref: '#/components/schemas/NullableLinkWebhook'
                     title: 'The webhook receiving the events of the link, or null when it has none'
+                    description: >-
+                        Given to the owner of the link, who sent its API key, and to the administrator: `null` when
+                        anyone else reads the link, since its URL may carry a token, and left out of the events.
                 mqtt:
                     allOf:
                         -   $ref: '#/components/schemas/NullableLinkMqttBroker'
                     title: 'The MQTT broker receiving the events of the link, or null when it has none'
+                    description: >-
+                        Given to the owner of the link, who sent its API key, and to the administrator: `null` when
+                        anyone else reads the link, and left out of the events.
+                reminder:
+                    allOf:
+                        -   $ref: '#/components/schemas/NullableLinkReminder'
+                    title: 'The address reminded before the API key expires, or null when it has none'
+                    description: >-
+                        Given to the owner of the link, who sent its API key, and to the administrator: `null` when
+                        anyone else reads the link, and left out of the events.
+        NullableLinkReminder:
+            type: object
+            nullable: true
+            description: 'The reminder address of the API key of a link.'
+            required:
+                - email
+                - confirmed
+            properties:
+                email:
+                    type: string
+                    format: email
+                    maxLength: 100
+                    example: owner@example.org
+                confirmed:
+                    type: boolean
+                    description: >-
+                        Whether the owner confirmed the address from the email sent to it. An unconfirmed address
+                        receives no reminder, and is erased 7 days after it was set.
         NullableLinkWebhook:
             type: object
             nullable: true
@@ -3645,6 +3841,8 @@ components:
                     - link.deleted
                     - link.expiring
                     - link.expired
+                    - link.api_key_expiring
+                    - link.api_key_expired
                     - link.trusted
                     - link.report_reviewed
             example:
@@ -3678,6 +3876,17 @@ components:
                         On creation, generates an API key to manage the link, returned only in that response
                         (`false` by default). On an update, `false` deletes the API key, the webhook and the MQTT broker
                         for good, while `true` keeps the current key but never creates one.
+                reminderEmail:
+                    type: string
+                    maxLength: 100
+                    description: >-
+                        An address reminded by email a week and a day before the API key expires, which requires
+                        `apiManagement` (`API_MANAGEMENT_REQUIRED_ERROR` otherwise) and a server able to send emails
+                        (`REMINDER_UNAVAILABLE_ERROR` otherwise). Its domain must be able to receive mail. A new address
+                        receives a confirmation email in the language of the request, shared by the links given the
+                        same address within 2 minutes, and no reminder before it is
+                        confirmed (see `POST /v1/reminder-email/confirm`); the same address changes nothing, and an
+                        empty string removes it. The address is stored encrypted and deleted with the link.
                 webhookUrl:
                     oneOf:
                         -   $ref: '#/components/schemas/LinkWebhookUrl'

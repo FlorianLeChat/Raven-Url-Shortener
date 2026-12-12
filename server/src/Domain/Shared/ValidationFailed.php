@@ -10,6 +10,8 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  * Refusal of values breaking a constraint, with every violation grouped by field.
  * The cases that name their own rule (SlugTaken, UnreachableUrl, DestinationVerificationFailed...) extend it,
  *  so they share its error body.
+ *
+ * @author Florian Trayon
  */
 class ValidationFailed extends DomainException
 {
@@ -20,6 +22,8 @@ class ValidationFailed extends DomainException
 
     /**
      * @param array<string, list<Violation>> $violations Violations by field.
+     *
+     * @author Florian Trayon
      */
     public function __construct(public readonly array $violations)
     {

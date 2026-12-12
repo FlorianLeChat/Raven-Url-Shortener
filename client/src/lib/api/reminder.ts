@@ -1,0 +1,41 @@
+import type { ApiError } from "./types.js";
+import { PUBLIC_API_URL } from "$app/env/public";
+import { getLocale } from "#lib/locales/runtime.js";
+
+/**
+ * Outcome of a confirmation: done, refused with the error body of the API, or `network` when no answer came back.
+ *
+ * @author Claude
+ */
+type ConfirmReminderResult = { ok: true } | { ok: false; error: ApiError } | { ok: false; error: "network" };
+
+/**
+ * Confirms the reminder address of a link through `POST /v1/reminder-email/confirm`, with the token of the email
+ * sent to that address. The API translates its error message from the `Accept-Language` header.
+ *
+ * @param token Token read from the fragment of the address the email links to.
+ * @returns Whether the address is confirmed, or the reason of the failure.
+ * @author Claude
+ */
+export const confirmReminder = async ( token: string ): Promise<ConfirmReminderResult> =>
+{
+    try
+    {
+        const response = await fetch( `${ PUBLIC_API_URL }/v1/reminder-email/confirm`, {
+            body: JSON.stringify( { token } ),
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Accept-Language": getLocale() }
+        } );
+
+        if ( response.ok )
+        {
+            return { ok: true };
+        }
+
+        return { ok: false, error: ( await response.json() ) as ApiError };
+    }
+    catch
+    {
+        return { ok: false, error: "network" };
+    }
+};

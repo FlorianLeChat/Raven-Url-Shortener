@@ -1,0 +1,19 @@
+{% extends 'emails/layout.txt.twig' %}
+
+{% block status %}{{ 'reminder_confirmation.status'|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block heading %}{{ 'reminder_confirmation.heading'|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block facts -%}
+{{ link_field|trans({}, 'emails', locale) }}{{ colon }}{{ slug }}
+{%- endblock %}
+
+{% block content -%}
+{{ 'reminder_confirmation.body'|trans({}, 'emails', locale) }}
+
+{{ 'reminder_confirmation.confirm'|trans({}, 'emails', locale) }}{{ colon }}{{ confirm_url }}
+{%- endblock %}
+
+{% block next %}{{ 'reminder_confirmation.next'|trans({'%days%': days}, 'emails', locale) }}{% endblock %}
+
+{% block footer %}{{ 'reminder_confirmation.footer'|trans({}, 'emails', locale) }}{% endblock %}

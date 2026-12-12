@@ -21,6 +21,8 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 
 /**
  * Endpoint letting a visitor report a shortened link to the administrators.
+ *
+ * @author Florian Trayon
  */
 #[Route(
     '/v{version}/link/{identifier}/report',
@@ -40,6 +42,8 @@ final class ReportLinkAction extends AbstractController
     /**
      * Creates a report on the link reached by its identifier or its slug and answers it with a 201 status.
      * When the CAPTCHA is enabled, it first checks its solution, with CaptchaVerifier.
+     *
+     * @author Florian Trayon
      */
     public function __invoke(
         Request $request,

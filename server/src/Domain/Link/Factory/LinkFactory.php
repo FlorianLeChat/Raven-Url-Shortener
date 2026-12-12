@@ -16,6 +16,8 @@ use App\Domain\Link\Exception\UnknownPatchField;
  * Creates and updates links from the values received by the API.
  * Passwords are hashed by the PasswordHasher, and the trust flag is recomputed from the URL each time it changes.
  * API keys are left to the services: deleting one needs the repository.
+ *
+ * @author Florian Trayon
  */
 final readonly class LinkFactory
 {
@@ -27,6 +29,8 @@ final readonly class LinkFactory
     /**
      * Parses a date in any format understood by DateTimeImmutable, in the default time zone.
      * @throws Exception
+     *
+     * @author Florian Trayon
      */
     private static function parseExpiration(string $expiration): DateTimeImmutable
     {
@@ -52,6 +56,8 @@ final readonly class LinkFactory
 
     /**
      * Creates a link with its options.
+     *
+     * @author Florian Trayon
      */
     public function create(string $url, string $slug, LinkOptions $options): Link
     {
@@ -67,6 +73,8 @@ final readonly class LinkFactory
 
     /**
      * Replaces every value of the link with the given ones.
+     *
+     * @author Florian Trayon
      */
     public function update(Link $link, string $url, string $slug, LinkOptions $options): Link
     {
@@ -86,6 +94,8 @@ final readonly class LinkFactory
      *  the expiration date or the visit limit, as on a full update.
      * @throws UnknownPatchField When the field cannot be updated this way.
      * @throws Exception
+     *
+     * @author Florian Trayon
      */
     public function patch(Link $link, string $field, string $value): Link
     {

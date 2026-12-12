@@ -4,8 +4,10 @@
      * types its API key; the administrator types the administrator API key alone, then searches for the link. The
      * key is checked by the API before the page opens anything, and a refusal is shown with the words of the API
      * under the field it concerns. A link named in the address of the page, by a reload or a shared address, fills the
-     * link field, and opens at once for the administrator once their key is accepted. Its frame is hand-written: the Flowbite card always renders a `<div>`, and this
-     * one is a `<form>`.
+     * link field, and opens at once for the administrator once their key is accepted. A creator whose key expired
+     * within its grace period is offered to replace it (see ExpiredKeyNotice) instead of the words of the API, which
+     * name the rotation endpoint for API clients. Its frame is hand-written: the Flowbite
+     * card always renders a `<div>`, and this one is a `<form>`.
      *
      * @author Claude
      */
@@ -21,6 +23,7 @@
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { isLinkIdentifier } from "../../../params.js";
+    import ExpiredKeyNotice from "./ExpiredKeyNotice.svelte";
     import RadioCard from "#lib/components/ui/RadioCard.svelte";
     import { addressedLink, recordManage } from "#lib/utils/history.js";
     import PasswordReveal from "#lib/components/ui/PasswordReveal.svelte";
@@ -38,6 +41,7 @@
     let shown = $state( false );
     let checking = $state( false );
     let errors = $state<{ link?: string; key?: string }>( {} );
+    let expired = $state<{ identifier: string; key: string; deadline: string } | null>( null );
 
     let addressedIdentifier: string | null = null;
 
@@ -133,6 +137,7 @@
 
         checking = true;
         errors = {};
+        expired = null;
 
         if ( isOwner )
         {
@@ -144,6 +149,10 @@
             {
                 manager.open( "owner", typedKey, result.data );
                 await recordManage( { query: "", page: 1, link: true }, result.data.slug, true );
+            }
+            else if ( result.error !== "network" && result.rotationDeadline !== null )
+            {
+                expired = { identifier, key: typedKey, deadline: result.rotationDeadline };
             }
             else
             {
@@ -256,3 +265,9 @@
         {isOwner ? m.manage_submit_owner() : m.manage_submit_admin()}
     </Button>
 </form>
+
+{#if expired && isOwner}
+    <div class="mt-6 max-w-xl">
+        <ExpiredKeyNotice identifier={expired.identifier} key={expired.key} deadline={expired.deadline} />
+    </div>
+{/if}

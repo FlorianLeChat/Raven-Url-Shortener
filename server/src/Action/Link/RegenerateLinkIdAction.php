@@ -49,6 +49,6 @@ final class RegenerateLinkIdAction extends AbstractController
     ): JsonResponse {
         $link = $this->service->regenerateId($caller, $link);
 
-        return $this->responder->link($link);
+        return $this->responder->owned($link);
     }
 }

@@ -12,6 +12,8 @@ use App\Domain\Link\Port\LinkEventPublisher;
 
 /**
  * Deletes a shortened link on behalf of its owner.
+ *
+ * @author Florian Trayon
  */
 final readonly class DeleteLinkService
 {
@@ -25,6 +27,8 @@ final readonly class DeleteLinkService
     /**
      * Deletes the link once its API key is checked. A disabled or reported link cannot be deleted.
      * `link.deleted` tells whether the owner or an administrator deleted the link.
+     *
+     * @author Florian Trayon
      */
     public function deleteLink(Caller $caller, Link $link): Link
     {

@@ -16,8 +16,14 @@
         "maxVisits": 10,
         "maxVisitsAction": "expire",
         "apiKey": "<secret>",
+        "apiKeyExpiresAt": {
+            "date": "<date>",
+            "timezone_type": 3,
+            "timezone": "Europe/Paris"
+        },
         "webhook": null,
-        "mqtt": null
+        "mqtt": null,
+        "reminder": null
     },
     "createdAt": {
         "date": "<date>",

@@ -18,6 +18,8 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 
 /**
  * Endpoint reading the details of a shortened link, used by the client before any redirection.
+ *
+ * @author Florian Trayon
  */
 #[Route(
     '/v{version}/link/{identifier}',
@@ -39,6 +41,8 @@ final class GetLinkAction extends AbstractController
      * Expired and password protected links are checked by GetLinkDetailsService.
      * No cache attribute: the response keeps the `no-cache, private` default of Symfony, since it may follow
      *  a password check and each request records a visit.
+     *
+     * @author Florian Trayon
      */
     public function __invoke(
         Caller $caller,

@@ -10,7 +10,8 @@ namespace App\Domain\Link\Enum;
  *  A link creator picks among the events of their own link, except `link.reported`: warning the author
  *  of an abusive link of a report would let them move it before the review, and `link.trust_requested`, which only
  *  tells the operator what the owner asked. `link.ping` is only sent to a destination of a link creator, to verify
- *  or test it.
+ *  or test it. `link.api_key_expiring` and `link.api_key_expired` warn the owner before their API key is lost; they
+ *  never carry the key.
  */
 enum LinkEvent: string
 {
@@ -20,6 +21,8 @@ enum LinkEvent: string
     case Deleted = 'link.deleted';
     case Expiring = 'link.expiring';
     case Expired = 'link.expired';
+    case ApiKeyExpiring = 'link.api_key_expiring';
+    case ApiKeyExpired = 'link.api_key_expired';
     case Trusted = 'link.trusted';
     case Reported = 'link.reported';
     case ReportReviewed = 'link.report_reviewed';

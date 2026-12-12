@@ -12,6 +12,8 @@ use App\Infrastructure\Persistence\Type\EncryptedStringType;
 
 /**
  * Symfony kernel of the API.
+ *
+ * @author Florian Trayon
  */
 final class Kernel extends BaseKernel
 {
@@ -24,6 +26,8 @@ final class Kernel extends BaseKernel
      *  the Docker services therefore receive `TZ` from Compose. Without it, the time zone is `Europe/Paris`,
      *  the default of `.env`, so the logs of every process share one offset.
      * @throws LogicException When the CAPTCHA is enabled without `CAPTCHA_HMAC`, or `ENCRYPTION_KEY` is invalid.
+     *
+     * @author Florian Trayon
      */
     public function boot(): void
     {
@@ -96,6 +100,8 @@ final class Kernel extends BaseKernel
 
     /**
      * Writes the logs in `logs/` at the root of the project, mounted as a volume by the Docker services.
+     *
+     * @author Florian Trayon
      */
     public function getLogDir(): string
     {

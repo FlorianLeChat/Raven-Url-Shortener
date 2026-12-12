@@ -23,11 +23,15 @@ use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
  *
  * @see https://symfony.com/doc/current/rate_limiter.html#rate-limiting-in-action
  * @see https://symfony.com/doc/current/event_dispatcher.html#creating-an-event-listener
+ *
+ * @author Florian Trayon
  */
 final readonly class LimiterListener
 {
     /**
      * @param string[] $enabledLocales Locales the error message can be translated into.
+     *
+     * @author Florian Trayon
      */
     public function __construct(
         private bool $isRateLimitEnabled,
@@ -41,6 +45,8 @@ final readonly class LimiterListener
 
     /**
      * Picks the write limiter for `POST`, `PUT`, `PATCH` and `DELETE`, the read limiter otherwise.
+     *
+     * @author Florian Trayon
      */
     private function createLimiterFromRequest(Request $request): RateLimiterFactoryInterface
     {
@@ -58,6 +64,8 @@ final readonly class LimiterListener
     /**
      * Consumes a token for the client (see ClientKey). IP addresses are anonymized in the logs.
      * @throws TooManyRequestsHttpException When the limit is reached, with the `X-RVN-RateLimit-*` headers.
+     *
+     * @author Florian Trayon
      */
     private function consumeLimiter(Request $request, RateLimiterFactoryInterface $limiter): void
     {
@@ -92,6 +100,8 @@ final readonly class LimiterListener
      * Checks the limit of every request when `RATE_LIMIT_ENABLED` is set, except the administrator ones
      *  (see AdminApiKeyListener) and those of an access key granting the `rate_limit_bypass` capability
      *  (see AccessKeyListener).
+     *
+     * @author Florian Trayon
      */
     public function __invoke(RequestEvent $event): void
     {

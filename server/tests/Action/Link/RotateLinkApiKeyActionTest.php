@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Action\Link;
 
+use DateTimeImmutable;
 use App\Tests\TestHelperTrait;
+use App\Domain\Link\Entity\Link;
+use App\Responder\DomainExceptionMapper;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -75,6 +79,44 @@ final class RotateLinkApiKeyActionTest extends WebTestCase
         $this->client->request('POST', '/v1/link/test1/api-key/rotate', server: [
             'HTTP_Authorization' => sprintf('Bearer %s', $newKey)
         ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+    }
+
+    /**
+     * Moves the expiration date of the key of `test1`, read again from the container of the current kernel.
+     *
+     * @author Claude
+     */
+    private function expireApiKey(string $expiresAt): DateTimeImmutable
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $apiKey = $entityManager->getRepository(Link::class)->findOneBy(['slug' => 'test1'])->apiKey;
+        $apiKey->expiresAt = new DateTimeImmutable($expiresAt);
+        $entityManager->flush();
+
+        return $apiKey->getRotationDeadline();
+    }
+
+    public function testRotateExpiredApiKey(): void
+    {
+        $authorization = ['HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='];
+        $this->expireApiKey('-31 days');
+
+        $this->client->request('POST', '/v1/link/test1/api-key/rotate', server: $authorization);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        self::assertResponseNotHasHeader(DomainExceptionMapper::ROTATION_DEADLINE_HEADER);
+        self::assertErrorBody('{"code":403,"message":"The API key expired more than 30 days ago: the link can no longer be managed."}', $this->client->getResponse()->getContent());
+
+        $deadline = $this->expireApiKey('-10 days');
+
+        $this->client->request('GET', '/v1/link/test1/manage', server: $authorization);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        self::assertResponseHeaderSame(DomainExceptionMapper::ROTATION_DEADLINE_HEADER, $deadline->format(DATE_ATOM));
+
+        $this->client->request('POST', '/v1/link/test1/api-key/rotate', server: $authorization);
 
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
     }

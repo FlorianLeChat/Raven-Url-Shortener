@@ -3,7 +3,8 @@
      * Second step: the raven's good practice banner, then the options shared by every address, one switchable section
      * per option of the API, beside the summary. The password carries the "Recommended" badge, the webhook and the MQTT
      * broker the "Advanced" one. The webhook and the MQTT broker need the link management, so their switches are
-     * disabled without it. Below the options, a hint says how long a link lives when nothing ends it sooner.
+     * disabled without it. The link management holds the optional reminder address. Below the options, a hint says
+     * how long a link lives when nothing ends it sooner.
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a labelled `<section>`.
      *
      * @author Claude
@@ -18,6 +19,7 @@
     import WebhookFields from "./WebhookFields.svelte";
     import PasswordFields from "./PasswordFields.svelte";
     import OptionsSummary from "./OptionsSummary.svelte";
+    import ReminderFields from "./ReminderFields.svelte";
     import { backToAddresses } from "#lib/utils/history.js";
     import ExpirationFields from "./ExpirationFields.svelte";
     import VisitLimitFields from "./VisitLimitFields.svelte";
@@ -85,7 +87,9 @@
                 bind:checked={options.apiManagement}
                 title={m.options_api_title()}
                 description={m.options_api_description()}
-            />
+            >
+                <ReminderFields />
+            </OptionSection>
 
             <OptionSection
                 bind:checked={options.webhookEnabled}

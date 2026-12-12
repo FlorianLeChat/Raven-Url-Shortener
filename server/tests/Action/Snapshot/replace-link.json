@@ -16,8 +16,14 @@
         "maxVisits": 20,
         "maxVisitsAction": "delete",
         "apiKey": null,
+        "apiKeyExpiresAt": {
+            "date": "<date>",
+            "timezone_type": 3,
+            "timezone": "Europe/Paris"
+        },
         "webhook": null,
-        "mqtt": null
+        "mqtt": null,
+        "reminder": null
     },
     "createdAt": {
         "date": "<date>",

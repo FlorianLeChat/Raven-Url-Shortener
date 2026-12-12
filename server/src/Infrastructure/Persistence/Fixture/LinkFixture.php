@@ -12,11 +12,15 @@ use Doctrine\Bundle\FixturesBundle\Fixture;
 
 /**
  * Links of the test database, one per state the API has to handle. Their identifiers are fixed so tests can reach them.
+ *
+ * @author Florian Trayon
  */
 final class LinkFixture extends Fixture
 {
     /**
      * `test1`: an enabled link, with an API key.
+     *
+     * @author Florian Trayon
      */
     private function createLinkWithoutIssue(): Link
     {
@@ -32,6 +36,8 @@ final class LinkFixture extends Fixture
 
     /**
      * `test2`: a disabled link, last visited in 2014 so that `app:shortcut-cleanup` deletes it.
+     *
+     * @author Florian Trayon
      */
     private function createDisabledLink(): Link
     {
@@ -48,6 +54,8 @@ final class LinkFixture extends Fixture
 
     /**
      * `test3`: a link reported by ReportFixture, which files its report without ReportFactory.
+     *
+     * @author Florian Trayon
      */
     private function createReportedLink(): Link
     {
@@ -64,6 +72,8 @@ final class LinkFixture extends Fixture
 
     /**
      * `test4`: a link targeting a trusted domain, which skips the warning page.
+     *
+     * @author Florian Trayon
      */
     private function createTrustedLink(): Link
     {
@@ -78,6 +88,8 @@ final class LinkFixture extends Fixture
 
     /**
      * `test5`: a link protected by the password `password123`, hashed with a low cost to keep the tests fast.
+     *
+     * @author Florian Trayon
      */
     private function createPasswordProtectedLink(): Link
     {
@@ -92,6 +104,8 @@ final class LinkFixture extends Fixture
 
     /**
      * Saves the five links.
+     *
+     * @author Florian Trayon
      */
     public function load(ObjectManager $manager): void
     {

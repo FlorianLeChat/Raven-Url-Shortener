@@ -6,6 +6,8 @@ namespace App\Domain\Link;
 
 /**
  * Domains considered safe: their links skip the warning page, and visitors can still report them.
+ *
+ * @author Florian Trayon
  */
 final class TrustedDomains
 {
@@ -87,6 +89,8 @@ final class TrustedDomains
 
     /**
      * Tells whether the host of the URL is a trusted domain or one of its subdomains, ignoring `www.`.
+     *
+     * @author Florian Trayon
      */
     public static function isTrusted(string $url): bool
     {

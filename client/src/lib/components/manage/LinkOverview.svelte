@@ -1,9 +1,10 @@
 <script lang="ts">
     /**
      * What a managed link is now: its short link with a copy button, its target address, its states, and a list of
-     * facts (UUID, dates, visits). The target address is printed as text, never as a link: the page only manages it.
-     * The short link is built in the browser, since the address of the site is unknown at build time, and wraps
-     * between its prefix and its slug before it breaks anywhere. The UUID is set in mono small to fit the side column.
+     * facts (UUID, dates, the expiration of its API key, visits). The target address is printed as text, never as a
+     * link: the page only manages it. The short link is built in the browser, since the address of the site is unknown
+     * at build time, and wraps between its prefix and its slug before it breaks anywhere. The UUID is set in mono small
+     * to fit the side column.
      *
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
      *
@@ -33,6 +34,7 @@
         { label: m.common_created(), value: formatApiDate( link.createdAt ), isMachine: false },
         { label: m.common_updated(), value: link.updatedAt ? formatApiDate( link.updatedAt ) : null, isMachine: false },
         { label: m.manage_fact_expires(), value: link.options.expiresAt ? formatApiDate( link.options.expiresAt ) : null, isMachine: false },
+        { label: m.manage_fact_api_key_expires(), value: link.options.apiKeyExpiresAt ? formatApiDate( link.options.apiKeyExpiresAt ) : null, isMachine: false },
         { label: m.manage_fact_visits(), value: visits, isMachine: true },
         { label: m.manage_fact_password(), value: link.options.passwordProtected ? m.common_yes() : m.common_no(), isMachine: false }
     ] );

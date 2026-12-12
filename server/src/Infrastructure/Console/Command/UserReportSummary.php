@@ -22,6 +22,8 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 /**
  * Daily task emailing the administrator the number of reports waiting for a review, in the default locale of the API.
+ *
+ * @author Florian Trayon
  */
 #[AsPeriodicTask('1 day', from: 'midnight', schedule: 'raven')]
 #[AsCommand('app:reports-summary', 'Creates a summary of user reports and sends it by email.')]
@@ -31,6 +33,8 @@ final class UserReportSummary extends Command
      * @param bool $isSmtpEnabled Whether emails can be sent (`SMTP_ENABLED`).
      * @param string $smtpUsername Address receiving the summary, which is also the SMTP account (`SMTP_USERNAME`).
      * @param string $locale Language of the summary (`kernel.default_locale`).
+     *
+     * @author Florian Trayon
      */
     public function __construct(
         private readonly bool $isSmtpEnabled,
@@ -46,6 +50,8 @@ final class UserReportSummary extends Command
 
     /**
      * Builds the summary email for the given number of reports.
+     *
+     * @author Florian Trayon
      */
     private function createEmail(int $count): Email
     {
@@ -60,6 +66,8 @@ final class UserReportSummary extends Command
     /**
      * Sends the email and turns a transport failure into a failed command.
      * @return int `Command::SUCCESS` or `Command::FAILURE`.
+     *
+     * @author Florian Trayon
      */
     private function sendEmail(Email $email, SymfonyStyle $io): int
     {
@@ -79,6 +87,8 @@ final class UserReportSummary extends Command
     /**
      * Sends the summary only when pending reports exist and SMTP is enabled. Neither case fails the command.
      * Reviewed reports are left out: they no longer wait for an administrator.
+     *
+     * @author Florian Trayon
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {

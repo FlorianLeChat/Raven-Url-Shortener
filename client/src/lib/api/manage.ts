@@ -4,14 +4,22 @@ import type { Link, ApiError, LinkPage, LinkField, ManagedLink, TrustRequestSumm
 
 /**
  * Outcome of a management request: the answer, the status and error body of the API, or `network` when no answer came
- * back. The status tells a missing link (`404`) from a refused key (`401`, `403`).
+ * back. The status tells a missing link (`404`) from a refused key (`401`, `403`). An API key expired less than 30 days
+ * ago is refused with the end of its grace period, the last moment it can still be replaced, as an ISO 8601 date.
  *
  * @author Claude
  */
 export type ManageResult<T> =
     | { ok: true; data: T }
-    | { ok: false; status: number; error: ApiError }
+    | { ok: false; status: number; error: ApiError; rotationDeadline: string | null }
     | { ok: false; error: "network" };
+
+/**
+ * Header of a refusal giving the end of the grace period of an expired API key.
+ *
+ * @author Claude
+ */
+const ROTATION_DEADLINE_HEADER = "X-RVN-Api-Key-Rotation-Deadline";
 
 /**
  * Sends a request to an endpoint that manages a link, with the API key of the link or the administrator API key in
@@ -52,7 +60,10 @@ const send = async <T>( path: string, key: string, method = "GET", body?: object
             return { ok: true, data: ( await response.json() ) as T };
         }
 
-        return { ok: false, status: response.status, error: ( await response.json() ) as ApiError };
+        const error = ( await response.json() ) as ApiError;
+        const rotationDeadline = response.headers.get( ROTATION_DEADLINE_HEADER );
+
+        return { ok: false, status: response.status, error, rotationDeadline };
     }
     catch
     {

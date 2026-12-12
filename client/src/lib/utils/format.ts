@@ -27,20 +27,25 @@ const DATE_TIME: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: 
 const formatLocale = (): string => FORMAT_REGIONS[ getLocale() ];
 
 /**
- * Formats a date of the API in the reader's locale. The API sends the wall time of its own time zone,
- * so the value is read and printed as UTC to show that wall time unchanged.
+ * Reads a date of the API as the instant of its wall time in UTC. The API sends the wall time of its own time zone:
+ * printed as UTC, it shows unchanged, and compared with the clock of the reader, it is off by that time zone at most.
+ *
+ * @param value Date serialized by the PHP back-end.
+ * @returns The date, its wall time read as UTC.
+ * @author Claude
+ */
+export const readApiDate = ( value: ApiDate ): Date =>
+    new Date( `${ value.date.replace( " ", "T" ).replace( MICROSECONDS, "" ) }Z` );
+
+/**
+ * Formats a date of the API in the reader's locale, its wall time unchanged (see `readApiDate()`).
  *
  * @param value Date serialized by the PHP back-end.
  * @returns The date and time, such as "6 janv. 2027, 18:00".
  * @author Claude
  */
 export const formatApiDate = ( value: ApiDate ): string =>
-{
-    const isoValue = `${ value.date.replace( " ", "T" ).replace( MICROSECONDS, "" ) }Z`;
-    const formatter = new Intl.DateTimeFormat( formatLocale(), { ...DATE_TIME, timeZone: "UTC" } );
-
-    return formatter.format( new Date( isoValue ) );
-};
+    new Intl.DateTimeFormat( formatLocale(), { ...DATE_TIME, timeZone: "UTC" } ).format( readApiDate( value ) );
 
 /**
  * Formats a date and time the reader typed, in their locale and their own time zone.

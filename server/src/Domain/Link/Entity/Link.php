@@ -17,6 +17,8 @@ use Symfony\Component\Routing\Requirement\Requirement;
  * Shortened link: the target URL, the slug it is reached by and the options chosen at its creation.
  * Its dates are indexed for the scheduled tasks: the cleanup of the expired and forgotten links
  *  and the expiration notice.
+ *
+ * @author Florian Trayon
  */
 #[ORM\Entity]
 #[ORM\Index(name: 'link_expires_at_idx', fields: ['expiresAt'])]
@@ -101,6 +103,8 @@ class Link
 
     /**
      * Stamps the creation date and generates the identifier, unless given one: the fixtures need fixed identifiers.
+     *
+     * @author Florian Trayon
      */
     public function __construct(?Uuid $id = null)
     {

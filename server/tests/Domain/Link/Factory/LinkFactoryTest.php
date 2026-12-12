@@ -14,6 +14,8 @@ use App\Domain\Link\Exception\UnknownPatchField;
 
 /**
  * Tests of LinkFactory, with a hasher that only marks the passwords it hashes.
+ *
+ * @author Florian Trayon
  */
 final class LinkFactoryTest extends TestCase
 {

@@ -1,10 +1,36 @@
 <?php
 
 return [
+    'api_key_reminder.body' => 'The API key of this link expires soon. Replace it from the management page before '
+        . 'that date to keep managing the link: the new key is shown once, to you only. After the expiration, the '
+        . 'current key can still be replaced until the deadline below; then it is lost for good.',
+    'api_key_reminder.field.expires' => 'Expires on',
+    'api_key_reminder.field.link' => 'Link',
+    'api_key_reminder.field.rotation_deadline' => 'Last chance to replace it',
+    'api_key_reminder.footer' => 'You receive this email because you asked to be reminded before the API key '
+        . 'of this link expires. Remove the address from the management page to stop these reminders.',
+    'api_key_reminder.heading' => 'Your API key expires soon',
+    'api_key_reminder.next' => 'Open the link with its current key and choose "Replace the API key".',
+    'api_key_reminder.open' => 'Open the management page',
+    'api_key_reminder.status' => 'Expires soon',
+    'api_key_reminder.subject' => 'The API key of "%slug%" expires soon',
     'layout.automatic' => 'This email was sent automatically by Raven Url Shortener.',
     'layout.colon' => ': ',
     'layout.environment' => 'This email comes from the %environment% environment.',
     'layout.next' => 'Next step',
+    'reminder_confirmation.body' => 'Someone asked for this address to be reminded before the API key of each link '
+        . 'above expires. Confirm it to receive the reminders, a week and a day before the expiration. They never '
+        . 'carry a key nor the address a link leads to.',
+    'reminder_confirmation.confirm' => 'Confirm the address',
+    'reminder_confirmation.field.link' => 'Link',
+    'reminder_confirmation.field.links' => 'Links',
+    'reminder_confirmation.footer' => 'You receive this email because this address was given for the reminders '
+        . 'of these links.',
+    'reminder_confirmation.heading' => 'Confirm your reminder email',
+    'reminder_confirmation.next' => 'If you did not ask for it, ignore this email: the address is erased '
+        . 'after %days% days without confirmation.',
+    'reminder_confirmation.status' => 'To confirm',
+    'reminder_confirmation.subject' => 'Confirm the reminders of "%slug%"',
     'report.accepted.body' => 'Your report was right. An administrator reviewed it and disabled the link: '
         . 'it no longer leads to its target, so no one else will fall for it. The raven owes you one.',
     'report.accepted.decision' => 'Disabled',

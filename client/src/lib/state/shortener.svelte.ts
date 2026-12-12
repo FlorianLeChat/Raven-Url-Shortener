@@ -7,6 +7,7 @@ import type { Link, ApiError, LinkEvent, LinkInput, MaxVisitsAction, LinkOptions
 
 const HTTPS_PATTERN = /^https:\/\/\S+$/i;
 const MQTTS_PATTERN = /^mqtts:\/\/\S+$/i;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/;
 const DAY_IN_MS = 86_400_000;
 
 /**
@@ -121,6 +122,9 @@ export class LinkOptions
     /** Whether each link gets an API key. */
     apiManagement = $state( false );
 
+    /** Address reminded before the API keys expire, once confirmed; empty for no reminder. */
+    reminderEmail = $state( "" );
+
     /** Whether the events go to a webhook. */
     webhookEnabled = $state( false );
 
@@ -194,6 +198,9 @@ export class LinkOptions
         return this.maxVisitsEnabled && !( isWhole && isInRange ) ? "range" : null;
     } );
 
+    /** Problem of the reminder address, which the link management carries: it needs a local part and a domain. */
+    reminderProblem = $derived( this.reminderActive && !EMAIL_PATTERN.test( this.reminderEmail.trim() ) ? "email" : null );
+
     /** Problem of the webhook section: only an HTTPS address is accepted. */
     webhookProblem = $derived( this.webhookActive && !HTTPS_PATTERN.test( this.webhookUrl.trim() ) ? "https" : null );
 
@@ -225,6 +232,12 @@ export class LinkOptions
         return toDateTimeInput( daysFromNow( 365 ) );
     }
 
+    /** Whether the reminder address is sent: it needs the link management. */
+    get reminderActive(): boolean
+    {
+        return this.apiManagement && this.reminderEmail.trim() !== "";
+    }
+
     /** Whether the webhook is sent: it needs the link management. */
     get webhookActive(): boolean
     {
@@ -242,6 +255,7 @@ export class LinkOptions
         this.passwordProblem === null
         && this.expirationProblem === null
         && this.maxVisitsProblem === null
+        && this.reminderProblem === null
         && this.webhookProblem === null
         && this.mqttProblem === null
     );
@@ -289,6 +303,11 @@ export class LinkOptions
         if ( this.apiManagement )
         {
             input.apiManagement = true;
+        }
+
+        if ( this.reminderActive )
+        {
+            input.reminderEmail = this.reminderEmail.trim();
         }
 
         if ( this.webhookActive )

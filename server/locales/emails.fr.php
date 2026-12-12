@@ -1,10 +1,38 @@
 <?php
 
 return [
+    'api_key_reminder.body' => "La clé API de ce lien expire bientôt. Remplacez-la depuis la page de gestion avant "
+        . "cette date pour continuer à gérer le lien : la nouvelle clé n'est affichée qu'une fois, à vous uniquement. "
+        . "Après l'expiration, la clé actuelle peut encore être remplacée jusqu'à la date limite ci-dessous ; "
+        . 'ensuite, elle est perdue pour de bon.',
+    'api_key_reminder.field.expires' => 'Expire le',
+    'api_key_reminder.field.link' => 'Lien',
+    'api_key_reminder.field.rotation_deadline' => 'Dernière chance de la remplacer',
+    'api_key_reminder.footer' => "Vous recevez ce courriel parce que vous avez demandé un rappel avant l'expiration "
+        . 'de la clé API de ce lien. Retirez l\'adresse depuis la page de gestion '
+        . 'pour ne plus recevoir ces rappels.',
+    'api_key_reminder.heading' => 'Votre clé API expire bientôt',
+    'api_key_reminder.next' => 'Ouvrez le lien avec sa clé actuelle et choisissez « Remplacer la clé API ».',
+    'api_key_reminder.open' => 'Ouvrir la page de gestion',
+    'api_key_reminder.status' => 'Expire bientôt',
+    'api_key_reminder.subject' => 'La clé API de « %slug% » expire bientôt',
     'layout.automatic' => 'Ce courriel a été envoyé automatiquement par Raven Url Shortener.',
     'layout.colon' => ' : ',
     'layout.environment' => "Ce courriel provient de l'environnement %environment%.",
     'layout.next' => 'Prochaine étape',
+    'reminder_confirmation.body' => "Quelqu'un a demandé que cette adresse reçoive un rappel avant l'expiration "
+        . 'de la clé API de chaque lien ci-dessus. Confirmez-la pour recevoir les rappels, une semaine et un jour '
+        . "avant l'expiration. Ils ne contiennent jamais de clé ni l'adresse vers laquelle mène un lien.",
+    'reminder_confirmation.confirm' => "Confirmer l'adresse",
+    'reminder_confirmation.field.link' => 'Lien',
+    'reminder_confirmation.field.links' => 'Liens',
+    'reminder_confirmation.footer' => 'Vous recevez ce courriel parce que cette adresse a été indiquée pour les '
+        . 'rappels de ces liens.',
+    'reminder_confirmation.heading' => 'Confirmez votre courriel de rappel',
+    'reminder_confirmation.next' => "Si vous n'êtes pas à l'origine de cette demande, ignorez ce courriel : "
+        . "l'adresse est effacée après %days% jours sans confirmation.",
+    'reminder_confirmation.status' => 'À confirmer',
+    'reminder_confirmation.subject' => 'Confirmez les rappels de « %slug% »',
     'report.accepted.body' => "Votre signalement était fondé. Un administrateur l'a examiné et a désactivé le lien : "
         . "il ne mène plus à sa cible, et personne d'autre ne s'y laissera prendre. "
         . 'Le corbeau vous doit une fière chandelle.',

@@ -1,12 +1,14 @@
 <script lang="ts">
     /**
-     * Third step: the outcome of every address. The API keys and webhook secrets are only returned once,
-     * so a warning offers to save them in a text file before the reader leaves. When no address was created, the
-     * header drops its thanks and says so, and the failed rows stop promising that the other links were kept.
+     * Third step: the outcome of every address. The API keys and webhook secrets are only returned once, so a warning
+     * offers to save them in a text file before the reader leaves. When the links carry a reminder address, a line
+     * says one confirmation email is on its way to it. When no address was created, the header drops its thanks
+     * and says so, and the failed rows stop promising that the other links were kept.
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a labelled `<section>`.
      *
      * @author Claude
      */
+    import P from "flowbite-svelte/P.svelte";
     import FailedLink from "./FailedLink.svelte";
     import * as m from "#lib/locales/messages.js";
     import { shortUrl } from "#lib/utils/links.js";
@@ -26,6 +28,7 @@
     const created = $derived( shortener.results.flatMap( ( result ) => ( result.link ? [ result.link ] : [] ) ) );
     const total = $derived( shortener.results.length );
     const hasSecrets = $derived( created.some( ( link ) => link.options.apiKey || link.options.webhook?.secret ) );
+    const reminderEmail = $derived( created.find( ( link ) => link.options.reminder !== null )?.options.reminder?.email ?? null );
     const allLinks = $derived( created.map( ( link ) => shortUrl( link.slug ) ).join( "\n" ) );
     const titleId = $props.id();
     const firstCreated = $derived( shortener.results.findIndex( ( result ) => result.link !== null ) );
@@ -87,6 +90,13 @@
             </Button>
         </div>
     </Alert>
+{/if}
+
+{#if reminderEmail}
+    <P class="mb-5 flex items-start gap-2 text-sm text-zinc-600 dark:text-zinc-400">
+        <Icon name="mail" class="mt-0.75 size-3.5 shrink-0" />
+        {m.results_reminder( { email: reminderEmail } )}
+    </P>
 {/if}
 
 <section

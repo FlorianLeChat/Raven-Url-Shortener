@@ -18,13 +18,27 @@
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import type { ManagedLink } from "#lib/api/types.js";
+    import { replaceLinkPart } from "#lib/api/manage.js";
     import { manager } from "#lib/state/manager.svelte.js";
-    import SecretRow from "#lib/components/results/SecretRow.svelte";
+    import KeyRotationAlert from "./KeyRotationAlert.svelte";
+    import { API_KEY_WARNING_DAYS } from "#lib/config/manage.js";
     import { clearManage, leaveLink } from "#lib/utils/history.js";
+    import SecretRow from "#lib/components/results/SecretRow.svelte";
+    import { readApiDate, formatApiDate } from "#lib/utils/format.js";
 
     let { link }: { link: ManagedLink } = $props();
 
+    /**
+     * One day, in milliseconds.
+     *
+     * @author Claude
+     */
+    const DAY = 86_400_000;
+
     const isAdmin = $derived( manager.role === "admin" );
+    const keyExpiresAt = $derived( link.options.apiKeyExpiresAt );
+    const isKeyExpiring = $derived( keyExpiresAt !== null
+        && readApiDate( keyExpiresAt ).getTime() - Date.now() < API_KEY_WARNING_DAYS * DAY );
 
     /**
      * Brings the administrator back to their search.
@@ -63,6 +77,18 @@
         <Button class="max-sm:w-full" color="alternative" onclick={signOut}>{m.manage_sign_out()}</Button>
     {/if}
 </div>
+
+{#if keyExpiresAt && isKeyExpiring}
+    <div class="mt-6">
+        <KeyRotationAlert
+            title={m.manage_key_expiring_title( { date: formatApiDate( keyExpiresAt ) } )}
+            text={m.manage_key_expiring_text()}
+            label={m.manage_key_expiring_run()}
+            run={() => replaceLinkPart( link.id, manager.key, "api-key" )}
+            ondone={( data ) => manager.update( data )}
+        />
+    </div>
+{/if}
 
 {#if manager.issuedKey}
     <Alert class="mt-6 flex items-start gap-3 border border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">

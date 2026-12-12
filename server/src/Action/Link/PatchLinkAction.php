@@ -21,6 +21,8 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 
 /**
  * Endpoint updating a single field of a shortened link through its management API key.
+ *
+ * @author Florian Trayon
  */
 #[Route(
     '/v{version}/link/{identifier}',
@@ -40,6 +42,8 @@ final class PatchLinkAction extends AbstractController
     /**
      * Updates the single field named by `field` with `value`.
      * @throws Exception
+     *
+     * @author Florian Trayon
      */
     public function __invoke(
         Caller $caller,
@@ -48,6 +52,6 @@ final class PatchLinkAction extends AbstractController
     ): JsonResponse {
         $updatedLink = $this->service->patchLink($caller, $link, $input->field, $input->value);
 
-        return $this->responder->link($updatedLink);
+        return $this->responder->owned($updatedLink);
     }
 }

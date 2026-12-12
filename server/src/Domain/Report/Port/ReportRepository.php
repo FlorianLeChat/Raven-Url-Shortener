@@ -9,6 +9,8 @@ use App\Domain\Report\Entity\Report;
 
 /**
  * Storage of the reports.
+ *
+ * @author Florian Trayon
  */
 interface ReportRepository
 {
@@ -29,6 +31,8 @@ interface ReportRepository
 
     /**
      * Writes the new or changed report at once.
+     *
+     * @author Florian Trayon
      */
     public function save(Report $report): void;
 }

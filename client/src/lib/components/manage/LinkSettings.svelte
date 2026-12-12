@@ -1,7 +1,8 @@
 <script lang="ts">
     /**
      * Settings of a managed link, one field a row: the target address, the slug, the password, the expiration date
-     * and the visit limit. The API refuses to change a disabled link, so its fields stay locked until it is enabled
+     * and the visit limit, then the reminder address of a link with an API key, which says whether it is confirmed.
+     * The API refuses to change a disabled link, so its fields stay locked until it is enabled
      * again, and the card says so. The current password is never shown: only whether the link has one.
      *
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
@@ -20,6 +21,17 @@
     const titleId = $props.id();
     const expiresAt = $derived( link.options.expiresAt );
     const maxVisits = $derived( link.options.maxVisits );
+    const reminder = $derived( link.options.reminder );
+
+    const reminderHelp = $derived.by( () =>
+    {
+        if ( reminder === null )
+        {
+            return m.manage_setting_reminder_unset();
+        }
+
+        return reminder.confirmed ? m.manage_setting_reminder_confirmed() : m.manage_setting_reminder_pending();
+    } );
 </script>
 
 <section
@@ -83,5 +95,17 @@
             isSet={maxVisits !== null}
             disabled={!link.enabled}
         />
+
+        {#if link.options.apiKeyExpiresAt !== null}
+            <SettingField
+                field="reminderEmail"
+                type="email"
+                label={m.manage_setting_reminder()}
+                help={reminderHelp}
+                initial={reminder?.email ?? ""}
+                isSet={reminder !== null}
+                disabled={!link.enabled}
+            />
+        {/if}
     </div>
 </section>
