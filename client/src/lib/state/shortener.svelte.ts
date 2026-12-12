@@ -225,13 +225,13 @@ export class LinkOptions
         return toDateTimeInput( daysFromNow( 365 ) );
     }
 
-    /** Whether the webhook is sent: it needs the API management. */
+    /** Whether the webhook is sent: it needs the link management. */
     get webhookActive(): boolean
     {
         return this.apiManagement && this.webhookEnabled;
     }
 
-    /** Whether the MQTT broker is sent: it needs the API management. */
+    /** Whether the MQTT broker is sent: it needs the link management. */
     get mqttActive(): boolean
     {
         return this.apiManagement && this.mqttEnabled;

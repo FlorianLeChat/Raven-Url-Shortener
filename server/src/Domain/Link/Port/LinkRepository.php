@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Link\Port;
 
+use Symfony\Component\Uid\Uuid;
 use App\Domain\Link\Entity\Link;
 use App\Domain\Link\Entity\LinkApiKey;
 
@@ -32,6 +33,16 @@ interface LinkRepository
      * Deletes the link with its reports and its API key.
      */
     public function remove(Link $link): void;
+
+    /**
+     * Gives the stored link a new identifier, in a single transaction: every row referring to the link (its API key,
+     *  its reports...) moves to the new identifier, and the former one no longer exists.
+     *
+     * @return Link The link loaded under its new identifier, with its API key, its webhook and its MQTT broker.
+     *
+     * @author Claude
+     */
+    public function replaceId(Link $link, Uuid $id): Link;
 
     /**
      * Deletes the API key of a link, with its webhook and its MQTT broker, on the next save().

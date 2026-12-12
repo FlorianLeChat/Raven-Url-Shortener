@@ -40,6 +40,7 @@ Le *back-end*, quant à lui, est construit sur le solide *framework* [Symfony](h
 sequenceDiagram
     actor Utilisateur
     participant Raccourcisseur
+    participant Gestion as Gestion d'un lien
     participant Redirection as Page de redirection
     participant Outils as Outils du créateur
     participant Administrateur
@@ -49,6 +50,12 @@ sequenceDiagram
     Utilisateur->>Raccourcisseur: Je choisis les options (mot de passe, expiration, limite de visites...)
     Raccourcisseur-->>Utilisateur: Mes liens courts, leurs QR codes et leurs clés d'API à enregistrer
     Utilisateur->>Raccourcisseur: Je partage un lien court sur un réseau social, par courriel ou par une autre application
+
+    Utilisateur->>Gestion: J'ouvre mon lien avec sa clé d'API
+    Gestion-->>Utilisateur: Mon lien, ses réglages et ses actions
+    Utilisateur->>Gestion: Je le modifie, le désactive, remplace son alias, son UUID ou sa clé, ou le supprime
+    Utilisateur->>Gestion: Je demande à l'administrateur de faire confiance à mon lien
+    Gestion->>Administrateur: La demande de confiance attend sa revue
 
     Utilisateur->>Redirection: J'ouvre un lien court
     Redirection-->>Utilisateur: Le mot de passe si le lien en a un, puis un avertissement ou la destination
@@ -81,6 +88,7 @@ Ultimately, all new functionalities will first be implemented on API before bein
 sequenceDiagram
     actor User
     participant Shortener
+    participant Management as Link management
     participant Redirection as Redirection page
     participant Tools as Creator's tools
     participant Administrator
@@ -90,6 +98,12 @@ sequenceDiagram
     User->>Shortener: I pick the options (password, expiration, visit limit...)
     Shortener-->>User: My short links, their QR codes and their API keys to save
     User->>Shortener: I share a short link on a social network, by email or through another app
+
+    User->>Management: I open my link with its API key
+    Management-->>User: My link, its settings and its actions
+    User->>Management: I change it, disable it, replace its slug, its UUID or its key, or delete it
+    User->>Management: I ask the administrator to trust my link
+    Management->>Administrator: The trust request waits for its review
 
     User->>Redirection: I open a short link
     Redirection-->>User: The password if the link has one, then a warning or the destination

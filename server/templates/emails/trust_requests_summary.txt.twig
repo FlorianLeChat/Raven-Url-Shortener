@@ -1,0 +1,14 @@
+{% extends 'emails/layout.txt.twig' %}
+
+{% block status %}{{ 'trust_summary.status'|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block heading %}{{ subject }}{% endblock %}
+
+{% block facts -%}
+{%- set console = 'php bin/console app:trust-request' -%}
+{{ 'trust_summary.field.list'|trans({}, 'emails', locale) }}{{ colon }}{{ console }} list
+{{ 'trust_summary.field.review'|trans({}, 'emails', locale) }}{{ colon }}{{ console }} review <id> <accepted|rejected>
+{{ 'trust_summary.field.api'|trans({}, 'emails', locale) }}{{ colon }}PATCH /v1/trust-request/{id}
+{%- endblock %}
+
+{% block footer %}{{ 'trust_summary.footer'|trans({}, 'emails', locale) }}{% endblock %}

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Domain\Report\Exception;
 
-use App\Domain\Shared\DomainException;
+use App\Domain\Shared\Conflict;
 
 /**
  * Refusal of a second report of the same link from the same email address.
  */
-final class DuplicateReport extends DomainException
+final class DuplicateReport extends Conflict
 {
     public function __construct()
     {

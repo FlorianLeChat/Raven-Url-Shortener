@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\Persistence\Repository;
+
+use App\Domain\Link\Entity\Link;
+use Doctrine\ORM\Exception\ORMException;
+use Doctrine\Persistence\ManagerRegistry;
+use App\Domain\Trust\Entity\TrustRequest;
+use App\Domain\Trust\Enum\TrustRequestStatus;
+use App\Domain\Trust\Port\TrustRequestRepository;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+
+/**
+ * Doctrine storage of the trust requests.
+ *
+ * @extends ServiceEntityRepository<TrustRequest>
+ *
+ * @author Claude
+ */
+final class DoctrineTrustRequestRepository extends ServiceEntityRepository implements TrustRequestRepository
+{
+    public function __construct(ManagerRegistry $registry)
+    {
+        parent::__construct($registry, TrustRequest::class);
+    }
+
+    public function hasPending(Link $link): bool
+    {
+        return $this->count(['link' => $link, 'status' => TrustRequestStatus::Pending]) > 0;
+    }
+
+    public function findLatest(Link $link): ?TrustRequest
+    {
+        return $this->findOneBy(['link' => $link], ['createdAt' => 'DESC']);
+    }
+
+    /**
+     * Loads the link of each request in the same query, since the list describes it.
+     *
+     * @author Claude
+     */
+    public function findByStatus(?TrustRequestStatus $status): array
+    {
+        $query = $this->createQueryBuilder('request')
+            ->addSelect('link')
+            ->join('request.link', 'link')
+            ->orderBy('request.createdAt', 'ASC');
+
+        if ($status !== null) {
+            $query->where('request.status = :status')->setParameter('status', $status->value);
+        }
+
+        /** @var TrustRequest[] */
+        return $query->getQuery()->getResult();
+    }
+
+    /**
+     * @throws UniqueConstraintViolationException|ORMException
+     */
+    public function save(TrustRequest $request): void
+    {
+        $this->getEntityManager()->persist($request);
+        $this->getEntityManager()->flush();
+    }
+}

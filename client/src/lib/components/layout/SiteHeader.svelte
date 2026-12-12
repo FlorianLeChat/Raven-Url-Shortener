@@ -1,8 +1,7 @@
 <script lang="ts">
     /**
      * Top bar of the site: the raven mark of the emails and the name, the links to the shortener and to the API documentation, the language
-     * switch and the theme switch. The link management page is not built yet, so its entry is disabled and
-     * marked "soon". From the `lg` breakpoint the links sit in the bar; below it they would wrap, so a menu
+     * switch and the theme switch. From the `lg` breakpoint the links sit in the bar; below it they would wrap, so a menu
      * button opens them in a Flowbite dropdown. The links themselves are hand-written: the Flowbite navbar
      * gives its `<nav>` no accessible name and renders a link without `href` as a presentational button.
      * The content sits in the same column as the page below, so the name lines up with the titles at every
@@ -19,7 +18,6 @@
     import ThemeToggle from "./ThemeToggle.svelte";
     import { PUBLIC_API_URL } from "$app/env/public";
     import LocaleToggle from "./LocaleToggle.svelte";
-    import Badge from "flowbite-svelte/Badge.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import Dropdown from "flowbite-svelte/Dropdown.svelte";
@@ -33,8 +31,10 @@
     ];
     const menuItem = "flex items-center gap-2 px-4 py-2 aria-[current=page]:font-medium dark:hover:bg-zinc-700";
     const shortenPath = resolve( "/shorten" );
+    const managePath = resolve( "/manage" );
     const apiDocumentationUrl = `${ PUBLIC_API_URL }/docs`;
     const isShortenPage = $derived( page.url.pathname === shortenPath );
+    const isManagePage = $derived( page.url.pathname === managePath );
 
     let isMenuOpen = $state( false );
 
@@ -61,15 +61,9 @@
                 {m.header_shorten()}
             </a>
 
-            <Button
-                class="gap-2 border-0 bg-transparent px-2.5 py-1.5 font-normal whitespace-nowrap dark:bg-transparent"
-                size="sm"
-                color="alternative"
-                disabled
-            >
+            <a class={navLink} href={managePath} aria-current={isManagePage ? "page" : undefined}>
                 {m.header_manage()}
-                <Badge color="gray" rounded>{m.header_soon()}</Badge>
-            </Button>
+            </a>
 
             <a class={navLink} href={apiDocumentationUrl} target="_blank" rel="external noopener noreferrer">
                 {m.header_api_documentation()}
@@ -101,11 +95,12 @@
                             </DropdownItem>
 
                             <DropdownItem
-                                class="flex items-center gap-2 px-4 py-2 text-zinc-500 hover:bg-transparent dark:text-zinc-400 dark:hover:bg-transparent"
-                                aria-disabled="true"
+                                class={menuItem}
+                                href={managePath}
+                                aria-current={isManagePage ? "page" : undefined}
+                                onclick={closeMenu}
                             >
                                 {m.header_manage()}
-                                <Badge color="gray" rounded>{m.header_soon()}</Badge>
                             </DropdownItem>
 
                             <DropdownItem

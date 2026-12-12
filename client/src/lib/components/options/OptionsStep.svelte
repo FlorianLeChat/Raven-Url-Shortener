@@ -2,7 +2,7 @@
     /**
      * Second step: the raven's good practice banner, then the options shared by every address, one switchable section
      * per option of the API, beside the summary. The password carries the "Recommended" badge, the webhook and the MQTT
-     * broker the "Advanced" one. The webhook and the MQTT broker need the API management, so their switches are
+     * broker the "Advanced" one. The webhook and the MQTT broker need the link management, so their switches are
      * disabled without it. Below the options, a hint says how long a link lives when nothing ends it sooner.
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a labelled `<section>`.
      *
@@ -18,6 +18,7 @@
     import WebhookFields from "./WebhookFields.svelte";
     import PasswordFields from "./PasswordFields.svelte";
     import OptionsSummary from "./OptionsSummary.svelte";
+    import { backToAddresses } from "#lib/utils/history.js";
     import ExpirationFields from "./ExpirationFields.svelte";
     import VisitLimitFields from "./VisitLimitFields.svelte";
     import { shortener } from "#lib/state/shortener.svelte.js";
@@ -50,7 +51,7 @@
                     <span class="rounded-full bg-zinc-100 px-2.5 py-1 font-mono text-xs text-zinc-950 dark:bg-zinc-800 dark:text-zinc-50">{host}</span>
                 {/each}
 
-                <Button class="ms-auto" size="xs" color="alternative" onclick={() => ( shortener.step = "addresses" )}>
+                <Button class="ms-auto" size="xs" color="alternative" onclick={backToAddresses}>
                     {m.options_edit_addresses()}
                 </Button>
             </div>

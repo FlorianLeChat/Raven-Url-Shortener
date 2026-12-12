@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { api, test, expect, linkBody, goToOptions, fulfillError, serveCaptcha } from "./fixtures.js";
+import { api, test, expect, LINK_ID, linkBody, goToOptions, fulfillError, serveCaptcha } from "./fixtures.js";
 
 /**
  * Rule sets checked, which are the WCAG levels the site claims to meet. `best-practice` is left out: it mixes
@@ -16,7 +16,7 @@ const STANDARDS = [ "wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa" ];
  *
  * @author Claude
  */
-const ROUTES = [ "/", "/shorten", "/legal", "/privacy", "/terms", "/redirect/docs", "/nowhere/at-all" ];
+const ROUTES = [ "/", "/shorten", "/manage", "/legal", "/privacy", "/terms", "/redirect/docs", "/nowhere/at-all" ];
 
 /**
  * Class the theme script of `app.html` puts on the root element in the dark theme.
@@ -30,7 +30,7 @@ const DARK_CLASS = /\bdark\b/;
  *
  * @author Claude
  */
-const OPTIONS = [ "Password", "Expiry date", "Visit limit", "API management", "Webhook", "MQTT broker" ];
+const OPTIONS = [ "Password", "Expiry date", "Visit limit", "Link management", "Webhook", "MQTT broker" ];
 
 /**
  * Runs axe over the page currently open and expects no violation, each one named with its rule and the
@@ -47,20 +47,20 @@ const audit = async ( page: Page ): Promise<void> =>
 };
 
 /**
- * Audits every page in both themes. Reduced motion is requested first: axe samples the colour an element has
- * at that instant, and a step caught mid `rise` reports a contrast it never ends with. The API answers the link of
- * the redirection page with an untrusted one, so the page stops on its warning.
+ * Audits every page, one test per theme: sixteen loads and audits in a single test outlast the 30 second timeout
+ * on the CI runners, and Firefox crashes a page kept that long under axe. Reduced motion is requested first: axe
+ * samples the colour an element has at that instant, and a step caught mid `rise` reports a contrast it never ends
+ * with. The API answers the link of the redirection page with an untrusted one, so the page stops on its warning.
  *
  * @author Claude
  */
-test( "Finds no accessibility violation on any page, in the light and the dark theme", async ( { page } ) =>
+for ( const colorScheme of [ "light", "dark" ] as const )
 {
-    await page.route( api( "/v1/link/docs" ), ( route ) => route.fulfill( { json: linkBody( {
-        updatedAt: { date: "2026-12-07 10:00:00.000000", timezone: "UTC", timezone_type: 3 }
-    } ) } ) );
-
-    for ( const colorScheme of [ "light", "dark" ] as const )
+    test( `Finds no accessibility violation on any page, in the ${ colorScheme } theme`, async ( { page } ) =>
     {
+        await page.route( api( "/v1/link/docs" ), ( route ) => route.fulfill( { json: linkBody( {
+            updatedAt: { date: "2026-12-07 10:00:00.000000", timezone: "UTC", timezone_type: 3 }
+        } ) } ) );
         await page.emulateMedia( { reducedMotion: "reduce", colorScheme } );
 
         for ( const route of ROUTES )
@@ -71,8 +71,8 @@ test( "Finds no accessibility violation on any page, in the light and the dark t
             await ( colorScheme === "dark" ? html : html.not ).toHaveClass( DARK_CLASS );
             await audit( page );
         }
-    }
-} );
+    } );
+}
 
 /**
  * Audits the steps of the shortener the prerendered pages never show: the options with every section open and its
@@ -121,6 +121,57 @@ test( "Finds no accessibility violation in the options and the results of the sh
         await page.getByRole( "checkbox", { name: "I have read and accept the legal notice" } ).check();
         await page.getByRole( "button", { name: "Create the 2 links" } ).click();
         await expect( page.getByText( "1 of 2 links created. Fix the others below and try again." ) ).toBeVisible();
+        await audit( page );
+    }
+} );
+
+/**
+ * Audits the screens of the management page its prerendered sign-in never shows: the search of the administrator
+ * with a page of results, then a link opened with the key just issued by a rotation and a pending trust request.
+ * Playwright's Firefox crashes its page while axe audits these screens once the worker ran it before (`Page
+ * crashed`, no violation reported), so the other engines audit them and Firefox runs the management spec alone.
+ *
+ * @author Claude
+ */
+test( "Finds no accessibility violation in the search and the management of a link, in both themes", async ( { page, browserName } ) =>
+{
+    test.skip( browserName === "firefox", "Firefox crashes its page under axe on these screens" );
+
+    const trustRequest = {
+        id: "0193b6a0-0000-7000-8000-00000000aaaa",
+        reason: "My own documentation, linked from my website.",
+        status: "pending",
+        reviewedAt: null,
+        createdAt: { date: "2026-12-11 10:00:00.000000", timezone: "UTC", timezone_type: 3 }
+    };
+
+    await page.route( `${ api( "/v1/link" ) }?*`, ( route ) => route.fulfill( { json: {
+        items: [ linkBody(), linkBody( { id: "0193b6a0-0000-7000-8000-00000000bbbb", slug: "off", enabled: false } ) ],
+        total: 2,
+        page: 1,
+        pageSize: 20
+    } } ) );
+    await page.route( api( `/v1/link/${ LINK_ID }/manage` ), ( route ) => route.fulfill( { json: linkBody( {
+        trustRequest,
+        options: { maxVisits: 50, visits: 3, passwordProtected: true }
+    } ) } ) );
+    await page.route( api( `/v1/link/${ LINK_ID }/api-key/rotate` ), ( route ) => route.fulfill( { json: linkBody( {
+        options: { apiKey: "kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s=" }
+    } ) } ) );
+
+    for ( const colorScheme of [ "light", "dark" ] as const )
+    {
+        await page.emulateMedia( { reducedMotion: "reduce", colorScheme } );
+        await page.goto( "/manage", { waitUntil: "networkidle" } );
+        await page.getByText( "I run this instance" ).click();
+        await page.getByRole( "textbox", { name: "Administrator API key" } ).fill( "admin-key" );
+        await page.getByRole( "button", { name: "Open the links" } ).click();
+        await expect( page.getByText( "2 links" ) ).toBeVisible();
+        await audit( page );
+
+        await page.getByRole( "button", { name: "Manage docs" } ).click();
+        await page.getByRole( "button", { name: "Replace the key" } ).click();
+        await expect( page.getByText( "The new API key is shown only once." ) ).toBeVisible();
         await audit( page );
     }
 } );

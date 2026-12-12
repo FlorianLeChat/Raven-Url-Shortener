@@ -46,6 +46,10 @@
     <P class="leading-7">{m.privacy_reports_retention()}</P>
 </LegalSection>
 
+<LegalSection title={m.privacy_trust_title()}>
+    <P class="leading-7">{m.privacy_trust_text()}</P>
+</LegalSection>
+
 <LegalSection title={m.privacy_logs_title()}>
     <P class="leading-7">{m.privacy_logs_text()}</P>
 

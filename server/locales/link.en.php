@@ -2,6 +2,7 @@
 
 return [
     'disabled' => 'The specified shortcut link has been disabled by its owner or by an administrator.',
+    'disabled_after_review' => 'The specified shortcut link was disabled by an administrator after a review of a report. It cannot be enabled again.',
     'expired' => 'The specified shortcut link has expired.',
     'max_visits_reached' => 'The specified shortcut link has reached its maximum number of visits.',
     'password.invalid' => 'The password you provided for the shortcut link is invalid. Please check it and try again.',

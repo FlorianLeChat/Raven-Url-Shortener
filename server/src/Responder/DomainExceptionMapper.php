@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Responder;
 
+use App\Domain\Shared\Conflict;
 use App\Domain\Shared\RateLimited;
 use App\Domain\Shared\DomainException;
 use App\Domain\Shared\ValidationFailed;
@@ -17,10 +18,7 @@ use App\Domain\Link\Exception\LinkOptionMissing;
 use App\Domain\Link\Exception\SelfReferencingUrl;
 use Symfony\Component\HttpFoundation\Response;
 use App\Domain\Link\Exception\UnexpectedPassword;
-use App\Domain\Report\Exception\DuplicateReport;
-use App\Domain\Report\Exception\ReportAlreadyReviewed;
 use App\Domain\Report\Exception\MaximumReportsReached;
-use App\Domain\AccessKey\Exception\AccessKeyAlreadyRevoked;
 
 /**
  * Gives the HTTP status and headers of each domain exception, in one table: the domain never chooses them.
@@ -40,9 +38,7 @@ final class DomainExceptionMapper
         CredentialRequired::class => Response::HTTP_UNAUTHORIZED,
         InvalidCredential::class => Response::HTTP_FORBIDDEN,
         LinkLocked::class => Response::HTTP_FORBIDDEN,
-        DuplicateReport::class => Response::HTTP_CONFLICT,
-        ReportAlreadyReviewed::class => Response::HTTP_CONFLICT,
-        AccessKeyAlreadyRevoked::class => Response::HTTP_CONFLICT,
+        Conflict::class => Response::HTTP_CONFLICT,
         LinkExpired::class => Response::HTTP_GONE,
         MaxVisitsReached::class => Response::HTTP_GONE,
         SelfReferencingUrl::class => Response::HTTP_I_AM_A_TEAPOT,

@@ -134,3 +134,44 @@ export type CaptchaChallenge = {
     maxnumber: number;
     signature: string;
 };
+
+/**
+ * Latest trust request of a link, as `TrustRequestSummary` describes it in `server/openapi.yaml`.
+ *
+ * @author Claude
+ */
+export type TrustRequestSummary = {
+    id: string;
+    reason: string;
+    status: "pending" | "accepted" | "rejected";
+    reviewedAt: ApiDate | null;
+    createdAt: ApiDate;
+};
+
+/**
+ * Link answered by `GET /v1/link/{identifier}/manage`, with its latest trust request.
+ *
+ * @author Claude
+ */
+export type ManagedLink = Link & {
+    trustRequest: TrustRequestSummary | null;
+};
+
+/**
+ * Page of links answered by the search of the administrators, `GET /v1/link`.
+ *
+ * @author Claude
+ */
+export type LinkPage = {
+    items: Link[];
+    total: number;
+    page: number;
+    pageSize: number;
+};
+
+/**
+ * Field of a link `PATCH /v1/link/{identifier}` changes.
+ *
+ * @author Claude
+ */
+export type LinkField = "url" | "slug" | "password" | "expiresAt" | "maxVisits";

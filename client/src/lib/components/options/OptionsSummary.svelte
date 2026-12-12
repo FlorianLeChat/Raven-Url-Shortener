@@ -18,6 +18,7 @@
     import { PUBLIC_CAPTCHA_ENABLED } from "$app/env/public";
     import { shortener } from "#lib/state/shortener.svelte.js";
     import LegalConsent from "#lib/components/legal/LegalConsent.svelte";
+    import { recordResults, backToAddresses } from "#lib/utils/history.js";
     import { isSingular, formatNumber, formatLocalDateTime } from "#lib/utils/format.js";
 
     const titleId = $props.id();
@@ -79,6 +80,7 @@
         const origin = ( event.currentTarget as HTMLElement ).getBoundingClientRect();
 
         await shortener.submit();
+        await recordResults();
 
         if ( shortener.results.some( ( result ) => result.link !== null ) )
         {
@@ -129,7 +131,7 @@
             {/if}
         </Button>
 
-        <Button class="gap-2" color="alternative" disabled={shortener.submitting} onclick={() => ( shortener.step = "addresses" )}>
+        <Button class="gap-2" color="alternative" disabled={shortener.submitting} onclick={backToAddresses}>
             <Icon name="back" />
             {m.summary_back()}
         </Button>
