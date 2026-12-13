@@ -8,6 +8,7 @@ use App\Tests\TestHelperTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
 
 /**
  * Tests of `GET /v1/link`, the search of the administrator.
@@ -18,7 +19,7 @@ final class SearchLinksActionTest extends WebTestCase
 {
     use TestHelperTrait;
 
-    private const array ADMIN_HEADERS = ['HTTP_Authorization' => 'Bearer test_admin_api_key'];
+    private const array ADMIN_HEADERS = ['HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY];
 
     protected KernelBrowser $client;
 

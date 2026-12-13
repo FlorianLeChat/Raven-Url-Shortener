@@ -1,0 +1,13 @@
+<?php
+
+return [
+    'already_initialized' => 'This instance is already set up: an administrator key is active.',
+    'invalid_setup_token' => 'The setup token is wrong or expired. Ask the server for a new one with "php bin/console '
+        . 'app:setup-token".',
+    'link_creation_disabled' => 'The administrator has turned off the creation of short links on this instance. '
+        . 'Try again later.',
+    'mqtt_disabled' => 'The administrator has turned off the MQTT brokers on this instance: remove the "mqttUrl" '
+        . 'option.',
+    'webhooks_disabled' => 'The administrator has turned off the webhooks on this instance: remove the "webhookUrl" '
+        . 'option.'
+];

@@ -1,0 +1,102 @@
+import { api, test, expect, fulfillError, instanceBody } from "./fixtures.js";
+
+/**
+ * Administrator API key the mocked setup issues.
+ *
+ * @author Claude
+ */
+const ISSUED_KEY = "issued-admin-key-000000000000000000000000000=";
+
+test( "Sends a fresh instance to its setup, which refuses a wrong token, then issues the key and leaves for the home page", async ( { page } ) =>
+{
+    const bodies: unknown[] = [];
+
+    await page.route( api( "/v1/instance" ), ( route ) => route.fulfill( { json: { ...instanceBody(), initialized: false } } ) );
+    await page.route( api( "/v1/instance/setup" ), async ( route ) =>
+    {
+        const body = route.request().postDataJSON() as { token: string };
+
+        bodies.push( body );
+
+        if ( body.token !== "good-token" )
+        {
+            await fulfillError( route, 403, "The setup token is wrong or expired." );
+
+            return;
+        }
+
+        await route.fulfill( {
+            status: 201,
+            json: { apiKey: ISSUED_KEY, initialized: true, features: { linkCreation: true, webhooks: false, mqtt: true }, updatedAt: null }
+        } );
+    } );
+
+    await page.goto( "/shorten" );
+    await expect( page ).toHaveURL( /\/setup$/ );
+    await expect( page.getByRole( "heading", { level: 1, name: "A new nest. Set up the instance" } ) ).toBeVisible();
+    await expect( page.getByText( "php bin/console app:setup-token" ) ).toBeVisible();
+
+    const continueButton = page.getByRole( "button", { name: "Continue" } );
+
+    await expect( continueButton ).toBeDisabled();
+    await page.getByRole( "textbox", { name: "Setup token" } ).fill( "wrong-token" );
+    await continueButton.click();
+
+    const webhooks = page.getByRole( "checkbox", { name: "Webhooks" } );
+
+    await expect( webhooks ).toBeChecked();
+    await webhooks.press( "Space" );
+    await page.getByRole( "button", { name: "Set up the instance" } ).click();
+    await expect( page.getByText( "The setup token is wrong or expired." ) ).toBeVisible();
+    await expect( page.getByRole( "textbox", { name: "Setup token" } ) ).toHaveAttribute( "aria-invalid", "true" );
+
+    await page.getByRole( "textbox", { name: "Setup token" } ).fill( "good-token" );
+    await continueButton.click();
+    await expect( webhooks ).not.toBeChecked();
+    await page.getByRole( "button", { name: "Set up the instance" } ).click();
+
+    await expect( page.getByText( ISSUED_KEY ) ).toBeVisible();
+
+    const finish = page.getByRole( "button", { name: "Go to the home page" } );
+
+    await expect( finish ).toBeDisabled();
+    await page.getByRole( "banner" ).getByRole( "link" ).first().click();
+    await expect( page.getByText( "Save the key and tick the box before you leave" ) ).toBeVisible();
+    await expect( page ).toHaveURL( /\/setup$/ );
+
+    await page.getByRole( "checkbox", { name: /^I saved the key/ } ).check();
+    await finish.click();
+    await expect( page ).toHaveURL( /\/$/ );
+    expect( bodies ).toEqual( [
+        { token: "wrong-token", linkCreation: true, webhooks: false, mqtt: true },
+        { token: "good-token", linkCreation: true, webhooks: false, mqtt: true }
+    ] );
+} );
+
+test( "Holds the setup page while the API cannot be reached, then says an instance already set up needs nothing", async ( { page } ) =>
+{
+    let isReachable = false;
+
+    await page.route( api( "/v1/instance" ), async ( route ) =>
+    {
+        if ( isReachable )
+        {
+            await route.fulfill( { json: instanceBody() } );
+
+            return;
+        }
+
+        await route.abort( "connectionrefused" );
+    } );
+
+    await page.goto( "/setup" );
+    await expect( page.getByRole( "heading", { level: 1, name: "Caw... The raven could not reach the API" } ) ).toBeVisible();
+    await expect( page.getByText( "Setting up the instance needs the API." ) ).toBeVisible();
+    await expect( page.getByRole( "textbox", { name: "Setup token" } ) ).toHaveCount( 0 );
+
+    isReachable = true;
+    await page.getByRole( "button", { name: "Try again" } ).click();
+    await expect( page.getByRole( "heading", { level: 1, name: "The nest is built. This instance is already set up" } ) ).toBeVisible();
+    await expect( page ).toHaveURL( /\/setup$/ );
+    await expect( page.getByRole( "textbox", { name: "Setup token" } ) ).toHaveCount( 0 );
+} );

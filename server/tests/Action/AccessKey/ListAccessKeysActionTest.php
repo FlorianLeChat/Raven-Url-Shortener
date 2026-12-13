@@ -8,6 +8,7 @@ use App\Tests\TestHelperTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
 
 /**
  * Tests of `GET /v1/access-key`, which an access key never opens.
@@ -16,7 +17,7 @@ final class ListAccessKeysActionTest extends WebTestCase
 {
     use TestHelperTrait;
 
-    private const array ADMIN_HEADERS = ['HTTP_Authorization' => 'Bearer test_admin_api_key'];
+    private const array ADMIN_HEADERS = ['HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY];
 
     private const string FULL_KEY = 'ysvT1q67SCh7h+jAqC/gbrISbIMsuCBONZL4sK8/Urs=';
 
@@ -84,7 +85,10 @@ final class ListAccessKeysActionTest extends WebTestCase
         $accessKeys = $this->getResponseBody();
         $activeKeys = array_column($accessKeys, 'active', 'name');
 
-        self::assertSame(['full' => true, 'trusted' => true, 'expired' => false, 'revoked' => false], $activeKeys);
+        self::assertSame(
+            ['admin' => true, 'full' => true, 'trusted' => true, 'expired' => false, 'revoked' => false],
+            $activeKeys
+        );
         self::assertSame([null], array_unique(array_column($accessKeys, 'key')));
     }
 }

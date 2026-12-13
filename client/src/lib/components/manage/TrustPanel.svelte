@@ -20,6 +20,7 @@
     import Heading from "flowbite-svelte/Heading.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import type { ManagedLink } from "#lib/api/types.js";
+    import { NEUTRAL_BADGE } from "#lib/config/badges.js";
     import Textarea from "flowbite-svelte/Textarea.svelte";
     import { manager } from "#lib/state/manager.svelte.js";
     import { TRUST_REASON_LENGTH } from "#lib/config/manage.js";
@@ -96,7 +97,7 @@
     {:else if latest && isPending}
         <div class="grid gap-2 p-4 text-sm">
             <P class="flex flex-wrap items-center gap-2 text-sm text-zinc-950 dark:text-zinc-100">
-                <Badge color="gray" rounded>{m.manage_trust_pending()}</Badge>
+                <Badge class={NEUTRAL_BADGE} color="gray" rounded>{m.manage_trust_pending()}</Badge>
                 {m.manage_trust_sent( { date: formatApiDate( latest.createdAt ) } )}
             </P>
 

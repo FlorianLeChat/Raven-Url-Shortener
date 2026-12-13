@@ -20,6 +20,7 @@
 @source "../node_modules/flowbite-svelte/dist/forms/toggle";
 @source "../node_modules/flowbite-svelte/dist/kbd";
 @source "../node_modules/flowbite-svelte/dist/modal";
+@source "../node_modules/flowbite-svelte/dist/pagination";
 @source "../node_modules/flowbite-svelte/dist/spinner";
 @source "../node_modules/flowbite-svelte/dist/table";
 @source "../node_modules/flowbite-svelte/dist/tabs";
@@ -202,6 +203,21 @@
 :is(button, a):focus-within:not(:focus-visible, :has(:focus-visible))
 {
     --tw-ring-shadow: 0 0 #0000;
+}
+
+/**
+ * In the dark theme, Flowbite fades a disabled primary button to half its opacity: a deep blue that reads as a button
+ * still working rather than one waiting. It turns into a flat zinc slab with muted text instead, one step above the
+ * cards, so "not yet" looks the same in both themes. This rule is outside every layer so it outranks the
+ * `dark:bg-primary-600` and `opacity-50` utilities Flowbite sets.
+ *
+ * @author Claude
+ */
+:root.dark button.bg-primary-700:disabled
+{
+    background-color: var(--color-zinc-800);
+    color: var(--color-zinc-400);
+    opacity: 1;
 }
 
 /**

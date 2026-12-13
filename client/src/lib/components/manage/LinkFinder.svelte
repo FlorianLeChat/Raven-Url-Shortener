@@ -3,9 +3,10 @@
      * Search of the administrator, the first tab of their screen: every link of the instance, the most recent first,
      * narrowed by a part of its slug or of its target address, or by its UUID, twenty a page. Opening a link reads it
      * for its management with the administrator API key; a link the API refuses, such as one waiting for the review of
-     * a report, says why on its own row. The search and its page stay in the session, so coming back from a link finds
-     * them again. Each search and each page adds an entry to the history of the browser, with the search in the
-     * address, so its back and forward buttons move between them.
+     * a report, says why on its own row. Each row also offers quick actions (see LinkFinderRow), and the pages are
+     * numbered, the current one and its neighbours in view. The search and its page stay in the session, so coming
+     * back from a link finds them again. Each search and each page adds an entry to the history of the browser, with
+     * the search in the address, so its back and forward buttons move between them.
      *
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
      *
@@ -14,12 +15,12 @@
     import { untrack } from "svelte";
     import { page } from "$app/state";
     import P from "flowbite-svelte/P.svelte";
-    import LinkBadges from "./LinkBadges.svelte";
     import * as m from "#lib/locales/messages.js";
     import Input from "flowbite-svelte/Input.svelte";
     import Label from "flowbite-svelte/Label.svelte";
     import { searchLinks } from "#lib/api/manage.js";
     import Icon from "#lib/components/ui/Icon.svelte";
+    import LinkFinderRow from "./LinkFinderRow.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import { openAsAdmin } from "#lib/utils/manage.js";
     import Spinner from "flowbite-svelte/Spinner.svelte";
@@ -27,6 +28,7 @@
     import Heading from "flowbite-svelte/Heading.svelte";
     import { manager } from "#lib/state/manager.svelte.js";
     import { formatNumber, isSingular } from "#lib/utils/format.js";
+    import PaginationNav from "flowbite-svelte/PaginationNav.svelte";
 
     const titleId = $props.id();
 
@@ -106,6 +108,22 @@
         }
     };
 
+    /**
+     * Opens another page of the results, unless a search is running or the page is the current one.
+     *
+     * @param pageNumber Page chosen, from 1.
+     * @author Claude
+     */
+    const turnTo = ( pageNumber: number ): void =>
+    {
+        const isCurrentPage = pageNumber === results?.page;
+
+        if ( !searching && !isCurrentPage )
+        {
+            void search( pageNumber );
+        }
+    };
+
     $effect( () =>
     {
         const entry = page.state.manage;
@@ -159,39 +177,15 @@
     {:else if results}
         <ul class="divide-y divide-zinc-200 dark:divide-zinc-800">
             {#each results.items as link ( link.id )}
-                <li class="grid gap-2 px-4 py-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-4">
-                    <div class="min-w-0">
-                        <P class="truncate font-mono font-medium text-zinc-950 dark:text-zinc-50">{link.slug}</P>
-
-                        <P class="truncate text-sm text-zinc-600 dark:text-zinc-400">{link.url}</P>
-
-                        {#if rowErrors[ link.id ]}
-                            <P class="mt-1 flex items-start gap-1.5 text-sm text-red-700 dark:text-red-400" role="alert">
-                                <Icon name="error" class="mt-0.5 size-3.5" />
-                                {rowErrors[ link.id ]}
-                            </P>
-                        {/if}
-                    </div>
-
-                    <div class="flex flex-wrap items-center gap-3 md:justify-end">
-                        <LinkBadges {link} />
-
-                        <Button
-                            class="gap-1.5"
-                            size="xs"
-                            color="alternative"
-                            disabled={opening !== null}
-                            aria-label={m.manage_search_open_label( { slug: link.slug } )}
-                            onclick={() => open( link.id )}
-                        >
-                            {#if opening === link.id}
-                                <Spinner size="4" color="gray" />
-                            {/if}
-
-                            {m.manage_search_open()}
-                        </Button>
-                    </div>
-                </li>
+                <LinkFinderRow
+                    {link}
+                    opening={opening === link.id}
+                    disabled={opening !== null}
+                    error={rowErrors[ link.id ] ?? null}
+                    onopen={() => open( link.id )}
+                    onchange={( changed ) => manager.updateResult( changed )}
+                    ondelete={() => manager.dropResult( link )}
+                />
             {/each}
         </ul>
     {/if}
@@ -202,19 +196,18 @@
         </span>
 
         {#if pageCount > 1 && results}
-            <nav class="flex items-center gap-2" aria-label={m.manage_search_pages()}>
-                <Button size="xs" color="alternative" disabled={searching || results.page <= 1} onclick={() => search( results.page - 1 )}>
-                    {m.manage_search_previous()}
-                </Button>
+            <span class="tabular-nums">
+                {m.manage_search_page( { page: formatNumber( results.page ), count: formatNumber( pageCount ) } )}
+            </span>
 
-                <span class="tabular-nums">
-                    {m.manage_search_page( { page: formatNumber( results.page ), count: formatNumber( pageCount ) } )}
-                </span>
-
-                <Button size="xs" color="alternative" disabled={searching || results.page >= pageCount} onclick={() => search( results.page + 1 )}>
-                    {m.manage_search_next()}
-                </Button>
-            </nav>
+            <PaginationNav
+                currentPage={results.page}
+                totalPages={pageCount}
+                ariaLabel={m.manage_search_pages()}
+                previousLabel={m.manage_search_previous()}
+                nextLabel={m.manage_search_next()}
+                onPageChange={turnTo}
+            />
         {/if}
     </div>
 </section>

@@ -44,12 +44,14 @@ final readonly class LinkCheck
      * Runs the constraints, then makes sure the target URL leads elsewhere than the shortener and answers.
      *  The URL of a changed link is checked only when it differs from the previous one: the stored one was checked
      *  when it was set. The shortener is ruled out before any request leaves for it.
+     *  The administrator skips the reachability check: they may shorten an address the API cannot reach.
      * @param string|null $previousUrl URL of the link before the change, null for a new link.
+     * @param bool $isUrlChecked Whether the target URL must answer, false for the administrator.
      * @throws ValidationFailed When at least one constraint fails, with every violation by field.
      * @throws SelfReferencingUrl When the target URL leads to the website or the API of the shortener.
      * @throws UnreachableUrl When the target URL does not answer.
      */
-    public function check(Link $link, ?string $previousUrl = null): void
+    public function check(Link $link, ?string $previousUrl = null, bool $isUrlChecked = true): void
     {
         ValidationFailed::throwOnViolations($this->validator->validate($link), self::DESTINATION_FIELDS);
 
@@ -61,7 +63,9 @@ final readonly class LinkCheck
             throw new SelfReferencingUrl();
         }
 
-        $this->urlChecker->check($link->url);
+        if ($isUrlChecked) {
+            $this->urlChecker->check($link->url);
+        }
     }
 
     /**

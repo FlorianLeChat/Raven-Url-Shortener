@@ -3,7 +3,7 @@
      * Bottom bar of the site, worded as on the Next.js site: the copyright with the version of the application, the
      * credit to the developer, the ALTCHA notice when the anti-robot check is enabled, and the links to the legal
      * notice, the terms of use and the privacy policy. Its content sits in the page column, like the header. The legal
-     * links are 32px tall on a phone and 24px from 640px, the smallest target WCAG accepts without counting the gaps.
+     * links are 44px tall on a phone and 24px from 640px, the smallest target WCAG accepts without counting the gaps.
      *
      * @author Claude
      */
@@ -65,7 +65,7 @@
                 {#each LEGAL_DOCUMENTS as link ( link.path )}
                     <FooterLink
                         class="me-0 md:me-0"
-                        classes={{ link: "inline-block py-1.5 sm:py-0.5 hover:text-zinc-950 hover:underline aria-[current=page]:font-medium aria-[current=page]:text-zinc-950 dark:hover:text-zinc-50 dark:aria-[current=page]:text-zinc-50" }}
+                        classes={{ link: "inline-block py-3 sm:py-0.5 hover:text-zinc-950 hover:underline aria-[current=page]:font-medium aria-[current=page]:text-zinc-950 dark:hover:text-zinc-50 dark:aria-[current=page]:text-zinc-50" }}
                         href={link.path}
                         aria-current={page.url.pathname === link.path ? "page" : undefined}
                     >

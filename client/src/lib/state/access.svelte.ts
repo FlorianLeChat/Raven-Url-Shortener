@@ -1,0 +1,156 @@
+import type { InstanceFeatures } from "#lib/api/types.js";
+import { getInstance, identifyKey, keyHeaders, type KeyIdentity } from "#lib/api/instance.js";
+
+/**
+ * Features of an instance that never answered: every one open, since the API refuses a closed one anyway and the
+ * reader then reads its message.
+ *
+ * @author Claude
+ */
+const OPEN_FEATURES: InstanceFeatures = { linkCreation: true, webhooks: true, mqtt: true };
+
+/**
+ * Capability of an access key that lifts the anti-robot check.
+ *
+ * @author Claude
+ */
+const CAPTCHA_BYPASS = "captcha_bypass";
+
+/**
+ * What the reader may do on this instance: whether it is set up, the features the administrator keeps open, and the
+ * key applied in the summary of the shortener options, which the API recognized as the administrator API key or an
+ * access key. The
+ * administrator goes through every closed feature and the anti-robot check; an access key only lifts what its
+ * capabilities say. The key lives in this object alone, never in the storage of the browser nor in the address, so
+ * reloading the page forgets it.
+ *
+ * @author Claude
+ */
+class Access
+{
+    /** Whether the instance is set up, `null` until the API answers. */
+    initialized = $state<boolean | null>( null );
+
+    /** Whether the last reading of the instance got no usable answer from the API. */
+    unavailable = $state( false );
+
+    /** Features of the instance, all open until the API says otherwise. */
+    features = $state<InstanceFeatures>( { ...OPEN_FEATURES } );
+
+    /** Key the API recognized, empty without one. */
+    key = $state( "" );
+
+    /** Kind of the key, or `null` without one. */
+    identity = $state<KeyIdentity | null>( null );
+
+    /** Whether the key is the administrator API key. */
+    isAdmin = $derived( this.identity?.kind === "admin" );
+
+    /** Whether the reader may create links. */
+    canCreate = $derived( this.features.linkCreation || this.isAdmin );
+
+    /** Whether the reader may give their links a webhook. */
+    canUseWebhooks = $derived( this.features.webhooks || this.isAdmin );
+
+    /** Whether the reader may give their links an MQTT broker. */
+    canUseMqtt = $derived( this.features.mqtt || this.isAdmin );
+
+    /** Capabilities of the access key, empty without one or with the administrator API key. */
+    capabilities = $derived( this.identity?.kind === "access" ? this.identity.capabilities : [] );
+
+    /** Whether the creation needs no anti-robot check. */
+    skipsCaptcha = $derived( this.isAdmin || this.capabilities.includes( CAPTCHA_BYPASS ) );
+
+    /** Reading of the instance under way or done, shared by the components that need it. */
+    #loading: Promise<void> | null = null;
+
+    /**
+     * Reads whether the instance is set up and its features, once a visit: the layout and the shortener share the
+     * same answer. Call it from `onMount` only; a failure keeps every feature open, leaves `initialized` unknown and
+     * sets `unavailable` until the next attempt.
+     */
+    load(): Promise<void>
+    {
+        this.#loading ??= this.#read();
+
+        return this.#loading;
+    }
+
+    /**
+     * Asks the API for the instance; a failure lets the next `load()` ask again.
+     */
+    async #read(): Promise<void>
+    {
+        this.unavailable = false;
+
+        const result = await getInstance( this.identity === null ? {} : this.headers() );
+
+        if ( !result.ok )
+        {
+            this.#loading = null;
+            this.unavailable = true;
+
+            return;
+        }
+
+        this.initialized = result.data.initialized;
+        this.features = result.data.features;
+    }
+
+    /**
+     * Records the setup the reader just made, so the pages stop sending them to the setup page.
+     *
+     * @param features Features chosen for the instance.
+     */
+    markSetUp( features: InstanceFeatures )
+    {
+        this.initialized = true;
+        this.features = features;
+    }
+
+    /**
+     * Headers sending the key with a request, empty without one.
+     */
+    headers(): Record<string, string>
+    {
+        return this.identity === null ? {} : keyHeaders( this.identity, this.key );
+    }
+
+    /**
+     * Has the API recognize a key, and keeps it when it does.
+     *
+     * @param key Key the reader typed.
+     * @returns `null` once the key is kept, or the reason of the refusal.
+     */
+    async unlock( key: string ): Promise<"invalid" | "network" | null>
+    {
+        const result = await identifyKey( key.trim() );
+
+        if ( !result.ok )
+        {
+            return result.error;
+        }
+
+        this.key = key.trim();
+        this.identity = result.identity;
+        this.features = result.instance.features;
+
+        return null;
+    }
+
+    /**
+     * Forgets the key.
+     */
+    forget()
+    {
+        this.key = "";
+        this.identity = null;
+    }
+}
+
+/**
+ * What the reader may do on this instance, shared by the shortener.
+ *
+ * @author Claude
+ */
+export const access = new Access();

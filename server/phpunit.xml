@@ -20,7 +20,6 @@
         <server name="KERNEL_CLASS" value="App\Kernel" />
         <server name="SHELL_VERBOSITY" value="-1" />
         <server name="LOG_LEVEL" value="debug" force="true" />
-        <server name="ADMIN_API_KEY" value="test_admin_api_key" force="true" />
         <server name="ADMIN_WEBHOOK_ENABLED" value="true" force="true" />
         <server name="ADMIN_WEBHOOK_URL" value="https://operator.example.com/webhook" force="true" />
         <server name="ADMIN_WEBHOOK_SECRET" value="operator_secret" force="true" />

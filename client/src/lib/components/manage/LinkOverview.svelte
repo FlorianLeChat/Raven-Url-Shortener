@@ -3,7 +3,8 @@
      * What a managed link is now: its short link with a copy button, its target address, its states, and a list of
      * facts (UUID, dates, the expiration of its API key, visits). The target address is printed as text, never as a
      * link: the page only manages it. The short link is built in the browser, since the address of the site is unknown
-     * at build time, and wraps between its prefix and its slug before it breaks anywhere. The UUID is set in mono small
+     * at build time, and shows without its scheme, as on the results of the shortener, while the copy button copies it
+     * whole. It wraps between its prefix and its slug before it breaks anywhere. The UUID is set in mono small
      * to fit the side column.
      *
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
@@ -15,7 +16,7 @@
     import LinkBadges from "./LinkBadges.svelte";
     import type { Link } from "#lib/api/types.js";
     import * as m from "#lib/locales/messages.js";
-    import { shortUrl } from "#lib/utils/links.js";
+    import { shortUrlPrefix } from "#lib/utils/links.js";
     import Heading from "flowbite-svelte/Heading.svelte";
     import CopyButton from "#lib/components/ui/CopyButton.svelte";
     import { formatApiDate, formatNumber } from "#lib/utils/format.js";
@@ -25,6 +26,7 @@
     const titleId = $props.id();
 
     let prefix = $state( "/redirect/" );
+    let scheme = $state( "" );
 
     const visits = $derived( link.options.maxVisits === null
         ? formatNumber( link.options.visits )
@@ -42,7 +44,8 @@
 
     onMount( () =>
     {
-        prefix = shortUrl();
+        prefix = shortUrlPrefix();
+        scheme = `${ location.protocol }//`;
     } );
 </script>
 
@@ -56,13 +59,13 @@
                 <span class="text-zinc-600 dark:text-zinc-400">{prefix}</span><wbr />{link.slug}
             </Heading>
 
-            <P class="mt-1 text-sm break-all text-zinc-600 dark:text-zinc-400">{link.url}</P>
+            <P class="mt-1 text-sm wrap-anywhere text-zinc-600 dark:text-zinc-400">{link.url}</P>
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
             <LinkBadges {link} />
 
-            <CopyButton text={`${ prefix }${ link.slug }`} label={m.common_copy()} />
+            <CopyButton text={`${ scheme }${ prefix }${ link.slug }`} label={m.common_copy()} />
         </div>
     </div>
 

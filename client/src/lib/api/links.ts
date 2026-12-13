@@ -106,17 +106,18 @@ export const isSlugAvailable = async ( slug: string ): Promise<boolean | null> =
  * `Accept-Language` header, so the reader's locale is sent with the request.
  *
  * @param input Address, optional slug, options and CAPTCHA solution of the link.
+ * @param headers Headers carrying the key the reader unlocked the options with, empty without one.
  * @returns The created link or the reason of the failure.
  * @author Claude
  */
-export const createLink = async ( input: LinkInput ): Promise<CreateLinkResult> =>
+export const createLink = async ( input: LinkInput, headers: Record<string, string> = {} ): Promise<CreateLinkResult> =>
 {
     try
     {
         const response = await fetch( `${ PUBLIC_API_URL }/v1/link`, {
             body: JSON.stringify( input ),
             method: "POST",
-            headers: { "Content-Type": "application/json", "Accept-Language": getLocale() }
+            headers: { ...headers, "Content-Type": "application/json", "Accept-Language": getLocale() }
         } );
 
         if ( response.ok )

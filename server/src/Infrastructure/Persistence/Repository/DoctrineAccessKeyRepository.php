@@ -11,6 +11,7 @@ use Doctrine\ORM\Exception\ORMException;
 use Doctrine\Persistence\ManagerRegistry;
 use App\Domain\AccessKey\Entity\AccessKey;
 use App\Domain\AccessKey\Port\AccessKeyRepository;
+use App\Domain\AccessKey\Enum\AccessKeyCapability;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 
@@ -53,6 +54,23 @@ final class DoctrineAccessKeyRepository extends ServiceEntityRepository implemen
     public function findAllNewestFirst(): array
     {
         return $this->findBy([], ['createdAt' => 'DESC']);
+    }
+
+    /**
+     * Reads the active keys and looks for `admin` in their capabilities, a JSON column no portable query reads.
+     *  An instance holds a handful of keys, so the scan stays small.
+     *
+     * @author Claude
+     */
+    public function hasActiveAdminKey(): bool
+    {
+        foreach ($this->findActive() as $accessKey) {
+            if (in_array(AccessKeyCapability::Admin->value, $accessKey->capabilities, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

@@ -92,6 +92,24 @@ export const serveCaptcha = ( page: Page ) =>
     } } ) );
 
 /**
+ * Body of `GET /v1/instance` and `PATCH /v1/instance`: every feature open and an anonymous caller, unless the test
+ * says otherwise.
+ *
+ * @param features Features that differ from an open instance.
+ * @param caller Rights of the credential the request sent.
+ * @author Claude
+ */
+export const instanceBody = (
+    features: Partial<Record<"linkCreation" | "webhooks" | "mqtt", boolean>> = {},
+    caller: { admin?: boolean; capabilities?: string[] } = {}
+) => ( {
+    initialized: true,
+    features: { linkCreation: true, webhooks: true, mqtt: true, ...features },
+    caller: { admin: false, capabilities: [], ...caller },
+    updatedAt: null
+} );
+
+/**
  * Answers the destination of the links with a blank page, so following a link never leaves the suite.
  *
  * @param page Page of the test.
@@ -196,6 +214,8 @@ export const goToOptions = async ( page: Page, addresses: string[] ) =>
 /**
  * Test of the suite: any request to another host than the site that no `page.route()` answers is aborted, and fails
  * the test once it ends, so no spec ever reaches a real server and a missing mock names itself.
+ * The features of the instance, which the shortener reads on every visit, answer an open instance unless a spec
+ * routes `GET /v1/instance` itself: a route of the page wins over one of the context.
  *
  * @author Claude
  */
@@ -210,6 +230,7 @@ export const test = base.extend<{ isolateNetwork: undefined }>( {
             escaped.push( `${ route.request().method() } ${ route.request().url() }` );
             await route.abort( "blockedbyclient" );
         } );
+        await context.route( api( "/v1/instance" ), ( route ) => route.fulfill( { json: instanceBody() } ) );
 
         await use( undefined );
 

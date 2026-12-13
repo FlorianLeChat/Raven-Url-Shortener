@@ -18,6 +18,7 @@ use App\Infrastructure\Logging\RequestLogSubscriber;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
+use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
 
 /**
  * Tests of RequestLogSubscriber and of the processors adding the request identifier and the credential,
@@ -59,7 +60,7 @@ final class RequestLogSubscriberTest extends WebTestCase
     public function testLogRequest(): void
     {
         $this->client->request('GET', '/v1/link/test1?debug=1', server: [
-            'HTTP_AUTHORIZATION' => 'Bearer test_admin_api_key',
+            'HTTP_AUTHORIZATION' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY,
             'HTTP_USER_AGENT' => 'PHPUnit'
         ]);
 

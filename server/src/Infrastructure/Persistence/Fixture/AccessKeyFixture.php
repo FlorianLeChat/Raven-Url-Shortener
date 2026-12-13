@@ -17,6 +17,13 @@ use App\Domain\AccessKey\Enum\AccessKeyCapability;
 final class AccessKeyFixture extends Fixture
 {
     /**
+     * Clear value of the administrator API key the tests send as `Authorization: Bearer <key>`.
+     *
+     * @author Claude
+     */
+    public const string ADMIN_KEY = '+w44rodX5PxRpWVfAg9LsgyiRRgR/47kGABc0Edg9tg=';
+
+    /**
      * Builds a key from its clear value.
      *
      * @param list<string> $capabilities
@@ -32,13 +39,15 @@ final class AccessKeyFixture extends Fixture
     }
 
     /**
-     * Saves four keys: one granting every capability without expiration date, one granting only `trusted_links`,
-     *  one expired and one revoked, both granting every capability. Each of the first three declares
-     *  a browser origin named after it.
+     * Saves five keys: the administrator API key, granting `admin`, one granting every other capability without
+     *  expiration date, one granting only `trusted_links`, one expired and one revoked, both granting every other
+     *  capability. Each of the full, trusted and expired keys declares a browser origin named after it.
      */
     public function load(ObjectManager $manager): void
     {
-        $capabilities = AccessKeyCapability::values();
+        $capabilities = array_values(array_diff(AccessKeyCapability::values(), [AccessKeyCapability::Admin->value]));
+
+        $adminKey = $this->createAccessKey('admin', self::ADMIN_KEY, [AccessKeyCapability::Admin->value]);
 
         $fullKey = $this->createAccessKey('full', 'ysvT1q67SCh7h+jAqC/gbrISbIMsuCBONZL4sK8/Urs=', $capabilities);
         $fullKey->allowedOrigins = ['https://full.example.com'];
@@ -56,6 +65,7 @@ final class AccessKeyFixture extends Fixture
         $revokedKey = $this->createAccessKey('revoked', '8Tn5q3RP4gg//sM0VrmKpAjDnacq0VfYxXWvB1db81I=', $capabilities);
         $revokedKey->revokedAt = new DateTimeImmutable('2020-01-01 00:00:00');
 
+        $manager->persist($adminKey);
         $manager->persist($fullKey);
         $manager->persist($trustedKey);
         $manager->persist($expiredKey);

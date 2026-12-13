@@ -1,6 +1,7 @@
 <script lang="ts">
     /**
-     * One secret of a created link, the API key or the webhook secret, with its copy button.
+     * One secret of a created link, the API key or the webhook secret, with its copy button beside it at every width.
+     * The secret wraps instead of being cut, so the reader can check every character of what they saved.
      *
      * @author Claude
      */
@@ -10,11 +11,16 @@
     let { label, value, slug }: { label: string; value: string; slug: string } = $props();
 </script>
 
-<div class="grid items-center gap-1.5 sm:grid-cols-[9rem_minmax(0,1fr)_auto] sm:gap-3">
-    <dt class="text-sm text-zinc-600 dark:text-zinc-400">{label}</dt>
+<div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 sm:grid-cols-[9rem_minmax(0,1fr)_auto]">
+    <dt class="col-span-2 text-sm text-zinc-600 sm:col-span-1 dark:text-zinc-400">{label}</dt>
 
     <dd class="min-w-0">
-        <code class="block truncate rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-950">
+        <code
+            class={[
+                "block rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 font-mono text-xs wrap-anywhere",
+                "dark:border-zinc-700 dark:bg-zinc-950"
+            ]}
+        >
             {value}
         </code>
     </dd>

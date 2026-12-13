@@ -21,6 +21,7 @@
     import Badge from "flowbite-svelte/Badge.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import { shortUrlPrefix } from "#lib/utils/links.js";
+    import { NEUTRAL_BADGE } from "#lib/config/badges.js";
     import { formatDay, formatNumber } from "#lib/utils/format.js";
 
     /**
@@ -170,9 +171,9 @@
             </span>
 
             <div class="flex flex-wrap gap-1.5">
-                <Badge color="gray" rounded>{m.common_password()}</Badge>
+                <Badge class={NEUTRAL_BADGE} color="gray" rounded>{m.common_password()}</Badge>
 
-                <Badge color="gray" rounded>{m.results_fact_expires( { date: expiresOn } )}</Badge>
+                <Badge class={NEUTRAL_BADGE} color="gray" rounded>{m.results_fact_expires( { date: expiresOn } )}</Badge>
             </div>
         </div>
 

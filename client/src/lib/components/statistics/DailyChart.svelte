@@ -1,11 +1,13 @@
 <script lang="ts">
     /**
-     * Area chart of one count a day, the oldest day on the left, drawn by hand in SVG so the page loads no chart
-     * library. One series, one axis: the line is the primary ink over a fading fill, the grid and the axis labels stay
-     * recessive. The width follows its container, so the labels keep their size instead of being stretched.
+     * Bar chart of one count a day, the oldest day on the left, drawn by hand in SVG so the page loads no chart
+     * library. Days are separate counts, so each one is a bar of its own rather than a point on a line, and a day
+     * without any count leaves its slot empty. One series, one axis: the bars are the primary ink, the grid and the
+     * axis labels stay recessive. The dates under the axis are a whole number of days apart, counted back from the
+     * last day, so their spacing never alternates. The width follows its container, so the labels keep their size.
      *
-     * Moving the pointer over the chart, or the arrow keys once it has the focus, picks a day: a crosshair marks it and
-     * a tooltip beside it, on the side with more room, gives its date and count without hiding the point. The focusable
+     * Moving the pointer over the chart, or the arrow keys once it has the focus, picks a day: its bar darkens and a
+     * tooltip beside it, on the side with more room, gives its date and count without hiding the bar. The focusable
      * layer is a slider over the days, so a screen reader announces the picked day through its value text; the drawing
      * itself is hidden from it. The same counts are offered as a table, for whoever reads them better as text.
      *
@@ -63,8 +65,6 @@
      */
     const PAGE_DAYS = 7;
 
-    const gradientId = $props.id();
-
     let width = $state( 640 );
     let active = $state<number | null>( null );
     let showsTable = $state( false );
@@ -94,20 +94,20 @@
     const ticks = $derived( Array.from( { length: Math.round( top / step ) + 1 }, ( _, index ) => index * step ) );
     const lastIndex = $derived( points.length - 1 );
 
-    const xOf = ( index: number ): number => MARGIN.left + ( lastIndex > 0 ? index / lastIndex : 0.5 ) * plotWidth;
+    const slot = $derived( plotWidth / Math.max( points.length, 1 ) );
+    const hasGaps = $derived( slot > 4 );
+    const barWidth = $derived( hasGaps ? slot * 0.7 : Math.max( slot, 1 ) );
+
+    const xOf = ( index: number ): number => MARGIN.left + ( index + 0.5 ) * slot;
     const yOf = ( value: number ): number => plotBottom - value / top * plotHeight;
-
-    const line = $derived( points
-        .map( ( point, index ) => `${ index === 0 ? "M" : "L" }${ xOf( index ).toFixed( 1 ) } ${ yOf( point.value ).toFixed( 1 ) }` )
-        .join( " " ) );
-
-    const area = $derived( `${ line } L${ xOf( lastIndex ).toFixed( 1 ) } ${ plotBottom } L${ xOf( 0 ).toFixed( 1 ) } ${ plotBottom } Z` );
 
     const dayLabels = $derived.by( () =>
     {
-        const count = Math.min( points.length, Math.max( 2, Math.floor( plotWidth / DAY_LABEL_WIDTH ) ) );
+        const fitting = Math.max( 2, Math.floor( plotWidth / DAY_LABEL_WIDTH ) );
+        const every = Math.max( 1, Math.ceil( points.length / fitting ) );
 
-        return [ ...new Set( Array.from( { length: count }, ( _, index ) => Math.round( index * lastIndex / ( count - 1 ) ) ) ) ];
+        return Array.from( { length: Math.floor( lastIndex / every ) + 1 }, ( _, index ) => lastIndex - index * every )
+            .toReversed();
     } );
 
     const activePoint = $derived( active === null ? null : points[ active ] ?? null );
@@ -136,9 +136,9 @@
     const follow = ( event: PointerEvent ): void =>
     {
         const bounds = ( event.currentTarget as HTMLElement ).getBoundingClientRect();
-        const ratio = ( event.clientX - bounds.left - MARGIN.left ) / plotWidth;
+        const index = Math.floor( ( event.clientX - bounds.left - MARGIN.left ) / slot );
 
-        active = Math.min( Math.max( Math.round( ratio * lastIndex ), 0 ), lastIndex );
+        active = Math.min( Math.max( index, 0 ), lastIndex );
     };
 
     /**
@@ -214,14 +214,7 @@
             onfocus={() => ( active ??= lastIndex )}
             onblur={() => ( active = null )}
         >
-            <svg class="block w-full overflow-visible text-primary-500" viewBox="0 0 {width} {HEIGHT}" height={HEIGHT} aria-hidden="true">
-                <defs>
-                    <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
-                        <stop offset="0%" stop-color="currentColor" stop-opacity="0.22" />
-                        <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
-                    </linearGradient>
-                </defs>
-
+            <svg class="block w-full overflow-visible" viewBox="0 0 {width} {HEIGHT}" height={HEIGHT} aria-hidden="true">
                 {#each ticks as tick ( tick )}
                     <line class="stroke-zinc-200 dark:stroke-zinc-800" x1={MARGIN.left} x2={MARGIN.left + plotWidth} y1={yOf( tick )} y2={yOf( tick )} />
 
@@ -241,15 +234,20 @@
                     </text>
                 {/each}
 
-                <path d={area} fill="url(#{gradientId})" />
-
-                <path class="stroke-primary-600 dark:stroke-primary-400" d={line} fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
-
-                {#if activePoint && active !== null}
-                    <line class="stroke-zinc-400 dark:stroke-zinc-500" x1={xOf( active )} x2={xOf( active )} y1={MARGIN.top} y2={plotBottom} stroke-dasharray="3 3" />
-
-                    <circle class="fill-primary-600 stroke-white dark:fill-primary-400 dark:stroke-zinc-900" cx={xOf( active )} cy={yOf( activePoint.value )} r="4.5" stroke-width="2" />
-                {/if}
+                {#each points as point, index ( point.date )}
+                    {#if point.value > 0}
+                        <rect
+                            class={index === active
+                                ? "fill-primary-800 dark:fill-primary-300"
+                                : "fill-primary-600 dark:fill-primary-400"}
+                            x={xOf( index ) - barWidth / 2}
+                            y={yOf( point.value )}
+                            width={barWidth}
+                            height={plotBottom - yOf( point.value )}
+                            rx={hasGaps ? 2 : 0}
+                        />
+                    {/if}
+                {/each}
             </svg>
 
             {#if activePoint}

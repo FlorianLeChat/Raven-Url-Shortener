@@ -57,7 +57,7 @@
 <RavenNotice {keyword} title={titles[ kind ]()} actions={kind === "network" ? retry : undefined}>
     {#if kind === "not_found"}
         {m.redirect_not_found_before()}
-        <code class="font-mono text-base break-all text-zinc-950 dark:text-zinc-50">{identifier}</code>{m.redirect_not_found_after()}
+        <code class="font-mono text-base wrap-anywhere text-zinc-950 dark:text-zinc-50">{identifier}</code>{m.redirect_not_found_after()}
     {:else}
         {fixedMessages[ kind ]?.() ?? message}
     {/if}

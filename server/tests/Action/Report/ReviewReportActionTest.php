@@ -12,15 +12,16 @@ use App\Domain\Report\Factory\ReportFactory;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
 
 /**
- * Tests of `PATCH /v1/report/{id}`, authenticated by the `ADMIN_API_KEY` of `phpunit.xml`.
+ * Tests of `PATCH /v1/report/{id}`, authenticated by the administrator API key of AccessKeyFixture.
  */
 final class ReviewReportActionTest extends WebTestCase
 {
     use TestHelperTrait;
 
-    private const string ADMIN_API_KEY = 'test_admin_api_key';
+    private const string ADMIN_API_KEY = AccessKeyFixture::ADMIN_KEY;
 
     protected KernelBrowser $client;
 

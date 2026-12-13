@@ -23,5 +23,6 @@
         "date": "<date>",
         "timezone_type": 3,
         "timezone": "Europe/Paris"
-    }
+    },
+    "current": false
 }

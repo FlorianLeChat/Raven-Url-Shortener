@@ -42,33 +42,20 @@ sequenceDiagram
     participant Raccourcisseur
     participant Gestion as Gestion d'un lien
     participant Redirection as Page de redirection
-    participant Outils as Outils du créateur
     participant Administrateur
 
-    Utilisateur->>Raccourcisseur: Je colle jusqu'à dix adresses, avec un alias si je le souhaite
-    Raccourcisseur-->>Utilisateur: Les adresses refusées, à corriger sur place
-    Utilisateur->>Raccourcisseur: Je choisis les options (mot de passe, expiration, limite de visites...)
+    Utilisateur->>Raccourcisseur: Je colle jusqu'à dix adresses et je choisis les options (mot de passe, expiration, limite de visites...)
     Raccourcisseur-->>Utilisateur: Mes liens courts, leurs QR codes et leurs clés d'API à enregistrer
-    Raccourcisseur-->>Utilisateur: Une dernière chance de télécharger mes clés si je pars sans les avoir enregistrées
-    Utilisateur->>Raccourcisseur: Je partage un lien court sur un réseau social, par courriel ou par une autre application
 
-    Utilisateur->>Gestion: J'ouvre mon lien depuis les résultats, par son nom ou parmi ceux mémorisés sur mon appareil, avec sa clé d'API
-    Gestion-->>Utilisateur: Mon lien, ses réglages et ses actions
-    Gestion-->>Utilisateur: Ses visites par jour, par navigateur, par appareil et par provenance, sans adresse IP
-    Gestion-->>Utilisateur: L'expiration de sa clé d'API, et une alerte une semaine avant pour la remplacer à temps
-    Utilisateur->>Gestion: Je laisse une adresse de rappel, que je confirme depuis le courriel reçu
-    Gestion-->>Utilisateur: Un rappel par courriel une semaine et un jour avant l'expiration de la clé
-    Utilisateur->>Gestion: Je le modifie, le désactive, remplace son alias, son UUID ou sa clé, ou le supprime
-    Utilisateur->>Gestion: Je demande à l'administrateur de faire confiance à mon lien
-    Gestion->>Administrateur: La demande de confiance attend sa revue
+    Utilisateur->>Gestion: J'ouvre mon lien avec sa clé d'API
+    Gestion-->>Utilisateur: Ses réglages, ses actions et ses statistiques de visite
+    Utilisateur->>Gestion: Je le modifie, le désactive ou le supprime
 
     Utilisateur->>Redirection: J'ouvre un lien court
-    Redirection-->>Utilisateur: Le mot de passe si le lien en a un, puis un avertissement ou la destination
-    Redirection-->>Outils: Un événement de visite, si le créateur s'y est abonné
+    Redirection-->>Utilisateur: Le mot de passe si le lien en a un, puis la destination
 
     Utilisateur->>Redirection: Je signale un lien abusif
     Redirection->>Administrateur: Le signalement attend sa revue
-    Administrateur-->>Utilisateur: Le résultat de la revue par courriel, si j'ai laissé mon adresse électronique
 ```
 
 > [!TIP]
@@ -95,33 +82,20 @@ sequenceDiagram
     participant Shortener
     participant Management as Link management
     participant Redirection as Redirection page
-    participant Tools as Creator's tools
     participant Administrator
 
-    User->>Shortener: I paste up to ten addresses, with a custom slug if I want one
-    Shortener-->>User: The refused addresses, to fix in place
-    User->>Shortener: I pick the options (password, expiration, visit limit...)
+    User->>Shortener: I paste up to ten addresses and pick the options (password, expiration, visit limit...)
     Shortener-->>User: My short links, their QR codes and their API keys to save
-    Shortener-->>User: One last chance to download my keys if I leave without saving them
-    User->>Shortener: I share a short link on a social network, by email or through another app
 
-    User->>Management: I open my link from the results, by its name or among those remembered on my device, with its API key
-    Management-->>User: My link, its settings and its actions
-    Management-->>User: Its visits by day, browser, device and origin, without any IP address
-    Management-->>User: When its API key expires, and a warning a week before to replace it in time
-    User->>Management: I leave a reminder email, which I confirm from the email I receive
-    Management-->>User: A reminder by email a week and a day before the key expires
-    User->>Management: I change it, disable it, replace its slug, its UUID or its key, or delete it
-    User->>Management: I ask the administrator to trust my link
-    Management->>Administrator: The trust request waits for its review
+    User->>Management: I open my link with its API key
+    Management-->>User: Its settings, its actions and its visit statistics
+    User->>Management: I change it, disable it or delete it
 
     User->>Redirection: I open a short link
-    Redirection-->>User: The password if the link has one, then a warning or the destination
-    Redirection-->>Tools: A visit event, if the creator subscribed to it
+    Redirection-->>User: The password if the link has one, then the destination
 
     User->>Redirection: I report an abusive link
     Redirection->>Administrator: The report waits for its review
-    Administrator-->>User: The outcome of the review by email, if I left my email address
 ```
 
 > [!TIP]

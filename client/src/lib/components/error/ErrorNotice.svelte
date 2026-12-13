@@ -19,7 +19,7 @@
 >
     {#if isMissing}
         {m.error_not_found_message()}
-        <code class="font-mono text-base break-all text-zinc-950 dark:text-zinc-50">{page.url.pathname}</code>.
+        <code class="font-mono text-base wrap-anywhere text-zinc-950 dark:text-zinc-50">{page.url.pathname}</code>.
     {:else}
         {m.error_generic_message()}
     {/if}

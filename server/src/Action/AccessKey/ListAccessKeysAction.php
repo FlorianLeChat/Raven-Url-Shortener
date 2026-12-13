@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Action\AccessKey;
 
+use App\Domain\Shared\Caller;
 use App\Responder\AccessKeyResponder;
 use App\Infrastructure\Http\OriginListener;
 use Symfony\Component\Routing\Attribute\Route;
@@ -32,9 +33,10 @@ final class ListAccessKeysAction extends AbstractController
     /**
      * Answers every key, without their values.
      */
-    public function __invoke(): JsonResponse
+    public function __invoke(Caller $caller): JsonResponse
     {
         $accessKeys = $this->service->listAccessKeys();
-        return $this->responder->list($accessKeys);
+
+        return $this->responder->list($accessKeys, $caller->getApiKey());
     }
 }

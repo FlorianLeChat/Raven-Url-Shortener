@@ -1,23 +1,30 @@
 <script lang="ts">
     /**
      * Summary of the options turned on beside the form, or a line saying the links have none, with the button creating
-     * the links. It stays in view while the options scroll on wide screens. The button waits for the acceptance of the legal documents, asked
-     * just above it so the reader agrees at the moment they create the links. What the button waits for, options to
-     * fix or the consent, given for the first time or again after the documents changed, sits right under it and
-     * describes it, so a screen reader hears why it is disabled. The note on the anti-robot check shows
-     * only when the check is enabled, as the ALTCHA line of the footer does.
+     * the links. It stays in view while the options scroll on wide screens. Between the options and the consent, the
+     * key entry takes an administrator API key or an access key, as a checkout takes a promo code (see `SummaryKey`).
+     * The button waits for the acceptance of the legal documents, asked just above it so the reader agrees at the
+     * moment they create the links. What the button waits for, options to fix or the consent, given for the first time
+     * or again after the documents changed, sits right under it and describes it, so a screen reader hears why it is
+     * disabled. The note on the anti-robot check shows only when the check is enabled and the key applied in the
+     * summary does not lift it, as the ALTCHA line of the footer does. While the administrator has closed the creation
+     * of links, the button waits for their key. On a
+     * narrow screen, where the summary comes after every option, a bar pinned to the bottom leads to it.
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is an `<aside>`.
      *
      * @author Claude
      */
     import P from "flowbite-svelte/P.svelte";
+    import SummaryKey from "./SummaryKey.svelte";
     import * as m from "#lib/locales/messages.js";
+    import SummaryJump from "./SummaryJump.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import { celebrate } from "#lib/utils/celebrate.js";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import Heading from "flowbite-svelte/Heading.svelte";
+    import { access } from "#lib/state/access.svelte.js";
     import { consent } from "#lib/state/consent.svelte.js";
     import { PUBLIC_CAPTCHA_ENABLED } from "$app/env/public";
     import { shortener } from "#lib/state/shortener.svelte.js";
@@ -26,6 +33,8 @@
     import { isSingular, formatNumber, formatLocalDateTime } from "#lib/utils/format.js";
 
     const titleId = $props.id();
+
+    let summary = $state<HTMLElement>();
 
     /**
      * Describes the events a destination receives: every event when none is checked.
@@ -44,7 +53,8 @@
 
     const options = $derived( shortener.options );
     const count = $derived( shortener.rows.length );
-    const canCreate = $derived( options.isValid && consent.accepted && !shortener.submitting );
+    const canCreate = $derived( access.canCreate && options.isValid && consent.accepted && !shortener.submitting );
+    const showsCaptcha = $derived( PUBLIC_CAPTCHA_ENABLED && !access.skipsCaptcha );
 
     const hasExpiration = $derived( options.expirationEnabled && options.expiresAt !== "" );
     const expiration = $derived( hasExpiration ? formatLocalDateTime( options.expiresAt ) : null );
@@ -98,9 +108,15 @@
     };
 
     const blockerId = `${ titleId }-blocker`;
+    const createId = `${ titleId }-create`;
 
     const blocker = $derived.by( () =>
     {
+        if ( !access.canCreate )
+        {
+            return m.summary_closed();
+        }
+
         if ( !options.isValid )
         {
             return m.summary_invalid();
@@ -120,8 +136,9 @@
 </script>
 
 <aside
-    class="rounded-xl border border-zinc-200 bg-white shadow-xs lg:sticky lg:top-20 dark:border-zinc-800 dark:bg-zinc-900"
+    class="scroll-mt-20 rounded-xl border border-zinc-200 bg-white shadow-xs lg:sticky lg:top-20 dark:border-zinc-800 dark:bg-zinc-900"
     aria-labelledby={titleId}
+    bind:this={summary}
 >
     <div class="border-b border-zinc-200 px-4 pt-4 pb-3 dark:border-zinc-800">
         <Heading class="font-semibold text-base text-inherit dark:text-inherit" tag="h2" id={titleId}>{m.summary_title()}</Heading>
@@ -144,12 +161,15 @@
         <P class="px-4 py-3 text-sm text-zinc-600 dark:text-zinc-400">{m.summary_none()}</P>
     {/if}
 
+    <SummaryKey />
+
     <div class="grid gap-2 border-t border-zinc-200 p-4 dark:border-zinc-800">
         <div class="mb-2">
             <LegalConsent />
         </div>
 
         <Button
+            id={createId}
             class={`gap-2 ${ GLOW_BUTTON }`}
             color="primary"
             shadow
@@ -166,7 +186,7 @@
         </Button>
 
         <P
-            class={[ "text-center text-xs empty:hidden", options.isValid ? "text-zinc-600 dark:text-zinc-400" : "text-red-700 dark:text-red-400" ]}
+            class={[ "text-center text-xs empty:hidden", options.isValid && access.canCreate ? "text-zinc-600 dark:text-zinc-400" : "text-red-700 dark:text-red-400" ]}
             id={blockerId}
             role="status"
         >
@@ -178,7 +198,7 @@
             {m.summary_back()}
         </Button>
 
-        {#if PUBLIC_CAPTCHA_ENABLED}
+        {#if showsCaptcha}
             <P class="flex items-center justify-center gap-1.5 text-center text-xs text-zinc-600 dark:text-zinc-400">
                 <Icon name="shield" class="size-3.5" />
                 {m.common_captcha()}
@@ -186,3 +206,5 @@
         {/if}
     </div>
 </aside>
+
+<SummaryJump target={summary} {createId} />

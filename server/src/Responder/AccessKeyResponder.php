@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace App\Responder;
 
+use App\Domain\Shared\SecretKey;
 use App\Domain\AccessKey\Entity\AccessKey;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
 /**
  * Builds the responses of the access key endpoints, without the hash of a key. The clear value appears only
- *  in the response creating the key, the one request that knows it.
+ *  in the response creating the key, the one request that knows it. `current` marks the key the request itself
+ *  sends, which the API refuses to change or revoke (see AccessKeyService).
  * It holds no state: a FrankenPHP worker keeps it from one request to the next.
  */
 final readonly class AccessKeyResponder
@@ -18,9 +20,10 @@ final readonly class AccessKeyResponder
     /**
      * Describes the key.
      *
+     * @param string $presentedKey Clear key the request sends.
      * @return array<string, mixed>
      */
-    private static function normalize(AccessKey $accessKey): array
+    private static function normalize(AccessKey $accessKey, string $presentedKey = ''): array
     {
         return [
             'id' => $accessKey->id,
@@ -31,7 +34,8 @@ final readonly class AccessKeyResponder
             'active' => $accessKey->isActive(),
             'createdAt' => $accessKey->createdAt,
             'expiresAt' => $accessKey->expiresAt,
-            'revokedAt' => $accessKey->revokedAt
+            'revokedAt' => $accessKey->revokedAt,
+            'current' => $presentedKey !== '' && hash_equals($accessKey->key, SecretKey::hash($presentedKey))
         ];
     }
 
@@ -47,16 +51,29 @@ final readonly class AccessKeyResponder
      * Answers the list of the keys.
      *
      * @param AccessKey[] $accessKeys
+     * @param string $presentedKey Clear key the request sends.
      */
-    public function list(array $accessKeys): JsonResponse
+    public function list(array $accessKeys, string $presentedKey): JsonResponse
     {
-        return new JsonResponse(array_map(self::normalize(...), $accessKeys), Response::HTTP_OK);
+        $normalize = static fn (AccessKey $accessKey): array => self::normalize($accessKey, $presentedKey);
+
+        return new JsonResponse(array_map($normalize, $accessKeys), Response::HTTP_OK);
     }
 
     /**
      * Answers the revoked key.
      */
     public function revoked(AccessKey $accessKey): JsonResponse
+    {
+        return new JsonResponse(self::normalize($accessKey), Response::HTTP_OK);
+    }
+
+    /**
+     * Answers the changed key.
+     *
+     * @author Claude
+     */
+    public function updated(AccessKey $accessKey): JsonResponse
     {
         return new JsonResponse(self::normalize($accessKey), Response::HTTP_OK);
     }

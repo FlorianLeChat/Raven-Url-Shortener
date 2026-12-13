@@ -2,7 +2,8 @@
     /**
      * Links of the instance visited the most over the period, each with its count over a thin bar scaled to the first
      * one, and a button that opens it for its management. A link the API refuses to open, such as one waiting for the
-     * review of a report, says why on its own row.
+     * review of a report, says why on its own row. Its heading is as tall as the caption of a chart, with its button,
+     * so the two line up when they sit side by side.
      *
      * Flowbite has no bar chart, so the bars are hand-written.
      *
@@ -48,7 +49,9 @@
 </script>
 
 <section class="grid content-start gap-3" aria-labelledby={titleId}>
-    <Heading class="text-sm font-medium text-zinc-950 dark:text-zinc-50" tag="h3" id={titleId}>{m.statistics_top_links()}</Heading>
+    <Heading class="flex min-h-8.5 items-center text-sm font-medium text-zinc-950 dark:text-zinc-50" tag="h3" id={titleId}>
+        {m.statistics_top_links()}
+    </Heading>
 
     {#if links.length === 0}
         <P class="text-sm text-zinc-600 dark:text-zinc-400">{m.statistics_none()}</P>

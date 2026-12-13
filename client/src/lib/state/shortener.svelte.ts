@@ -1,3 +1,4 @@
+import { access } from "./access.svelte.js";
 import { isLinkIdentifier } from "../../params.js";
 import { solveCaptcha } from "#lib/api/captcha.js";
 import { createLink, isSlugAvailable } from "#lib/api/links.js";
@@ -598,12 +599,14 @@ class Shortener
 
     /**
      * Creates the link of one row.
+     * The key the reader unlocked the options with goes with the request, and skips the anti-robot check when it lifts
+     * it.
      *
      * @param row Address and optional slug.
      */
     async #create( row: AddressRow ): Promise<LinkResult>
     {
-        const captcha = await solveCaptcha();
+        const captcha = access.skipsCaptcha ? undefined : await solveCaptcha();
 
         if ( captcha === null )
         {
@@ -623,7 +626,7 @@ class Shortener
             input.captcha = captcha;
         }
 
-        const result = await createLink( input );
+        const result = await createLink( input, access.headers() );
 
         if ( result.ok )
         {

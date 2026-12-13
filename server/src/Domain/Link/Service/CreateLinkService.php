@@ -15,6 +15,8 @@ use App\Domain\Link\Factory\LinkApiKeyFactory;
 use App\Domain\Link\Factory\LinkWebhookFactory;
 use App\Domain\Link\Factory\LinkMqttBrokerFactory;
 use App\Domain\AccessKey\Enum\AccessKeyCapability;
+use App\Domain\Instance\Exception\LinkCreationDisabled;
+use App\Domain\Instance\Service\InstanceSettingsService;
 
 /**
  * Creates a shortened link from the request body.
@@ -30,7 +32,8 @@ final readonly class CreateLinkService
         private SlugAvailability $slugAvailability,
         private DestinationCheck $destinationCheck,
         private SlugGenerator $slugGenerator,
-        private ReminderEmailSetting $reminderEmail
+        private ReminderEmailSetting $reminderEmail,
+        private InstanceSettingsService $instanceSettings
     ) {
     }
 
@@ -40,13 +43,19 @@ final readonly class CreateLinkService
      *  `options.webhookUrl` or `options.mqttUrl` is also given. An `options.reminderEmail` is set in the language
      *  of the caller and gets its confirmation email once the link is saved (see ReminderEmailSetting).
      * The slug is random when none is given. An access key granting `trusted_links` marks the link as trusted.
+     * The creation of links, the webhooks and the MQTT brokers may be closed for the instance (see InstanceSettings).
+     *  The administrator goes through them, and skips the checks of the target URL and of the destinations, which
+     *  would refuse an address the API cannot reach.
      * @param OptionsInput $optionsInput The `options` object of the request body.
+     * @throws LinkCreationDisabled When the creation of links is closed.
      * @throws RandomException
      *
      * @author Florian Trayon
      */
     public function createLink(Caller $caller, string $url, ?string $slug, OptionsInput $optionsInput): Link
     {
+        $this->instanceSettings->ensureLinkCreation($caller);
+
         $slug ??= $this->slugGenerator->generate();
         $options = LinkOptions::fromInput($optionsInput);
 
@@ -64,9 +73,9 @@ final readonly class CreateLinkService
         LinkMqttBrokerFactory::apply($link, $options->mqtt);
         $reminderToken = $this->reminderEmail->apply($link, $options->reminderEmail, $caller->locale);
 
-        $this->linkCheck->check($link);
+        $this->linkCheck->check($link, isUrlChecked: !$caller->isAdmin);
         $this->slugAvailability->ensureAvailable($link->slug);
-        $this->destinationCheck->check($link);
+        $this->destinationCheck->check($caller, $link, $options);
 
         $this->repository->save($link);
         $this->reminderEmail->queueConfirmation($link, $reminderToken);

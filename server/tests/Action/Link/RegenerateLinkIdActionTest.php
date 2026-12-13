@@ -10,6 +10,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
 
 /**
  * Tests of `POST /v1/link/{id|slug}/id/regenerate`.
@@ -91,7 +92,7 @@ final class RegenerateLinkIdActionTest extends WebTestCase
         $reportId = $entityManager->getRepository(Report::class)->findOneBy(['email' => 'johndoe@domain.com'])?->id;
 
         $this->client->request('PATCH', '/v1/report/' . $reportId, ['status' => 'rejected'], server: [
-            'HTTP_Authorization' => 'Bearer test_admin_api_key'
+            'HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY
         ] + self::FORM_HEADERS);
 
         self::assertResponseStatusCodeSame(Response::HTTP_OK);

@@ -9,6 +9,7 @@ use App\Tests\Mock\HttpClientResponseFactory;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
 
 /**
  * Tests of `PATCH /v1/link/{id|slug}`.
@@ -218,7 +219,7 @@ final class PatchLinkActionTest extends WebTestCase
         self::assertStringContainsString('REMINDER_UNAVAILABLE_ERROR', $this->client->getResponse()->getContent());
 
         $this->client->request('PATCH', '/v1/link/test4', server: [
-            'HTTP_Authorization' => 'Bearer test_admin_api_key'
+            'HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY
         ] + self::JSON_HEADERS, content: json_encode(['field' => 'reminderEmail', 'value' => ''], JSON_THROW_ON_ERROR));
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);

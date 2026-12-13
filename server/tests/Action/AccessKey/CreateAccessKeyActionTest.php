@@ -8,6 +8,7 @@ use App\Tests\TestHelperTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
 
 /**
  * Tests of `POST /v1/access-key`.
@@ -16,7 +17,7 @@ final class CreateAccessKeyActionTest extends WebTestCase
 {
     use TestHelperTrait;
 
-    private const array ADMIN_HEADERS = ['HTTP_Authorization' => 'Bearer test_admin_api_key'];
+    private const array ADMIN_HEADERS = ['HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY];
 
     protected KernelBrowser $client;
 
@@ -110,7 +111,7 @@ final class CreateAccessKeyActionTest extends WebTestCase
 
         $this->requestAsAdmin('POST', '/v1/access-key', [
             'name' => ' ',
-            'capabilities' => ['admin'],
+            'capabilities' => ['superuser'],
             'allowedOrigins' => ['https://partner.example.com/path'],
             'expiresAt' => '+2 years'
         ]);

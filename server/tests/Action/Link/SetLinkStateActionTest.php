@@ -10,6 +10,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
 
 /**
  * Tests of `POST /v1/link/{id|slug}/enable` and `POST /v1/link/{id|slug}/disable`.
@@ -24,7 +25,7 @@ final class SetLinkStateActionTest extends WebTestCase
 
     private const string LINK3_AUTHORIZATION = 'Bearer wJY8ad9DVlKD+Sn4/ZjBALwI+qcFebozUFZnb2EFfBI=';
 
-    private const string ADMIN_AUTHORIZATION = 'Bearer test_admin_api_key';
+    private const string ADMIN_AUTHORIZATION = 'Bearer ' . AccessKeyFixture::ADMIN_KEY;
 
     protected KernelBrowser $client;
 

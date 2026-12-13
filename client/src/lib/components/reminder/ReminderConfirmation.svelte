@@ -4,6 +4,7 @@
      * of the address, which the browser never sends to a server, and is read once the page is in the browser: the
      * prerendered page holds none, so its button waits until then. Confirming is a click, never the opening of the
      * page, so a mail client previewing the link confirms nothing. The API answers a refused token in its own words.
+     * An address without a token says so and offers the management page in place of a button that could never work.
      *
      * @author Claude
      */
@@ -31,7 +32,8 @@
     let confirmed = $state( false );
     let error = $state<string | null>( null );
 
-    const problem = $derived( isRead && token === null ? m.reminder_missing() : error );
+    const isMissing = $derived( isRead && token === null );
+    const problem = $derived( isMissing ? m.reminder_missing() : error );
 
     /**
      * Sends the token to the API.
@@ -93,13 +95,20 @@
         </P>
     {/if}
 
-    <Button class={`mt-6 gap-2 ${ GLOW_BUTTON }`} color="primary" shadow disabled={token === null || confirming} onclick={confirm}>
-        {#if confirming}
-            <Spinner class="me-1" size="4" color="gray" />
-        {:else}
-            <Icon name="mail" />
-        {/if}
+    {#if isMissing}
+        <Button class="mt-6 gap-2" color="alternative" href={resolve( "/manage" )}>
+            <Icon name="key" />
+            {m.reminder_manage()}
+        </Button>
+    {:else}
+        <Button class={`mt-6 gap-2 ${ GLOW_BUTTON }`} color="primary" shadow disabled={token === null || confirming} onclick={confirm}>
+            {#if confirming}
+                <Spinner class="me-1" size="4" color="gray" />
+            {:else}
+                <Icon name="mail" />
+            {/if}
 
-        {m.reminder_confirm()}
-    </Button>
+            {m.reminder_confirm()}
+        </Button>
+    {/if}
 {/if}

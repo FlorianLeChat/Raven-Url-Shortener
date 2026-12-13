@@ -8,6 +8,7 @@ use App\Tests\TestHelperTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
 
 /**
  * Tests of `DELETE /v1/link/{id|slug}`.
@@ -55,7 +56,7 @@ final class DeleteLinkActionTest extends WebTestCase
         self::assertErrorBody('{"code":403,"message":"This API key is not valid. Check it and try again."}', $content);
 
         $this->client->request('DELETE', '/v1/link/0196cb17-b0f8-7e9c-b381-ef17aa05f3d7', server: [
-            'HTTP_Authorization' => 'Bearer test_admin_api_key'
+            'HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
@@ -109,7 +110,7 @@ final class DeleteLinkActionTest extends WebTestCase
         self::assertSame(['reason' => 'owner'], self::getWebhookRequests(self::LINK_WEBHOOK)[0]['body']['data']);
 
         $this->client->request('DELETE', '/v1/link/test4', server: [
-            'HTTP_Authorization' => 'Bearer test_admin_api_key'
+            'HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);

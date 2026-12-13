@@ -25,12 +25,14 @@ use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use App\Infrastructure\Messaging\LinkDestinationGuard;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use App\Domain\Instance\Port\InstanceSettingsRepository;
 use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
 use App\Infrastructure\Persistence\LinkEventFailureCounter;
 
 /**
  * Tests of LinkEventNotifier on the fixtures: the events the operator narrowed its destinations to,
- *  the limit of the destinations of a link and the messages handed to Messenger.
+ *  the limit of the destinations of a link and the messages handed to Messenger, and the destinations of
+ *  the links closed for the instance.
  */
 final class LinkEventNotifierTest extends KernelTestCase
 {
@@ -81,9 +83,22 @@ final class LinkEventNotifierTest extends KernelTestCase
             $logger,
             new MqttPublisher($isMqttEnabled, $logger, new MqttClientSpyFactory(), $hostChecker),
             new WebhookSender($logger, $httpClient, $httpClient),
-            new LinkDestinationGuard(1, $limiter, $limiter, $failureCounter),
+            new LinkDestinationGuard(1, $limiter, $limiter, $failureCounter, self::getInstanceSettings()),
             $bus
         );
+    }
+
+    /**
+     * Storage of the settings of the instance, on the test database.
+     *
+     * @author Claude
+     */
+    private static function getInstanceSettings(): InstanceSettingsRepository
+    {
+        /** @var InstanceSettingsRepository $repository */
+        $repository = self::getContainer()->get(InstanceSettingsRepository::class);
+
+        return $repository;
     }
 
     public function testDispatchQueuedEvents(): void
@@ -137,5 +152,22 @@ final class LinkEventNotifierTest extends KernelTestCase
         $silentNotifier->dispatchQueuedEvents();
 
         self::assertCount(4, $this->dispatched);
+
+        $settings = self::getInstanceSettings()->get();
+        $settings->webhooks = false;
+        $settings->mqtt = false;
+        self::getInstanceSettings()->save($settings);
+
+        $closedNotifier = $this->createNotifier(self::OPERATOR_WEBHOOK, [], [], true, $logger);
+        $closedNotifier->notify(LinkEvent::Visited, $link);
+        $closedNotifier->dispatchQueuedEvents();
+
+        $operatorMessages = array_slice($this->dispatched, 4);
+
+        self::assertCount(2, $operatorMessages);
+        self::assertInstanceOf(DeliverLinkEvent::class, $operatorMessages[0]);
+        self::assertNull($operatorMessages[0]->target);
+        self::assertInstanceOf(PublishLinkEvents::class, $operatorMessages[1]);
+        self::assertNull($operatorMessages[1]->target);
     }
 }

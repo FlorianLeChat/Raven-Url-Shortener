@@ -109,6 +109,7 @@
             label={m.manage_action_delete_run()}
             confirmation={m.manage_action_delete_confirm()}
             icon="trash"
+            destructive
             disabled={!link.enabled}
             run={() => deleteLink( link.id, manager.key )}
             ondone={removeLink}

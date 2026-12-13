@@ -19,5 +19,6 @@
         "timezone_type": 3,
         "timezone": "Europe/Paris"
     },
-    "revokedAt": null
+    "revokedAt": null,
+    "current": false
 }
