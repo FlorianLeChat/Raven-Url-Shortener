@@ -2,12 +2,14 @@
     /**
      * Management of one link: the key just issued by a rotation, shown once, the overview, then the settings, the
      * actions and the trust, from the most used to the least. From 1024px the overview and the trust sit in a side
-     * column beside the settings and the actions. The administrator goes back to the search, as the back button of the
+     * column beside the settings and the actions. Its statistics close the page across its whole width, since a chart
+     * needs room the side column lacks; its charts are loaded apart, once the link is open. The administrator goes back to the search, as the back button of the
      * browser does; the creator signs out, which forgets the key and takes the link out of the address.
      *
      * @author Claude
      */
     import { page } from "$app/state";
+    import P from "flowbite-svelte/P.svelte";
     import TrustPanel from "./TrustPanel.svelte";
     import * as m from "#lib/locales/messages.js";
     import LinkActions from "./LinkActions.svelte";
@@ -123,4 +125,12 @@
     <div class="lg:col-start-2 lg:row-start-2">
         <TrustPanel {link} />
     </div>
+</div>
+
+<div class="mt-6">
+    {#await import( "#lib/components/statistics/LinkStatisticsCard.svelte" ) then { default: LinkStatisticsCard }}
+        <LinkStatisticsCard {link} />
+    {:catch}
+        <P class="text-sm text-red-700 dark:text-red-400" role="alert">{m.common_error_network()}</P>
+    {/await}
 </div>

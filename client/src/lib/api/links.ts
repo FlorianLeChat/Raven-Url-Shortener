@@ -25,17 +25,25 @@ type GetLinkResult =
     | { ok: false; error: "network" };
 
 /**
- * Reads a link through `GET /v1/link/{identifier}`, which also records the visit. A password protected link is read
- * with its password in the `Authorization` header, as `Password <password>`; a link without one refuses the header.
+ * Reads a link through `GET /v1/link/{identifier}`, which also records the visit, in the statistics of the link too.
+ * A password protected link is read with its password in the `Authorization` header, as `Password <password>`; a link
+ * without one refuses the header. The host of the referrer travels in the `referrer` query parameter rather than in a
+ * header, which would cost every visit a CORS preflight.
  *
  * @param identifier UUID or slug of the link.
+ * @param referrer Host of the page that led the visitor, or `null` for a direct visit.
  * @param password Password typed by the visitor, or `undefined` for the first attempt.
  * @returns The link or the reason of the failure.
  * @author Claude
  */
-export const getLink = async ( identifier: string, password?: string ): Promise<GetLinkResult> =>
+export const getLink = async (
+    identifier: string,
+    referrer: string | null,
+    password?: string
+): Promise<GetLinkResult> =>
 {
     const headers: Record<string, string> = { "Accept-Language": getLocale() };
+    const query = referrer === null ? "" : `?${ new URLSearchParams( { referrer } ).toString() }`;
 
     if ( password !== undefined )
     {
@@ -44,7 +52,7 @@ export const getLink = async ( identifier: string, password?: string ): Promise<
 
     try
     {
-        const response = await fetch( `${ PUBLIC_API_URL }/v1/link/${ encodeURIComponent( identifier ) }`, {
+        const response = await fetch( `${ PUBLIC_API_URL }/v1/link/${ encodeURIComponent( identifier ) }${ query }`, {
             cache: "no-store",
             headers
         } );

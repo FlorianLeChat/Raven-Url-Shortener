@@ -31,6 +31,26 @@ export const isHttpUrl = ( value: string ): boolean =>
 };
 
 /**
+ * Host of the page that led the reader to this one, for the statistics of a short link: never its path, and `null`
+ * for a direct visit, a page of this site or a referrer that is not an `http:` or `https:` address. It reads
+ * `document` and `location`, so it runs in the browser only.
+ *
+ * @author Claude
+ */
+export const readReferrerHost = (): string | null =>
+{
+    if ( !isHttpUrl( document.referrer ) )
+    {
+        return null;
+    }
+
+    const referrer = new URL( document.referrer );
+    const isOwnSite = referrer.host === location.host;
+
+    return isOwnSite ? null : referrer.hostname;
+};
+
+/**
  * Checks one address and its optional slug with the rules of the API that need no request.
  *
  * @param url Long address to shorten.

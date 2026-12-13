@@ -8,6 +8,7 @@ use App\Domain\Shared\Caller;
 use App\Domain\Link\Entity\Link;
 use App\Responder\LinkResponder;
 use App\Infrastructure\Http\OriginListener;
+use App\Domain\Statistics\ValueObject\Visitor;
 use Symfony\Component\Routing\Attribute\Route;
 use App\Infrastructure\Http\LinkValueResolver;
 use App\Domain\Link\Service\GetLinkDetailsService;
@@ -37,7 +38,8 @@ final class GetLinkAction extends AbstractController
     }
 
     /**
-     * Answers the link reached by its identifier or its slug and records the visit.
+     * Answers the link reached by its identifier or its slug and records the visit, in the statistics too, with what
+     *  VisitorValueResolver keeps of the visitor.
      * Expired and password protected links are checked by GetLinkDetailsService.
      * No cache attribute: the response keeps the `no-cache, private` default of Symfony, since it may follow
      *  a password check and each request records a visit.
@@ -46,9 +48,10 @@ final class GetLinkAction extends AbstractController
      */
     public function __invoke(
         Caller $caller,
-        #[ValueResolver(LinkValueResolver::class)] Link $link
+        #[ValueResolver(LinkValueResolver::class)] Link $link,
+        Visitor $visitor
     ): JsonResponse {
-        $link = $this->service->getLinkDetails($caller, $link);
+        $link = $this->service->getLinkDetails($caller, $link, $visitor);
 
         return $this->responder->link($link);
     }

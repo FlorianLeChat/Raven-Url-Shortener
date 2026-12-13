@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { api, test, expect, LINK_ID, linkBody, goToOptions, fulfillError, serveCaptcha } from "./fixtures.js";
+import { api, test, expect, LINK_ID, linkBody, goToOptions, fulfillError, serveCaptcha, serveStatistics } from "./fixtures.js";
 
 /**
  * Rule sets checked, which are the WCAG levels the site claims to meet. `best-practice` is left out: it mixes
@@ -127,9 +127,10 @@ test( "Finds no accessibility violation in the options and the results of the sh
 
 /**
  * Audits the screens of the management page its prerendered sign-in never shows: the search of the administrator
- * with a page of results, then a link opened with the key just issued by a rotation and a pending trust request.
- * Playwright's Firefox crashes its page while axe audits these screens once the worker ran it before (`Page
- * crashed`, no violation reported), so the other engines audit them and Firefox runs the management spec alone.
+ * with a page of results and the statistics of the instance, then a link opened with the key just issued by a
+ * rotation and a pending trust request. Playwright's Firefox crashes its page while axe audits these screens once the
+ * worker ran it before (`Page crashed`, no violation reported), so the other engines audit them and Firefox runs the
+ * management spec alone.
  *
  * @author Claude
  */
@@ -145,6 +146,7 @@ test( "Finds no accessibility violation in the search and the management of a li
         createdAt: { date: "2026-12-11 10:00:00.000000", timezone: "UTC", timezone_type: 3 }
     };
 
+    await serveStatistics( page );
     await page.route( `${ api( "/v1/link" ) }?*`, ( route ) => route.fulfill( { json: {
         items: [ linkBody(), linkBody( { id: "0193b6a0-0000-7000-8000-00000000bbbb", slug: "off", enabled: false } ) ],
         total: 2,
@@ -169,9 +171,15 @@ test( "Finds no accessibility violation in the search and the management of a li
         await expect( page.getByText( "2 links" ) ).toBeVisible();
         await audit( page );
 
+        await page.getByRole( "tab", { name: "Instance" } ).click();
+        await expect( page.getByText( "Reports: 1 · Trust: 2" ) ).toBeVisible();
+        await audit( page );
+        await page.getByRole( "tab", { name: "Links" } ).click();
+
         await page.getByRole( "button", { name: "Manage docs" } ).click();
         await page.getByRole( "button", { name: "Replace the key" } ).click();
         await expect( page.getByText( "The new API key is shown only once." ) ).toBeVisible();
+        await expect( page.getByText( "Busiest day" ) ).toBeVisible();
         await audit( page );
     }
 } );

@@ -70,6 +70,25 @@ export const formatDay = ( value: string ): string =>
     new Intl.DateTimeFormat( formatLocale(), { dateStyle: "long", timeZone: "UTC" } ).format( new Date( value ) );
 
 /**
+ * Formats a calendar day in a few characters, for the axis of a chart, read and printed as UTC as formatDay() does.
+ *
+ * @param value Day as an ISO date, such as "2026-12-06".
+ * @returns The day and its short month, such as "6 Dec".
+ * @author Claude
+ */
+export const formatShortDay = ( value: string ): string =>
+    new Intl.DateTimeFormat( formatLocale(), { day: "numeric", month: "short", timeZone: "UTC" } ).format( new Date( value ) );
+
+/**
+ * Formats a share as a whole percentage in the reader's locale, such as "48 %" in French.
+ *
+ * @param value Share, from 0 to 1.
+ * @author Claude
+ */
+export const formatPercent = ( value: number ): string =>
+    new Intl.NumberFormat( formatLocale(), { style: "percent", maximumFractionDigits: 0 } ).format( value );
+
+/**
  * Formats a whole number with the separators of the reader's locale.
  *
  * @param value Number to print.

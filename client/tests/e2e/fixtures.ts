@@ -101,6 +101,76 @@ export const serveTarget = ( page: Page ) =>
     page.route( "https://www.example.org/**", ( route ) => route.fulfill( { contentType: "text/html", body: "<title>Target</title>" } ) );
 
 /**
+ * Counts of a period of statistics ending today, the oldest day first: nothing but the given counts on the given
+ * days before today.
+ *
+ * @param days Days of the period.
+ * @param counts Count of a day, by the number of days before today.
+ * @author Claude
+ */
+const dailyCounts = ( days: number, counts: Record<number, number> ) => Array.from( { length: days }, ( _, index ) => ( {
+    date: new Date( Date.now() - ( ( days - 1 - index ) * 86_400_000 ) ).toISOString().slice( 0, 10 ),
+    count: counts[ days - 1 - index ] ?? 0
+} ) );
+
+/**
+ * Visits of a period as the API describes them: 4 visits today from Firefox on Linux, typed directly, and 5 visits
+ * two days ago from Chrome on an Android phone, sent by LinkedIn.
+ *
+ * @param days Days of the period.
+ * @author Claude
+ */
+const visitStatistics = ( days: number ) => ( {
+    total: 9,
+    daily: dailyCounts( days, { 0: 4, 2: 5 } ).map( ( day ) => ( { date: day.date, visits: day.count } ) ),
+    browsers: [ { name: "chrome", visits: 5 }, { name: "firefox", visits: 4 } ],
+    operatingSystems: [ { name: "android", visits: 5 }, { name: "linux", visits: 4 } ],
+    devices: [ { name: "mobile", visits: 5 }, { name: "desktop", visits: 4 } ],
+    referrers: { direct: 4, external: 5, hosts: [ { host: "linkedin.com", visits: 5 } ] }
+} );
+
+/**
+ * Answers the statistics of a link and of the instance, for the period the request asks for, and writes down every
+ * request as its path, its period and its key.
+ *
+ * @param page Page of the test.
+ * @param requests List the requests are written into.
+ * @author Claude
+ */
+export const serveStatistics = ( page: Page, requests: string[] = [] ) =>
+    page.route( ( url ) => url.href.startsWith( API_URL ) && url.pathname.endsWith( "/statistics" ), async ( route ) =>
+    {
+        const url = new URL( route.request().url() );
+        const days = Number( url.searchParams.get( "days" ) );
+        const period = { days, from: dailyCounts( days, {} )[ 0 ]?.date, to: new Date().toISOString().slice( 0, 10 ) };
+        const key = ( route.request().headers().authorization ?? "" ).replace( "Bearer ", "" );
+
+        requests.push( `${ url.pathname }?days=${ days } ${ key }` );
+
+        if ( url.pathname.startsWith( "/v1/link/" ) )
+        {
+            await route.fulfill( { json: { period, ...visitStatistics( days ) } } );
+
+            return;
+        }
+
+        await route.fulfill( { json: {
+            period,
+            links: {
+                total: 25,
+                disabled: 2,
+                reported: 1,
+                trusted: 3,
+                created: 6,
+                createdDaily: dailyCounts( days, { 1: 6 } ).map( ( day ) => ( { date: day.date, links: day.count } ) )
+            },
+            pending: { reports: 1, trustRequests: 2 },
+            visits: visitStatistics( days ),
+            topLinks: [ { id: LINK_ID, slug: "docs", visits: 9 } ]
+        } } );
+    } );
+
+/**
  * Opens the shortener, adds each address with the Enter key, then continues to the options.
  *
  * @param page Page of the test.

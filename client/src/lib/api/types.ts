@@ -181,3 +181,82 @@ export type LinkPage = {
  * @author Claude
  */
 export type LinkField = "url" | "slug" | "password" | "expiresAt" | "maxVisits" | "reminderEmail";
+
+/**
+ * Number of days the statistics cover, today (UTC) included.
+ *
+ * @author Claude
+ */
+export type StatisticsDays = 7 | 30 | 90 | 365;
+
+/**
+ * Count of one value of a breakdown, such as a browser family.
+ *
+ * @author Claude
+ */
+export type StatisticsCount = {
+    name: string;
+    visits: number;
+};
+
+/**
+ * Visits over a period, as `VisitStatistics` describes them in `server/openapi.yaml`: their total, their count on each
+ * UTC day, the oldest first, and their breakdowns, the most visits first.
+ *
+ * @author Claude
+ */
+export type VisitStatistics = {
+    total: number;
+    daily: { date: string; visits: number }[];
+    browsers: StatisticsCount[];
+    operatingSystems: StatisticsCount[];
+    devices: StatisticsCount[];
+    referrers: {
+        direct: number;
+        external: number;
+        hosts: { host: string; visits: number }[];
+    };
+};
+
+/**
+ * Days the statistics cover, as `StatisticsPeriod` describes them in `server/openapi.yaml`.
+ *
+ * @author Claude
+ */
+export type StatisticsPeriod = {
+    days: StatisticsDays;
+    from: string;
+    to: string;
+};
+
+/**
+ * Statistics of a link, answered by `GET /v1/link/{identifier}/statistics`.
+ *
+ * @author Claude
+ */
+export type LinkStatistics = VisitStatistics & {
+    period: StatisticsPeriod;
+};
+
+/**
+ * Statistics of the instance, answered by `GET /v1/statistics` to the administrators.
+ *
+ * @author Claude
+ */
+export type InstanceStatistics = {
+    period: StatisticsPeriod;
+    links: {
+        total: number;
+        disabled: number;
+        reported: number;
+        trusted: number;
+        created: number;
+        createdDaily: { date: string; links: number }[];
+    };
+    pending: {
+        reports: number;
+        trustRequests: number;
+    };
+    visits: VisitStatistics;
+    topLinks: { id: string; slug: string; visits: number }[];
+};

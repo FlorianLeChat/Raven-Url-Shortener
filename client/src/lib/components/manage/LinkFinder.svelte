@@ -1,11 +1,11 @@
 <script lang="ts">
     /**
-     * Search of the administrator: every link of the instance, the most recent first, narrowed by a part of its slug
-     * or of its target address, or by its UUID, twenty a page. Opening a link reads it for its management with the
-     * administrator API key; a link the API refuses, such as one waiting for the review of a report, says why on its
-     * own row. The search and its page stay in the session, so coming back from a link finds them again. Each search and
-     * each page adds an entry to the history of the browser, with the search in the address, so its back and forward
-     * buttons move between them.
+     * Search of the administrator, the first tab of their screen: every link of the instance, the most recent first,
+     * narrowed by a part of its slug or of its target address, or by its UUID, twenty a page. Opening a link reads it
+     * for its management with the administrator API key; a link the API refuses, such as one waiting for the review of
+     * a report, says why on its own row. The search and its page stay in the session, so coming back from a link finds
+     * them again. Each search and each page adds an entry to the history of the browser, with the search in the
+     * address, so its back and forward buttons move between them.
      *
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
      *
@@ -16,16 +16,16 @@
     import P from "flowbite-svelte/P.svelte";
     import LinkBadges from "./LinkBadges.svelte";
     import * as m from "#lib/locales/messages.js";
-    import ManageHeader from "./ManageHeader.svelte";
     import Input from "flowbite-svelte/Input.svelte";
     import Label from "flowbite-svelte/Label.svelte";
+    import { searchLinks } from "#lib/api/manage.js";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
+    import { openAsAdmin } from "#lib/utils/manage.js";
     import Spinner from "flowbite-svelte/Spinner.svelte";
+    import { recordManage } from "#lib/utils/history.js";
     import { manager } from "#lib/state/manager.svelte.js";
     import { formatNumber, isSingular } from "#lib/utils/format.js";
-    import { searchLinks, getManagedLink } from "#lib/api/manage.js";
-    import { clearManage, recordManage } from "#lib/utils/history.js";
 
     const titleId = $props.id();
 
@@ -95,31 +95,14 @@
     {
         opening = id;
 
-        const result = await getManagedLink( id, manager.key );
+        const result = await openAsAdmin( id );
 
         opening = null;
 
-        if ( result.ok )
-        {
-            manager.link = result.data;
-            manager.deletedSlug = null;
-            await recordManage( { ...manager.searchEntry, link: true }, result.data.slug );
-        }
-        else
+        if ( !result.ok )
         {
             rowErrors = { ...rowErrors, [ id ]: result.error === "network" ? m.common_error_network() : result.error.message };
         }
-    };
-
-    /**
-     * Forgets the key and brings the address back to the sign-in.
-     *
-     * @author Claude
-     */
-    const signOut = (): void =>
-    {
-        manager.signOut();
-        void clearManage();
     };
 
     $effect( () =>
@@ -141,17 +124,10 @@
     } );
 </script>
 
-<ManageHeader keyword={m.manage_search_keyword()} title={m.manage_search_title()} lead={m.manage_search_lead()} />
-
-{#if manager.deletedSlug}
-    <P class="mt-6 flex items-start gap-2 text-sm text-zinc-950 dark:text-zinc-100" role="status">
-        <Icon name="check" class="mt-0.5 size-4 text-primary-700 dark:text-primary-400" />
-        {m.manage_deleted( { slug: manager.deletedSlug } )}
-    </P>
-{/if}
+<P class="max-w-prose text-zinc-600 dark:text-zinc-400">{m.manage_search_lead()}</P>
 
 <section
-    class="mt-6 rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
+    class="mt-4 rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
     aria-labelledby={titleId}
 >
     <form class="flex flex-wrap items-end gap-3 border-b border-zinc-200 p-4 dark:border-zinc-800" role="search" onsubmit={submit}>
@@ -241,7 +217,3 @@
         {/if}
     </div>
 </section>
-
-<div class="mt-6 flex justify-end max-sm:flex-col">
-    <Button color="alternative" onclick={signOut}>{m.manage_sign_out()}</Button>
-</div>

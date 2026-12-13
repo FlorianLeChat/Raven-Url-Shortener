@@ -5,20 +5,28 @@ declare(strict_types=1);
 namespace App\Infrastructure\Persistence;
 
 use DateTimeImmutable;
+use Doctrine\DBAL\Exception;
+use Doctrine\DBAL\Types\Types;
 use App\Domain\Link\Entity\Link;
 use App\Domain\Report\Entity\Report;
 use App\Domain\Link\Entity\LinkWebhook;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Domain\Report\Enum\ReportStatus;
 use Doctrine\Common\Collections\Criteria;
+use App\Domain\Trust\Entity\TrustRequest;
 use App\Domain\Link\Entity\LinkMqttBroker;
 use App\Domain\AccessKey\Entity\AccessKey;
+use App\Domain\Trust\Enum\TrustRequestStatus;
+use App\Domain\Statistics\ValueObject\Period;
+use App\Domain\Statistics\Port\InstanceCensus;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 
 /**
- * Counts what the instance holds, for the administrator (see StatusCommand): one `COUNT` query per counter,
- *  except the active access keys, few enough to be read and filtered.
+ * Counts what the instance holds, for the administrator: the status of the console (see StatusCommand) and the
+ *  statistics of the instance (see StatisticsService). One `COUNT` query per counter, except the active access keys,
+ *  few enough to be read and filtered.
  */
-final readonly class InstanceCounters
+final readonly class InstanceCounters implements InstanceCensus
 {
     public function __construct(private EntityManagerInterface $entityManager)
     {
@@ -52,6 +60,58 @@ final readonly class InstanceCounters
         return $this->count(Link::class, Criteria::create(true)->where(Criteria::expr()->eq($field, $value)));
     }
 
+    public function countLinksByState(): array
+    {
+        return [
+            'total' => $this->count(Link::class, Criteria::create(true)),
+            'disabled' => $this->countLinks('enabled', false),
+            'reported' => $this->countLinks('reported', true),
+            'trusted' => $this->countLinks('trusted', true)
+        ];
+    }
+
+    /**
+     * Groups the links by the UTC day of their creation date. PostgreSQL stores the date with its time zone and
+     *  converts it; SQLite, the database of the tests, stores the text the PHP process wrote, in UTC.
+     * @throws Exception
+     */
+    public function countCreatedLinksByDay(Period $period): array
+    {
+        $connection = $this->entityManager->getConnection();
+        $isPostgreSql = $connection->getDatabasePlatform() instanceof PostgreSQLPlatform;
+        $day = $isPostgreSql ? "DATE(created_at AT TIME ZONE 'UTC')" : 'SUBSTR(created_at, 1, 10)';
+        $rows = $connection->createQueryBuilder()
+            ->select($day . ' AS day', 'COUNT(*) AS links')
+            ->from('link')
+            ->where('created_at >= :from')
+            ->groupBy($day)
+            ->setParameter('from', $period->from, Types::DATETIMETZ_IMMUTABLE)
+            ->executeQuery()
+            ->fetchAllKeyValue();
+        $counts = [];
+
+        foreach ($rows as $createdOn => $links) {
+            $counts[(string) $createdOn] = is_numeric($links) ? (int) $links : 0;
+        }
+
+        return $counts;
+    }
+
+    public function countPendingReports(): int
+    {
+        $pendingFilter = Criteria::create(true)->where(Criteria::expr()->eq('status', ReportStatus::Pending->value));
+
+        return $this->count(Report::class, $pendingFilter);
+    }
+
+    public function countPendingTrustRequests(): int
+    {
+        $pendingFilter = Criteria::create(true)
+            ->where(Criteria::expr()->eq('status', TrustRequestStatus::Pending->value));
+
+        return $this->count(TrustRequest::class, $pendingFilter);
+    }
+
     /**
      * Counts the links, the reports, the access keys and the destinations, by label.
      *
@@ -59,19 +119,18 @@ final readonly class InstanceCounters
      */
     public function getCounters(): array
     {
-        $expr = Criteria::expr();
-        $disabledFilter = Criteria::create(true)->where($expr->gte('failures', LinkWebhook::MAX_FAILURES));
-        $pendingFilter = Criteria::create(true)->where($expr->eq('status', ReportStatus::Pending->value));
+        $links = $this->countLinksByState();
+        $disabledFilter = Criteria::create(true)->where(Criteria::expr()->gte('failures', LinkWebhook::MAX_FAILURES));
         $accessKeys = $this->entityManager->getRepository(AccessKey::class)->findAll();
 
         return [
-            'links' => $this->count(Link::class, Criteria::create(true)),
-            'links disabled' => $this->countLinks('enabled', false),
-            'links reported' => $this->countLinks('reported', true),
-            'links trusted' => $this->countLinks('trusted', true),
+            'links' => $links['total'],
+            'links disabled' => $links['disabled'],
+            'links reported' => $links['reported'],
+            'links trusted' => $links['trusted'],
             'links created in 24 hours' => $this->countLinksSince(new DateTimeImmutable('-1 day')),
             'links created in 7 days' => $this->countLinksSince(new DateTimeImmutable('-7 days')),
-            'reports pending' => $this->count(Report::class, $pendingFilter),
+            'reports pending' => $this->countPendingReports(),
             'access keys active' => count(array_filter($accessKeys, static fn (AccessKey $key) => $key->isActive())),
             'destinations disabled' => $this->count(LinkWebhook::class, $disabledFilter)
                 + $this->count(LinkMqttBroker::class, $disabledFilter)

@@ -2,9 +2,9 @@
     /**
      * Text of the privacy policy: who is responsible, what the browser keeps and the optional audience measurement,
      * whose opt-out sentence shows only when the build honours Do Not Track, what the server stores for a link, for
-     * its reminder address and for a report and how long, the technical logs, who receives the data, the legal basis
-     * and the rights of the reader, with the contact address of the legal notice. Each fact follows the API: change
-     * this text when the API changes what it stores or how long it keeps it.
+     * its reminder address, for a report and for the statistics of a visit and how long, the technical logs, who
+     * receives the data, the legal basis and the rights of the reader, with the contact address of the legal notice.
+     * Each fact follows the API: change this text when the API changes what it stores or how long it keeps it.
      *
      * @author Claude
      */
@@ -54,6 +54,10 @@
 
 <LegalSection title={m.privacy_trust_title()}>
     <P class="leading-7">{m.privacy_trust_text()}</P>
+</LegalSection>
+
+<LegalSection title={m.privacy_visits_title()}>
+    <P class="leading-7">{m.privacy_visits_text()}</P>
 </LegalSection>
 
 <LegalSection title={m.privacy_logs_title()}>

@@ -350,6 +350,10 @@ tags:
         description: >-
             Requests of the link owners asking an administrator to trust their link, so it skips the warning
             page. Filing one requires the API key of the link; listing and reviewing them, the administrator API key.
+    -   name: Statistics
+        description: >-
+            Visit statistics of a link, for its owner and the administrators, and statistics of the instance,
+            for the administrators. They keep no IP address and no user agent.
     -   name: Access key
         description: >-
             Keys an administrator hands to trusted people, sent in the `X-RVN-Api-Key` header, each with its own
@@ -854,6 +858,10 @@ paths:
                   before redirecting.
 
                 The request records the visit, at most once a day, or at each counted visit on a link with
+                a visit limit. It also counts the visit in the statistics of the link (see
+                `GET /v1/link/{identifier}/statistics`), except an administrator visit, with the families of the
+                browser, operating system and device read from the `User-Agent` header, and the host of the page
+                that led the visitor, sent by the client in the `referrer` query parameter.                The request records the visit, at most once a day, or at each counted visit on a link with
                 a visit limit. The `visitedAt` field of the response holds the date of the visit before this one.
 
                 On a link with a visit limit, every request passing the password check counts a visit, except
@@ -867,6 +875,17 @@ paths:
                 -   {}
                 -   PasswordAuth: []
                 -   AdminApiKeyAuth: []
+            parameters:
+                -   in: query
+                    name: referrer
+                    required: false
+                    description: >-
+                        Host of the page that led the visitor to the link, for the statistics: empty for a direct
+                        visit. A value that is not a host name counts as a direct visit.
+                    schema:
+                        type: string
+                        maxLength: 253
+                    example: t.co
             x-codeSamples:
                 -   lang: Shell
                     label: cURL
@@ -1725,6 +1744,110 @@ paths:
                                         date: '2026-12-11 20:31:05.000000'
                                         timezone_type: 3
                                         timezone: Europe/Paris
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    $ref: '#/components/responses/ManagementForbidden'
+                '404':
+                    $ref: '#/components/responses/LinkNotFound'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+    /v1/link/{identifier}/statistics:
+        parameters:
+            -   $ref: '#/components/parameters/Link'
+        get:
+            tags:
+                - Statistics
+            operationId: getLinkStatistics
+            summary: 'Read the visit statistics of a short link'
+            description: |
+                Read the visits of a short link over the last `days` days, today (UTC) included: their total, their
+                count on each day (a day without a visit included, the oldest first), and their breakdown by browser,
+                operating system, device and referrer, each sorted from the most visits to the fewest. The referrers
+                count the direct visits and the external ones, and list the ten hosts that led the most visitors.
+
+                The statistics count the visits of `GET /v1/link/{identifier}` passing the password check, except
+                those of an administrator. They keep no IP address and no user agent: only the families of the
+                browser, the operating system and the device, by UTC day, and the host of the referrer. A day is
+                kept for a year.
+
+                Like `GET /v1/link/{identifier}/manage`, the request requires the API key of the link, answers
+                a disabled link and refuses a reported one until an administrator reviews its report.
+            security:
+                -   ApiKeyAuth: []
+                -   AdminApiKeyAuth: []
+            parameters:
+                -   $ref: '#/components/parameters/StatisticsDays'
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl "https://api.url.florian-dev.fr/v1/link/my-link/statistics?days=7" \
+                            -H "Authorization: Bearer kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s="
+            responses:
+                '200':
+                    description: 'Visit statistics of the link'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/LinkStatistics'
+                            example:
+                                period:
+                                    days: 7
+                                    from: '2026-12-06'
+                                    to: '2026-12-12'
+                                total: 12
+                                daily:
+                                    -   date: '2026-12-06'
+                                        visits: 0
+                                    -   date: '2026-12-07'
+                                        visits: 0
+                                    -   date: '2026-12-08'
+                                        visits: 0
+                                    -   date: '2026-12-09'
+                                        visits: 0
+                                    -   date: '2026-12-10'
+                                        visits: 5
+                                    -   date: '2026-12-11'
+                                        visits: 0
+                                    -   date: '2026-12-12'
+                                        visits: 7
+                                browsers:
+                                    -   name: chrome
+                                        visits: 5
+                                    -   name: firefox
+                                        visits: 4
+                                    -   name: safari
+                                        visits: 3
+                                operatingSystems:
+                                    -   name: android
+                                        visits: 5
+                                    -   name: linux
+                                        visits: 4
+                                    -   name: ios
+                                        visits: 3
+                                devices:
+                                    -   name: mobile
+                                        visits: 8
+                                    -   name: desktop
+                                        visits: 4
+                                referrers:
+                                    direct: 4
+                                    external: 8
+                                    hosts:
+                                        -   host: linkedin.com
+                                            visits: 5
+                                        -   host: t.co
+                                            visits: 3
+                '400':
+                    $ref: '#/components/responses/InvalidStatisticsPeriod'
                 '401':
                     $ref: '#/components/responses/ApiKeyMissing'
                 '403':
@@ -2980,6 +3103,134 @@ paths:
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
                     $ref: '#/components/responses/InternalServerError'
+    /v1/statistics:
+        get:
+            tags:
+                - Statistics
+            operationId: getInstanceStatistics
+            summary: 'Read the statistics of the instance'
+            description: |
+                Read the state of the instance and its activity over the last `days` days, today (UTC) included:
+                the links by state (`total`, `disabled`, `reported`, `trusted`) and those created on each day, the
+                reports and trust requests waiting for a review, the visits of every link (described as in
+                `GET /v1/link/{identifier}/statistics`) and the ten links visited the most, the most visited first.
+                Reserved to the administrators: the request requires the administrator API key.
+            security:
+                -   AdminApiKeyAuth: []
+            parameters:
+                -   $ref: '#/components/parameters/StatisticsDays'
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl "https://api.url.florian-dev.fr/v1/statistics?days=30" \
+                            -H "Authorization: Bearer <administrator API key>"
+            responses:
+                '200':
+                    description: 'Statistics of the instance'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InstanceStatistics'
+                            example:
+                                period:
+                                    days: 7
+                                    from: '2026-12-06'
+                                    to: '2026-12-12'
+                                links:
+                                    total: 5
+                                    disabled: 1
+                                    reported: 1
+                                    trusted: 1
+                                    created: 5
+                                    createdDaily:
+                                        -   date: '2026-12-06'
+                                            links: 0
+                                        -   date: '2026-12-07'
+                                            links: 0
+                                        -   date: '2026-12-08'
+                                            links: 0
+                                        -   date: '2026-12-09'
+                                            links: 0
+                                        -   date: '2026-12-10'
+                                            links: 0
+                                        -   date: '2026-12-11'
+                                            links: 0
+                                        -   date: '2026-12-12'
+                                            links: 5
+                                pending:
+                                    reports: 1
+                                    trustRequests: 0
+                                visits:
+                                    total: 15
+                                    daily:
+                                        -   date: '2026-12-06'
+                                            visits: 0
+                                        -   date: '2026-12-07'
+                                            visits: 0
+                                        -   date: '2026-12-08'
+                                            visits: 0
+                                        -   date: '2026-12-09'
+                                            visits: 0
+                                        -   date: '2026-12-10'
+                                            visits: 5
+                                        -   date: '2026-12-11'
+                                            visits: 3
+                                        -   date: '2026-12-12'
+                                            visits: 7
+                                    browsers:
+                                        -   name: chrome
+                                            visits: 5
+                                        -   name: firefox
+                                            visits: 4
+                                        -   name: edge
+                                            visits: 3
+                                        -   name: safari
+                                            visits: 3
+                                    operatingSystems:
+                                        -   name: android
+                                            visits: 5
+                                        -   name: linux
+                                            visits: 4
+                                        -   name: ios
+                                            visits: 3
+                                        -   name: windows
+                                            visits: 3
+                                    devices:
+                                        -   name: mobile
+                                            visits: 8
+                                        -   name: desktop
+                                            visits: 7
+                                    referrers:
+                                        direct: 7
+                                        external: 8
+                                        hosts:
+                                            -   host: linkedin.com
+                                                visits: 5
+                                            -   host: t.co
+                                                visits: 3
+                                topLinks:
+                                    -   id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d9
+                                        slug: test1
+                                        visits: 12
+                                    -   id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d0
+                                        slug: test2
+                                        visits: 3
+                '400':
+                    $ref: '#/components/responses/InvalidStatisticsPeriod'
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    $ref: '#/components/responses/AdminApiKeyInvalid'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
 components:
     securitySchemes:
         PrivateApiKeyAuth:
@@ -3026,6 +3277,19 @@ components:
                 slug:
                     summary: Slug
                     value: my-link
+        StatisticsDays:
+            in: query
+            name: days
+            required: false
+            description: 'Days the statistics cover, today (UTC) included.'
+            schema:
+                type: integer
+                enum:
+                    - 7
+                    - 30
+                    - 90
+                    - 365
+                default: 30
     headers:
         Content-Language:
             description: 'Language of the messages of the response, read from the `Accept-Language` header.'
@@ -3461,6 +3725,26 @@ components:
                                     Access to the service is denied because the request's origin domain is not allowed
                                     according to the security policy.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+        InvalidStatisticsPeriod:
+            description: 'Number of days not offered by the statistics'
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/ValidationError'
+                    example:
+                        code: 400
+                        message: 'An error occurred during data validation.'
+                        errors:
+                            days:
+                                -   code: INVALID_PERIOD_ERROR
+                                    value: 12
+                                    message: 'The number of days of the statistics must be one of: 7, 30, 90, 365.'
+                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         LinkNotFound:
             description: 'Link not found'
             headers:
@@ -4020,6 +4304,212 @@ components:
                     allOf:
                         -   $ref: '#/components/schemas/NullableDateTime'
                     title: 'The last update date of the report'
+        StatisticsPeriod:
+            type: object
+            required:
+                - days
+                - from
+                - to
+            properties:
+                days:
+                    type: integer
+                    enum:
+                        - 7
+                        - 30
+                        - 90
+                        - 365
+                from:
+                    type: string
+                    format: date
+                    description: 'First day of the period (UTC).'
+                to:
+                    type: string
+                    format: date
+                    description: 'Last day of the period (UTC): today.'
+        StatisticsCount:
+            type: object
+            required:
+                - name
+                - visits
+            properties:
+                name:
+                    type: string
+                visits:
+                    type: integer
+                    minimum: 1
+        VisitStatistics:
+            type: object
+            required:
+                - total
+                - daily
+                - browsers
+                - operatingSystems
+                - devices
+                - referrers
+            properties:
+                total:
+                    type: integer
+                    minimum: 0
+                    description: 'Visits over the period.'
+                daily:
+                    type: array
+                    description: 'Visits on each day of the period, the oldest first.'
+                    items:
+                        type: object
+                        required:
+                            - date
+                            - visits
+                        properties:
+                            date:
+                                type: string
+                                format: date
+                            visits:
+                                type: integer
+                                minimum: 0
+                browsers:
+                    type: array
+                    description: >-
+                        Visits by browser family: `chrome`, `edge`, `firefox`, `opera`, `safari`, `samsung` or `other`.
+                    items:
+                        $ref: '#/components/schemas/StatisticsCount'
+                operatingSystems:
+                    type: array
+                    description: >-
+                        Visits by operating system: `android`, `chromeos`, `ios`, `linux`, `macos`, `windows` or
+                        `other`.
+                    items:
+                        $ref: '#/components/schemas/StatisticsCount'
+                devices:
+                    type: array
+                    description: >-
+                        Visits by device: `desktop`, `mobile`, `tablet`, or `bot` for a robot naming itself in its
+                        user agent.
+                    items:
+                        $ref: '#/components/schemas/StatisticsCount'
+                referrers:
+                    type: object
+                    required:
+                        - direct
+                        - external
+                        - hosts
+                    properties:
+                        direct:
+                            type: integer
+                            minimum: 0
+                            description: 'Visits without a referrer.'
+                        external:
+                            type: integer
+                            minimum: 0
+                            description: 'Visits led by another site.'
+                        hosts:
+                            type: array
+                            description: 'The ten hosts that led the most visits, without their `www.` label.'
+                            maxItems: 10
+                            items:
+                                type: object
+                                required:
+                                    - host
+                                    - visits
+                                properties:
+                                    host:
+                                        type: string
+                                    visits:
+                                        type: integer
+                                        minimum: 1
+        LinkStatistics:
+            allOf:
+                -   type: object
+                    required:
+                        - period
+                    properties:
+                        period:
+                            $ref: '#/components/schemas/StatisticsPeriod'
+                -   $ref: '#/components/schemas/VisitStatistics'
+        InstanceStatistics:
+            type: object
+            required:
+                - period
+                - links
+                - pending
+                - visits
+                - topLinks
+            properties:
+                period:
+                    $ref: '#/components/schemas/StatisticsPeriod'
+                links:
+                    type: object
+                    required:
+                        - total
+                        - disabled
+                        - reported
+                        - trusted
+                        - created
+                        - createdDaily
+                    properties:
+                        total:
+                            type: integer
+                            minimum: 0
+                        disabled:
+                            type: integer
+                            minimum: 0
+                        reported:
+                            type: integer
+                            minimum: 0
+                            description: 'Links waiting for the review of a report.'
+                        trusted:
+                            type: integer
+                            minimum: 0
+                        created:
+                            type: integer
+                            minimum: 0
+                            description: 'Links created over the period.'
+                        createdDaily:
+                            type: array
+                            description: 'Links created on each day of the period, the oldest first.'
+                            items:
+                                type: object
+                                required:
+                                    - date
+                                    - links
+                                properties:
+                                    date:
+                                        type: string
+                                        format: date
+                                    links:
+                                        type: integer
+                                        minimum: 0
+                pending:
+                    type: object
+                    required:
+                        - reports
+                        - trustRequests
+                    properties:
+                        reports:
+                            type: integer
+                            minimum: 0
+                        trustRequests:
+                            type: integer
+                            minimum: 0
+                visits:
+                    $ref: '#/components/schemas/VisitStatistics'
+                topLinks:
+                    type: array
+                    maxItems: 10
+                    items:
+                        type: object
+                        required:
+                            - id
+                            - slug
+                            - visits
+                        properties:
+                            id:
+                                type: string
+                                format: uuid
+                            slug:
+                                type: string
+                            visits:
+                                type: integer
+                                minimum: 1
         ManagedLink:
             allOf:
                 -   $ref: '#/components/schemas/Link'
@@ -4257,7 +4747,7 @@ components:
                         `INVALID_TYPE_ERROR` (a JSON value of another type than its schema, or an object
                         expected), `UNDELIVERABLE_ERROR`, `NO_SUCH_CHOICE_ERROR`, `TOO_FEW_ERROR`, `TOO_MANY_ERROR`,
                         `CAPTCHA_MISSING_ERROR`, `CAPTCHA_INVALID_ERROR`, `API_MANAGEMENT_REQUIRED_ERROR`,
-                        `WEBHOOK_VERIFICATION_ERROR` or `MQTT_VERIFICATION_ERROR`.
+                        `WEBHOOK_VERIFICATION_ERROR`, `MQTT_VERIFICATION_ERROR` or `INVALID_PERIOD_ERROR`.
                 value:
                     description: 'The rejected value.'
                 message:

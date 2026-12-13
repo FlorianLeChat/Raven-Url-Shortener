@@ -12,12 +12,16 @@ const identifierOf = ( route: Route ): string => new URL( route.request().url() 
 test( "Follows a bare short link through the warning, reports it, then remembers the trust given to one link or to all", async ( { page } ) =>
 {
     const reports: unknown[] = [];
+    const referrers: ( string | null )[] = [];
 
     await serveTarget( page );
     await serveCaptcha( page );
     await page.route( api( "/v1/link/*" ), async ( route ) =>
     {
         const identifier = identifierOf( route );
+
+        referrers.push( new URL( route.request().url() ).searchParams.get( "referrer" ) );
+
         const isFirstLink = identifier === "docs" || identifier === LINK_ID;
         const otherLink = { id: `0193b6a0-0000-7000-8000-00000000${ identifier.padStart( 4, "0" ) }`, slug: identifier };
 
@@ -39,9 +43,10 @@ test( "Follows a bare short link through the warning, reports it, then remembers
         await route.fulfill( { status: 201, json: {} } );
     } );
 
-    await page.goto( "/docs" );
+    await page.goto( "/docs", { referer: "https://www.linkedin.com/feed/update/1" } );
     await expect( page ).toHaveURL( /\/redirect\/docs$/ );
     await expect( page ).toHaveTitle( "Before you go · Raven Url Shortener" );
+    expect( referrers[ 0 ] ).toBe( "www.linkedin.com" );
     await expect( page.getByRole( "heading", { name: "Hold on. Check where this link leads" } ) ).toBeVisible();
 
     const destination = page.getByRole( "region", { name: "This link leads to" } );

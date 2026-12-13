@@ -14,6 +14,8 @@
 @source "../node_modules/flowbite-svelte/dist/kbd";
 @source "../node_modules/flowbite-svelte/dist/modal";
 @source "../node_modules/flowbite-svelte/dist/spinner";
+@source "../node_modules/flowbite-svelte/dist/table";
+@source "../node_modules/flowbite-svelte/dist/tabs";
 @source "../node_modules/flowbite-svelte/dist/typography";
 
 @custom-variant dark (&:where(.dark, .dark *));
