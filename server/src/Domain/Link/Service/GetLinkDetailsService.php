@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Link\Service;
 
+use DateTimeZone;
 use DateTimeImmutable;
 use App\Domain\Shared\Caller;
 use App\Domain\Link\Entity\Link;
@@ -14,10 +15,12 @@ use App\Domain\Link\Enum\MaxVisitsAction;
 use App\Domain\Link\Exception\LinkExpired;
 use App\Domain\Link\Port\LinkEventPublisher;
 use App\Domain\Link\Exception\InvalidPassword;
+use App\Domain\Statistics\ValueObject\Visitor;
 use App\Domain\Link\Exception\MaxVisitsReached;
 use App\Domain\Link\Exception\PasswordRequired;
 use App\Domain\Link\Port\PasswordAttemptLimiter;
 use App\Domain\Link\Exception\UnexpectedPassword;
+use App\Domain\Statistics\Port\VisitCountRepository;
 use App\Domain\Link\Exception\TooManyPasswordAttempts;
 
 /**
@@ -31,7 +34,8 @@ final readonly class GetLinkDetailsService
         private LinkRepository $repository,
         private LinkEventPublisher $publisher,
         private PasswordHasher $hasher,
-        private PasswordAttemptLimiter $attemptLimiter
+        private PasswordAttemptLimiter $attemptLimiter,
+        private VisitCountRepository $visitCounts
     ) {
     }
 
@@ -162,10 +166,12 @@ final readonly class GetLinkDetailsService
      *  When the creator chose `delete`, the visit taking the last one still gets the link, deleted right after.
      * A counted visit is written by its query alone: nothing flushes the link after it but its deletion,
      *  or the values the entity holds would overwrite the visits counted meanwhile.
+     * The statistics count every visit but those of an administrator, in the group of the visitor on the current
+     *  UTC day (see VisitCount), except the one deleting the link, whose statistics go with it.
      *
      * @author Florian Trayon
      */
-    public function getLinkDetails(Caller $caller, Link $link): Link
+    public function getLinkDetails(Caller $caller, Link $link, Visitor $visitor): Link
     {
         $this->checkExpiration($link);
 
@@ -194,6 +200,10 @@ final readonly class GetLinkDetailsService
             $this->repository->remove($link);
 
             return $link;
+        }
+
+        if (!$isAdmin) {
+            $this->visitCounts->record($link, $visitor, new DateTimeImmutable('today', new DateTimeZone('UTC')));
         }
 
         if ($isCountedVisit) {

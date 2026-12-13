@@ -1,6 +1,16 @@
 import { PUBLIC_API_URL } from "$app/env/public";
 import { getLocale } from "#lib/locales/runtime.js";
-import type { Link, ApiError, LinkPage, LinkField, ManagedLink, TrustRequestSummary } from "./types.js";
+import type {
+    Link,
+    ApiError,
+    LinkPage,
+    LinkField,
+    ManagedLink,
+    LinkStatistics,
+    StatisticsDays,
+    InstanceStatistics,
+    TrustRequestSummary
+} from "./types.js";
 
 /**
  * Outcome of a management request: the answer, the status and error body of the API, or `network` when no answer came
@@ -156,3 +166,24 @@ export const requestTrust = ( id: string, key: string, reason: string ): Promise
  */
 export const deleteLink = ( id: string, key: string ): Promise<ManageResult<undefined>> =>
     send( linkPath( id ), key, "DELETE" );
+
+/**
+ * Reads the visit statistics of a link through `GET /v1/link/{identifier}/statistics`.
+ *
+ * @param id UUID of the link.
+ * @param key API key of the link or administrator API key.
+ * @param days Days the statistics cover.
+ * @author Claude
+ */
+export const getLinkStatistics = ( id: string, key: string, days: StatisticsDays ): Promise<ManageResult<LinkStatistics>> =>
+    send( `${ linkPath( id ) }/statistics?days=${ days }`, key );
+
+/**
+ * Reads the statistics of the instance through `GET /v1/statistics`, reserved to the administrators.
+ *
+ * @param key Administrator API key.
+ * @param days Days the statistics cover.
+ * @author Claude
+ */
+export const getInstanceStatistics = ( key: string, days: StatisticsDays ): Promise<ManageResult<InstanceStatistics>> =>
+    send( `/statistics?days=${ days }`, key );

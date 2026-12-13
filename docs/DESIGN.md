@@ -937,16 +937,20 @@ replaces the previous one; every screen but the first takes the focus on its tit
   of the API turns the field it concerns red with its message. After a deletion, a line with a primary check icon
   above the card names the deleted slug. A key expired within its grace period adds the key alert under the card,
   which replaces it and opens the link.
-- **Search:** one top-level card: a search bar (label, search field, alternative "Search" button) closed by a
-  hairline, a list of links divided by hairlines (the slug in mono medium ink, the target in 14px muted, both
-  truncated, then the state badges and an xs alternative "Manage" button; two columns from 768px), and a footer bar
-  with the count and the previous and next xs buttons around "Page n of m". A refused link says why on its own row,
-  in red with an error icon. The alternative "Forget the key" button sits under the card, right-aligned.
+- **Administrator:** the title "Run the instance", the line naming a deleted slug, then two Flowbite underline tabs,
+  "Links" and "Instance" (primary text and 2px underline on the chosen one, muted zinc on the other), the chosen one
+  kept while a link is open; the alternative "Forget the key" button sits under the tabs, right-aligned.
+- **Search:** the "Links" tab: a muted lead, then one top-level card: a search bar (label, search field, alternative
+  "Search" button) closed by a hairline, a list of links divided by hairlines (the slug in mono medium ink, the target
+  in 14px muted, both truncated, then the state badges and an xs alternative "Manage" button; two columns from 768px),
+  and a footer bar with the count and the previous and next xs buttons around "Page n of m". A refused link says why on
+  its own row, in red with an error icon.
+- **Instance:** the "Instance" tab: one statistics card for the whole instance (see Statistics).
 - **Link:** the title with the alternative "Back to the search" (administrator) or "Forget the key" (creator)
   button on its right; the key alert from 7 days before the API key expires; the amber secrets alert holding a
   secret row once a rotation issued a key; then from 1024px a two-column grid (`minmax(0,1fr) 22rem`, 24px gap):
   the settings and actions cards on the left, the overview and trust cards on the right. Under 1024px the overview
-  comes first and the trust last.
+  comes first and the trust last. The statistics card closes the page across its whole width.
 - **Overview:** a top-level card whose bar holds the short link in mono medium primary with its prefix in muted zinc,
   wrapping between the two, the target in 14px muted text, never a link, the state badges and a copy button; then a
   `<dl>` of facts (the UUID in mono small, the dates, the expiration of the API key, the visits in mono, the
@@ -963,6 +967,29 @@ replaces the previous one; every screen but the first takes the focus on its tit
 - **Trust:** a top-level card: a shield line once the link is trusted, a gray "Pending" badge with the date and the
   reason quoted under a 1px start border while a request waits, otherwise the reason textarea with its counter and an
   alternative "Ask for trust" button with a shield icon.
+
+#### Statistics
+Hand-drawn SVG, no chart library. One series a chart, one axis, never two scales on one chart: the visits a day and
+the links created a day are two charts. Marks wear the primary ink, text wears the text inks, never the series colour.
+- **Statistics card:** a top-level card whose bar holds a 16px medium title, a 14px muted lead and, on its right, the
+  period control (7 days, 30 days, 90 days, 12 months): a segmented control of radio buttons on a zinc-100 track,
+  the chosen one on white with a zinc-200 ring. A new period keeps the previous figures at 60% opacity while it
+  loads; the first load shows a gray spinner and "Loading the statistics...".
+- **Key figures:** a `<dl>` of four cells divided by 1px hairline gaps (two columns under 640px), each a 14px muted
+  label, a 24px semibold tabular value and an optional 14px muted detail, such as the date of the busiest day.
+- **Daily chart:** 208px high, its width following the card. A 2px primary-600 line (primary-400 in dark mode) with
+  round joins over a primary fill fading from 22% to none, zinc-200 grid lines (zinc-800 in dark mode), 12px muted
+  tabular labels on both axes, the days spaced at least 76px apart. Hovering, or the arrow keys once focused, picks a
+  day: a dashed zinc crosshair, a 4.5px primary dot ringed by the surface, and a white tooltip card (zinc-200 border,
+  small shadow) 12px beside the crosshair on the side with more room, the date in muted text over the count in medium
+  ink. An xs alternative button swaps the chart for a Flowbite table of the same counts, the latest day first.
+- **Breakdown bars:** a 14px medium title, then one row a value: its name on the left, its count in medium ink and its
+  share in muted text on the right, over a 6px rounded primary-500 bar on a zinc-100 track scaled to the largest
+  value. Four columns from 1280px, two from 768px.
+- **Origin:** one 10px bar split into direct (primary-700) and another site (primary-300), swapped in dark mode, with
+  a 2px gap, a legend of swatches with both counts, then the breakdown bars of the sites that sent visitors.
+- **Most visited links:** the breakdown bars with the slug in mono, each row ending with an xs alternative "Manage"
+  button; a refused link says why under its row, in red with an error icon.
 
 #### Reminder Page
 The page of the confirmation email: the page title with an iris keyword, the lead in muted text, then the primary

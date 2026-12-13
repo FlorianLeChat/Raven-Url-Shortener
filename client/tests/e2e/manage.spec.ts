@@ -1,5 +1,5 @@
 import type { Route } from "@playwright/test";
-import { api, test, expect, LINK_ID, linkBody, fulfillError } from "./fixtures.js";
+import { api, test, expect, LINK_ID, linkBody, fulfillError, serveStatistics } from "./fixtures.js";
 
 /**
  * API key the creator of the mocked link signs in with.
@@ -46,7 +46,10 @@ test( "Lets the creator sign in with the API key, change and rotate the link, as
 {
     const keys: string[] = [];
     const patches: unknown[] = [];
+    const statisticsRequests: string[] = [];
     let link = linkBody( { trustRequest: null, options: { apiKeyExpiresAt: apiDate( 3 ) } } );
+
+    await serveStatistics( page, statisticsRequests );
 
     await page.route( api( "/v1/link/docs/manage" ), async ( route ) =>
     {
@@ -129,6 +132,32 @@ test( "Lets the creator sign in with the API key, change and rotate the link, as
     await expect( page.getByText( "API key expires", { exact: true } ) ).toBeVisible();
     await expect( page.getByText( /^The API key expires on / ) ).toBeVisible();
 
+    const statistics = page.getByRole( "region", { name: "Statistics", exact: true } );
+    const chart = statistics.getByRole( "slider", { name: "Visits a day" } );
+
+    await expect( statistics.getByText( "Busiest day" ) ).toBeVisible();
+    await expect( chart ).toHaveAttribute( "aria-valuetext", / 4 visits$/ );
+    await expect( statistics.getByText( "Samsung Internet" ) ).toHaveCount( 0 );
+    await expect( statistics.getByText( "Firefox" ) ).toBeVisible();
+    await expect( statistics.getByText( "linkedin.com" ) ).toBeVisible();
+    await chart.focus();
+    await chart.press( "Home" );
+    await expect( chart ).toHaveAttribute( "aria-valuetext", / 0 visits$/ );
+    await chart.press( "End" );
+    await chart.press( "ArrowLeft" );
+    await chart.press( "ArrowLeft" );
+    await expect( chart ).toHaveAttribute( "aria-valuetext", / 5 visits$/ );
+
+    await statistics.getByText( "7 days" ).click();
+    await expect( chart ).toHaveAttribute( "aria-valuemax", "6" );
+    await statistics.getByRole( "button", { name: "Show the table" } ).click();
+    await expect( statistics.getByRole( "row" ) ).toHaveCount( 8 );
+    await statistics.getByRole( "button", { name: "Show the chart" } ).click();
+    expect( statisticsRequests ).toEqual( [
+        `/v1/link/${ LINK_ID }/statistics?days=30 ${ OWNER_KEY }`,
+        `/v1/link/${ LINK_ID }/statistics?days=7 ${ OWNER_KEY }`
+    ] );
+
     const url = page.getByRole( "textbox", { name: "Target address" } );
 
     await url.fill( "https://www.example.org/new" );
@@ -159,6 +188,8 @@ test( "Lets the creator sign in with the API key, change and rotate the link, as
     await expect( page.getByText( "The new API key is shown only once." ) ).toBeVisible();
     await expect( page.getByText( NEW_KEY ) ).toBeVisible();
     await expect( page.getByText( /^The API key expires on / ) ).toHaveCount( 0 );
+    await expect.poll( () => statisticsRequests.at( -1 ) ).toBe( `/v1/link/${ LINK_ID }/statistics?days=7 ${ NEW_KEY }` );
+    expect( statisticsRequests ).toHaveLength( 3 );
 
     await page.getByRole( "button", { name: "Disable", exact: true } ).click();
     await expect( page.getByText( "The link is disabled: enable it to change its settings." ) ).toBeVisible();
@@ -187,6 +218,7 @@ test( "Offers the creator of a key expired within its grace period to replace it
 {
     const keys: string[] = [];
 
+    await serveStatistics( page );
     await page.route( api( "/v1/link/docs/manage" ), ( route ) => route.fulfill( {
         status: 403,
         headers: { "Access-Control-Expose-Headers": "X-RVN-Api-Key-Rotation-Deadline", "X-RVN-Api-Key-Rotation-Deadline": "2027-01-10T10:00:00+00:00" },
@@ -221,8 +253,10 @@ test( "Offers the creator of a key expired within its grace period to replace it
 test( "Lets the administrator search every link, open one and come back to the results, with the browser history too", async ( { page } ) =>
 {
     const searches: string[] = [];
+    const statisticsRequests: string[] = [];
     const reported = linkBody( { id: "0193b6a0-0000-7000-8000-00000000bbbb", slug: "flagged", reported: true } );
 
+    await serveStatistics( page, statisticsRequests );
     await page.route( `${ api( "/v1/link" ) }?*`, async ( route ) =>
     {
         const params = new URL( route.request().url() ).searchParams;
@@ -242,7 +276,8 @@ test( "Lets the administrator search every link, open one and come back to the r
     await expect( page.getByLabel( "Short link" ) ).toHaveCount( 0 );
     await page.getByRole( "textbox", { name: "Administrator API key" } ).fill( ADMIN_KEY );
     await page.getByRole( "button", { name: "Open the links" } ).click();
-    await expect( page.getByRole( "heading", { level: 1, name: "The whole flock. Find a link" } ) ).toBeFocused();
+    await expect( page.getByRole( "heading", { level: 1, name: "The whole flock. Run the instance" } ) ).toBeFocused();
+    await expect( page.getByRole( "tab", { name: "Links" } ) ).toHaveAttribute( "aria-selected", "true" );
     await expect( page.getByText( "25 links" ) ).toBeVisible();
     await expect( page.getByText( "Page 1 of 2" ) ).toBeVisible();
 
@@ -276,6 +311,21 @@ test( "Lets the administrator search every link, open one and come back to the r
     await expect( searchbox ).toHaveValue( "" );
     await expect( page.getByText( "Page 2 of 2" ) ).toBeVisible();
     expect( searches ).toEqual( [ `:1:${ ADMIN_KEY }`, `:2:${ ADMIN_KEY }`, `docs:1:${ ADMIN_KEY }`, `:2:${ ADMIN_KEY }` ] );
+
+    const instanceTab = page.getByRole( "tab", { name: "Instance" } );
+    const instance = page.getByRole( "region", { name: "Instance statistics" } );
+
+    await instanceTab.click();
+    await expect( instance.getByText( "Reports: 1 · Trust: 2" ) ).toBeVisible();
+    await expect( instance.getByRole( "slider", { name: "Links created a day" } ) ).toHaveAttribute( "aria-valuetext", / 0 links$/ );
+    await instance.getByRole( "button", { name: "Manage docs" } ).click();
+    await expect( managed ).toBeVisible();
+    await page.getByRole( "button", { name: "Back to the search" } ).click();
+    await expect( instanceTab ).toHaveAttribute( "aria-selected", "true" );
+    await page.getByRole( "tab", { name: "Links" } ).click();
+    await expect( page.getByText( "Page 2 of 2" ) ).toBeVisible();
+    expect( searches ).toHaveLength( 4 );
+    expect( statisticsRequests ).toContain( `/v1/statistics?days=30 ${ ADMIN_KEY }` );
 
     await page.getByRole( "button", { name: "Forget the key" } ).click();
     await expect( page.getByRole( "button", { name: "Open the link" } ) ).toBeVisible();

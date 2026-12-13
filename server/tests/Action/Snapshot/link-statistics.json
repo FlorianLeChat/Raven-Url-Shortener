@@ -1,0 +1,90 @@
+{
+    "period": {
+        "days": 7,
+        "from": "<day>",
+        "to": "<day>"
+    },
+    "total": 12,
+    "daily": [
+        {
+            "date": "<day>",
+            "visits": 0
+        },
+        {
+            "date": "<day>",
+            "visits": 0
+        },
+        {
+            "date": "<day>",
+            "visits": 0
+        },
+        {
+            "date": "<day>",
+            "visits": 0
+        },
+        {
+            "date": "<day>",
+            "visits": 5
+        },
+        {
+            "date": "<day>",
+            "visits": 0
+        },
+        {
+            "date": "<day>",
+            "visits": 7
+        }
+    ],
+    "browsers": [
+        {
+            "name": "chrome",
+            "visits": 5
+        },
+        {
+            "name": "firefox",
+            "visits": 4
+        },
+        {
+            "name": "safari",
+            "visits": 3
+        }
+    ],
+    "operatingSystems": [
+        {
+            "name": "android",
+            "visits": 5
+        },
+        {
+            "name": "linux",
+            "visits": 4
+        },
+        {
+            "name": "ios",
+            "visits": 3
+        }
+    ],
+    "devices": [
+        {
+            "name": "mobile",
+            "visits": 8
+        },
+        {
+            "name": "desktop",
+            "visits": 4
+        }
+    ],
+    "referrers": {
+        "direct": 4,
+        "external": 8,
+        "hosts": [
+            {
+                "host": "linkedin.com",
+                "visits": 5
+            },
+            {
+                "host": "t.co",
+                "visits": 3
+            }
+        ]
+    }
+}

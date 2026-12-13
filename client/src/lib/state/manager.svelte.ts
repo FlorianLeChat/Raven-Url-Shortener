@@ -10,6 +10,13 @@ import type { Link, LinkPage, ManagedLink } from "#lib/api/types.js";
 export type ManagerRole = "owner" | "admin";
 
 /**
+ * Tab of the administrator's screen: the search of the links or the statistics of the instance.
+ *
+ * @author Claude
+ */
+export type AdminTab = "links" | "instance";
+
+/**
  * Session of the management page: the key the reader typed, the search of the administrator and the link opened.
  * The key lives in this object alone, never in the storage of the browser nor in the address, and the page forgets
  * it once the reader leaves it.
@@ -26,6 +33,9 @@ class Manager
 
     /** Last search of the administrator, kept while they open a link and come back. */
     query = $state( "" );
+
+    /** Tab the administrator chose last, kept while they open a link and come back. */
+    adminTab = $state<AdminTab>( "links" );
 
     /** Page of links the last search of the administrator answered. */
     results = $state<LinkPage | null>( null );
@@ -128,6 +138,7 @@ class Manager
         this.key = "";
         this.query = "";
         this.results = null;
+        this.adminTab = "links";
         this.close();
     }
 }

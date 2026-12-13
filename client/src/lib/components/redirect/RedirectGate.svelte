@@ -15,11 +15,11 @@
     import { getLink } from "#lib/api/links.js";
     import type { Link } from "#lib/api/types.js";
     import * as m from "#lib/locales/messages.js";
-    import { isHttpUrl } from "#lib/utils/url.js";
     import PasswordPrompt from "./PasswordPrompt.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import RedirectWarning from "./RedirectWarning.svelte";
     import { isTrustedByVisitor } from "#lib/utils/trust.js";
+    import { isHttpUrl, readReferrerHost } from "#lib/utils/url.js";
     import RedirectProblem, { type ProblemKind } from "./RedirectProblem.svelte";
 
     /**
@@ -89,7 +89,7 @@
      */
     const visit = async ( password?: string ): Promise<void> =>
     {
-        const result = await getLink( identifier, password );
+        const result = await getLink( identifier, readReferrerHost(), password );
 
         if ( result.ok )
         {

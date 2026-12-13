@@ -30,6 +30,11 @@ final class ResponseBodyTest extends WebTestCase
     private const string DATE_PATTERN = '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{6}$/';
 
     /**
+     * A day of the statistics, which moves with the date of the run.
+     */
+    private const string DAY_PATTERN = '/^\d{4}-\d{2}-\d{2}$/';
+
+    /**
      * Keys of the secrets drawn for each request: the API key of a link, the clear value of an access key
      *  and the secret of a webhook.
      */
@@ -69,6 +74,7 @@ final class ResponseBodyTest extends WebTestCase
             in_array($key, self::SECRET_KEYS, true) => '<secret>',
             preg_match(self::UUID_PATTERN, $value) === 1 => '<uuid>',
             preg_match(self::DATE_PATTERN, $value) === 1 => '<date>',
+            preg_match(self::DAY_PATTERN, $value) === 1 => '<day>',
             default => $value
         };
     }
@@ -128,6 +134,12 @@ final class ResponseBodyTest extends WebTestCase
         ]);
 
         $this->assertBody('review-report', 200, 'PATCH', '/v1/report/' . $report['id'], ['status' => 'accepted']);
+    }
+
+    public function testStatisticsBodies(): void
+    {
+        $this->assertBody('link-statistics', 200, 'GET', '/v1/link/test1/statistics?days=7');
+        $this->assertBody('instance-statistics', 200, 'GET', '/v1/statistics?days=7');
     }
 
     /**

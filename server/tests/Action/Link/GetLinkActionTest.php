@@ -11,6 +11,7 @@ use App\Domain\Link\Entity\Link;
 use Monolog\Handler\TestHandler;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Domain\Link\Enum\MaxVisitsAction;
+use App\Domain\Statistics\Entity\VisitCount;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -76,6 +77,7 @@ final class GetLinkActionTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSame(1, $this->getResponseOptions()['visits']);
         self::assertGreaterThanOrEqual(new DateTimeImmutable('today'), $this->getVisitedAt('test5'));
+        self::assertSame(['other other desktop ' => 1], $this->getVisitCounts('test5'));
 
         $this->client->request('GET', '/v1/link/test5', server: ['HTTP_Authorization' => 'Password password123']);
 
@@ -249,7 +251,10 @@ final class GetLinkActionTest extends WebTestCase
         $handler = new TestHandler();
         self::getContainer()->get('logger')->pushHandler($handler);
 
-        $this->client->request('GET', '/v1/link/test1');
+        $this->client->request('GET', '/v1/link/test1?referrer=www.Example.com', server: [
+            'HTTP_USER_AGENT' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 '
+                . '(KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'
+        ]);
 
         $records = $handler->getRecords();
         $messages = array_map(static fn (LogRecord $record): string => $record->message, $records);
@@ -263,6 +268,7 @@ final class GetLinkActionTest extends WebTestCase
         self::assertCount(1, $reads);
         self::assertJson($this->client->getResponse()->getContent());
         self::assertEquals($today, $this->getVisitedAt());
+        self::assertSame(1, $this->getVisitCounts('test1')['safari ios mobile example.com']);
         self::assertSignedVisit(self::LINK_WEBHOOK, 'webhook_secret');
         self::assertSignedVisit(self::OPERATOR_WEBHOOK, 'operator_secret');
         self::assertSame(
@@ -300,6 +306,30 @@ final class GetLinkActionTest extends WebTestCase
         self::assertSame('test1', $request['body']['link']['slug']);
         self::assertArrayNotHasKey('apiKey', $request['body']['link']['options']);
         self::assertArrayNotHasKey('webhook', $request['body']['link']['options']);
+    }
+
+    /**
+     * Reads the visit counts of a link, by group of visitors (browser, operating system, device and referrer host).
+     *
+     * @return array<string, int>
+     */
+    private function getVisitCounts(string $slug): array
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $link = $entityManager->getRepository(Link::class)->findOneBy(['slug' => $slug]);
+        $counts = [];
+
+        foreach ($entityManager->getRepository(VisitCount::class)->findBy(['link' => $link]) as $visitCount) {
+            $group = implode(' ', [
+                $visitCount->browser->value,
+                $visitCount->operatingSystem->value,
+                $visitCount->device->value,
+                $visitCount->referrerHost
+            ]);
+            $counts[$group] = $visitCount->visits;
+        }
+
+        return $counts;
     }
 
     /**

@@ -1,0 +1,64 @@
+<script lang="ts">
+    /**
+     * Where the visits come from: the share of direct visits against visits sent by another site, as one bar split in
+     * two steps of the primary ink with a 2px gap between them, then the sites that sent the most. The legend prints
+     * both counts beside a swatch, so the split never relies on colour alone.
+     *
+     * Flowbite has no stacked bar, so the bar and its legend are hand-written.
+     *
+     * @author Claude
+     */
+    import BarList from "./BarList.svelte";
+    import * as m from "#lib/locales/messages.js";
+    import type { VisitStatistics } from "#lib/api/types.js";
+    import { formatNumber, formatPercent } from "#lib/utils/format.js";
+
+    let { referrers }: { referrers: VisitStatistics[ "referrers" ] } = $props();
+
+    const titleId = $props.id();
+    const total = $derived( referrers.direct + referrers.external );
+    const directShare = $derived( total === 0 ? 0 : referrers.direct / total );
+
+    const parts = $derived( [
+        { label: m.statistics_direct(), value: referrers.direct, swatch: "bg-primary-700 dark:bg-primary-300" },
+        { label: m.statistics_external(), value: referrers.external, swatch: "bg-primary-300 dark:bg-primary-700" }
+    ] );
+
+    const hosts = $derived( referrers.hosts.map( ( host ) => ( { label: host.host, value: host.visits } ) ) );
+</script>
+
+<section class="grid content-start gap-5" aria-labelledby={titleId}>
+    <div class="grid gap-3">
+        <h3 class="text-sm font-medium text-zinc-950 dark:text-zinc-50" id={titleId}>{m.statistics_referrers()}</h3>
+
+        <div class="flex h-2.5 gap-0.5" aria-hidden="true">
+            {#if referrers.direct > 0}
+                <div class="h-full rounded-full {parts[ 0 ]?.swatch}" style:width="{directShare * 100}%"></div>
+            {/if}
+
+            {#if referrers.external > 0}
+                <div class="h-full grow rounded-full {parts[ 1 ]?.swatch}"></div>
+            {/if}
+
+            {#if total === 0}
+                <div class="h-full grow rounded-full bg-zinc-100 dark:bg-zinc-800"></div>
+            {/if}
+        </div>
+
+        <ul class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            {#each parts as part ( part.label )}
+                <li class="flex items-center gap-2">
+                    <span class="size-2.5 rounded-full {part.swatch}" aria-hidden="true"></span>
+                    <span class="text-zinc-950 dark:text-zinc-100">{part.label}</span>
+
+                    <span class="text-zinc-600 tabular-nums dark:text-zinc-400">
+                        <span class="font-medium text-zinc-950 dark:text-zinc-50">{formatNumber( part.value )}</span>
+                        · {formatPercent( total === 0 ? 0 : part.value / total )}
+                    </span>
+                </li>
+            {/each}
+        </ul>
+    </div>
+
+    <BarList title={m.statistics_referrer_hosts()} items={hosts} total={referrers.external} />
+</section>

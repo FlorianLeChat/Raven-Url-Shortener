@@ -10,6 +10,7 @@ use App\Tests\TestHelperTrait;
 use App\Domain\Link\Entity\Link;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Domain\Link\Enum\MaxVisitsAction;
+use App\Domain\Statistics\ValueObject\Visitor;
 use App\Domain\Link\Exception\MaxVisitsReached;
 use App\Domain\Link\Service\GetLinkDetailsService;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -39,6 +40,6 @@ final class GetLinkDetailsServiceTest extends KernelTestCase
 
         $this->expectException(MaxVisitsReached::class);
 
-        self::getContainer()->get(GetLinkDetailsService::class)->getLinkDetails(new Caller(), $link);
+        self::getContainer()->get(GetLinkDetailsService::class)->getLinkDetails(new Caller(), $link, new Visitor());
     }
 }

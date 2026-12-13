@@ -11,7 +11,7 @@
      * @author Claude
      */
     import { page } from "$app/state";
-    import LinkFinder from "./LinkFinder.svelte";
+    import AdminHome from "./AdminHome.svelte";
     import { onDestroy, untrack } from "svelte";
     import ManageSignIn from "./ManageSignIn.svelte";
     import { getManagedLink } from "#lib/api/manage.js";
@@ -108,7 +108,7 @@
         {#if manager.link !== null}
             <LinkManagement link={manager.link} />
         {:else if screen === "search"}
-            <LinkFinder />
+            <AdminHome />
         {:else}
             <ManageSignIn />
         {/if}
