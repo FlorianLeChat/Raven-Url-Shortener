@@ -2,5 +2,5 @@
     "import": ["./node_modules/@cspell/dict-fr-fr/cspell-ext.json"],
     "version": "0.2",
     "language": "fr, en",
-    "words": ["armour", "croâ", "échap", "hyperloop", "mqtts", "RGPD", "safar", "tokyo"]
+    "words": ["armour", "croâ", "échap", "hyperloop", "mqtts", "recognise", "RGPD", "safar", "tokyo"]
 }

@@ -8,6 +8,7 @@
      * @author Claude
      */
     import { resolve } from "$app/paths";
+    import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import IntroPreview from "./IntroPreview.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
@@ -28,9 +29,9 @@
             title={m.home_title()}
         />
 
-        <p class="mt-4 max-w-prose text-lg text-zinc-600 motion-safe:animate-rise dark:text-zinc-400" style:animation-delay="90ms">
+        <P class="mt-4 max-w-prose text-lg text-zinc-600 motion-safe:animate-rise dark:text-zinc-400" style="animation-delay: 90ms">
             {m.home_lead()}
-        </p>
+        </P>
 
         <div class="mt-8 motion-safe:animate-rise" style:animation-delay="180ms">
             <Button class={`group gap-2 ${ GLOW_BUTTON }`} color="primary" size="lg" shadow href={resolve( "/shorten" )}>

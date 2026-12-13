@@ -39,7 +39,7 @@ final class PatchLinkActionTest extends WebTestCase
         $content = $this->client->getResponse()->getContent();
 
         self::assertJson($content);
-        self::assertErrorBody('{"code":401,"message":"The API key is missing. Please provide it in the \"Authorization\" HTTP header."}', $content);
+        self::assertErrorBody('{"code":401,"message":"The API key is missing. Send it in the \"Authorization\" HTTP header."}', $content);
     }
 
     public function testPatchLinkWithInvalidApiKey(): void
@@ -53,7 +53,7 @@ final class PatchLinkActionTest extends WebTestCase
         $content = $this->client->getResponse()->getContent();
 
         self::assertJson($content);
-        self::assertErrorBody('{"code":403,"message":"The provided API key is invalid. Please check it and try again."}', $content);
+        self::assertErrorBody('{"code":403,"message":"This API key is not valid. Check it and try again."}', $content);
     }
 
     public function testPatchDisabledLink(): void
@@ -67,7 +67,7 @@ final class PatchLinkActionTest extends WebTestCase
         $content = $this->client->getResponse()->getContent();
 
         self::assertJson($content);
-        self::assertErrorBody('{"code":403,"message":"The specified shortcut link has been disabled by its owner or by an administrator."}', $content);
+        self::assertErrorBody('{"code":403,"message":"This short link was disabled by its owner or by an administrator."}', $content);
     }
 
     public function testPatchReportedLink(): void
@@ -81,7 +81,7 @@ final class PatchLinkActionTest extends WebTestCase
         $content = $this->client->getResponse()->getContent();
 
         self::assertJson($content);
-        self::assertErrorBody('{"code":403,"message":"The specified shortcut link has been reported by one or more users. This link must be verified by an administrator before it can be reached again."}', $content);
+        self::assertErrorBody('{"code":403,"message":"This short link was reported and is waiting for an administrator to review it. It cannot be reached until then."}', $content);
     }
 
     public function testPatchLinkWithInvalidData(): void

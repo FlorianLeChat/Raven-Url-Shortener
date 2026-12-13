@@ -73,7 +73,7 @@ final class ReportCommandTest extends KernelTestCase
         $this->tester->execute(['action' => 'review', 'id' => $id, 'decision' => 'accepted']);
 
         self::assertSame(Command::FAILURE, $this->tester->getStatusCode());
-        self::assertStringContainsString('already been reviewed', $this->tester->getDisplay());
+        self::assertStringContainsString('has already reviewed', $this->tester->getDisplay());
     }
 
     public function testUnknownAction(): void

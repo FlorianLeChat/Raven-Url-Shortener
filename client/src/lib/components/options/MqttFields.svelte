@@ -50,7 +50,7 @@
     </div>
 
     <div>
-        <Label class="mb-1.5" for="mqtt-password">{m.options_mqtt_password()}</Label>
+        <Label class="mb-1.5" for="mqtt-password">{m.common_password()}</Label>
 
         <Input id="mqtt-password" type="password" bind:value={options.mqttPassword} autocomplete="new-password" />
     </div>

@@ -24,6 +24,7 @@
     import { openAsAdmin } from "#lib/utils/manage.js";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { recordManage } from "#lib/utils/history.js";
+    import Heading from "flowbite-svelte/Heading.svelte";
     import { manager } from "#lib/state/manager.svelte.js";
     import { formatNumber, isSingular } from "#lib/utils/format.js";
 
@@ -146,7 +147,7 @@
         </Button>
     </form>
 
-    <h2 class="sr-only" id={titleId}>{m.manage_search_results()}</h2>
+    <Heading class="sr-only" tag="h2" id={titleId}>{m.manage_search_results()}</Heading>
 
     {#if error}
         <P class="flex items-start gap-1.5 px-4 py-3 text-sm text-red-700 dark:text-red-400" role="alert">
@@ -197,7 +198,7 @@
 
     <div class="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 px-4 py-3 text-sm text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
         <span class="tabular-nums">
-            {isSingular( total ) ? m.manage_search_count_one( { count: formatNumber( total ) } ) : m.manage_search_count_other( { count: formatNumber( total ) } )}
+            {isSingular( total ) ? m.common_link_count_one( { count: formatNumber( total ) } ) : m.common_link_count_other( { count: formatNumber( total ) } )}
         </span>
 
         {#if pageCount > 1 && results}

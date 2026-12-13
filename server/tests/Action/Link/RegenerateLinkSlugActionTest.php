@@ -37,7 +37,7 @@ final class RegenerateLinkSlugActionTest extends WebTestCase
         $this->client->request('POST', '/v1/link/test1/slug/regenerate');
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
-        self::assertErrorBody('{"code":401,"message":"The API key is missing. Please provide it in the \"Authorization\" HTTP header."}', $this->client->getResponse()->getContent());
+        self::assertErrorBody('{"code":401,"message":"The API key is missing. Send it in the \"Authorization\" HTTP header."}', $this->client->getResponse()->getContent());
     }
 
     public function testRegenerateSlugWithSuccess(): void

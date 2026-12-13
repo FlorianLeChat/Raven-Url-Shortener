@@ -6,7 +6,8 @@
      * button is translated, and Escape closes it too. The typed text is hidden from assistive technologies, which
      * read the whole scene at once instead. When the reader asks the system to reduce motion, the text appears at
      * once and the counter of the endless ending shows infinity instead of spinning. Every ending also points to the
-     * author's Terminal Stories, for more stories.
+     * author's Terminal Stories, for more stories. Its paragraphs are hand-written: the terminal keeps the raw
+     * phosphor look, which the gray and white text colours of the Flowbite `P` would override.
      *
      * @author Claude
      */

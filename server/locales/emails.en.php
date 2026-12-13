@@ -19,8 +19,8 @@ return [
     'layout.environment' => 'This email comes from the %environment% environment.',
     'layout.next' => 'Next step',
     'reminder_confirmation.body' => 'Someone asked for this address to be reminded before the API key of each link '
-        . 'above expires. Confirm it to receive the reminders, a week and a day before the expiration. They never '
-        . 'carry a key nor the address a link leads to.',
+        . 'above expires. Confirm it to receive the reminders, a week before the expiration and again the day '
+        . 'before. They never include a key or the address a link leads to.',
     'reminder_confirmation.confirm' => 'Confirm the address',
     'reminder_confirmation.field.link' => 'Link',
     'reminder_confirmation.field.links' => 'Links',

@@ -26,7 +26,7 @@ const pasteInto = ( field: Locator, text: string ) => field.evaluate( ( element,
     element.dispatchEvent( event );
 }, text );
 
-test( "Collects the addresses typed, pasted and added in place, within the limit of ten", async ( { page } ) =>
+test( "Collects the addresses typed, pasted and added in place, within the limit of ten, and undoes clearing them", async ( { page } ) =>
 {
     await page.goto( "/shorten", { waitUntil: "networkidle" } );
 
@@ -34,7 +34,7 @@ test( "Collects the addresses typed, pasted and added in place, within the limit
     const continueButton = page.getByRole( "button", { name: "Continue to options" } );
     const pastedLines = Array.from( { length: 10 }, ( _, index ) => `https://example.org/page-${ index }` ).join( "\n" );
 
-    await expect( page.getByText( "The nest is empty. Paste an address above to start." ) ).toBeVisible();
+    await expect( page.getByText( "The nest is empty. Enter an address above to start." ) ).toBeVisible();
     await expect( continueButton ).toBeDisabled();
 
     await paste.fill( "example.org/typed" );
@@ -64,11 +64,18 @@ test( "Collects the addresses typed, pasted and added in place, within the limit
     await expect( paste ).toBeEnabled();
 
     await page.getByRole( "button", { name: "Clear all" } ).click();
-    await expect( page.getByText( "The nest is empty. Paste an address above to start." ) ).toBeVisible();
+    await expect( page.getByText( "The nest is empty. Enter an address above to start." ) ).toBeVisible();
     await expect( continueButton ).toBeDisabled();
+    await expect( page.getByRole( "status" ).filter( { hasText: "Addresses cleared." } ) ).toBeVisible();
+    await page.getByRole( "button", { name: "Undo" } ).click();
+    await expect( page.getByText( "9 addresses out of 10" ) ).toBeVisible();
+    await page.getByRole( "button", { name: "Clear all" } ).click();
+    await paste.fill( "https://example.org/next" );
+    await paste.press( "Enter" );
+    await expect( page.getByRole( "button", { name: "Undo" } ) ).toBeHidden();
 } );
 
-test( "Checks a custom slug once the reader stops typing, asks once per slug, and keeps the rows between the steps and through the history", async ( { page, baseURL } ) =>
+test( "Checks a custom slug once the reader stops typing, asks once per slug, and keeps the rows between the steps and through the history", async ( { page, baseURL, isMobile } ) =>
 {
     const checkedSlugs: string[] = [];
 
@@ -89,7 +96,9 @@ test( "Checks a custom slug once the reader stops typing, asks once per slug, an
 
     await paste.fill( "https://www.example.org/guide" );
     await paste.press( "Enter" );
-    await expect( page.getByText( `${ new URL( baseURL ?? "" ).host }/redirect/`, { exact: true } ) ).toBeVisible();
+    const prefix = isMobile ? "/redirect/" : `${ new URL( baseURL ?? "" ).host }/redirect/`;
+
+    await expect( page.getByText( prefix, { exact: true } ) ).toBeVisible();
 
     await slug.fill( "not a slug" );
     await expect( page.getByText( "Use letters, digits and hyphens only, 50 characters at most." ) ).toBeVisible();
@@ -117,7 +126,7 @@ test( "Checks a custom slug once the reader stops typing, asks once per slug, an
     await expect( page.getByRole( "list", { name: "Steps" } ).getByRole( "listitem" ).nth( 1 ) )
         .toHaveAttribute( "aria-current", "step" );
 
-    await expect( page ).toHaveURL( /\/shorten\?step=options$/ );
+    await expect( page ).toHaveURL( /\/shorten$/ );
 
     const optionsHeading = page.getByRole( "heading", { level: 1, name: "Link options" } );
 

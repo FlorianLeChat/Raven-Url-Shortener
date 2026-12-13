@@ -1,17 +1,21 @@
 <?php
 
 return [
-    'disabled' => 'Le lien raccourci spécifié a été désactivé par son propriétaire ou par un administrateur.',
-    'disabled_after_review' => 'Le lien raccourci spécifié a été désactivé par un administrateur après l\'examen d\'un signalement. Il ne peut pas être réactivé.',
-    'expired' => 'Le lien raccourci spécifié a expiré.',
-    'max_visits_reached' => 'Le lien raccourci spécifié a atteint son nombre maximal de visites.',
-    'password.invalid' => 'Le mot de passe que vous avez fourni pour le lien raccourci est invalide. Veuillez le vérifier et réessayer.',
-    'password.missing' => 'Le lien raccourci spécifié est protégé par un mot de passe. Veuillez fournir le fournir dans l\'en-tête HTTP « Authorization ».',
-    'password.too_many_attempts' => 'Trop de mots de passe erronés ont été envoyés pour le lien raccourci spécifié. Veuillez réessayer plus tard.',
-    'password.unexpected' => 'Le lien raccourci spécifié n\'est pas protégé par un mot de passe. Veuillez retirer l\'en-tête HTTP « Authorization ».',
-    'reported' => 'Le lien raccourci spécifié a été signalé par un ou plusieurs utilisateurs. Ce lien doit être vérifié par un administrateur pour être de nouveau accessible.',
-    'self_referencing_url' => 'L\'URL spécifiée mène au raccourcisseur d\'URL lui-même. Un lien raccourci ne peut pas pointer vers le raccourcisseur ni vers l\'un de ses liens.',
+    'disabled' => 'Ce lien court a été désactivé par son propriétaire ou par un administrateur.',
+    'disabled_after_review' => 'Un administrateur a désactivé ce lien court après l\'examen d\'un signalement. Il '
+        . 'ne peut pas être réactivé.',
+    'expired' => 'Ce lien court a expiré.',
+    'max_visits_reached' => 'Ce lien court a atteint sa limite de visites.',
+    'password.invalid' => 'Mot de passe incorrect pour ce lien court. Vérifiez-le et réessayez.',
+    'password.missing' => 'Ce lien court est protégé par un mot de passe. Envoyez-le dans l\'en-tête HTTP '
+        . '« Authorization ».',
+    'password.too_many_attempts' => 'Trop de mots de passe incorrects pour ce lien court. Réessayez plus tard.',
+    'password.unexpected' => 'Ce lien court n\'a pas de mot de passe. Retirez l\'en-tête HTTP « Authorization ».',
+    'reported' => 'Ce lien court a été signalé et attend l\'examen d\'un administrateur. Il reste inaccessible '
+        . 'jusque-là.',
+    'self_referencing_url' => 'Cette URL ramène au raccourcisseur. Un lien court ne peut pas pointer vers le '
+        . 'raccourcisseur ni vers l\'un de ses propres liens.',
     'unknown_field' => 'Ce champ ne peut pas être modifié seul. Utilisez l\'un de ceux-ci : url, slug, password, '
         . 'expiresAt, maxVisits, reminderEmail.',
-    'unreachable_url' => 'L\'URL spécifiée est inaccessible.'
+    'unreachable_url' => 'Cette URL est injoignable.'
 ];

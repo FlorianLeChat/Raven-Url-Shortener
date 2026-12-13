@@ -6,6 +6,7 @@
      *
      * @author Claude
      */
+    import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import Input from "flowbite-svelte/Input.svelte";
     import Label from "flowbite-svelte/Label.svelte";
@@ -46,14 +47,14 @@
 
 <PageTitle keyword={m.redirect_password_keyword()} tone="iris" title={m.redirect_password_title()} />
 
-<p class="mt-2 max-w-prose text-zinc-600 dark:text-zinc-400">{m.redirect_password_lead()}</p>
+<P class="mt-2 max-w-prose text-zinc-600 dark:text-zinc-400">{m.redirect_password_lead()}</P>
 
 <form
     class="mt-6 grid max-w-md gap-4 rounded-xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
     onsubmit={submit}
 >
     <div>
-        <Label class="mb-1.5" for="link-password">{m.redirect_password_label()}</Label>
+        <Label class="mb-1.5" for="link-password">{m.common_password()}</Label>
 
         <Input
             id="link-password"
@@ -70,7 +71,7 @@
         </Input>
 
         {#if error}
-            <Helper class="mt-1.5 text-red-700 dark:text-red-400" id="link-password-error">{error}</Helper>
+            <Helper class="mt-1.5 text-red-700 dark:text-red-400" id="link-password-error" role="alert">{error}</Helper>
         {/if}
     </div>
 

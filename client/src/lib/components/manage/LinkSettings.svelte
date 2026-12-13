@@ -60,7 +60,7 @@
 
         <SettingField
             field="slug"
-            label={m.manage_setting_slug()}
+            label={m.common_slug()}
             help={m.manage_setting_slug_help()}
             initial={link.slug}
             disabled={!link.enabled}
@@ -69,7 +69,7 @@
         <SettingField
             field="password"
             type="password"
-            label={m.manage_setting_password()}
+            label={m.common_password()}
             help={link.options.passwordProtected ? m.manage_setting_password_set() : m.manage_setting_password_unset()}
             isSet={link.options.passwordProtected}
             disabled={!link.enabled}
@@ -87,7 +87,7 @@
         <SettingField
             field="maxVisits"
             type="number"
-            label={m.manage_setting_visits()}
+            label={m.common_visit_limit()}
             help={maxVisits === null
                 ? m.manage_setting_visits_unset()
                 : m.manage_setting_visits_set( { visits: formatNumber( link.options.visits ), max: formatNumber( maxVisits ) } )}

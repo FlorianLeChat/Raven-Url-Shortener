@@ -10,6 +10,7 @@
      */
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
+    import Heading from "flowbite-svelte/Heading.svelte";
     import { formatNumber, formatPercent } from "#lib/utils/format.js";
 
     let { title, items, total }: { title: string; items: { label: string; value: number }[]; total: number } = $props();
@@ -19,7 +20,7 @@
 </script>
 
 <section class="grid content-start gap-3" aria-labelledby={titleId}>
-    <h3 class="text-sm font-medium text-zinc-950 dark:text-zinc-50" id={titleId}>{title}</h3>
+    <Heading class="text-sm font-medium text-zinc-950 dark:text-zinc-50" tag="h3" id={titleId}>{title}</Heading>
 
     {#if items.length === 0}
         <P class="text-sm text-zinc-600 dark:text-zinc-400">{m.statistics_none()}</P>

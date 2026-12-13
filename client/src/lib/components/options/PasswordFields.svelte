@@ -22,7 +22,7 @@
 
 <div class="grid gap-4 sm:grid-cols-2">
     <div>
-        <Label class="mb-1.5" for="password">{m.options_password_label()}</Label>
+        <Label class="mb-1.5" for="password">{m.common_password()}</Label>
 
         <Input
             id="password"

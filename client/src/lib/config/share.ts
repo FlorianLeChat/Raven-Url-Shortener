@@ -6,7 +6,7 @@ import type { BrandName } from "./brands.js";
  *
  * @author Claude
  */
-export type ShareTarget = { brand: BrandName; name: string; href: ( url: string ) => string };
+type ShareTarget = { brand: BrandName; name: string; href: ( url: string ) => string };
 
 /**
  * Networks of the share menu, in the order it lists them. Each one is a plain link to the share page of the

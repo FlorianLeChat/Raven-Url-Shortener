@@ -96,14 +96,14 @@ final class SetLinkStateActionTest extends WebTestCase
         $body = $this->setState('test3', 'disable', self::LINK3_AUTHORIZATION);
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
-        self::assertStringContainsString('has been reported', (string) $body['message']);
+        self::assertStringContainsString('was reported', (string) $body['message']);
 
         $this->acceptFixtureReport();
 
         $body = $this->setState('test3', 'enable', self::LINK3_AUTHORIZATION);
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
-        self::assertSame('The specified shortcut link was disabled by an administrator after a review of a report. It cannot be enabled again.', $body['message']);
+        self::assertSame('An administrator disabled this short link after reviewing a report. It cannot be enabled again.', $body['message']);
 
         $body = $this->setState('test3', 'enable', self::ADMIN_AUTHORIZATION);
 

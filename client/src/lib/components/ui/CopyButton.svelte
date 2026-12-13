@@ -29,7 +29,7 @@
 </script>
 
 <Button
-    class={iconOnly ? "size-8 p-0" : "gap-1.5"}
+    class={iconOnly ? "size-11 p-0 sm:size-8" : "min-h-11 gap-1.5 sm:min-h-0"}
     size="xs"
     {color}
     onclick={copy}

@@ -18,5 +18,5 @@ export const visitCount = ( count: number ): string => isSingular( count )
  * @author Claude
  */
 export const linkCount = ( count: number ): string => isSingular( count )
-    ? m.statistics_link_count_one( { count: formatNumber( count ) } )
-    : m.statistics_link_count_other( { count: formatNumber( count ) } );
+    ? m.common_link_count_one( { count: formatNumber( count ) } )
+    : m.common_link_count_other( { count: formatNumber( count ) } );

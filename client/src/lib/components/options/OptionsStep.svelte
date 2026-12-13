@@ -1,18 +1,21 @@
 <script lang="ts">
     /**
      * Second step: the raven's good practice banner, then the options shared by every address, one switchable section
-     * per option of the API, beside the summary. The password carries the "Recommended" badge, the webhook and the MQTT
-     * broker the "Advanced" one. The webhook and the MQTT broker need the link management, so their switches are
-     * disabled without it. The link management holds the optional reminder address. Below the options, a hint says
+     * per option of the API, beside the summary. The password carries the "Recommended" badge, the disclosure of the
+     * webhook and the MQTT broker the "Advanced" one. The webhook and the MQTT broker, which only developers wire up, sit behind a disclosure
+     * at the bottom of the card, closed unless one of them is on, so a reader who wants a plain link faces four options.
+     * They need the link management, so their switches are disabled without it. The link management holds the optional reminder address. Below the options, a hint says
      * how long a link lives when nothing ends it sooner.
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a labelled `<section>`.
      *
      * @author Claude
      */
+    import P from "flowbite-svelte/P.svelte";
     import { hostOf } from "#lib/utils/url.js";
     import MqttFields from "./MqttFields.svelte";
     import * as m from "#lib/locales/messages.js";
     import OptionsTips from "./OptionsTips.svelte";
+    import Badge from "flowbite-svelte/Badge.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import OptionSection from "./OptionSection.svelte";
@@ -28,6 +31,9 @@
 
     const options = $derived( shortener.options );
     const hosts = $derived( [ ...new Set( shortener.rows.map( ( row ) => hostOf( row.url ) ) ) ] );
+    const advancedId = $props.id();
+
+    let showAdvanced = $state( shortener.options.webhookEnabled || shortener.options.mqttEnabled );
 </script>
 
 <StepHeader
@@ -50,7 +56,7 @@
                 <span>{m.options_targets()}</span>
 
                 {#each hosts as host ( host )}
-                    <span class="rounded-full bg-zinc-100 px-2.5 py-1 font-mono text-xs text-zinc-950 dark:bg-zinc-800 dark:text-zinc-50">{host}</span>
+                    <span class="max-w-full truncate rounded-full bg-zinc-100 px-2.5 py-1 font-mono text-xs text-zinc-950 dark:bg-zinc-800 dark:text-zinc-50">{host}</span>
                 {/each}
 
                 <Button class="ms-auto" size="xs" color="alternative" onclick={backToAddresses}>
@@ -60,7 +66,7 @@
 
             <OptionSection
                 bind:checked={options.passwordEnabled}
-                title={m.options_password_title()}
+                title={m.common_password()}
                 description={m.options_password_description()}
                 badge={m.options_badge_recommended()}
             >
@@ -77,7 +83,7 @@
 
             <OptionSection
                 bind:checked={options.maxVisitsEnabled}
-                title={m.options_max_visits_title()}
+                title={m.common_visit_limit()}
                 description={m.options_max_visits_description()}
             >
                 <VisitLimitFields />
@@ -91,33 +97,46 @@
                 <ReminderFields />
             </OptionSection>
 
-            <OptionSection
-                bind:checked={options.webhookEnabled}
-                title={m.options_webhook_title()}
-                description={options.apiManagement ? m.options_webhook_description() : m.options_requires_api()}
-                badge={m.options_badge_advanced()}
-                badgeColor="gray"
-                disabled={!options.apiManagement}
+            <Button
+                class="w-full justify-between gap-3 rounded-none rounded-b-xl border-0 px-5 py-3.5 text-start text-sm font-medium focus-within:ring-inset aria-expanded:rounded-b-none aria-expanded:border-b aria-expanded:border-zinc-200 dark:aria-expanded:border-zinc-800"
+                color="alternative"
+                aria-expanded={showAdvanced}
+                aria-controls={advancedId}
+                onclick={() => ( showAdvanced = !showAdvanced )}
             >
-                <WebhookFields />
-            </OptionSection>
+                <span class="flex items-center gap-2">
+                    {m.options_advanced()}
+                    <Badge color="purple" rounded>{m.options_badge_advanced()}</Badge>
+                </span>
 
-            <OptionSection
-                bind:checked={options.mqttEnabled}
-                title={m.options_mqtt_title()}
-                description={options.apiManagement ? m.options_mqtt_description() : m.options_requires_api()}
-                badge={m.options_badge_advanced()}
-                badgeColor="gray"
-                disabled={!options.apiManagement}
-            >
-                <MqttFields />
-            </OptionSection>
+                <Icon name={showAdvanced ? "chevronUp" : "chevronDown"} />
+            </Button>
+
+            <div id={advancedId} hidden={!showAdvanced}>
+                <OptionSection
+                    bind:checked={options.webhookEnabled}
+                    title={m.options_webhook_title()}
+                    description={options.apiManagement ? m.options_webhook_description() : m.options_requires_api()}
+                    disabled={!options.apiManagement}
+                >
+                    <WebhookFields />
+                </OptionSection>
+
+                <OptionSection
+                    bind:checked={options.mqttEnabled}
+                    title={m.options_mqtt_title()}
+                    description={options.apiManagement ? m.options_mqtt_description() : m.options_requires_api()}
+                    disabled={!options.apiManagement}
+                >
+                    <MqttFields />
+                </OptionSection>
+            </div>
         </section>
 
-        <p class="mt-3.5 flex items-start gap-1.5 text-sm text-zinc-600 dark:text-zinc-400">
+        <P class="mt-3.5 flex items-start gap-1.5 text-sm text-zinc-600 dark:text-zinc-400">
             <Icon name="clock" class="mt-0.75 size-3.5 shrink-0" />
             {m.options_retention()}
-        </p>
+        </P>
     </div>
 
     <OptionsSummary />

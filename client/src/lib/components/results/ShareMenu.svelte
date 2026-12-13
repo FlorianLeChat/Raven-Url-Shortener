@@ -56,7 +56,13 @@
     };
 </script>
 
-<Button class="gap-1.5" size="xs" color="alternative" aria-expanded={isOpen}>
+<Button
+    class="gap-1.5"
+    size="xs"
+    color="alternative"
+    aria-expanded={isOpen}
+    aria-label={m.results_share_menu( { slug } )}
+>
     <Icon name="share" class="size-3.5" />
     {m.results_share()}
 </Button>

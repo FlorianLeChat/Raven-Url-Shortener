@@ -16,6 +16,7 @@
     import type { Link } from "#lib/api/types.js";
     import * as m from "#lib/locales/messages.js";
     import { shortUrl } from "#lib/utils/links.js";
+    import Heading from "flowbite-svelte/Heading.svelte";
     import CopyButton from "#lib/components/ui/CopyButton.svelte";
     import { formatApiDate, formatNumber } from "#lib/utils/format.js";
 
@@ -35,8 +36,8 @@
         { label: m.common_updated(), value: link.updatedAt ? formatApiDate( link.updatedAt ) : null, isMachine: false },
         { label: m.manage_fact_expires(), value: link.options.expiresAt ? formatApiDate( link.options.expiresAt ) : null, isMachine: false },
         { label: m.manage_fact_api_key_expires(), value: link.options.apiKeyExpiresAt ? formatApiDate( link.options.apiKeyExpiresAt ) : null, isMachine: false },
-        { label: m.manage_fact_visits(), value: visits, isMachine: true },
-        { label: m.manage_fact_password(), value: link.options.passwordProtected ? m.common_yes() : m.common_no(), isMachine: false }
+        { label: m.common_visits(), value: visits, isMachine: false },
+        { label: m.common_password(), value: link.options.passwordProtected ? m.common_yes() : m.common_no(), isMachine: false }
     ] );
 
     onMount( () =>
@@ -51,9 +52,9 @@
 >
     <div class="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
         <div class="min-w-0">
-            <h2 class="font-mono font-medium wrap-anywhere text-primary-700 dark:text-primary-400" id={titleId}>
+            <Heading class="font-mono font-medium wrap-anywhere text-primary-700 dark:text-primary-400 text-base" tag="h2" id={titleId}>
                 <span class="text-zinc-600 dark:text-zinc-400">{prefix}</span><wbr />{link.slug}
-            </h2>
+            </Heading>
 
             <P class="mt-1 text-sm break-all text-zinc-600 dark:text-zinc-400">{link.url}</P>
         </div>
@@ -71,7 +72,7 @@
                 <div class="flex justify-between gap-3 border-b border-zinc-200 py-2.5 last:border-b-0 dark:border-zinc-800">
                     <dt class="text-zinc-600 dark:text-zinc-400">{fact.label}</dt>
 
-                    <dd class={[ "min-w-0 text-end font-medium break-all text-zinc-950 dark:text-zinc-50", fact.isMachine && "font-mono", "isSmall" in fact && "text-xs" ]}>
+                    <dd class={[ "min-w-0 text-end font-medium break-all text-zinc-950 tabular-nums dark:text-zinc-50", fact.isMachine && "font-mono", "isSmall" in fact && "text-xs" ]}>
                         {fact.value}
                     </dd>
                 </div>

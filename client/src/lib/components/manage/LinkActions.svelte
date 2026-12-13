@@ -4,8 +4,8 @@
      * or enable it, and delete it. Replacing the slug or the UUID breaks the short links shared before, and deleting
      * cannot be undone, so these ask once more. The API refuses every action but enabling on a disabled link, so the
      * others stay locked meanwhile. A creator cannot enable a link an administrator disabled after a report: the API
-     * says so in its own words under the action. Once the link is deleted, the administrator steps back to their search
-     * and the creator to the sign-in.
+     * says so in its own words under the action, and every other outcome is said there too. Once the link is
+     * deleted, the administrator steps back to their search and the creator to the sign-in, where a notice names it.
      *
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
      *
@@ -66,6 +66,7 @@
             icon="refresh"
             disabled={!link.enabled}
             run={() => replaceLinkPart( link.id, manager.key, "slug" )}
+            success={( data ) => m.manage_action_slug_done( { slug: data.slug } )}
             ondone={( data ) => manager.update( data )}
         />
 
@@ -77,6 +78,7 @@
             icon="refresh"
             disabled={!link.enabled}
             run={() => replaceLinkPart( link.id, manager.key, "id" )}
+            success={( data ) => m.manage_action_id_done( { id: data.id } )}
             ondone={( data ) => manager.update( data )}
         />
 
@@ -87,6 +89,7 @@
             icon="key"
             disabled={!link.enabled}
             run={() => replaceLinkPart( link.id, manager.key, "api-key" )}
+            success={() => m.manage_action_key_done()}
             ondone={( data ) => manager.update( data )}
         />
 
@@ -96,6 +99,7 @@
             label={link.enabled ? m.manage_action_disable_run() : m.manage_action_enable_run()}
             icon={link.enabled ? "lock" : "check"}
             run={() => setLinkEnabled( link.id, manager.key, !link.enabled )}
+            success={( data ) => ( data.enabled ? m.manage_action_enable_done() : m.manage_action_disable_done() )}
             ondone={( data ) => manager.update( data )}
         />
 

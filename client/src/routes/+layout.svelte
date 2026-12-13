@@ -23,10 +23,11 @@
     import { asset } from "$app/paths";
     import { onNavigate } from "$app/navigation";
     import * as m from "#lib/locales/messages.js";
+    import { locale } from "#lib/state/locale.svelte.js";
     import { runViewTransition } from "#lib/utils/motion.js";
+    import { getTextDirection } from "#lib/locales/runtime.js";
     import SiteHeader from "#lib/components/layout/SiteHeader.svelte";
     import SiteFooter from "#lib/components/layout/SiteFooter.svelte";
-    import { getLocale, getTextDirection } from "#lib/locales/runtime.js";
     import AnalyticsScripts from "#lib/components/layout/AnalyticsScripts.svelte";
     import HyperloopTrigger from "#lib/components/hyperloop/HyperloopTrigger.svelte";
 
@@ -34,10 +35,8 @@
 
     onMount( () =>
     {
-        const locale = getLocale();
-
-        document.documentElement.lang = locale;
-        document.documentElement.dir = getTextDirection( locale );
+        document.documentElement.lang = locale.current;
+        document.documentElement.dir = getTextDirection( locale.current );
     } );
 
     onNavigate( ( navigation ) =>

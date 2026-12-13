@@ -10,6 +10,7 @@
      */
     import BarList from "./BarList.svelte";
     import * as m from "#lib/locales/messages.js";
+    import Heading from "flowbite-svelte/Heading.svelte";
     import type { VisitStatistics } from "#lib/api/types.js";
     import { formatNumber, formatPercent } from "#lib/utils/format.js";
 
@@ -29,7 +30,7 @@
 
 <section class="grid content-start gap-5" aria-labelledby={titleId}>
     <div class="grid gap-3">
-        <h3 class="text-sm font-medium text-zinc-950 dark:text-zinc-50" id={titleId}>{m.statistics_referrers()}</h3>
+        <Heading class="text-sm font-medium text-zinc-950 dark:text-zinc-50" tag="h3" id={titleId}>{m.statistics_referrers()}</Heading>
 
         <div class="flex h-2.5 gap-0.5" aria-hidden="true">
             {#if referrers.direct > 0}

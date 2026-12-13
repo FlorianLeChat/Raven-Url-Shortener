@@ -1,10 +1,11 @@
 <script lang="ts">
     /**
-     * Management of one link: the key just issued by a rotation, shown once, the overview, then the settings, the
-     * actions and the trust, from the most used to the least. From 1024px the overview and the trust sit in a side
-     * column beside the settings and the actions. Its statistics close the page across its whole width, since a chart
-     * needs room the side column lacks; its charts are loaded apart, once the link is open. The administrator goes back to the search, as the back button of the
-     * browser does; the creator signs out, which forgets the key and takes the link out of the address.
+     * Management of one link: the alerts about its API key, the key just issued by a rotation, shown once, then
+     * three tabs, so the reader sees one part at a time: the overview with the trust, the settings with the actions,
+     * and the statistics. The tab chosen last stays while the reader opens another link. Only the chosen tab is
+     * rendered, so the statistics, and the code of their charts, load when their tab opens. The administrator goes
+     * back to the search, as the back button of the browser does; the creator signs out, which forgets the key and
+     * takes the link out of the address.
      *
      * @author Claude
      */
@@ -12,6 +13,7 @@
     import P from "flowbite-svelte/P.svelte";
     import TrustPanel from "./TrustPanel.svelte";
     import * as m from "#lib/locales/messages.js";
+    import Tabs from "flowbite-svelte/Tabs.svelte";
     import LinkActions from "./LinkActions.svelte";
     import LinkOverview from "./LinkOverview.svelte";
     import LinkSettings from "./LinkSettings.svelte";
@@ -19,14 +21,15 @@
     import Alert from "flowbite-svelte/Alert.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
+    import TabItem from "flowbite-svelte/TabItem.svelte";
     import type { ManagedLink } from "#lib/api/types.js";
     import { replaceLinkPart } from "#lib/api/manage.js";
-    import { manager } from "#lib/state/manager.svelte.js";
     import KeyRotationAlert from "./KeyRotationAlert.svelte";
     import { API_KEY_WARNING_DAYS } from "#lib/config/manage.js";
     import { clearManage, leaveLink } from "#lib/utils/history.js";
     import SecretRow from "#lib/components/results/SecretRow.svelte";
     import { readApiDate, formatApiDate } from "#lib/utils/format.js";
+    import { manager, type LinkTab } from "#lib/state/manager.svelte.js";
 
     let { link }: { link: ManagedLink } = $props();
 
@@ -41,6 +44,17 @@
     const keyExpiresAt = $derived( link.options.apiKeyExpiresAt );
     const isKeyExpiring = $derived( keyExpiresAt !== null
         && readApiDate( keyExpiresAt ).getTime() - Date.now() < API_KEY_WARNING_DAYS * DAY );
+
+    /**
+     * Keeps the tab the reader chose, as the screen of the administrator does (see AdminHome).
+     *
+     * @param tab Tab chosen.
+     * @author Claude
+     */
+    const choose = ( tab: LinkTab ): void =>
+    {
+        manager.linkTab = tab;
+    };
 
     /**
      * Brings the administrator back to their search.
@@ -111,26 +125,34 @@
     </Alert>
 {/if}
 
-<div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr]">
-    <div class="lg:col-start-2 lg:row-start-1">
-        <LinkOverview {link} />
-    </div>
+<Tabs
+    class="mt-6"
+    tabStyle="underline"
+    selected={manager.linkTab}
+    classes={{ active: "dark:bg-transparent", content: "mt-6 bg-transparent p-0 dark:bg-transparent" }}
+    aria-label={m.manage_link_tabs()}
+>
+    <TabItem key="overview" title={m.manage_link_tab_overview()} onclick={() => choose( "overview" )}>
+        <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+            <LinkOverview {link} />
 
-    <div class="grid gap-6 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-        <LinkSettings {link} />
+            <TrustPanel {link} />
+        </div>
+    </TabItem>
 
-        <LinkActions {link} />
-    </div>
+    <TabItem key="settings" title={m.manage_link_tab_settings()} onclick={() => choose( "settings" )}>
+        <div class="grid gap-6">
+            <LinkSettings {link} />
 
-    <div class="lg:col-start-2 lg:row-start-2">
-        <TrustPanel {link} />
-    </div>
-</div>
+            <LinkActions {link} />
+        </div>
+    </TabItem>
 
-<div class="mt-6">
-    {#await import( "#lib/components/statistics/LinkStatisticsCard.svelte" ) then { default: LinkStatisticsCard }}
-        <LinkStatisticsCard {link} />
-    {:catch}
-        <P class="text-sm text-red-700 dark:text-red-400" role="alert">{m.common_error_network()}</P>
-    {/await}
-</div>
+    <TabItem key="statistics" title={m.manage_link_tab_statistics()} onclick={() => choose( "statistics" )}>
+        {#await import( "#lib/components/statistics/LinkStatisticsCard.svelte" ) then { default: LinkStatisticsCard }}
+            <LinkStatisticsCard {link} />
+        {:catch}
+            <P class="text-sm text-red-700 dark:text-red-400" role="alert">{m.common_error_network()}</P>
+        {/await}
+    </TabItem>
+</Tabs>

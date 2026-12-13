@@ -61,7 +61,7 @@ final class ReportLinkActionTest extends WebTestCase
         $content = $this->client->getResponse()->getContent();
 
         self::assertJson($content);
-        self::assertErrorBody('{"code":409,"message":"You have already reported this shortcut link, you cannot report it again."}', $content);
+        self::assertErrorBody('{"code":409,"message":"You have already reported this short link."}', $content);
     }
 
     public function testReportTrustedLink(): void
@@ -93,7 +93,7 @@ final class ReportLinkActionTest extends WebTestCase
         $content = $this->client->getResponse()->getContent();
 
         self::assertJson($content);
-        self::assertErrorBody('{"code":429,"message":"The maximum number of reports for this link has been reached (3). It cannot be reported again."}', $content);
+        self::assertErrorBody('{"code":429,"message":"This link has reached its maximum of 3 reports and cannot be reported again."}', $content);
     }
 
     public function testReportSuccessfully(): void

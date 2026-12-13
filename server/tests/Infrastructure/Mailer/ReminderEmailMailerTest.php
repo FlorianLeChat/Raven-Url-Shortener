@@ -149,7 +149,7 @@ final class ReminderEmailMailerTest extends KernelTestCase
         );
         self::assertStringContainsString('after 7 days without confirmation', (string) $emails[0]->getTextBody());
         self::assertStringContainsString('Links: test1, test2', (string) $emails[0]->getTextBody());
-        self::assertSame('[DEV] La clé API de « test1 » expire bientôt', $emails[1]->getSubject());
+        self::assertSame('[DEV] La clé d\'API de « test1 » expire bientôt', $emails[1]->getSubject());
         self::assertStringContainsString(
             'Ouvrir la page de gestion : https://raven.example.org/shortener/manage?link=test1',
             (string) $emails[1]->getTextBody()

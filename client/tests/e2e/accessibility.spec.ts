@@ -101,6 +101,7 @@ test( "Finds no accessibility violation in the options and the results of the sh
     {
         await page.emulateMedia( { reducedMotion: "reduce", colorScheme } );
         await goToOptions( page, [ "https://www.example.org/guide", "https://www.example.org/missing" ] );
+        await page.getByRole( "button", { name: "Webhook and MQTT broker Advanced" } ).click();
 
         for ( const option of OPTIONS )
         {
@@ -177,8 +178,13 @@ test( "Finds no accessibility violation in the search and the management of a li
         await page.getByRole( "tab", { name: "Links" } ).click();
 
         await page.getByRole( "button", { name: "Manage docs" } ).click();
+        await page.getByRole( "tab", { name: "Overview" } ).click();
+        await audit( page );
+        await page.getByRole( "tab", { name: "Settings" } ).click();
         await page.getByRole( "button", { name: "Replace the key" } ).click();
         await expect( page.getByText( "The new API key is shown only once." ) ).toBeVisible();
+        await audit( page );
+        await page.getByRole( "tab", { name: "Statistics" } ).click();
         await expect( page.getByText( "Busiest day" ) ).toBeVisible();
         await audit( page );
     }

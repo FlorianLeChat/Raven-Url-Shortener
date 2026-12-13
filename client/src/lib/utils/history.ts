@@ -1,6 +1,6 @@
-import { resolve } from "$app/paths";
 import { page } from "$app/state";
-import { goto } from "$app/navigation";
+import { resolve } from "$app/paths";
+import { goto, pushState, replaceState } from "$app/navigation";
 import { shortener, type Step } from "#lib/state/shortener.svelte.js";
 
 const LINK_PARAMETER = "link";
@@ -15,24 +15,36 @@ const LINK_PARAMETER = "link";
 export type ManageEntry = { query: string; page: number; link: boolean };
 
 /**
- * Writes a step of the shortener into the history: the options get an entry of their own, so the back button of
- * the browser returns to the addresses, and the results take the place of the options, so it never offers to send
- * the same links a second time.
+ * Writes a step of the shortener into the history, in the state of the entry only: the address stays `/shorten`,
+ * since a step means nothing to a reader who shares or reloads it. The options get an entry of their own, so the back
+ * button of the browser returns to the addresses, and the results take the place of the options, so it never offers
+ * to send the same links a second time.
  *
  * @param step Step reached.
  * @param replace Whether the step replaces the current entry rather than adding one.
  * @author Claude
  */
-const recordStep = ( step: Exclude<Step, "addresses">, replace: boolean ): Promise<void> =>
-    goto( resolve( `/shorten?step=${ step }` ), { state: { step }, shallow: true, replace } );
+const recordStep = ( step: Exclude<Step, "addresses">, replace: boolean ): void =>
+{
+    if ( replace )
+    {
+        replaceState( "", { step } );
+
+        return;
+    }
+
+    pushState( "", { step } );
+};
 
 /**
- * Brings the address of the shortener back to its first step, in place of the current entry.
+ * Brings the entry of the shortener back to its first step, in place of the current entry.
  *
  * @author Claude
  */
-const clearStep = (): Promise<void> =>
-    goto( resolve( "/shorten" ), { state: {}, shallow: true, replace: true } );
+const clearStep = (): void =>
+{
+    replaceState( "", {} );
+};
 
 /**
  * Writes a screen of the management page into the history, with the search in the address and the slug of the
@@ -94,7 +106,7 @@ export const continueToOptions = (): void =>
 {
     if ( shortener.goToOptions() )
     {
-        void recordStep( "options", false );
+        recordStep( "options", false );
     }
 };
 
@@ -114,8 +126,10 @@ export const backToAddresses = (): void =>
  *
  * @author Claude
  */
-export const recordResults = (): Promise<void> =>
+export const recordResults = (): void =>
+{
     recordStep( "results", page.state.step === "options" );
+};
 
 /**
  * Starts a new submission, back on the addresses in place of the results.
@@ -125,13 +139,12 @@ export const recordResults = (): Promise<void> =>
 export const startAgain = (): void =>
 {
     shortener.reset();
-    void clearStep();
+    clearStep();
 };
 
 /**
  * Adopts the step the shortener kept when the page opens: a step past the addresses gets its entry above the one the
- * page opened with, so the back button returns to the addresses, and a step named by a reloaded address, whose links
- * are gone, gives way to the addresses.
+ * page opened with, so the back button returns to the addresses.
  *
  * @author Claude
  */
@@ -139,18 +152,28 @@ export const adoptStep = (): void =>
 {
     if ( shortener.step !== "addresses" )
     {
-        void recordStep( shortener.step, false );
+        recordStep( shortener.step, false );
     }
-    else if ( new URL( window.location.href ).searchParams.has( "step" ) )
-    {
-        void clearStep();
-    }
+};
+
+/**
+ * Leaves the results for a blank first step, once the reader confirmed it in the leave dialog: the entry of the
+ * results was written again when they first moved away, so the history steps back over it.
+ *
+ * @author Claude
+ */
+const leaveResults = (): void =>
+{
+    shortener.reset();
+    window.history.back();
 };
 
 /**
  * Shows the step of the entry the browser moved to, when the shortener can still show it: the options need valid
  * addresses and the results need links. A step it cannot show gives way to the addresses. Nothing moves while the
- * links are being sent.
+ * links are being sent. Leaving the results empties the shortener, so the back button opens a blank form rather
+ * than the addresses and options of links already created. While secrets shown once are not saved, the results
+ * stay: their entry is written again and the leave dialog asks the reader first.
  *
  * @param wanted Step of the entry.
  * @author Claude
@@ -162,6 +185,19 @@ export const followStep = ( wanted: Step ): void =>
         return;
     }
 
+    if ( shortener.step === "results" && shortener.hasUnsavedSecrets )
+    {
+        recordStep( "results", false );
+        shortener.requestLeave( leaveResults );
+
+        return;
+    }
+
+    if ( shortener.step === "results" )
+    {
+        shortener.reset();
+    }
+
     const canShow = wanted === "addresses"
         || ( wanted === "options" ? shortener.canContinue : shortener.results.length > 0 );
 
@@ -171,7 +207,7 @@ export const followStep = ( wanted: Step ): void =>
     }
     else
     {
-        void clearStep();
+        clearStep();
     }
 };
 

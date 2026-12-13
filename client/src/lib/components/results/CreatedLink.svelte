@@ -3,12 +3,18 @@
      * One created link: the short link and its target, the rules it follows, its copy and share buttons, and a
      * details panel with its QR code, its API key and its webhook secret. The panel of the first link starts open so
      * the secrets shown only once are in view. Both links open in a new tab, so following one never closes the page
-     * holding those secrets. The target link is 24px tall, the smallest target WCAG 2.2 allows, since it sits right
-     * under the short link on a phone. The expand button is 34px square, the height of the xs text buttons beside it.
+     * holding those secrets. The short link prefix depends on the host serving the site, so it is read once mounted.
+     * The target link is 24px tall, the smallest target WCAG 2.2 allows, since it sits right under the short link on
+     * a phone. The expand button is 34px square, the height of the xs text buttons beside it.
+     * A link with an API key offers its management page in a new tab, the slug filled in from the address: the key
+     * never goes into an address, so the reader pastes it there, and the results stay open behind.
      *
      * @author Claude
      */
+    import { onMount } from "svelte";
     import QrCode from "./QrCode.svelte";
+    import { resolve } from "$app/paths";
+    import P from "flowbite-svelte/P.svelte";
     import ShareMenu from "./ShareMenu.svelte";
     import SecretRow from "./SecretRow.svelte";
     import * as m from "#lib/locales/messages.js";
@@ -24,20 +30,26 @@
     let { link, open = false }: { link: Link; open?: boolean } = $props();
 
     let expanded = $derived( open );
+    let prefix = $state( "/redirect/" );
 
     const url = $derived( shortUrl( link.slug ) );
-    const prefix = shortUrlPrefix();
     const detailsId = $props.id();
     const options = $derived( link.options );
     const isSafeTarget = $derived( isHttpUrl( link.url ) );
+    const manageUrl = $derived( resolve( `/manage?link=${ encodeURIComponent( link.slug ) }` ) );
 
     const facts = $derived( [
-        options.passwordProtected ? m.results_fact_password() : null,
+        options.passwordProtected ? m.common_password() : null,
         options.maxVisits === null
             ? null
             : m.results_fact_visits( { visits: formatNumber( options.visits ), max: formatNumber( options.maxVisits ) } ),
         options.expiresAt ? m.results_fact_expires( { date: formatApiDate( options.expiresAt ) } ) : null
     ].filter( ( fact ) => fact !== null ) );
+
+    onMount( () =>
+    {
+        prefix = shortUrlPrefix();
+    } );
 </script>
 
 <li class="border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
@@ -84,7 +96,7 @@
             <ShareMenu {url} slug={link.slug} />
 
             <Button
-                class="size-8.5 p-0"
+                class="size-11 p-0 sm:size-8.5"
                 size="xs"
                 color="alternative"
                 onclick={() => ( expanded = !expanded )}
@@ -104,19 +116,40 @@
         >
             <QrCode {url} slug={link.slug} />
 
-            <dl class="grid content-start gap-2">
+            <div class="grid content-start gap-3">
+                {#if options.apiKey || options.webhook?.secret}
+                    <dl class="grid gap-2">
+                        {#if options.apiKey}
+                            <SecretRow label={m.results_api_key()} value={options.apiKey} slug={link.slug} />
+                        {/if}
+
+                        {#if options.webhook?.secret}
+                            <SecretRow label={m.results_webhook_secret()} value={options.webhook.secret} slug={link.slug} />
+                        {/if}
+                    </dl>
+                {:else}
+                    <P class="text-sm text-zinc-600 dark:text-zinc-400">{m.results_no_secret()}</P>
+                {/if}
+
                 {#if options.apiKey}
-                    <SecretRow label={m.results_api_key()} value={options.apiKey} slug={link.slug} />
-                {/if}
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                        <Button
+                            class="gap-1.5"
+                            size="xs"
+                            color="alternative"
+                            href={manageUrl}
+                            target="_blank"
+                            rel="noopener"
+                            aria-label={m.results_manage_label( { slug: link.slug } )}
+                        >
+                            <Icon name="key" class="size-3.5" />
+                            {m.results_manage()}
+                        </Button>
 
-                {#if options.webhook?.secret}
-                    <SecretRow label={m.results_webhook_secret()} value={options.webhook.secret} slug={link.slug} />
+                        <span class="text-xs text-zinc-600 dark:text-zinc-400">{m.results_manage_help()}</span>
+                    </div>
                 {/if}
-
-                {#if !options.apiKey && !options.webhook?.secret}
-                    <p class="text-sm text-zinc-600 dark:text-zinc-400">{m.results_no_secret()}</p>
-                {/if}
-            </dl>
+            </div>
         </div>
     {/if}
 </li>

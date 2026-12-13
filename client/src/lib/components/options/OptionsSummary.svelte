@@ -1,19 +1,23 @@
 <script lang="ts">
     /**
-     * Summary of the chosen options beside the form, with the button creating the links. It stays in view
-     * while the options scroll on wide screens. The button waits for the acceptance of the legal documents, asked
-     * just above it so the reader agrees at the moment they create the links. The note on the anti-robot check shows
+     * Summary of the options turned on beside the form, or a line saying the links have none, with the button creating
+     * the links. It stays in view while the options scroll on wide screens. The button waits for the acceptance of the legal documents, asked
+     * just above it so the reader agrees at the moment they create the links. What the button waits for, options to
+     * fix or the consent, given for the first time or again after the documents changed, sits right under it and
+     * describes it, so a screen reader hears why it is disabled. The note on the anti-robot check shows
      * only when the check is enabled, as the ALTCHA line of the footer does.
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is an `<aside>`.
      *
      * @author Claude
      */
+    import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import { celebrate } from "#lib/utils/celebrate.js";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import Spinner from "flowbite-svelte/Spinner.svelte";
+    import Heading from "flowbite-svelte/Heading.svelte";
     import { consent } from "#lib/state/consent.svelte.js";
     import { PUBLIC_CAPTCHA_ENABLED } from "$app/env/public";
     import { shortener } from "#lib/state/shortener.svelte.js";
@@ -62,17 +66,18 @@
     const apiManagement = $derived( options.reminderActive ? m.summary_api_reminder() : m.common_yes() );
 
     const rows = $derived( [
-        { label: m.options_password_title(), value: options.passwordEnabled ? m.common_yes() : null },
+        { label: m.common_password(), value: options.passwordEnabled ? m.common_yes() : null },
         { label: m.options_expiration_title(), value: expiration },
-        { label: m.options_max_visits_title(), value: visitLimit },
+        { label: m.common_visit_limit(), value: visitLimit },
         { label: m.options_api_title(), value: options.apiManagement ? apiManagement : null },
         { label: m.options_webhook_title(), value: options.webhookActive ? describeEvents( options.webhookEvents.length ) : null },
         { label: m.options_mqtt_title(), value: options.mqttActive ? describeEvents( options.mqttEvents.length ) : null }
-    ] );
+    ].filter( ( row ) => row.value !== null ) );
 
     /**
-     * Creates the links and, when at least one was created, throws confetti from the button that was pressed.
-     * The button leaves the page with the step, so its box is read before the submission.
+     * Creates the links and, when at least one was created, throws confetti from the button that was pressed. Links
+     * carrying secrets shown once wait for their download instead, which the results celebrate. The button leaves the
+     * page with the step, so its box is read before the submission.
      *
      * @param event Click on the create button.
      * @author Claude
@@ -82,13 +87,32 @@
         const origin = ( event.currentTarget as HTMLElement ).getBoundingClientRect();
 
         await shortener.submit();
-        await recordResults();
+        recordResults();
 
-        if ( shortener.results.some( ( result ) => result.link !== null ) )
+        const hasCreated = shortener.results.some( ( result ) => result.link !== null );
+
+        if ( hasCreated && !shortener.hasUnsavedSecrets )
         {
             await celebrate( origin );
         }
     };
+
+    const blockerId = `${ titleId }-blocker`;
+
+    const blocker = $derived.by( () =>
+    {
+        if ( !options.isValid )
+        {
+            return m.summary_invalid();
+        }
+
+        if ( consent.accepted )
+        {
+            return null;
+        }
+
+        return consent.outdated ? m.summary_consent_updated() : m.summary_consent_required();
+    } );
 
     const createLabel = $derived(
         isSingular( count ) ? m.summary_create_one( { count } ) : m.summary_create_other( { count } )
@@ -100,31 +124,39 @@
     aria-labelledby={titleId}
 >
     <div class="border-b border-zinc-200 px-4 pt-4 pb-3 dark:border-zinc-800">
-        <h2 class="font-semibold" id={titleId}>{m.summary_title()}</h2>
+        <Heading class="font-semibold text-base text-inherit dark:text-inherit" tag="h2" id={titleId}>{m.summary_title()}</Heading>
 
-        <p class="text-sm text-zinc-600 dark:text-zinc-400">
+        <P class="text-sm text-zinc-600 dark:text-zinc-400">
             {isSingular( count ) ? m.summary_lead_one( { count } ) : m.summary_lead_other( { count } )}
-        </p>
+        </P>
     </div>
 
-    <dl class="px-4 py-1 text-sm">
-        {#each rows as row ( row.label )}
-            <div class="flex justify-between gap-3 border-b border-zinc-200 py-2.5 last:border-b-0 dark:border-zinc-800">
-                <dt class="text-zinc-600 dark:text-zinc-400">{row.label}</dt>
-
-                <dd class={[ "text-end", row.value ? "font-medium" : "text-zinc-600 dark:text-zinc-400" ]}>
-                    {row.value ?? m.common_no()}
-                </dd>
-            </div>
-        {/each}
-    </dl>
+    {#if rows.length > 0}
+        <dl class="px-4 py-1 text-sm">
+            {#each rows as row ( row.label )}
+                <div class="flex justify-between gap-3 border-b border-zinc-200 py-2.5 last:border-b-0 dark:border-zinc-800">
+                    <dt class="text-zinc-600 dark:text-zinc-400">{row.label}</dt>
+                    <dd class="text-end font-medium">{row.value}</dd>
+                </div>
+            {/each}
+        </dl>
+    {:else}
+        <P class="px-4 py-3 text-sm text-zinc-600 dark:text-zinc-400">{m.summary_none()}</P>
+    {/if}
 
     <div class="grid gap-2 border-t border-zinc-200 p-4 dark:border-zinc-800">
         <div class="mb-2">
             <LegalConsent />
         </div>
 
-        <Button class={`gap-2 ${ GLOW_BUTTON }`} color="primary" shadow disabled={!canCreate} onclick={create}>
+        <Button
+            class={`gap-2 ${ GLOW_BUTTON }`}
+            color="primary"
+            shadow
+            disabled={!canCreate}
+            aria-describedby={blocker === null ? undefined : blockerId}
+            onclick={create}
+        >
             {#if shortener.submitting}
                 <Spinner class="me-1" size="4" color="gray" />
                 {m.summary_creating( { done: shortener.progress, count } )}
@@ -133,24 +165,24 @@
             {/if}
         </Button>
 
+        <P
+            class={[ "text-center text-xs empty:hidden", options.isValid ? "text-zinc-600 dark:text-zinc-400" : "text-red-700 dark:text-red-400" ]}
+            id={blockerId}
+            role="status"
+        >
+            {blocker ?? ""}
+        </P>
+
         <Button class="gap-2" color="alternative" disabled={shortener.submitting} onclick={backToAddresses}>
             <Icon name="back" />
             {m.summary_back()}
         </Button>
 
-        {#if !options.isValid}
-            <p class="text-center text-xs text-red-700 dark:text-red-400" role="status">{m.summary_invalid()}</p>
-        {/if}
-
-        {#if !consent.accepted}
-            <p class="text-center text-xs text-zinc-600 dark:text-zinc-400" role="status">{m.summary_consent_required()}</p>
-        {/if}
-
         {#if PUBLIC_CAPTCHA_ENABLED}
-            <p class="flex items-center justify-center gap-1.5 text-center text-xs text-zinc-600 dark:text-zinc-400">
+            <P class="flex items-center justify-center gap-1.5 text-center text-xs text-zinc-600 dark:text-zinc-400">
                 <Icon name="shield" class="size-3.5" />
                 {m.common_captcha()}
-            </p>
+            </P>
         {/if}
     </div>
 </aside>

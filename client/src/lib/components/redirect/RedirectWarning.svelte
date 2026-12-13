@@ -9,6 +9,7 @@
      *
      * @author Claude
      */
+    import P from "flowbite-svelte/P.svelte";
     import ReportForm from "./ReportForm.svelte";
     import type { Link } from "#lib/api/types.js";
     import * as m from "#lib/locales/messages.js";
@@ -16,6 +17,7 @@
     import Button from "flowbite-svelte/Button.svelte";
     import { formatApiDate } from "#lib/utils/format.js";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
+    import Heading from "flowbite-svelte/Heading.svelte";
     import PageTitle from "#lib/components/ui/PageTitle.svelte";
     import RadioCard from "#lib/components/ui/RadioCard.svelte";
     import { rememberTrust, type TrustChoice } from "#lib/utils/trust.js";
@@ -26,7 +28,7 @@
     const destination = $derived( new URL( link.url ) );
 
     const facts = $derived( [
-        { label: m.redirect_fact_slug(), value: link.slug, isMachine: true },
+        { label: m.common_slug(), value: link.slug, isMachine: true },
         { label: m.common_created(), value: formatApiDate( link.createdAt ), isMachine: false },
         { label: m.common_updated(), value: link.updatedAt ? formatApiDate( link.updatedAt ) : null, isMachine: false }
     ] );
@@ -58,18 +60,18 @@
 
 <PageTitle keyword={m.redirect_keyword()} tone="iris" title={m.redirect_title()} />
 
-<p class="mt-2 max-w-prose text-zinc-600 dark:text-zinc-400">{m.redirect_lead()}</p>
+<P class="mt-2 max-w-prose text-zinc-600 dark:text-zinc-400">{m.redirect_lead()}</P>
 
 <section
     class="mt-6 max-w-3xl rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
     aria-labelledby={titleId}
 >
     <div class="border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-        <h2 class="text-sm text-zinc-600 dark:text-zinc-400" id={titleId}>{m.redirect_destination()}</h2>
+        <Heading class="text-sm text-zinc-600 dark:text-zinc-400 font-normal" tag="h2" id={titleId}>{m.redirect_destination()}</Heading>
 
-        <p class="mt-1 font-mono text-xl font-medium break-all text-zinc-950 dark:text-zinc-50">{destination.hostname}</p>
+        <P class="mt-1 font-mono text-xl font-medium break-all text-zinc-950 dark:text-zinc-50">{destination.hostname}</P>
 
-        <p class="mt-1 text-sm break-all text-zinc-600 dark:text-zinc-400">{destination.href}</p>
+        <P class="mt-1 text-sm break-all text-zinc-600 dark:text-zinc-400">{destination.href}</P>
     </div>
 
     <dl class="px-4 py-1 text-sm">

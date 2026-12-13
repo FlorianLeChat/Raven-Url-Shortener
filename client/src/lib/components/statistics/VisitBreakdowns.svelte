@@ -29,7 +29,7 @@
 </script>
 
 <div class="grid gap-8">
-    <DailyChart {points} label={m.statistics_visits_daily()} valueLabel={m.statistics_visits()} formatValue={visitCount} />
+    <DailyChart {points} label={m.statistics_visits_daily()} valueLabel={m.common_visits()} formatValue={visitCount} />
 
     <div class="grid gap-8 md:grid-cols-2 xl:grid-cols-4">
         <BarList title={m.statistics_browsers()} items={named( visits.browsers, browserName )} total={visits.total} />

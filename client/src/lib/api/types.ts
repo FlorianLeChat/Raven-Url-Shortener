@@ -223,7 +223,7 @@ export type VisitStatistics = {
  *
  * @author Claude
  */
-export type StatisticsPeriod = {
+type StatisticsPeriod = {
     days: StatisticsDays;
     from: string;
     to: string;

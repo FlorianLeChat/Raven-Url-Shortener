@@ -62,7 +62,7 @@ final class TestLinkWebhookActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
         self::assertErrorBody(
-            '{"code":400,"message":"The specified shortcut link has no webhook."}',
+            '{"code":400,"message":"This short link has no webhook."}',
             $this->client->getResponse()->getContent()
         );
     }

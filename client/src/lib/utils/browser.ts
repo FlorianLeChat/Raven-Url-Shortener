@@ -20,7 +20,8 @@ export const copyText = async ( text: string ): Promise<boolean> =>
 };
 
 /**
- * Saves a text or an image address as a file through a temporary link.
+ * Saves a text or an image address as a file through a temporary link. The address of a text is revoked once the
+ * click has been handled: revoked at once, Safari and older Firefox start a download that fails.
  *
  * @param fileName Name proposed to the reader.
  * @param content Text of the file, or a `data:` address already holding the file.
@@ -38,7 +39,7 @@ export const downloadFile = ( fileName: string, content: string ) =>
 
     if ( !isDataUrl )
     {
-        URL.revokeObjectURL( href );
+        setTimeout( () => URL.revokeObjectURL( href ), 0 );
     }
 };
 

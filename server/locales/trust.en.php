@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'already_reviewed' => 'This trust request has already been reviewed by an administrator.',
-    'already_trusted' => 'The specified shortcut link is already trusted.',
-    'pending' => 'A trust request of this shortcut link already waits for an administrator.'
+    'already_reviewed' => 'An administrator has already reviewed this trust request.',
+    'already_trusted' => 'This short link is already trusted.',
+    'pending' => 'A trust request for this short link is already waiting for an administrator.'
 ];

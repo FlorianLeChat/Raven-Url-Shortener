@@ -7,7 +7,7 @@ import { api, test, expect, linkBody, goToOptions, serveCaptcha } from "./fixtur
  */
 const DAY_IN_MS = 86_400_000;
 
-test( "Validates the options, sums them up, then sends them with every address", async ( { page } ) =>
+test( "Validates the options, sums them up, asks the consent again after a change of the documents, then sends them with every address", async ( { page } ) =>
 {
     const requests: Record<string, unknown>[] = [];
 
@@ -37,11 +37,23 @@ test( "Validates the options, sums them up, then sends them with every address",
     await expect( summary.getByText( "2 links, same options for all." ) ).toBeVisible();
     await expect( tips ).toHaveAccessibleName( "The raven's advice" );
     await expect( tips.getByRole( "listitem" ) ).toHaveCount( 3 );
-    await expect( page.getByText( "Accept the legal documents to create links." ) ).toBeVisible();
+    await expect( summary.getByText( "No options yet: plain short links." ) ).toBeVisible();
+    await expect( createButton ).toHaveAccessibleDescription( "Accept the legal documents to create links." );
     await expect( page.getByRole( "list", { name: "Legal documents" } ).getByRole( "link" ) ).toHaveCount( 3 );
     await expect( createButton ).toBeDisabled();
-    await consent.check();
+
+    await page.evaluate( () => localStorage.setItem( "raven:consent", "2020-01-01" ) );
+    await page.getByRole( "button", { name: "Back to addresses" } ).click();
+    await page.getByRole( "button", { name: "Continue to options" } ).click();
+
+    const renewal = page.getByRole( "checkbox", { name: /^The legal documents changed on \d{1,2} [A-Z][a-z]+ \d{4}\. I have read and accept their new version/ } );
+
+    await expect( renewal ).not.toBeChecked();
+    await expect( createButton ).toHaveAccessibleDescription( "The legal documents changed: accept them again to create links." );
+    await renewal.check();
+    await expect( consent ).toBeChecked();
     await expect( createButton ).toBeEnabled();
+    await expect( createButton ).not.toHaveAccessibleDescription( /./ );
 
     await page.getByRole( "checkbox", { name: "Password", exact: true } ).press( "Space" );
     await expect( tips.getByText( "Guard a private destination with a password. (applied)" ) ).toBeVisible();
@@ -71,9 +83,13 @@ test( "Validates the options, sums them up, then sends them with every address",
     await page.getByRole( "radio", { name: "Delete the link" } ).check();
     await expect( summary.getByText( "250 visits, then deleted" ) ).toBeVisible();
 
+    const advanced = page.getByRole( "button", { name: "Webhook and MQTT broker Advanced" } );
     const webhook = page.getByRole( "checkbox", { name: "Webhook" } );
     const mqtt = page.getByRole( "checkbox", { name: "MQTT broker" } );
 
+    await expect( advanced ).toHaveAttribute( "aria-expanded", "false" );
+    await expect( webhook ).toBeHidden();
+    await advanced.click();
     await expect( webhook ).toBeDisabled();
     await expect( mqtt ).toBeDisabled();
     await page.getByRole( "checkbox", { name: "Link management" } ).press( "Space" );
@@ -113,7 +129,6 @@ test( "Validates the options, sums them up, then sends them with every address",
     await expect( tips ).toHaveAccessibleName( "A well-guarded nest. The raven approves." );
     await expect( summary.getByText( "2 events" ) ).toBeVisible();
     await expect( summary.getByText( "All events" ) ).toBeVisible();
-    await expect( summary.getByText( "No", { exact: true } ) ).toHaveCount( 0 );
 
     await createButton.click();
     await expect( page.getByText( "All 2 links are ready, and the raven is on watch." ) ).toBeVisible();

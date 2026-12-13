@@ -1,0 +1,83 @@
+<script lang="ts">
+    /**
+     * Language menu of the header: a globe button naming the language the page is written in, which opens a Flowbite
+     * dropdown listing every language in its own words, each marked with its `lang` so a screen reader pronounces it
+     * right, and the current one checked. Below `lg` the button keeps the globe alone, a 44px touch target, and its
+     * accessible name still starts with the visible text where there is one (WCAG 2.5.3). Choosing a language
+     * rewrites the page in place, through the language state, so nothing the reader typed is lost.
+     *
+     * @author Claude
+     */
+    import * as m from "#lib/locales/messages.js";
+    import Icon from "#lib/components/ui/Icon.svelte";
+    import Button from "flowbite-svelte/Button.svelte";
+    import { locale } from "#lib/state/locale.svelte.js";
+    import type { Locale } from "#lib/locales/runtime.js";
+    import Dropdown from "flowbite-svelte/Dropdown.svelte";
+    import DropdownItem from "flowbite-svelte/DropdownItem.svelte";
+    import DropdownGroup from "flowbite-svelte/DropdownGroup.svelte";
+
+    const LANGUAGES: { code: Locale; name: () => string }[] = [
+        { code: "en", name: m.header_locale_english },
+        { code: "fr", name: m.header_locale_french }
+    ];
+
+    const currentName = $derived( LANGUAGES.find( ( language ) => language.code === locale.current )?.name() ?? "" );
+
+    let isOpen = $state( false );
+
+    /**
+     * Writes the page in the chosen language and closes the menu.
+     *
+     * @param code Language chosen.
+     * @author Claude
+     */
+    const choose = ( code: Locale ): void =>
+    {
+        isOpen = false;
+
+        if ( code !== locale.current )
+        {
+            locale.change( code );
+        }
+    };
+</script>
+
+<div>
+    <Button
+        class="h-11 min-w-11 gap-1.5 px-0 lg:h-9 lg:px-2.5"
+        size="sm"
+        color="light"
+        aria-label={m.header_locale_label( { language: currentName } )}
+        aria-expanded={isOpen}
+    >
+        <Icon name="globe" />
+        <span class="hidden lg:inline">{currentName}</span>
+        <Icon name="chevronDown" class="hidden size-3.5 lg:block" />
+    </Button>
+
+    <Dropdown
+        class="w-44 border border-zinc-200 dark:border-zinc-700 dark:bg-zinc-800"
+        placement="bottom-end"
+        aria-label={m.header_locale_menu()}
+        bind:isOpen
+    >
+        <DropdownGroup>
+            {#each LANGUAGES as language ( language.code )}
+                {@const isCurrent = language.code === locale.current}
+                <DropdownItem
+                    class="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-start aria-[current=true]:font-medium dark:hover:bg-zinc-700"
+                    lang={language.code}
+                    aria-current={isCurrent ? "true" : undefined}
+                    onclick={() => choose( language.code )}
+                >
+                    {language.name()}
+
+                    {#if isCurrent}
+                        <Icon name="check" class="size-4 text-primary-700 dark:text-primary-400" />
+                    {/if}
+                </DropdownItem>
+            {/each}
+        </DropdownGroup>
+    </Dropdown>
+</div>

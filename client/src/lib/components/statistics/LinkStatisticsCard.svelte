@@ -41,7 +41,7 @@
         const average = Math.round( statistics.total / statistics.period.days * 10 ) / 10;
 
         return [
-            { label: m.statistics_visits(), value: formatNumber( statistics.total ) },
+            { label: m.common_visits(), value: formatNumber( statistics.total ) },
             { label: m.statistics_today(), value: formatNumber( today ) },
             { label: m.statistics_average(), value: formatNumber( average ) },
             { label: m.statistics_peak(), value: formatNumber( peak.visits ), detail: peak.date === "" ? undefined : formatDay( peak.date ) }

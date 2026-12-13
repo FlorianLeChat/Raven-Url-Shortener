@@ -50,7 +50,7 @@
 
 {#snippet retry()}
     <Button class={GLOW_BUTTON} color="primary" size="lg" shadow onclick={onretry}>
-        {m.redirect_retry()}
+        {m.common_retry()}
     </Button>
 {/snippet}
 
