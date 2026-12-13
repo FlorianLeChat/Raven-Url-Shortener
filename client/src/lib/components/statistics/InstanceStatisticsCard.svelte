@@ -38,10 +38,10 @@
         const reviews = pending.reports + pending.trustRequests;
 
         return [
-            { label: m.statistics_visits(), value: formatNumber( statistics.visits.total ) },
+            { label: m.common_visits(), value: formatNumber( statistics.visits.total ) },
             { label: m.statistics_created(), value: formatNumber( links.created ) },
             {
-                label: m.statistics_links(),
+                label: m.common_links(),
                 value: formatNumber( links.total ),
                 detail: m.statistics_links_detail( { disabled: formatNumber( links.disabled ), reported: formatNumber( links.reported ) } )
             },
@@ -67,7 +67,7 @@
             <DailyChart
                 points={statistics.links.createdDaily.map( ( day ) => ( { date: day.date, value: day.links } ) )}
                 label={m.statistics_created_daily()}
-                valueLabel={m.statistics_links()}
+                valueLabel={m.common_links()}
                 formatValue={linkCount}
             />
 

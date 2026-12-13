@@ -22,7 +22,7 @@
 </script>
 
 <Button
-    class="size-10 p-0 lg:size-9"
+    class="size-11 p-0 lg:size-9"
     size="sm"
     color="light"
     onclick={() => runViewTransition( "theme", () => theme.toggle() )}

@@ -69,7 +69,7 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
 
     await expect( page.getByRole( "heading", { level: 1, name: "Thank you! Your links are ready" } ) ).toBeFocused();
     await expect( page.getByText( "All 2 links are ready, and the raven is on watch." ) ).toBeVisible();
-    await expect( page ).toHaveURL( /\/shorten\?step=results$/ );
+    await expect( page ).toHaveURL( /\/shorten$/ );
     await expect( page.getByRole( "list", { name: "Steps" } ).getByRole( "listitem" ).nth( 2 ) )
         .toHaveAttribute( "aria-current", "step" );
 
@@ -79,13 +79,34 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
     await expect( shortLink ).toHaveAttribute( "target", "_blank" );
     await expect( page.getByText( "Password", { exact: true } ) ).toBeVisible();
     await expect( page.getByText( "0 / 100 visits" ) ).toBeVisible();
-    await expect( page.getByText( "No rule" ) ).toBeVisible();
+    await expect( page.getByText( "No options" ) ).toBeVisible();
 
     await expect( page.getByText( "API keys and webhook secrets are shown only once." ) ).toBeVisible();
 
+    const leaveDialog = page.getByRole( "dialog", { name: "Leave without your keys?" } );
+    const title = page.getByRole( "heading", { level: 1, name: "Thank you! Your links are ready" } );
+
+    await page.goBack();
+    await expect( leaveDialog ).toBeVisible();
+    await expect( leaveDialog.getByRole( "button", { name: "Download and continue" } ) ).toBeFocused();
+    await page.keyboard.press( "Escape" );
+    await expect( leaveDialog ).toBeHidden();
+    await expect( title ).toBeVisible();
+
+    await page.getByRole( "contentinfo" ).getByRole( "link", { name: "Legal notice" } ).click();
+    await expect( leaveDialog ).toBeVisible();
+    await leaveDialog.getByRole( "button", { name: "Stay on this page" } ).click();
+    await expect( leaveDialog ).toBeHidden();
+    await expect( title ).toBeVisible();
+
+    await page.getByRole( "button", { name: "Shorten more links" } ).click();
+    await expect( leaveDialog.getByRole( "button", { name: "Leave without saving" } ) ).toBeVisible();
+    await page.keyboard.press( "Escape" );
+
     const secretsFile = page.waitForEvent( "download" );
 
-    await page.getByRole( "button", { name: "Download (.txt)" } ).click();
+    await page.getByRole( "button", { name: "Download the keys (.txt)" } ).click();
+    await expect( page.getByRole( "button", { name: "Download again (.txt)" } ) ).toBeVisible();
     expect( ( await secretsFile ).suggestedFilename() ).toBe( "raven-links.txt" );
     expect( await readDownload( await secretsFile ) ).toBe( [
         `${ baseURL }/redirect/docs`,
@@ -102,6 +123,11 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
     await expect( page.getByText( API_KEY ) ).toBeVisible();
     await expect( page.getByText( WEBHOOK_SECRET ) ).toBeVisible();
     await expect( page.getByRole( "img", { name: `QR code for ${ baseURL }/redirect/docs` } ) ).toBeVisible();
+
+    const manageLink = page.getByRole( "link", { name: "Manage this link: docs (new tab)" } );
+
+    await expect( manageLink ).toHaveAttribute( "href", /\/manage\?link=docs$/ );
+    await expect( manageLink ).toHaveAttribute( "target", "_blank" );
 
     const qrCode = page.waitForEvent( "download" );
 
@@ -135,13 +161,12 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
     await expect( page.getByText( "No API key or webhook secret for this link." ) ).toBeVisible();
 
     await page.goBack();
-    await expect( page.getByLabel( "Address 1", { exact: true } ) ).toHaveValue( "https://www.example.org/guide" );
-    await page.goForward();
-    await expect( page.getByText( "All 2 links are ready, and the raven is on watch." ) ).toBeVisible();
-
-    await page.getByRole( "button", { name: "Shorten more links" } ).click();
-    await expect( page.getByText( "The nest is empty. Paste an address above to start." ) ).toBeVisible();
+    await expect( page.getByText( "The nest is empty. Enter an address above to start." ) ).toBeVisible();
     await expect( page ).toHaveURL( /\/shorten$/ );
+    await page.goForward();
+    await expect( page.getByText( "The nest is empty. Enter an address above to start." ) ).toBeVisible();
+    await expect( page.getByRole( "list", { name: "Steps" } ).getByRole( "listitem" ).first() )
+        .toHaveAttribute( "aria-current", "step" );
 } );
 
 test( "Lets the reader fix and retry the refused addresses, and says so when no link was created", async ( { page, baseURL } ) =>
@@ -164,7 +189,7 @@ test( "Lets the reader fix and retry the refused addresses, and says so when no 
     } );
     await page.route( api( "/v1/link" ), async ( route ) =>
     {
-        const { url } = route.request().postDataJSON() as { url: string };
+        const { url, slug } = route.request().postDataJSON() as { url: string; slug?: string };
 
         if ( url.endsWith( "/missing" ) )
         {
@@ -188,14 +213,14 @@ test( "Lets the reader fix and retry the refused addresses, and says so when no 
             return;
         }
 
-        await route.fulfill( { status: 201, json: linkBody( { url, slug: new URL( url ).pathname.slice( 1 ) } ) } );
+        await route.fulfill( { status: 201, json: linkBody( { url, slug: slug ?? new URL( url ).pathname.slice( 1 ) } ) } );
     } );
 
     await goToOptions( page, [ "https://www.example.org/guide", "https://www.example.org/missing", "https://www.example.org/later" ] );
     await page.getByRole( "checkbox", { name: "I have read and accept the legal notice" } ).check();
     await page.getByRole( "button", { name: "Create the 3 links" } ).click();
 
-    await expect( page.getByRole( "heading", { level: 1, name: "Thank you! Your links are ready" } ) ).toBeFocused();
+    await expect( page.getByRole( "heading", { level: 1, name: "Thank you! Your link is ready" } ) ).toBeFocused();
     await expect( page.getByText( "1 of 3 links created. Fix the others below and try again." ) ).toBeVisible();
     await expect( page.getByText( "This does not affect the other links." ) ).toHaveCount( 2 );
 
@@ -206,8 +231,10 @@ test( "Lets the reader fix and retry the refused addresses, and says so when no 
     await expect( refused.getByText( "Failed" ) ).toBeVisible();
     await refused.getByRole( "button", { name: "Fix" } ).click();
     await refused.getByRole( "textbox", { name: "Corrected address" } ).fill( "https://www.example.org/found" );
+    await refused.getByRole( "textbox", { name: "Corrected slug" } ).fill( "found-it" );
     await refused.getByRole( "button", { name: "Try again" } ).click();
     await expect( page.getByRole( "link", { name: "https://www.example.org/found" } ) ).toBeVisible();
+    await expect( page.getByText( "/found-it" ) ).toBeVisible();
 
     await expect( unreachable.getByText( "The server could not be reached. Check your connection and try again." ) ).toBeVisible();
     await unreachable.getByRole( "button", { name: "Try again" } ).click();

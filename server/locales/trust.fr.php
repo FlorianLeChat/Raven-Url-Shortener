@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'already_reviewed' => 'Cette demande de confiance a déjà été examinée par un administrateur.',
-    'already_trusted' => 'Le lien raccourci spécifié est déjà de confiance.',
-    'pending' => 'Une demande de confiance de ce lien raccourci attend déjà un administrateur.'
+    'already_reviewed' => 'Un administrateur a déjà examiné cette demande de confiance.',
+    'already_trusted' => 'Ce lien court est déjà de confiance.',
+    'pending' => 'Une demande de confiance pour ce lien court attend déjà un administrateur.'
 ];

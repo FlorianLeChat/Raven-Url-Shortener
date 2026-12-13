@@ -5,7 +5,8 @@
      * words. An optional field (the password, the expiration date, the visit limit, the reminder address) can be
      * removed, which sends an empty value. A date typed in the reader's time zone is sent as an ISO date, as the
      * shortener does. The field starts from the saved value and follows it when a save changes it; a typed password
-     * is cleared once saved.
+     * is cleared once saved. A number field binds a number, or nothing once emptied, so the typed value is read as
+     * text before it is checked or sent.
      *
      * @author Claude
      */
@@ -43,11 +44,13 @@
     const isRemovable = $derived( field !== "url" && field !== "slug" );
     const isMachine = $derived( field === "slug" || field === "expiresAt" || field === "maxVisits" );
 
-    let value = $derived( initial );
+    let value = $derived<string | number | undefined>( initial );
     let shown = $state( false );
     let saving = $state( false );
     let saved = $state( false );
     let error = $state<string | null>( null );
+
+    const typed = $derived( String( value ?? "" ).trim() );
 
     /**
      * Sends a value of the field, the typed one or an empty one that removes it.
@@ -97,7 +100,7 @@
     {
         event.preventDefault();
 
-        void save( value.trim() );
+        void save( typed );
     };
 </script>
 
@@ -129,7 +132,7 @@
             <Button color="alternative" disabled={disabled || saving} onclick={() => save( "" )}>{m.manage_setting_remove()}</Button>
         {/if}
 
-        <Button class="gap-2" type="submit" color="alternative" disabled={disabled || saving || value.trim() === ""}>
+        <Button class="gap-2" type="submit" color="alternative" disabled={disabled || saving || typed === ""}>
             {#if saving}
                 <Spinner class="me-1" size="4" color="gray" />
             {/if}

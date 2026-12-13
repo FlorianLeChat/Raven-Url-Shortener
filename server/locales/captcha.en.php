@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'invalid' => 'The CAPTCHA solution is invalid, expired or already used. Please solve a new challenge.',
-    'missing' => 'A solved CAPTCHA challenge is required. Please provide it in the "captcha" field.',
-    'unavailable' => 'The CAPTCHA check is temporarily unavailable. Please try again later.'
+    'invalid' => 'The CAPTCHA solution is invalid, expired or already used. Solve a new challenge.',
+    'missing' => 'This request needs a solved CAPTCHA challenge in the "captcha" field.',
+    'unavailable' => 'The CAPTCHA check is unavailable for now. Try again later.'
 ];

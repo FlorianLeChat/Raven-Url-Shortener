@@ -1,4 +1,5 @@
 import type { ManageEntry } from "#lib/utils/history.js";
+import { remembered } from "#lib/state/remembered.svelte.js";
 import type { Link, LinkPage, ManagedLink } from "#lib/api/types.js";
 
 /**
@@ -15,6 +16,13 @@ export type ManagerRole = "owner" | "admin";
  * @author Claude
  */
 export type AdminTab = "links" | "instance";
+
+/**
+ * Tab of a managed link: its overview and trust, its settings and actions, or its statistics.
+ *
+ * @author Claude
+ */
+export type LinkTab = "overview" | "settings" | "statistics";
 
 /**
  * Session of the management page: the key the reader typed, the search of the administrator and the link opened.
@@ -36,6 +44,9 @@ class Manager
 
     /** Tab the administrator chose last, kept while they open a link and come back. */
     adminTab = $state<AdminTab>( "links" );
+
+    /** Tab of a managed link chosen last, kept while the reader opens another link. */
+    linkTab = $state<LinkTab>( "overview" );
 
     /** Page of links the last search of the administrator answered. */
     results = $state<LinkPage | null>( null );
@@ -78,7 +89,8 @@ class Manager
 
     /**
      * Replaces the link with the answer of a change, which carries no trust request: the latest one is kept. A
-     * rotation answers the new key, which the creator signs with from now on.
+     * rotation answers the new key, which the creator signs with from now on. A link remembered on this device
+     * follows its new slug, UUID or key.
      *
      * @param link Link answered by the API.
      * @author Claude
@@ -86,6 +98,7 @@ class Manager
     update( link: Link )
     {
         const issuedKey = link.options.apiKey;
+        const previousId = this.link?.id ?? link.id;
 
         this.link = { ...link, trustRequest: this.link?.trustRequest ?? null };
 
@@ -94,17 +107,25 @@ class Manager
             this.issuedKey = issuedKey;
             this.key = this.role === "owner" ? issuedKey : this.key;
         }
+
+        remembered.follow( previousId, link, issuedKey );
     }
 
     /**
      * Closes the link after its deletion: the administrator goes back to the search, the creator to the sign-in,
-     * since their key died with the link.
+     * since their key died with the link, which this device forgets if it remembered it.
      *
      * @author Claude
      */
     remove()
     {
         this.deletedSlug = this.link?.slug ?? null;
+
+        if ( this.link !== null )
+        {
+            remembered.forget( this.link.id );
+        }
+
         this.link = null;
         this.issuedKey = null;
 
@@ -139,6 +160,7 @@ class Manager
         this.query = "";
         this.results = null;
         this.adminTab = "links";
+        this.linkTab = "overview";
         this.close();
     }
 }

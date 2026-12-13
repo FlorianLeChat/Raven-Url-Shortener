@@ -47,7 +47,7 @@ final class RequestLinkTrustActionTest extends WebTestCase
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
-        self::assertErrorBody('{"code":409,"message":"The specified shortcut link is already trusted."}', $this->client->getResponse()->getContent());
+        self::assertErrorBody('{"code":409,"message":"This short link is already trusted."}', $this->client->getResponse()->getContent());
     }
 
     public function testRequestTrustWithSuccess(): void
@@ -72,7 +72,7 @@ final class RequestLinkTrustActionTest extends WebTestCase
         $this->client->request('POST', '/v1/link/test1/trust-request', ['reason' => 'My own video channel'], server: self::LINK1_HEADERS);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
-        self::assertErrorBody('{"code":409,"message":"A trust request of this shortcut link already waits for an administrator."}', $this->client->getResponse()->getContent());
+        self::assertErrorBody('{"code":409,"message":"A trust request for this short link is already waiting for an administrator."}', $this->client->getResponse()->getContent());
 
         $this->client->request('GET', '/v1/link/test1/manage', server: self::LINK1_HEADERS);
 

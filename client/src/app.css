@@ -10,13 +10,24 @@
 @source "../node_modules/flowbite-svelte/dist/dialog";
 @source "../node_modules/flowbite-svelte/dist/dropdown";
 @source "../node_modules/flowbite-svelte/dist/footer";
-@source "../node_modules/flowbite-svelte/dist/forms";
+@source "../node_modules/flowbite-svelte/dist/forms/checkbox";
+@source "../node_modules/flowbite-svelte/dist/forms/helper";
+@source "../node_modules/flowbite-svelte/dist/forms/input-addon";
+@source "../node_modules/flowbite-svelte/dist/forms/input-field";
+@source "../node_modules/flowbite-svelte/dist/forms/label";
+@source "../node_modules/flowbite-svelte/dist/forms/radio";
+@source "../node_modules/flowbite-svelte/dist/forms/textarea";
+@source "../node_modules/flowbite-svelte/dist/forms/toggle";
 @source "../node_modules/flowbite-svelte/dist/kbd";
 @source "../node_modules/flowbite-svelte/dist/modal";
 @source "../node_modules/flowbite-svelte/dist/spinner";
 @source "../node_modules/flowbite-svelte/dist/table";
 @source "../node_modules/flowbite-svelte/dist/tabs";
-@source "../node_modules/flowbite-svelte/dist/typography";
+@source "../node_modules/flowbite-svelte/dist/typography/a";
+@source "../node_modules/flowbite-svelte/dist/typography/descriptionlist";
+@source "../node_modules/flowbite-svelte/dist/typography/heading";
+@source "../node_modules/flowbite-svelte/dist/typography/list";
+@source "../node_modules/flowbite-svelte/dist/typography/paragraph";
 
 @custom-variant dark (&:where(.dark, .dark *));
 

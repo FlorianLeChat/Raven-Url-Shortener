@@ -64,7 +64,7 @@ final class CreateLinkActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
         self::assertErrorBody(
-            '{"code":400,"message":"This endpoint does not read the \\"Authorization\\" HTTP header. Please remove it."}',
+            '{"code":400,"message":"This endpoint does not read the \\"Authorization\\" HTTP header. Remove it."}',
             $this->client->getResponse()->getContent()
         );
 
@@ -177,7 +177,7 @@ final class CreateLinkActionTest extends WebTestCase
         self::assertJson($content);
         self::assertStringStartsWith('{"code":400,"message":"An error occurred during data validation."', $content);
         self::assertStringContainsString('"code":"UNREACHABLE_URL_ERROR","value":"https:', $content);
-        self::assertStringContainsString('"message":"The specified URL is unreachable."', $content);
+        self::assertStringContainsString('"message":"This URL could not be reached."', $content);
     }
 
     public function testCreateLinkSuccessfully(): void
@@ -408,8 +408,8 @@ final class CreateLinkActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_I_AM_A_TEAPOT);
         self::assertErrorBody(
-            '{"code":418,"message":"The specified URL leads to the URL shortener itself.'
-                . ' A shortcut link cannot point to the shortener or to one of its own links."}',
+            '{"code":418,"message":"This URL leads back to the shortener.'
+                . ' A short link cannot point to the shortener or to one of its own links."}',
             $this->client->getResponse()->getContent()
         );
 
@@ -434,7 +434,7 @@ final class CreateLinkActionTest extends WebTestCase
         $content = $this->client->getResponse()->getContent();
 
         self::assertStringContainsString('UNREACHABLE_URL_ERROR', $content);
-        self::assertStringContainsString('The specified URL is unreachable.', $content);
+        self::assertStringContainsString('This URL could not be reached.', $content);
 
         $this->client->request('POST', '/v1/link', [
             'url' => 'https://' . HttpClientResponseFactory::LARGE_PAGE_HOST . '/page'

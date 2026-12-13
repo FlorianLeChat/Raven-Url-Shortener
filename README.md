@@ -49,9 +49,10 @@ sequenceDiagram
     Raccourcisseur-->>Utilisateur: Les adresses refusées, à corriger sur place
     Utilisateur->>Raccourcisseur: Je choisis les options (mot de passe, expiration, limite de visites...)
     Raccourcisseur-->>Utilisateur: Mes liens courts, leurs QR codes et leurs clés d'API à enregistrer
+    Raccourcisseur-->>Utilisateur: Une dernière chance de télécharger mes clés si je pars sans les avoir enregistrées
     Utilisateur->>Raccourcisseur: Je partage un lien court sur un réseau social, par courriel ou par une autre application
 
-    Utilisateur->>Gestion: J'ouvre mon lien avec sa clé d'API
+    Utilisateur->>Gestion: J'ouvre mon lien depuis les résultats, par son nom ou parmi ceux mémorisés sur mon appareil, avec sa clé d'API
     Gestion-->>Utilisateur: Mon lien, ses réglages et ses actions
     Gestion-->>Utilisateur: Ses visites par jour, par navigateur, par appareil et par provenance, sans adresse IP
     Gestion-->>Utilisateur: L'expiration de sa clé d'API, et une alerte une semaine avant pour la remplacer à temps
@@ -101,9 +102,10 @@ sequenceDiagram
     Shortener-->>User: The refused addresses, to fix in place
     User->>Shortener: I pick the options (password, expiration, visit limit...)
     Shortener-->>User: My short links, their QR codes and their API keys to save
+    Shortener-->>User: One last chance to download my keys if I leave without saving them
     User->>Shortener: I share a short link on a social network, by email or through another app
 
-    User->>Management: I open my link with its API key
+    User->>Management: I open my link from the results, by its name or among those remembered on my device, with its API key
     Management-->>User: My link, its settings and its actions
     Management-->>User: Its visits by day, browser, device and origin, without any IP address
     Management-->>User: When its API key expires, and a warning a week before to replace it in time

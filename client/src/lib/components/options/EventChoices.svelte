@@ -5,6 +5,7 @@
      *
      * @author Claude
      */
+    import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import type { LinkEvent } from "#lib/api/types.js";
     import Checkbox from "flowbite-svelte/Checkbox.svelte";
@@ -32,5 +33,5 @@
         {/each}
     </div>
 
-    <p class="mt-2 text-xs text-zinc-600 dark:text-zinc-400">{m.options_events_help()}</p>
+    <P class="mt-2 text-xs text-zinc-600 dark:text-zinc-400">{m.options_events_help()}</P>
 </fieldset>

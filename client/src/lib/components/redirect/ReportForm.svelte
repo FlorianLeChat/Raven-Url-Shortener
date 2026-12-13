@@ -216,7 +216,7 @@
                     </P>
                 {/if}
 
-                <Button color="alternative" disabled={sending} onclick={onclose}>{m.report_cancel()}</Button>
+                <Button color="alternative" disabled={sending} onclick={onclose}>{m.common_cancel()}</Button>
 
                 <Button class="gap-2" type="submit" color="alternative" disabled={!canSend}>
                     {#if sending}

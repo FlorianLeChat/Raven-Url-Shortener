@@ -7,10 +7,12 @@ import { test, expect } from "./fixtures.js";
  */
 const DARK_CLASS = /\bdark\b/;
 
-test( "Keeps the chosen theme and language after a reload, and still switches when the storage is blocked", async ( { page } ) =>
+test( "Switches the language in place, keeps the chosen theme and language after a reload, and still switches when the storage is blocked", async ( { page } ) =>
 {
     await page.emulateMedia( { colorScheme: "light" } );
-    await page.goto( "/", { waitUntil: "networkidle" } );
+    await page.goto( "/shorten", { waitUntil: "networkidle" } );
+    await page.getByLabel( "Address to shorten" ).fill( "https://www.example.org/guide" );
+    await page.getByLabel( "Address to shorten" ).press( "Enter" );
 
     const html = page.locator( "html" );
 
@@ -18,9 +20,17 @@ test( "Keeps the chosen theme and language after a reload, and still switches wh
     await page.getByRole( "button", { name: "Switch to dark theme" } ).click();
     await expect( html ).toHaveClass( DARK_CLASS );
 
-    await page.getByRole( "button", { name: "FR Switch to French" } ).click();
+    await page.getByRole( "button", { name: "Language: English" } ).click();
+
+    const french = page.getByRole( "button", { name: "Français", exact: true } );
+
+    await expect( french ).toHaveAttribute( "lang", "fr" );
+    await expect( page.getByRole( "button", { name: "English", exact: true } ) ).toHaveAttribute( "aria-current", "true" );
+    await french.click();
     await expect( html ).toHaveAttribute( "lang", "fr" );
-    await expect( page.getByRole( "button", { name: "EN Passer en anglais" } ) ).toBeVisible();
+    await expect( page.getByRole( "heading", { level: 1, name: "Nourrissez le corbeau. Raccourcir des liens" } ) ).toBeVisible();
+    await expect( page.getByLabel( "Adresse 1", { exact: true } ) ).toHaveValue( "https://www.example.org/guide" );
+    await expect( page.getByRole( "button", { name: "Langue : Français" } ) ).toBeVisible();
     await expect( html ).toHaveClass( DARK_CLASS );
 
     const stored = await page.evaluate( () => [ localStorage.getItem( "raven:theme" ), localStorage.getItem( "raven:locale" ) ] );

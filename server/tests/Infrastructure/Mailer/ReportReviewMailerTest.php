@@ -132,7 +132,7 @@ final class ReportReviewMailerTest extends KernelTestCase
         self::assertSame(['raven.png', 'inline'], [$logo->getFilename(), $logo->getDisposition()]);
         self::assertStringContainsString('Link: test3', (string) $emails[0]->getTextBody());
         self::assertStringContainsString('Next step: Nothing else to do.', (string) $emails[0]->getTextBody());
-        self::assertSame('[DEV] Signalement examiné : « test3 » reste accessible', $emails[1]->getSubject());
+        self::assertSame('[DEV] Signalement examiné : « test3 » reste accessible', $emails[1]->getSubject());
         self::assertStringContainsString('<html lang="fr">', (string) $emails[1]->getHtmlBody());
         self::assertStringContainsString('Lien : test3', (string) $emails[1]->getTextBody());
         self::assertStringContainsString('Examiné le : ' . $dateFormatter->format(time()), (string) $emails[1]->getTextBody());

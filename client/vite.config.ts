@@ -18,5 +18,12 @@ export default defineConfig( {
             strategy: [ "localStorage", "preferredLanguage", "baseLocale" ],
             localStorageKey: "raven:locale"
         } )
-    ]
+    ],
+    build: {
+        rolldownOptions: {
+            // Flowbite components import each other through the package barrel, which evaluates the theme of every
+            // component in the library; marking its files free of side effects lets Rolldown drop the unused ones.
+            treeshake: { moduleSideEffects: ( id ) => !id.includes( "/flowbite-svelte/dist/" ) }
+        }
+    }
 } );

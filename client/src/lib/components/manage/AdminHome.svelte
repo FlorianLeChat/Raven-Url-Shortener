@@ -11,7 +11,7 @@
     import * as m from "#lib/locales/messages.js";
     import Tabs from "flowbite-svelte/Tabs.svelte";
     import ManageHeader from "./ManageHeader.svelte";
-    import Icon from "#lib/components/ui/Icon.svelte";
+    import DeletedNotice from "./DeletedNotice.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import { clearManage } from "#lib/utils/history.js";
     import TabItem from "flowbite-svelte/TabItem.svelte";
@@ -44,10 +44,9 @@
 <ManageHeader keyword={m.manage_search_keyword()} title={m.manage_admin_title()} lead={m.manage_admin_lead()} />
 
 {#if manager.deletedSlug}
-    <P class="mt-6 flex items-start gap-2 text-sm text-zinc-950 dark:text-zinc-100" role="status">
-        <Icon name="check" class="mt-0.5 size-4 text-primary-700 dark:text-primary-400" />
-        {m.manage_deleted( { slug: manager.deletedSlug } )}
-    </P>
+    <div class="mt-6">
+        <DeletedNotice slug={manager.deletedSlug} />
+    </div>
 {/if}
 
 <Tabs
@@ -57,7 +56,7 @@
     classes={{ active: "dark:bg-transparent", content: "mt-6 bg-transparent p-0 dark:bg-transparent" }}
     aria-label={m.manage_admin_tabs()}
 >
-    <TabItem key="links" title={m.manage_admin_tab_links()} onclick={() => choose( "links" )}>
+    <TabItem key="links" title={m.common_links()} onclick={() => choose( "links" )}>
         <LinkFinder />
     </TabItem>
 

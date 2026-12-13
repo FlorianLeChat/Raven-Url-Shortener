@@ -53,7 +53,7 @@ final class GetLinkActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_GONE);
         self::assertErrorBody(
-            '{"code":410,"message":"The specified shortcut link has expired."}',
+            '{"code":410,"message":"This short link has expired."}',
             $this->client->getResponse()->getContent()
         );
     }
@@ -83,7 +83,7 @@ final class GetLinkActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_GONE);
         self::assertErrorBody(
-            '{"code":410,"message":"The specified shortcut link has reached its maximum number of visits."}',
+            '{"code":410,"message":"This short link has reached its visit limit."}',
             $this->client->getResponse()->getContent()
         );
     }
@@ -170,7 +170,7 @@ final class GetLinkActionTest extends WebTestCase
         $content = $this->client->getResponse()->getContent();
 
         self::assertJson($content);
-        self::assertErrorBody('{"code":401,"message":"The specified shortcut link is protected by a password. Please provide it in the \"Authorization\" HTTP header."}', $content);
+        self::assertErrorBody('{"code":401,"message":"This short link is protected by a password. Send it in the \"Authorization\" HTTP header."}', $content);
     }
 
     public function testGetLinkDetailsWithInvalidPassword(): void
@@ -184,7 +184,7 @@ final class GetLinkActionTest extends WebTestCase
         $content = $this->client->getResponse()->getContent();
 
         self::assertJson($content);
-        self::assertErrorBody('{"code":403,"message":"The password you provided for the shortcut link is invalid. Please check it and try again."}', $content);
+        self::assertErrorBody('{"code":403,"message":"Wrong password for this short link. Check it and try again."}', $content);
 
         for ($attempt = 2; $attempt <= 10; $attempt++) {
             $this->client->request('GET', '/v1/link/test5', server: ['HTTP_Authorization' => 'Password haha']);
@@ -195,7 +195,7 @@ final class GetLinkActionTest extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
         self::assertGreaterThan(0, (int) $this->client->getResponse()->headers->get('Retry-After'));
         self::assertErrorBody(
-            '{"code":429,"message":"Too many wrong passwords were sent for the specified shortcut link. Please try again later."}',
+            '{"code":429,"message":"Too many wrong passwords for this short link. Try again later."}',
             $this->client->getResponse()->getContent()
         );
 
@@ -221,7 +221,7 @@ final class GetLinkActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
         self::assertErrorBody(
-            '{"code":400,"message":"The specified shortcut link is not protected by a password. Please remove the \\"Authorization\\" HTTP header."}',
+            '{"code":400,"message":"This short link has no password. Remove the \\"Authorization\\" HTTP header."}',
             $this->client->getResponse()->getContent()
         );
 

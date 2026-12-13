@@ -8,6 +8,7 @@
      * @author Claude
      */
     import { onMount } from "svelte";
+    import P from "flowbite-svelte/P.svelte";
     import Kbd from "flowbite-svelte/Kbd.svelte";
     import AddressRow from "./AddressRow.svelte";
     import StepHeader from "./StepHeader.svelte";
@@ -109,7 +110,7 @@
         >
             <span>{m.addresses_column_url()}</span>
 
-            <span>{m.addresses_column_slug()}</span>
+            <span>{m.common_slug()}</span>
         </div>
 
         <ul>
@@ -124,7 +125,7 @@
             {/each}
         </ul>
     {:else}
-        <p class="px-4 py-10 text-center text-zinc-600 dark:text-zinc-400">{m.addresses_empty()}</p>
+        <P class="px-4 py-10 text-center text-zinc-600 dark:text-zinc-400">{m.addresses_empty()}</P>
     {/if}
 
     <div class="flex flex-wrap items-center gap-2 px-4 py-3 text-sm text-zinc-600 dark:text-zinc-400">
@@ -141,33 +142,40 @@
     </div>
 </section>
 
-<div class="mt-3.5 flex flex-col gap-1.5 text-sm text-zinc-600 sm:flex-row sm:gap-5 dark:text-zinc-400">
-    <span class="flex items-start gap-1.5"><Icon name="lines" class="mt-0.75 size-3.5" />{m.addresses_hint_lines()}</span>
+<div class="mt-3.5 flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+    <div class="grid gap-1.5 text-sm text-zinc-600 dark:text-zinc-400">
+        <span class="flex items-start gap-1.5"><Icon name="lines" class="mt-0.75 size-3.5 shrink-0" />{m.addresses_hint_lines()}</span>
 
-    <span class="flex items-start gap-1.5"><Icon name="text" class="mt-0.75 size-3.5" />{m.addresses_hint_slug()}</span>
-</div>
+        <span class="flex items-start gap-1.5"><Icon name="text" class="mt-0.75 size-3.5 shrink-0" />{m.addresses_hint_slug()}</span>
 
-{#if skipped > 0}
-    <p class="mt-2 text-sm text-red-700 dark:text-red-400" role="status">
-        {isSingular( skipped )
-            ? m.addresses_skipped_one( { count: skipped, max: MAX_ADDRESSES } )
-            : m.addresses_skipped_other( { count: skipped, max: MAX_ADDRESSES } )}
-    </p>
-{/if}
+        {#if skipped > 0}
+            <span class="text-red-700 dark:text-red-400" role="status">
+                {isSingular( skipped )
+                    ? m.addresses_skipped_one( { count: skipped, max: MAX_ADDRESSES } )
+                    : m.addresses_skipped_other( { count: skipped, max: MAX_ADDRESSES } )}
+            </span>
+        {/if}
+    </div>
 
-<div class="mt-6 flex flex-wrap items-center justify-end gap-2 max-sm:flex-col-reverse max-sm:items-stretch">
-    {#if shortener.rows.length > 0}
-        <Button color="alternative" onclick={() => shortener.clearRows()}>{m.addresses_clear()}</Button>
-    {/if}
+    <div class="flex shrink-0 flex-wrap items-center justify-end gap-2 max-sm:flex-col max-sm:items-stretch">
+        {#if shortener.rows.length > 0}
+            <Button color="alternative" onclick={() => shortener.clearRows()}>{m.addresses_clear()}</Button>
+        {:else if shortener.clearedRows.length > 0}
+            <P class="flex items-center gap-2 text-sm text-zinc-600 max-sm:justify-between dark:text-zinc-400" role="status">
+                {m.addresses_cleared()}
+                <Button size="xs" color="alternative" onclick={() => shortener.restoreRows()}>{m.addresses_undo()}</Button>
+            </P>
+        {/if}
 
-    <Button
-        class={`gap-2 ${ GLOW_BUTTON }`}
-        color="primary"
-        shadow
-        disabled={shortener.rows.length === 0}
-        onclick={continueToOptions}
-    >
-        {m.addresses_continue()}
-        <Icon name="forward" />
-    </Button>
+        <Button
+            class={`gap-2 ${ GLOW_BUTTON }`}
+            color="primary"
+            shadow
+            disabled={shortener.rows.length === 0}
+            onclick={continueToOptions}
+        >
+            {m.addresses_continue()}
+            <Icon name="forward" />
+        </Button>
+    </div>
 </div>

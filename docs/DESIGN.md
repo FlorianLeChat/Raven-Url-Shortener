@@ -61,6 +61,8 @@ colors:
   web-danger-badge-text: "#9f0712"
   web-success-badge-bg: "#dcfce7"
   web-success-badge-text: "#016630"
+  web-advanced-bg: "#f3e8ff"
+  web-advanced-text: "#6e11b0"
   web-warning-bg: "#fffbeb"
   web-warning-border: "#ffd230"
   web-warning-text: "#7b3306"
@@ -331,6 +333,12 @@ components:
     typography: "{typography.web-caption-medium}"
     rounded: "{rounded.web-pill}"
     padding: "2px 10px"
+  web-badge-advanced:
+    backgroundColor: "{colors.web-advanced-bg}"
+    textColor: "{colors.web-advanced-text}"
+    typography: "{typography.web-caption-medium}"
+    rounded: "{rounded.web-pill}"
+    padding: "2px 10px"
   web-host-chip:
     backgroundColor: "{colors.web-subtle}"
     textColor: "{colors.web-ink}"
@@ -406,8 +414,8 @@ Each card is a working surface divided by hairlines: a table of addresses, a lis
 of results. Nothing is there to sell; the reader pastes, checks, chooses and copies.
 
 The home page is the bench seen before work starts, built from the same parts: a plain title and lead with one
-primary button, a card showing the results step as it looks, and one card of six facts divided by hairlines. It
-uses no gradient text, no hero image and no eyebrow label; every fact on it is one the product can prove.
+primary button, a card showing a long address turned into a short link, and one card of six facts divided by
+hairlines. It uses no gradient text, no hero image and no eyebrow label; every fact on it is one the product can prove.
 
 The neutrals are Tailwind's zinc, mapped onto Flowbite's `gray` so the library and the hand-written markup share
 one grey. The only hue the system owns is the primary palette, Tailwind blue. Red, green and amber appear only as
@@ -482,8 +490,9 @@ State colours, each tied to one meaning.
 - **Ready Green**: the "Active" badge of a created link, web-success-badge-bg / web-success-badge-text (green-900 /
   green-300 in dark mode). Green never colours text outside a badge.
 - **Secret Amber**: the secrets alert of the results step and of the management page, and the key alert of the
-  management page, web-warning-bg with a web-warning-border border and
-  web-warning-text text; amber-950 at 40%, amber-800 and amber-200 in dark mode.
+  management page, web-warning-bg with a web-warning-border border and web-warning-text text; amber-950 at 40%,
+  amber-800 and amber-200 in dark mode. The warning of a key the browser will remember, and the line asking to confirm before leaving unsaved secrets, are amber-900 text alone
+  (amber-200 in dark mode).
 
 #### Keyword
 Every page title opens with a keyword on its own line, as the Next.js site did with its "Thank you!". Each tone is a
@@ -527,7 +536,12 @@ one zinc step darker (zinc-700, zinc-800, zinc-900): fields sit on zinc-800 with
 alternative buttons on zinc-900. Hand-written markup never names `gray-*`, so only Flowbite follows it.
 
 **The State Colour Rule.** Red marks what the reader must fix, green what is ready or live, amber the secrets that
-will not be shown again and the API key about to lapse. None of the three appears for emphasis or decoration.
+will not be shown again, the API key about to lapse and the key the browser is about to keep. None of the three
+appears for emphasis or decoration.
+
+**The Advanced Rule.** Purple (Flowbite's `purple` badge: web-advanced-bg with web-advanced-text, purple-900 with
+purple-300 in dark mode) marks the advanced options alone, the disclosure holding the webhook and the MQTT broker, so a
+reader who only wants a short link can tell at a glance what they may skip. It never colours text, a control or a state.
 
 **The Keyword Rule.** A keyword colour (`config/keywords.ts`) colours only the keyword line that opens a page title,
 never body text, a control or a state. It is a solid hue outside red, green and amber.
@@ -636,13 +650,13 @@ plain fact values.
 A sticky header and one centred column. The header is 56px tall with a full-width bottom hairline; its content sits
 in the same `min(65rem, 100% - 2rem)` column as `<main>`, so the brand lines up with the page titles and the toggles
 with the right edge of the cards. It stays at the top of the viewport while the page scrolls under it, and an anchor
-jump stops 24px below it. The brand is on the left, the navigation from 1024px, the locale and theme toggles
+jump stops 24px below it. The brand is on the left, the navigation from 1024px, the language menu and theme toggle
 on the right; under 1024px a menu button before the toggles opens the same navigation in a dropdown. `<main>` is
 40px below the header (64px on the home page from 640px) and ends 64px above the footer. The layout is a column at
 least as tall as the viewport, so the footer sits at the bottom of a short page.
 
 - **Home page:** an opening grid (`minmax(0,1fr) 25rem`, 64px gap, centred vertically) from 1024px: the title,
-  lead and primary button on the left, the results preview card on the right; under 1024px the preview is
+  lead and primary button on the left, the before and after preview card on the right; under 1024px the preview is
   hidden. 64px below, the features section: a 24px title, then 24px lower one card of six facts in a 1, 2
   (from 640px) or 3 (from 1024px) column grid divided by hairlines. The page ends with that card: the opening button
   is the only way into the shortener.
@@ -653,11 +667,14 @@ from the first card and the last card from the action row.
 
 - **Addresses:** one card. A 16px paste bar, a column header row, then one grid row per address (`minmax(0,1.15fr)
   minmax(0,1fr) 2.25rem`, 12px gaps, 12px 16px padding) from 1024px. Below 1024px the address takes the whole first
-  line and the short link shares the second with the remove button (`minmax(0,1fr) 2.25rem`), without the column
+  line and the short link shares the second with the remove button (`minmax(0,1fr) 2.75rem`), without the column
   header row. A row carries no status badge: only a problem shows, as the red tint and its message. Every control
-  of a row is 42px tall (the slug group is pinned to it) and the 36px remove button is centred on them. A footer
-  row holds the add-row button and the counts. Hints sit 14px under the card, each icon on the first line of its
-  text, the actions right-aligned below.
+  of a row is 42px tall (the slug group is pinned to it) and the remove button, 36px from 1024px and a 44px touch
+  target below, is centred on them. Below 640px the prefix of the short link drops the host and shows its path alone,
+  `/redirect/`, at most half of its group, so the slug keeps room to be typed in. "Clear all"
+  leaves a muted "Addresses cleared." status in its place with an xs "Undo" button until an address is added. A footer
+  row holds the add-row button and the counts. 14px under the card, from 1024px, the hints stack on the left (each icon
+  on the first line of its text) and the actions sit on the right, top-aligned; below 1024px the actions follow them.
 - **Options:** from 1024px a two-column grid (`minmax(0,1fr) 20rem`, 24px gap): the options card on the left, the
   summary on the right, sticky 24px below the header. Under 1024px the summary follows the card. The link retention
   hint sits 14px under the options card, as the hints of the addresses step, with a clock icon.
@@ -716,8 +733,8 @@ sections are dropped.
 ### Motion
 
 Two moments, both a 600ms rise (`animate-rise`: from 35% opacity and 8px lower, exponential ease-out), both behind
-`motion-safe`: the three rows of the results preview on the home page, 140ms apart after a 200ms wait, and each step
-of the shortener as it replaces the previous one. The confetti of the results is the third, and the only one that
+`motion-safe`: the "before" half, the raven capsule and the "after" half of the home preview, 200ms apart from
+200ms, and each step of the shortener as it replaces the previous one. The confetti of the results is the third, and the only one that
 leaves the page column.
 
 Navigation between pages runs inside a view transition (`runViewTransition` in `src/lib/utils/motion.ts`): the old
@@ -791,11 +808,13 @@ Controls are `flowbite-svelte` components imported by subpath, restyled through 
   to an xl shadow at 60% and the button rises 2px (motion-safe); pressing settles it. A disabled button has none.
 - **Alternative** (`color="alternative"`): transparent with a zinc-200 border and control ink; zinc-100 fill and
   primary-700 text on hover; zinc-900 fill, zinc-700 border and zinc-400 text in dark mode. Every secondary action,
-  the locale toggle, copy buttons, row removal.
+  copy buttons, row removal.
 - **Light** (`color="light"`): white with a zinc-300 border (zinc-900 and zinc-700 in dark mode); the theme
-  toggle, the menu button and the download button inside the secrets alert.
+  toggle, the language menu, the menu button and the download button inside the secrets alert once the secrets are
+  saved.
 - **Sizes:** lg (12px 20px, 16px) for the opening button of the home page only, md (10px 20px, 14px), sm (8px 16px,
-  14px), xs (8px 12px, 12px); icon-only buttons are 36px (sm) or 32px (xs) squares with an `aria-label`.
+  14px), xs (8px 12px, 12px); icon-only buttons are 36px (sm) or 32px (xs) squares with an `aria-label`, grown to
+  44px touch targets below 640px (the copy buttons, the details chevron of a result).
 - **Focus / Disabled:** Flowbite replaces the outline with a 4px soft ring (primary-300 on primary, zinc-200 on
   alternative), shown for keyboard focus only: an unlayered rule of `app.css` clears it after a pointer click.
   Disabled is 50% opacity with a not-allowed cursor.
@@ -804,8 +823,8 @@ Controls are `flowbite-svelte` components imported by subpath, restyled through 
 
 #### Chips and Badges
 - **Badge:** Flowbite `Badge rounded`: 12px medium text, 2px 10px, a quiet tint with dark text (green Active,
-  red Failed, gray counts, option facts and "Advanced" on the webhook and MQTT options, primary "Recommended" on the
-  password option).
+  red Failed, gray counts and option facts, purple "Advanced" on the disclosure of the webhook and MQTT options, primary
+  "Recommended" on the password option).
 - **Host chip:** zinc-100 capsule, 12px mono, 4px 10px: the target hosts at the top of the options card.
 
 #### Cards / Containers
@@ -854,8 +873,11 @@ Controls are `flowbite-svelte` components imported by subpath, restyled through 
   the API documentation link (6px 10px, 6px corners, zinc-600, zinc-100 fill and ink on hover; the current page in
   medium weight and ink, with `aria-current="page"`). Under 1024px a 36px light menu button with an `aria-label`
   opens the same three entries in a Flowbite `Dropdown` (256px, zinc-800 in dark mode), aligned to its right edge;
-  Escape closes it. On the right a 36px-high "EN"/"FR" alternative button and a 36px light icon button for the theme.
-  Under 1024px the menu, locale and theme buttons are 40px touch targets, 4px apart (6px from 640px), and the bar
+  Escape closes it. On the right the language menu, a 36px-high light button with a globe, the name of the current
+  language and a chevron, which opens a 176px Flowbite `Dropdown` listing "English" and "Français", each in its own
+  language and `lang`, the current one in medium weight with a primary check; choosing one rewrites the page in place,
+  without a reload. Then a 36px light icon button for the theme.
+  Under 1024px the menu, language (globe alone) and theme buttons are 44px touch targets, 4px apart (6px from 640px), and the bar
   gap drops to 12px; under 368px the name is hidden visually and the raven mark alone leads home.
 - **Theme:** `app.html` sets the `dark` class on `<html>` before the first paint, from `localStorage.theme` or
   else `prefers-color-scheme`; the toggle flips and stores it. `color-scheme` follows the class.
@@ -878,10 +900,16 @@ legal notice opens with one card (Flowbite `Card`) holding a `<dl>` of the publi
 `config/legal.ts`: muted label, medium value, hairline between rows, the contact as a primary mail link.
 
 #### Home Page
-- **Results preview:** a top-level card (title bar, then three rows divided by hairlines) that draws three
-  made-up links as the results step lists them: the short link in mono medium primary with its muted prefix read
-  from the host, then the target URL in 14px muted, truncated, beside a gray fact badge. It is a picture, not a
-  control: `aria-hidden` and `inert`.
+- **Before and after preview:** a top-level card in two halves split by a hairline, the picture of what the
+  shortener does. "Before": a 12px muted label and the length of the address, then the long address in 14px zinc-700
+  inside a field-like box (zinc-50, zinc-300 border, 8px corners), breaking anywhere. On the hairline, centred, a
+  white capsule (zinc-200 border) holds the 20px raven, "The raven shortens" in 12px medium and a downward arrow.
+  "After": the same label row with the shorter length, the short link in 18px mono medium primary with its muted
+  prefix read from the host, gray option badges (password, expiry), then under a hairline a 72px drawn QR code
+  (zinc-950 modules on a white 6px tile with a zinc-200 ring; a drawing, not a code, so no generator loads) beside
+  the visits of the week: a 12px muted label, the total in 16px semibold tabular ink, and seven 48px-high bars in
+  primary-500 at 70% (primary-400 in dark mode), 4px apart. It is a picture, not a control: `aria-hidden` and
+  `inert`.
 - **Features card:** one top-level card whose six cells are separated by 1px hairlines (the zinc-200 card
   background showing through a 1px grid gap, zinc-800 in dark mode). Each cell has 20px padding, a 16px medium
   `<h3>` opened by a 20px stroke icon in primary-700 (primary-400 dark) on a 36px primary-50 tile (primary-950 dark),
@@ -892,7 +920,7 @@ legal notice opens with one card (Flowbite `Card`) holding a `<dl>` of the publi
   is the generic feature-card template.
   The cells rise one after the other, 70ms apart, as the page opens.
 - **Hero:** the title, the lead and the button rise 90ms apart as the page opens; the arrow of the button leans
-  4px forward on hover; the results preview sits on a blurred primary-500 glow at 15% (10% in dark mode).
+  4px forward on hover; the before and after preview sits on a blurred primary-500 glow at 15% (10% in dark mode).
 
 #### Error Page
 `+error.svelte`, also written as `404.html` by the static build for every unknown path, drawn by `RavenNotice.svelte`,
@@ -933,11 +961,18 @@ no view transition.
 replaces the previous one; every screen but the first takes the focus on its title. No dialog and no toast.
 - **Sign-in:** a 576px card holding a "Who are you?" fieldset of two radio cards (the creator, the administrator;
   two columns from 640px), the link field in mono (the creator only), the key field in mono with its reveal button,
-  and the primary glowing "Open the link" button with a key icon, right-aligned (full width under 640px). A refusal
-  of the API turns the field it concerns red with its message. After a deletion, a line with a primary check icon
-  above the card names the deleted slug. A key expired within its grace period adds the key alert under the card,
-  which replaces it and opens the link.
-- **Administrator:** the title "Run the instance", the line naming a deleted slug, then two Flowbite underline tabs,
+  for the creator the "Remember this link and its key on this device" checkbox (14px ink label, as the legal
+  consent) with, once ticked, a 14px amber-900 (amber-200 dark) warning line led by a warning icon, and the primary
+  glowing "Open the link" button with a key icon, right-aligned (full width under 640px). A refusal
+  of the API turns the field it concerns red with its message. After a deletion, the deletion notice (a Flowbite
+  `Alert` in the primary tints of the raven's advice, a check icon, a bold "Link deleted" and the slug) sits above
+  the card. A key expired within its grace period adds the key alert under the card, which replaces it and opens the
+  link.
+  Above the card, when the device remembers links, a 576px top-level card "Remembered on this device": a title bar,
+  then one row a link (its slug in 14px mono medium ink, truncated, then the xs alternative "Open" button with a key
+  icon and "Forget" with a trash icon), divided by hairlines. Amber stays the colour of a secret: the warning names
+  the key the browser will keep.
+- **Administrator:** the title "Run the instance", the deletion notice, then two Flowbite underline tabs,
   "Links" and "Instance" (primary text and 2px underline on the chosen one, muted zinc on the other), the chosen one
   kept while a link is open; the alternative "Forget the key" button sits under the tabs, right-aligned.
 - **Search:** the "Links" tab: a muted lead, then one top-level card: a search bar (label, search field, alternative
@@ -948,9 +983,11 @@ replaces the previous one; every screen but the first takes the focus on its tit
 - **Instance:** the "Instance" tab: one statistics card for the whole instance (see Statistics).
 - **Link:** the title with the alternative "Back to the search" (administrator) or "Forget the key" (creator)
   button on its right; the key alert from 7 days before the API key expires; the amber secrets alert holding a
-  secret row once a rotation issued a key; then from 1024px a two-column grid (`minmax(0,1fr) 22rem`, 24px gap):
-  the settings and actions cards on the left, the overview and trust cards on the right. Under 1024px the overview
-  comes first and the trust last. The statistics card closes the page across its whole width.
+  secret row once a rotation issued a key; then three Flowbite underline tabs, as on the screen of the
+  administrator, "Overview", "Settings" and "Statistics", the chosen one kept while another link opens. Overview:
+  from 1024px a two-column grid (`minmax(0,1fr) 22rem`, 24px gap), the overview card on the left and the trust
+  card on the right, stacked below. Settings: the settings card above the actions card, 24px apart. Statistics:
+  the statistics card across the whole width, loaded when its tab opens.
 - **Overview:** a top-level card whose bar holds the short link in mono medium primary with its prefix in muted zinc,
   wrapping between the two, the target in 14px muted text, never a link, the state badges and a copy button; then a
   `<dl>` of facts (the UUID in mono small, the dates, the expiration of the API key, the visits in mono, the
@@ -964,6 +1001,8 @@ replaces the previous one; every screen but the first takes the focus on its tit
 - **Actions:** a top-level card of rows (14px medium title, 14px muted description, an alternative button with its
   icon on the right). Replacing the slug or the UUID and deleting swap the button for "Cancel" and a confirmation
   button in place. Deleting stays an alternative button: red marks what the reader must fix, not a destructive action.
+  Under the description, a status line that stays mounted says the outcome: the refusal of the API in red with an
+  error icon, or a success ("Done: the link now answers to k3x9qa.") in ink with a primary check icon.
 - **Trust:** a top-level card: a shield line once the link is trusted, a gray "Pending" badge with the date and the
   reason quoted under a 1px start border while a request waits, otherwise the reason textarea with its counter and an
   alternative "Ask for trust" button with a shield icon.
@@ -1003,7 +1042,9 @@ line, in a keyword colour, inside the same `<h1>` so the accessible name reads "
 
 #### Celebration
 Once a submission creates at least one link, confetti bursts from the top of the create button (`utils/celebrate.ts`,
-`canvas-confetti` with its default colours, 100 particles, 70° spread). The library is imported on the first burst
+`canvas-confetti` with its default colours, 100 particles, 70° spread). When the links carry API keys or webhook
+secrets, the burst waits for their first download and leaves from the download button, so the page celebrates once
+the links are safe, never over the warning. The library is imported on the first burst
 only, and draws nothing when the reader asks the system to reduce motion.
 
 #### Hyperloop Terminal
@@ -1022,11 +1063,18 @@ current segments are primary-600, upcoming ones zinc-100 (zinc-800 dark). Done l
 current label is medium weight and carries `aria-current="step"`, upcoming labels are zinc-500.
 
 #### Option Section
-A row of the options card (18px 20px, hairline between rows): the option title (16px medium, optional primary
-badge: primary "Recommended" on the password, gray "Advanced" on the webhook and the MQTT broker) and a 14px muted
+A row of the options card (18px 20px, hairline between rows): the option title (16px medium, optional
+badge: primary "Recommended" on the password) and a 14px muted
 description up to 65ch on the left, the switch on the right, labelled by the title. When on,
 its fields open 16px below in a 16px-gap grid. A dependent option (webhook, MQTT) is disabled and says why until the
 API option is on.
+
+#### Advanced Disclosure
+The last row of the options card: a full-width Flowbite alternative button without border or radius (12px corners at
+the bottom while closed), 14px 20px, its 14px medium label "Webhook and MQTT broker" with the purple "Advanced" badge
+on the left and a chevron on the right, `aria-expanded` and `aria-controls` on the region below. It opens the webhook
+and MQTT sections under a hairline, and opens by itself when one of them is on, so a reader who wants a plain link
+faces four options.
 
 #### Raven's Advice
 A Flowbite `Alert` 20px above the options card, in the primary tints, with a 2px-stroke shield icon, a bold title
@@ -1036,23 +1084,28 @@ good practices (password, an expiry date or a visit limit, link management), 6px
 not an `alert`, so it never interrupts a screen reader, and it stores nothing.
 
 #### Options Summary
-An `<aside>` card, 320px wide and sticky from 1024px: a title and count, a `<dl>` of rows (muted label, medium
-value or a muted "No", hairline between rows), then the legal consent, the primary create button with its spinner
-and progress, the back button, a 12px muted line asking for the consent while it is missing, and, only when the
+An `<aside>` card, 320px wide and sticky from 1024px: a title and count, a `<dl>` of the options turned on only
+(muted label, medium value, hairline between rows), or a 14px muted "No options yet: plain short links." line, then the legal consent, the primary create button with its spinner
+and progress, a 12px centred line right under it saying what it waits for (options to fix in red-700, the consent,
+first or renewed, in muted zinc), tied to it by `aria-describedby`, the back button, and, only when the
 anti-robot check is enabled, a 12px captcha note with a shield icon.
 
 #### Legal Consent
 `LegalConsent.svelte`, 8px above the create button, which stays disabled until it is checked: a Flowbite `Checkbox`
 in primary, its 14px regular label in ink naming the three documents, top-aligned with the box; below it, aligned
 with the label, a list of the three documents as 12px primary links, 12px apart and 24px tall. The page is
-prerendered unchecked and reads the stored consent once mounted.
+prerendered unchecked and reads the stored consent once mounted. A reader who accepted an earlier version of the
+documents finds a first line inside the label, in semibold amber-800 (amber-300 dark): "The legal documents changed
+on {date}.", then "I have read and accept their new version...", so the accessible name of the box says it too.
 
 #### Result Rows
 - **Created link:** short link in mono medium primary-700 (primary-400 dark) with its prefix in muted zinc, the
   target URL below in 14px muted, option badges, a green "Active" badge, a copy button, a share button and a 34px
   expand button.
   Expanded, a zinc-50 panel (zinc-950 at 60% dark; 8px corners, 14px padding, 1px border) holds a 112px QR code on a
-  white 6px tile with its download button, and the secret rows.
+  white 6px tile with its download button, and the secret rows; for a link with an API key, an xs alternative
+  "Manage this link" button with a key icon, opening the management page in a new tab, beside a 12px muted line
+  asking to paste the key there.
 - **Share menu:** the xs alternative "Share" button opens a Flowbite `Dropdown` (208px, zinc-800 in dark mode) under
   its right edge, labelled as a dialog after the slug, in two groups divided by a hairline: the networks (X, Facebook,
   LinkedIn, Bluesky, Mastodon, WhatsApp, Telegram), each a 16px zinc-700 (zinc-300 dark) brand mark beside its name,
@@ -1068,8 +1121,21 @@ prerendered unchecked and reads the stored consent once mounted.
 
 #### Secrets Alert
 A Flowbite `Alert` above the results card when API keys or webhook secrets were issued: amber-50 fill, amber-300
-border, amber-900 text, 8px corners, 16px padding, a warning icon, a bold title and a light "download" button that
-saves the secrets as a text file; the button sits beside the text from 640px and below it on a phone.
+border, amber-900 text, 8px corners, 16px padding, a warning icon, a bold title and the download button that saves
+the secrets as a text file. Until the file is saved, that button, "Download the keys (.txt)", is the glowing primary of
+the page and "Shorten more links" an alternative button; once saved, it shrinks to a light xs "Download again (.txt)"
+and "Shorten more links" takes the glow back. The button sits beside the text from 640px and below it, full width,
+on a phone.
+
+#### Leave Dialog
+`LeaveDialog.svelte`, a Flowbite `Modal` (md, without the library's close button) shown when the reader leaves the
+results through the page while secrets are not saved: "Shorten more links", the back button of the browser, a link of
+the header or the footer. A 36px amber-100 circle holding the key icon (amber-950 and amber-300 in dark mode), an
+18px semibold ink title, "Leave without your keys?", one 14px muted paragraph, then three buttons, stacked full width
+on a phone and in a row aligned to the end from 640px: the glowing primary "Download and continue" first, so it takes
+the focus, the alternative "Stay on this page", and the alternative "Leave without saving" in red-700 text
+(red-400 in dark mode). Escape or a click outside stays. Closing the tab is not held: the site shows no dialog of the
+browser.
 
 #### Key Alert
 `KeyRotationAlert.svelte`, a Flowbite `Alert` in the colours of the secrets alert: a warning icon, a bold title

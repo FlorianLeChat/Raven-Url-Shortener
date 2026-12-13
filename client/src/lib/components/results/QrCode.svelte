@@ -30,7 +30,14 @@
         {/if}
     </div>
 
-    <Button class="gap-1.5 whitespace-nowrap" size="xs" color="alternative" disabled={!image} onclick={() => downloadFile( `raven-${ slug }.png`, image )}>
+    <Button
+        class="gap-1.5 whitespace-nowrap"
+        size="xs"
+        color="alternative"
+        disabled={!image}
+        onclick={() => downloadFile( `raven-${ slug }.png`, image )}
+        aria-label={m.results_qr_download_label( { slug } )}
+    >
         <Icon name="download" class="size-3.5" />
         {m.results_qr_download()}
     </Button>

@@ -62,7 +62,7 @@ final class TestLinkMqttActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
         self::assertErrorBody(
-            '{"code":400,"message":"The specified shortcut link has no MQTT broker."}',
+            '{"code":400,"message":"This short link has no MQTT broker."}',
             $this->client->getResponse()->getContent()
         );
     }

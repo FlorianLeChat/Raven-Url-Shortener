@@ -15,6 +15,7 @@
     import PeriodPicker from "./PeriodPicker.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
+    import Heading from "flowbite-svelte/Heading.svelte";
     import type { ManageResult } from "#lib/api/manage.js";
     import type { StatisticsDays } from "#lib/api/types.js";
     import { DEFAULT_STATISTICS_DAYS } from "#lib/config/statistics.js";
@@ -87,7 +88,7 @@
 >
     <div class="flex flex-wrap items-end justify-between gap-4 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
         <div class="min-w-0">
-            <h2 class="font-medium text-zinc-950 dark:text-zinc-50" id={titleId}>{title}</h2>
+            <Heading class="font-medium text-zinc-950 dark:text-zinc-50 text-base" tag="h2" id={titleId}>{title}</Heading>
 
             <P class="mt-1 max-w-prose text-sm text-zinc-600 dark:text-zinc-400">{lead}</P>
         </div>

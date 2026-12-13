@@ -3,7 +3,8 @@
      * Frame of a legal page: its title, opened by a keyword in the legal tone, its lead and date of the version in force, the list of the three legal
      * documents beside the text from 1024px (above it on narrower screens), and the text itself, held to a
      * reading measure. The list of documents is hand-written: Flowbite `Listgroup` marks its current item with
-     * `aria-current="true"` rather than `"page"` and fills it with the primary colour. The list is named for view
+     * `aria-current="true"` rather than `"page"` and fills it with the primary colour, and its links are not text
+     * links, which the Flowbite `A` would style and underline. The list is named for view
      * transitions: between two legal pages it stays in place while the text changes beside it, and only the
      * highlight of the current document crossfades.
      *

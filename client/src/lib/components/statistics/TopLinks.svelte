@@ -15,6 +15,7 @@
     import { openAsAdmin } from "#lib/utils/manage.js";
     import { formatNumber } from "#lib/utils/format.js";
     import Spinner from "flowbite-svelte/Spinner.svelte";
+    import Heading from "flowbite-svelte/Heading.svelte";
     import type { InstanceStatistics } from "#lib/api/types.js";
 
     let { links }: { links: InstanceStatistics[ "topLinks" ] } = $props();
@@ -47,7 +48,7 @@
 </script>
 
 <section class="grid content-start gap-3" aria-labelledby={titleId}>
-    <h3 class="text-sm font-medium text-zinc-950 dark:text-zinc-50" id={titleId}>{m.statistics_top_links()}</h3>
+    <Heading class="text-sm font-medium text-zinc-950 dark:text-zinc-50" tag="h3" id={titleId}>{m.statistics_top_links()}</Heading>
 
     {#if links.length === 0}
         <P class="text-sm text-zinc-600 dark:text-zinc-400">{m.statistics_none()}</P>

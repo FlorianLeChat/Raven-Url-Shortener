@@ -111,7 +111,7 @@ final class ReviewTrustRequestActionTest extends WebTestCase
         $body = $this->review($id, 'rejected');
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
-        self::assertSame('This trust request has already been reviewed by an administrator.', $body['message']);
+        self::assertSame('An administrator has already reviewed this trust request.', $body['message']);
     }
 
     public function testRejectTrustRequest(): void

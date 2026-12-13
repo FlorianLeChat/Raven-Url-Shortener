@@ -59,7 +59,7 @@ final class GetLinkStatisticsActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
         self::assertStringContainsString(
-            'must be one of: 7, 30, 90, 365.',
+            'numbers of days: 7, 30, 90, 365.',
             (string) $this->client->getResponse()->getContent()
         );
     }

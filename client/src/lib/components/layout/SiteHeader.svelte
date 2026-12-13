@@ -1,23 +1,24 @@
 <script lang="ts">
     /**
      * Top bar of the site: the raven mark of the emails and the name, the links to the shortener and to the API documentation, the language
-     * switch and the theme switch. From the `lg` breakpoint the links sit in the bar; below it they would wrap, so a menu
-     * button opens them in a Flowbite dropdown. The links themselves are hand-written: the Flowbite navbar
+     * menu and the theme switch. From the `lg` breakpoint the links sit in the bar; below it they would wrap, so a menu
+     * button opens them in a Flowbite dropdown. The links themselves, the home link included, are hand-written: they
+     * are not text links, which the Flowbite `A` would style and underline, and the Flowbite navbar
      * gives its `<nav>` no accessible name and renders a link without `href` as a presentational button.
      * The content sits in the same column as the page below, so the name lines up with the titles at every
      * width. The bar sticks to the top of the viewport on the opaque page background, so the page scrolls under it.
      * It is named for view transitions, so a navigation changes the page under it while it stays still.
-     * Below `lg` the controls are touch targets of 40px; under 368px the name would push them out of the bar, so it
+     * Below `lg` the controls are touch targets of 44px; under 368px the name would push them out of the bar, so it
      * is hidden visually and the raven mark alone leads home, still named for assistive technologies.
      *
      * @author Claude
      */
     import { page } from "$app/state";
     import { asset, resolve } from "$app/paths";
+    import LocaleMenu from "./LocaleMenu.svelte";
     import * as m from "#lib/locales/messages.js";
     import ThemeToggle from "./ThemeToggle.svelte";
     import { PUBLIC_API_URL } from "$app/env/public";
-    import LocaleToggle from "./LocaleToggle.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import Dropdown from "flowbite-svelte/Dropdown.svelte";
@@ -72,7 +73,7 @@
 
         <div class="ms-auto flex items-center gap-1 sm:gap-1.5">
             <div class="lg:hidden">
-                <Button class="size-10 p-0" size="sm" color="light" aria-label={m.header_menu()} aria-expanded={isMenuOpen}>
+                <Button class="size-11 p-0" size="sm" color="light" aria-label={m.header_menu()} aria-expanded={isMenuOpen}>
                     <Icon name="menu" />
                 </Button>
 
@@ -117,7 +118,7 @@
                 </Dropdown>
             </div>
 
-            <LocaleToggle />
+            <LocaleMenu />
             <ThemeToggle />
         </div>
     </div>

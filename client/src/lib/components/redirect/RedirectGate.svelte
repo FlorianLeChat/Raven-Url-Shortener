@@ -12,6 +12,7 @@
      */
     import { onMount } from "svelte";
     import A from "flowbite-svelte/A.svelte";
+    import P from "flowbite-svelte/P.svelte";
     import { getLink } from "#lib/api/links.js";
     import type { Link } from "#lib/api/types.js";
     import * as m from "#lib/locales/messages.js";
@@ -152,19 +153,19 @@
 </script>
 
 {#if screen.name === "loading"}
-    <p class="flex items-center gap-3 text-zinc-600 dark:text-zinc-400" role="status">
+    <P class="flex items-center gap-3 text-zinc-600 dark:text-zinc-400" role="status">
         <Spinner size="5" color="gray" />
         {m.redirect_loading()}
-    </p>
+    </P>
 {:else if screen.name === "leaving"}
-    <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-zinc-600 dark:text-zinc-400" role="status">
+    <P class="flex flex-wrap items-center gap-x-3 gap-y-1 text-zinc-600 dark:text-zinc-400" role="status">
         <Spinner size="5" color="gray" />
         {m.redirect_leaving( { host: screen.url.hostname } )}
 
         <A class="font-medium text-primary-700 dark:text-primary-400" href={screen.url.href} rel="noreferrer">
             {m.redirect_leaving_manual()}
         </A>
-    </p>
+    </P>
 {:else if screen.name === "password"}
     <PasswordPrompt error={screen.error} checking={screen.checking} onunlock={unlock} />
 {:else if screen.name === "warning"}

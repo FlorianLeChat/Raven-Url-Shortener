@@ -56,12 +56,12 @@ final class ReviewReportActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
         self::assertResponseHeaderSame('WWW-Authenticate', 'Bearer');
-        self::assertErrorBody('{"code":401,"message":"The API key is missing. Please provide it in the \"Authorization\" HTTP header."}', $content);
+        self::assertErrorBody('{"code":401,"message":"The API key is missing. Send it in the \"Authorization\" HTTP header."}', $content);
 
         $content = $this->reviewFixtureReport(['status' => 'accepted'], 'wrong_key');
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
-        self::assertErrorBody('{"code":403,"message":"The provided API key is invalid. Please check it and try again."}', $content);
+        self::assertErrorBody('{"code":403,"message":"This API key is not valid. Check it and try again."}', $content);
 
         $this->client->request('PATCH', '/v1/report/0196cb20-1c4a-7d3e-9f21-5a8b7c6d4e3f', ['status' => 'accepted']);
 
@@ -86,7 +86,7 @@ final class ReviewReportActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNSUPPORTED_MEDIA_TYPE);
         self::assertErrorBody(
-            '{"code":415,"message":"The request body must be sent with the \"Content-Type: application/json\" HTTP header."}',
+            '{"code":415,"message":"Send the request body with the \"Content-Type: application/json\" HTTP header."}',
             (string) $this->client->getResponse()->getContent()
         );
 
@@ -138,7 +138,7 @@ final class ReviewReportActionTest extends WebTestCase
         $content = $this->reviewFixtureReport(['status' => 'accepted']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
-        self::assertErrorBody('{"code":409,"message":"This report has already been reviewed by an administrator."}', $content);
+        self::assertErrorBody('{"code":409,"message":"An administrator has already reviewed this report."}', $content);
 
         $this->client->request('DELETE', '/v1/link/test3', server: [
             'HTTP_AUTHORIZATION' => 'Bearer ' . self::ADMIN_API_KEY

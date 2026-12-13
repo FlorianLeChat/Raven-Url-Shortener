@@ -8,6 +8,7 @@
      * @author Claude
      */
     import type { Snippet } from "svelte";
+    import P from "flowbite-svelte/P.svelte";
     import { asset, resolve } from "$app/paths";
     import * as m from "#lib/locales/messages.js";
     import Icon from "#lib/components/ui/Icon.svelte";
@@ -27,9 +28,9 @@
     <div>
         <PageTitle class="text-4xl sm:text-5xl" {keyword} tone="rose" {title} />
 
-        <p class="mt-4 max-w-prose text-lg text-zinc-600 dark:text-zinc-400">
+        <P class="mt-4 max-w-prose text-lg text-zinc-600 dark:text-zinc-400">
             {@render children()}
-        </p>
+        </P>
 
         <div class="mt-8 flex flex-wrap gap-3 max-sm:flex-col">
             {#if actions}

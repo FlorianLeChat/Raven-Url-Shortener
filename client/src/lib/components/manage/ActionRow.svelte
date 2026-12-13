@@ -3,7 +3,9 @@
      * One action on a managed link: its title, what it changes, and its button. An action that cannot be undone,
      * such as replacing the slug or deleting the link, asks once more in place, the button giving way to a
      * confirmation and a cancel button, rather than in a dialog: the reader keeps the description in view while they
-     * decide. A refusal of the API shows under the description in its own words.
+     * decide. A refusal of the API shows under the description in its own words, and a success says what changed in the
+     * same place, so the reader learns the outcome beside the button they pressed. Both lines live in a region that
+     * stays mounted, so screen readers announce them when their text changes.
      *
      * @author Claude
      */
@@ -24,6 +26,7 @@
         confirmation,
         disabled = false,
         run,
+        success,
         ondone
     }: {
         title: string;
@@ -33,6 +36,7 @@
         confirmation?: string;
         disabled?: boolean;
         run: () => Promise<ManageResult<T>>;
+        success?: ( data: T ) => string;
         ondone: ( data: T ) => void;
     } = $props();
 
@@ -41,6 +45,7 @@
     let confirming = $state( false );
     let running = $state( false );
     let error = $state<string | null>( null );
+    let done = $state<string | null>( null );
 
     /**
      * Runs the action, or asks for the confirmation first when the action needs one.
@@ -58,6 +63,7 @@
 
         running = true;
         error = null;
+        done = null;
 
         const result = await run();
 
@@ -66,6 +72,7 @@
 
         if ( result.ok )
         {
+            done = success?.( result.data ) ?? null;
             ondone( result.data );
         }
         else
@@ -81,17 +88,24 @@
 
         <P class="mt-0.5 max-w-prose text-sm text-zinc-600 dark:text-zinc-400">{description}</P>
 
-        {#if error}
-            <P class="mt-1.5 flex items-start gap-1.5 text-sm text-red-700 dark:text-red-400" role="alert">
-                <Icon name="error" class="mt-0.5 size-3.5" />
-                {error}
-            </P>
-        {/if}
+        <div role="status">
+            {#if error}
+                <P class="mt-1.5 flex items-start gap-1.5 text-sm text-red-700 dark:text-red-400">
+                    <Icon name="error" class="mt-0.5 size-3.5 shrink-0" />
+                    {error}
+                </P>
+            {:else if done}
+                <P class="mt-1.5 flex items-start gap-1.5 text-sm text-zinc-950 dark:text-zinc-50">
+                    <Icon name="check" class="mt-0.5 size-3.5 shrink-0 text-primary-700 dark:text-primary-400" />
+                    {done}
+                </P>
+            {/if}
+        </div>
     </div>
 
     <div class="flex flex-wrap gap-2 max-sm:flex-col-reverse sm:justify-end">
         {#if confirming}
-            <Button color="alternative" disabled={running} onclick={() => ( confirming = false )}>{m.manage_action_cancel()}</Button>
+            <Button color="alternative" disabled={running} onclick={() => ( confirming = false )}>{m.common_cancel()}</Button>
         {/if}
 
         <Button class="gap-2" color="alternative" disabled={disabled || running} onclick={start}>

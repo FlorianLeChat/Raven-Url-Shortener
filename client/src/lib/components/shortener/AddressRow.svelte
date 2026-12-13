@@ -3,12 +3,14 @@
      * One address of the first step: the long address, the optional custom slug after the short link
      * prefix and its remove button. A problem shows once the row has an address, or once the reader tried to
      * continue, as a red tint and a message under the row. Below the `lg` breakpoint the address takes the
-     * first line and the slug shares the second with the remove button. Half a second after the reader stops typing a
+     * first line and the slug shares the second with the remove button. Below 640px the prefix drops the host and keeps
+     * its path, which tells the slug where it goes, so the slug field keeps room to be typed in. Half a second after the reader stops typing a
      * custom slug, the API is asked whether another link holds it; a taken slug shows as a problem of the row.
      *
      * @author Claude
      */
     import { onDestroy } from "svelte";
+    import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import Input from "flowbite-svelte/Input.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
@@ -30,6 +32,7 @@
     const showProblem = $derived( problem !== null && ( revealed || row.url.trim() !== "" || problem === "taken" ) );
     const urlProblem = $derived( showProblem && !isSlugProblem );
     const slugProblem = $derived( showProblem && isSlugProblem );
+    const prefixPath = $derived( prefix.slice( prefix.indexOf( "/" ) ) );
     const problemId = `address-problem-${ row.id }`;
 
     const problemMessages = {
@@ -59,7 +62,7 @@
 
 <li
     class={[
-        "grid grid-cols-[minmax(0,1fr)_2.25rem] gap-3 border-b border-zinc-200 px-4 py-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_2.25rem] dark:border-zinc-800",
+        "grid grid-cols-[minmax(0,1fr)_2.75rem] gap-3 border-b border-zinc-200 px-4 py-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_2.25rem] dark:border-zinc-800",
         showProblem && "bg-red-50 dark:bg-red-950/30"
     ]}
 >
@@ -77,8 +80,9 @@
     </div>
 
     <ButtonGroup class="flex h-10.5 w-full min-w-0 shadow-none">
-        <InputAddon class="max-w-[65%] shrink-0 truncate bg-zinc-100 font-mono text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
-            {prefix}
+        <InputAddon class="max-w-1/2 shrink-0 truncate bg-zinc-100 font-mono text-zinc-600 sm:max-w-[65%] dark:bg-zinc-800 dark:text-zinc-400">
+            <span class="sm:hidden">{prefixPath}</span>
+            <span class="max-sm:hidden">{prefix}</span>
         </InputAddon>
 
         <Input
@@ -95,7 +99,7 @@
     </ButtonGroup>
 
     <Button
-        class="size-9 self-center justify-self-end p-0"
+        class="size-11 self-center justify-self-end p-0 lg:size-9"
         size="sm"
         color="alternative"
         onclick={onremove}
@@ -105,9 +109,9 @@
     </Button>
 
     {#if showProblem && problem}
-        <p class="col-span-2 flex items-center gap-1.5 text-sm text-red-700 lg:col-span-3 dark:text-red-400" id={problemId}>
+        <P class="col-span-2 flex items-center gap-1.5 text-sm text-red-700 lg:col-span-3 dark:text-red-400" id={problemId}>
             <Icon name="error" class="size-3.5" />
             {problemMessages[ problem ]()}
-        </p>
+        </P>
     {/if}
 </li>

@@ -91,7 +91,7 @@ final class TrustRequestCommandTest extends KernelTestCase
         $this->tester->execute(['action' => 'review', 'id' => $id, 'decision' => 'rejected']);
 
         self::assertSame(Command::FAILURE, $this->tester->getStatusCode());
-        self::assertStringContainsString('already been reviewed', $this->tester->getDisplay());
+        self::assertStringContainsString('has already reviewed', $this->tester->getDisplay());
 
         $this->tester->execute(['action' => 'delete']);
 

@@ -1,7 +1,7 @@
 <script lang="ts">
     /**
-     * One address the API refused, with the reason it gave. The reader can correct the address in place
-     * and send it again; the links already created stay as they are, which the row says only when there are some.
+     * One address the API refused, with the reason it gave. The reader can correct the address and its custom
+     * slug in place, an empty slug asking for a random one, and send it again; the links already created stay as they are, which the row says only when there are some.
      * Under 768px the badge and the buttons share one line instead of stacking under the message.
      * An address leading back to the shortener (`418` from the API) keeps the plain message of the API, below a line
      * of the raven beside its peeking mark, and its badge names the status, "I'm a teapot", instead of "Failed".
@@ -9,6 +9,7 @@
      * @author Claude
      */
     import { asset } from "$app/paths";
+    import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import Badge from "flowbite-svelte/Badge.svelte";
     import Input from "flowbite-svelte/Input.svelte";
@@ -38,19 +39,33 @@
             <span class="text-sm text-zinc-600 dark:text-zinc-400">{m.results_not_created()}</span>
 
             {#if editing}
-                <Input
-                    class="mt-1 font-sans"
-                    type="url"
-                    bind:value={result.row.url}
-                    aria-label={m.results_fix_label()}
-                    aria-describedby={messageId}
-                />
+                <div class="mt-1 grid gap-2 lg:grid-cols-[minmax(0,1fr)_9rem]">
+                    <Input
+                        class="font-sans"
+                        type="url"
+                        bind:value={result.row.url}
+                        aria-label={m.results_fix_label()}
+                        aria-describedby={messageId}
+                    />
+
+                    <Input
+                        class="font-mono"
+                        bind:value={result.row.slug}
+                        placeholder={m.addresses_slug_random()}
+                        aria-label={m.results_fix_slug_label()}
+                        aria-describedby={messageId}
+                    />
+                </div>
             {:else}
                 <span class="block truncate text-sm">{result.row.url}</span>
+
+                {#if result.row.slug.trim() !== ""}
+                    <span class="block truncate font-mono text-xs text-zinc-600 dark:text-zinc-400">/{result.row.slug}</span>
+                {/if}
             {/if}
 
             {#if result.isSelfReference}
-                <p class="mt-2 flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
+                <P class="mt-2 flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
                     <img
                         class="size-6 shrink-0 rounded-md motion-safe:animate-peek"
                         src={asset( "assets/images/raven.png" )}
@@ -59,17 +74,17 @@
                         height="24"
                     />
                     {m.results_self_reference()}
-                </p>
+                </P>
             {/if}
 
-            <p class="mt-1 flex items-center gap-1.5 text-sm text-red-700 dark:text-red-400" id={messageId}>
+            <P class="mt-1 flex items-center gap-1.5 text-sm text-red-700 dark:text-red-400" id={messageId}>
                 <Icon name="error" class="size-3.5" />
                 {message}
-            </p>
+            </P>
         </div>
 
         {#if othersKept}
-            <p class="text-sm text-zinc-600 dark:text-zinc-400">{m.results_others_kept()}</p>
+            <P class="text-sm text-zinc-600 dark:text-zinc-400">{m.results_others_kept()}</P>
         {:else}
             <span class="hidden md:block"></span>
         {/if}
@@ -87,7 +102,7 @@
                 {/if}
 
                 <Button size="xs" color="alternative" disabled={!canRetry} onclick={onretry}>
-                    {m.results_retry()}
+                    {m.common_retry()}
                 </Button>
             </div>
         </div>

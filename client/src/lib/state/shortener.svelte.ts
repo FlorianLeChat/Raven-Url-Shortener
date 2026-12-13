@@ -71,7 +71,7 @@ export type AddressRow = {
  *
  * @author Claude
  */
-export type RowProblem = AddressProblem | "taken";
+type RowProblem = AddressProblem | "taken";
 
 /**
  * Outcome of one address after the submission. A failure keeps the translated message of the API,
@@ -93,7 +93,7 @@ export type LinkResult = {
  *
  * @author Claude
  */
-export class LinkOptions
+class LinkOptions
 {
     /** Whether a password protects the links. */
     passwordEnabled = $state( false );
@@ -357,6 +357,18 @@ class Shortener
     /** Whether the reader tried to continue, which reveals the problems of empty rows too. */
     attempted = $state( false );
 
+    /** Rows removed by the last "Clear all", kept until the reader adds an address, so the clearing can be undone. */
+    clearedRows = $state<AddressRow[]>( [] );
+
+    /** Identifiers of the created links whose API key and webhook secret the reader downloaded. */
+    savedSecrets = $state<string[]>( [] );
+
+    /**
+     * Departure from the results the reader asked for while secrets shown once are not saved, held until they
+     * choose in the leave dialog: running it leaves, dropping it stays.
+     */
+    pendingLeave = $state<( () => void ) | null>( null );
+
     /** Next identifier given to a row. */
     #nextId = 1;
 
@@ -374,6 +386,17 @@ class Shortener
 
     /** Whether the address step can lead to the options. */
     canContinue = $derived( this.rows.length > 0 && this.invalidRows.length === 0 );
+
+    /** Created links carrying an API key or a webhook secret, which the API shows only once. */
+    linksWithSecrets = $derived( this.results.flatMap( ( result ) =>
+    {
+        const hasSecret = result.link?.options.apiKey || result.link?.options.webhook?.secret;
+
+        return result.link && hasSecret ? [ result.link ] : [];
+    } ) );
+
+    /** Whether a secret of the results would be lost for good if the reader left now. */
+    hasUnsavedSecrets = $derived( this.linksWithSecrets.some( ( link ) => !this.savedSecrets.includes( link.id ) ) );
 
     /**
      * First problem of a row. A slug the API said is taken stays a problem until the reader changes it.
@@ -434,6 +457,11 @@ class Shortener
             this.rows.push( { id: this.#nextId++, url, slug: "", takenSlug: null } );
         }
 
+        if ( accepted.length > 0 )
+        {
+            this.clearedRows = [];
+        }
+
         return addresses.length - accepted.length;
     }
 
@@ -445,6 +473,7 @@ class Shortener
         if ( this.remaining > 0 )
         {
             this.rows.push( { id: this.#nextId++, url: "", slug: "", takenSlug: null } );
+            this.clearedRows = [];
         }
     }
 
@@ -459,12 +488,22 @@ class Shortener
     }
 
     /**
-     * Removes every row.
+     * Removes every row, keeping them aside so the reader can bring them back.
      */
     clearRows()
     {
+        this.clearedRows = this.rows;
         this.rows = [];
         this.attempted = false;
+    }
+
+    /**
+     * Brings back the rows the last "Clear all" removed.
+     */
+    restoreRows()
+    {
+        this.rows = this.clearedRows;
+        this.clearedRows = [];
     }
 
     /**
@@ -517,12 +556,41 @@ class Shortener
     }
 
     /**
+     * Marks the secrets of the results as saved once the reader downloaded them.
+     */
+    markSecretsSaved()
+    {
+        this.savedSecrets = this.linksWithSecrets.map( ( link ) => link.id );
+    }
+
+    /**
+     * Leaves the results now, or, while secrets shown once are not saved, holds the departure for the reader to
+     * confirm in the leave dialog.
+     *
+     * @param leave Departure the reader asked for.
+     */
+    requestLeave( leave: () => void )
+    {
+        if ( this.hasUnsavedSecrets )
+        {
+            this.pendingLeave = leave;
+
+            return;
+        }
+
+        leave();
+    }
+
+    /**
      * Starts a new submission from an empty form.
      */
     reset()
     {
         this.rows = [];
+        this.clearedRows = [];
         this.results = [];
+        this.savedSecrets = [];
+        this.pendingLeave = null;
         this.attempted = false;
         this.options = new LinkOptions();
         this.step = "addresses";

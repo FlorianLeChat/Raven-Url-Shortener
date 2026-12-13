@@ -6,8 +6,10 @@
      * under the field it concerns. A link named in the address of the page, by a reload or a shared address, fills the
      * link field, and opens at once for the administrator once their key is accepted. A creator whose key expired
      * within its grace period is offered to replace it (see ExpiredKeyNotice) instead of the words of the API, which
-     * name the rotation endpoint for API clients. Its frame is hand-written: the Flowbite
-     * card always renders a `<div>`, and this one is a `<form>`.
+     * name the rotation endpoint for API clients. A creator may ask this device to remember the link and its key,
+     * after a warning that anyone using the device could then manage the link; the remembered links show above the
+     * form and open in one click. The administrator API key is never remembered. Its frame is hand-written: the
+     * Flowbite card always renders a `<div>`, and this one is a `<form>`.
      *
      * @author Claude
      */
@@ -18,16 +20,20 @@
     import Input from "flowbite-svelte/Input.svelte";
     import Label from "flowbite-svelte/Label.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
+    import DeletedNotice from "./DeletedNotice.svelte";
     import Helper from "flowbite-svelte/Helper.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { isLinkIdentifier } from "../../../params.js";
+    import Checkbox from "flowbite-svelte/Checkbox.svelte";
+    import RememberedLinks from "./RememberedLinks.svelte";
     import ExpiredKeyNotice from "./ExpiredKeyNotice.svelte";
     import RadioCard from "#lib/components/ui/RadioCard.svelte";
     import { addressedLink, recordManage } from "#lib/utils/history.js";
     import PasswordReveal from "#lib/components/ui/PasswordReveal.svelte";
     import { manager, type ManagerRole } from "#lib/state/manager.svelte.js";
+    import { remembered, type RememberedLink } from "#lib/state/remembered.svelte.js";
     import { searchLinks, getManagedLink, type ManageResult } from "#lib/api/manage.js";
 
     const roles: { value: ManagerRole; title: () => string; help: () => string }[] = [
@@ -40,6 +46,7 @@
     let key = $state( "" );
     let shown = $state( false );
     let checking = $state( false );
+    let rememberIt = $state( false );
     let errors = $state<{ link?: string; key?: string }>( {} );
     let expired = $state<{ identifier: string; key: string; deadline: string } | null>( null );
 
@@ -111,6 +118,58 @@
     };
 
     /**
+     * Opens the link of a creator once the API accepts its key, and remembers it on this device when the creator
+     * asked to.
+     *
+     * @param identifier Slug or UUID of the link.
+     * @param typedKey API key of the link.
+     * @author Claude
+     */
+    const openOwnLink = async ( identifier: string, typedKey: string ): Promise<void> =>
+    {
+        const result = await getManagedLink( identifier, typedKey );
+
+        checking = false;
+
+        if ( result.ok )
+        {
+            if ( rememberIt )
+            {
+                remembered.remember( result.data, typedKey );
+            }
+
+            manager.open( "owner", typedKey, result.data );
+            await recordManage( { query: "", page: 1, link: true }, result.data.slug, true );
+        }
+        else if ( result.error !== "network" && result.rotationDeadline !== null )
+        {
+            expired = { identifier, key: typedKey, deadline: result.rotationDeadline };
+        }
+        else
+        {
+            showRefusal( result );
+        }
+    };
+
+    /**
+     * Opens a link remembered on this device with its stored key, its fields filled in so a refusal shows under them.
+     *
+     * @param entry Remembered link.
+     * @author Claude
+     */
+    const openRemembered = async ( entry: RememberedLink ): Promise<void> =>
+    {
+        link = entry.slug;
+        key = entry.key;
+        rememberIt = true;
+        checking = true;
+        errors = {};
+        expired = null;
+
+        await openOwnLink( entry.slug, entry.key );
+    };
+
+    /**
      * Checks the key with the API, then opens the link of the creator or the search of the administrator.
      *
      * @param event Submission of the form.
@@ -141,23 +200,7 @@
 
         if ( isOwner )
         {
-            const result = await getManagedLink( identifier, typedKey );
-
-            checking = false;
-
-            if ( result.ok )
-            {
-                manager.open( "owner", typedKey, result.data );
-                await recordManage( { query: "", page: 1, link: true }, result.data.slug, true );
-            }
-            else if ( result.error !== "network" && result.rotationDeadline !== null )
-            {
-                expired = { identifier, key: typedKey, deadline: result.rotationDeadline };
-            }
-            else
-            {
-                showRefusal( result );
-            }
+            await openOwnLink( identifier, typedKey );
 
             return;
         }
@@ -181,6 +224,8 @@
 
     onMount( () =>
     {
+        remembered.sync();
+
         const named = addressedLink();
 
         addressedIdentifier = named !== null && isLinkIdentifier( named ) ? named : null;
@@ -191,10 +236,15 @@
 <ManageHeader keyword={m.manage_keyword()} title={m.manage_title()} lead={m.manage_lead()} />
 
 {#if manager.deletedSlug}
-    <P class="mt-6 flex max-w-xl items-start gap-2 text-sm text-zinc-950 dark:text-zinc-100" role="status">
-        <Icon name="check" class="mt-0.5 size-4 text-primary-700 dark:text-primary-400" />
-        {m.manage_deleted( { slug: manager.deletedSlug } )}
-    </P>
+    <div class="mt-6 max-w-xl">
+        <DeletedNotice slug={manager.deletedSlug} />
+    </div>
+{/if}
+
+{#if isOwner && remembered.links.length > 0}
+    <div class="mt-6 max-w-xl">
+        <RememberedLinks busy={checking} onopen={openRemembered} />
+    </div>
 {/if}
 
 <form
@@ -225,7 +275,7 @@
                 aria-describedby="manage-link-help"
             />
 
-            <Helper class={[ "mt-1.5", errors.link && "text-red-700 dark:text-red-400" ]} id="manage-link-help">
+            <Helper class={[ "mt-1.5", errors.link && "text-red-700 dark:text-red-400" ]} id="manage-link-help" aria-live="polite">
                 {errors.link ?? m.manage_link_help()}
             </Helper>
         </div>
@@ -250,10 +300,29 @@
             {/snippet}
         </Input>
 
-        <Helper class={[ "mt-1.5", errors.key && "text-red-700 dark:text-red-400" ]} id="manage-key-help">
+        <Helper class={[ "mt-1.5", errors.key && "text-red-700 dark:text-red-400" ]} id="manage-key-help" aria-live="polite">
             {errors.key ?? m.manage_key_help()}
         </Helper>
     </div>
+
+    {#if isOwner}
+        <div class="grid gap-2">
+            <Checkbox
+                class="mt-0.5 shrink-0"
+                classes={{ div: "items-start font-normal text-zinc-950 dark:text-zinc-50" }}
+                bind:checked={rememberIt}
+            >
+                {m.manage_remember_label()}
+            </Checkbox>
+
+            {#if rememberIt}
+                <P class="flex items-start gap-1.5 ps-6 text-sm text-amber-900 dark:text-amber-200">
+                    <Icon name="alert" class="mt-0.5 size-3.5 shrink-0" />
+                    {m.manage_remember_warning()}
+                </P>
+            {/if}
+        </div>
+    {/if}
 
     <Button class={`gap-2 justify-self-end max-sm:justify-self-stretch ${ GLOW_BUTTON }`} type="submit" color="primary" shadow disabled={!canSend}>
         {#if checking}

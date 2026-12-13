@@ -168,7 +168,7 @@ test( "Explains on the page why a link cannot be followed, and tries again after
                 await route.fulfill( { json: linkBody( { reported: true } ) } );
                 break;
             case "old":
-                await fulfillError( route, 410, "The specified shortcut link has expired." );
+                await fulfillError( route, 410, "This short link has expired." );
                 break;
             case "broken":
                 await fulfillError( route, 500, "An internal error occurred." );
@@ -200,7 +200,7 @@ test( "Explains on the page why a link cannot be followed, and tries again after
 
     await page.goto( "/redirect/old" );
     await expect( page.getByRole( "heading", { name: "This link is closed" } ) ).toBeVisible();
-    await expect( page.getByText( "The specified shortcut link has expired." ) ).toBeVisible();
+    await expect( page.getByText( "This short link has expired." ) ).toBeVisible();
 
     await page.goto( "/redirect/broken" );
     await expect( page.getByRole( "heading", { name: "The raven could not check this link" } ) ).toBeVisible();
