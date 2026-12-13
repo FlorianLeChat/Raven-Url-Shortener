@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Action\Instance;
+
+use App\Tests\TestHelperTrait;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
+
+/**
+ * Tests of `GET /v1/instance`.
+ *
+ * @author Claude
+ */
+final class GetInstanceActionTest extends WebTestCase
+{
+    use TestHelperTrait;
+
+    protected KernelBrowser $client;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->client = self::createClient();
+
+        self::loadFixtures($this->client->getKernel()->getProjectDir());
+    }
+
+    /**
+     * Reads the instance with the headers given and decodes the answer.
+     *
+     * @param array<string, string> $server
+     * @return array<string, mixed>
+     *
+     * @author Claude
+     */
+    private function getInstance(array $server = []): array
+    {
+        $this->client->request('GET', '/v1/instance', server: $server);
+
+        self::assertResponseIsSuccessful();
+
+        $body = json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+
+        self::assertIsArray($body);
+
+        return $body;
+    }
+
+    public function testGetInstance(): void
+    {
+        $anonymous = $this->getInstance();
+
+        self::assertTrue($anonymous['initialized']);
+        self::assertSame(['linkCreation' => true, 'webhooks' => true, 'mqtt' => true], $anonymous['features']);
+        self::assertSame(['admin' => false, 'capabilities' => []], $anonymous['caller']);
+        self::assertNull($anonymous['updatedAt']);
+
+        $accessKey = $this->getInstance(['HTTP_X-RVN-Api-Key' => 'ysvT1q67SCh7h+jAqC/gbrISbIMsuCBONZL4sK8/Urs=']);
+
+        self::assertFalse($accessKey['caller']['admin']);
+        self::assertContains('captcha_bypass', $accessKey['caller']['capabilities']);
+
+        $admin = $this->getInstance(['HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY]);
+
+        self::assertTrue($admin['caller']['admin']);
+    }
+}

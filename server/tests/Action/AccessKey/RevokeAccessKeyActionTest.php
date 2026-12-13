@@ -10,6 +10,7 @@ use App\Domain\AccessKey\Entity\AccessKey;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
 
 /**
  * Tests of `DELETE /v1/access-key/{id}`, and of the access keys refused in the `X-RVN-Api-Key` header.
@@ -18,7 +19,7 @@ final class RevokeAccessKeyActionTest extends WebTestCase
 {
     use TestHelperTrait;
 
-    private const array ADMIN_HEADERS = ['HTTP_Authorization' => 'Bearer test_admin_api_key'];
+    private const array ADMIN_HEADERS = ['HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY];
 
     private const string FULL_KEY = 'ysvT1q67SCh7h+jAqC/gbrISbIMsuCBONZL4sK8/Urs=';
     private const string EXPIRED_KEY = 'hbUS0gq8vnS1We2OZXeEntKRHcIfyTxV6daeVYLg2IA=';
@@ -101,6 +102,21 @@ final class RevokeAccessKeyActionTest extends WebTestCase
         $this->createLinkWithAccessKey(self::FULL_KEY);
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+    }
+
+    public function testRevokeAccessKeyInUse(): void
+    {
+        $entityManager = $this->client->getContainer()->get(EntityManagerInterface::class);
+        $adminKey = $entityManager->getRepository(AccessKey::class)->findOneBy(['name' => 'admin']);
+
+        $this->requestAsAdmin('DELETE', '/v1/access-key/' . $adminKey?->id);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertErrorBody(
+            '{"code":409,"message":"This request is sent with this access key: change or revoke it with another '
+                . 'administrator key."}',
+            (string) $this->client->getResponse()->getContent()
+        );
     }
 
     public function testRefusedAccessKeys(): void

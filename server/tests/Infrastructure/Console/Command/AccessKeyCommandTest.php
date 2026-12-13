@@ -47,7 +47,7 @@ final class AccessKeyCommandTest extends KernelTestCase
         self::assertStringContainsString('Access key "Partner" created', $output);
         self::assertMatchesRegularExpression('/^[A-Za-z0-9+\/]{43}=\r?$/m', $output);
 
-        $this->tester->execute(['action' => 'create', 'target' => 'Partner', '--capability' => ['admin']]);
+        $this->tester->execute(['action' => 'create', 'target' => 'Partner', '--capability' => ['superuser']]);
 
         self::assertSame(Command::FAILURE, $this->tester->getStatusCode());
         self::assertStringContainsString(

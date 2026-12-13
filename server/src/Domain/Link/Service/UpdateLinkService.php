@@ -22,6 +22,8 @@ use App\Domain\AccessKey\Enum\AccessKeyCapability;
  * Updates a shortened link on behalf of its owner, then sends `link.updated` with the fields that changed,
  *  and `link.trusted` when the link becomes trusted.
  * An access key granting `trusted_links` keeps the link trusted whatever its new URL.
+ * The administrator skips the checks of a new target URL and of new destinations, as when creating a link, and
+ *  goes through the webhooks and MQTT brokers closed for the instance (see InstanceSettings).
  *
  * @author Florian Trayon
  */
@@ -163,7 +165,7 @@ final readonly class UpdateLinkService
 
         self::applyAccessKeyTrust($caller, $link);
 
-        $this->linkCheck->check($link, $previousUrl);
+        $this->linkCheck->check($link, $previousUrl, !$caller->isAdmin);
 
         $this->repository->save($link);
         $this->reminderEmail->queueConfirmation($link, $reminderToken);
@@ -203,8 +205,8 @@ final readonly class UpdateLinkService
         LinkMqttBrokerFactory::apply($link, $options->mqtt);
         $reminderToken = $this->reminderEmail->apply($link, $options->reminderEmail, $caller->locale);
 
-        $this->linkCheck->check($link, $previousUrl);
-        $this->destinationCheck->check($link);
+        $this->linkCheck->check($link, $previousUrl, !$caller->isAdmin);
+        $this->destinationCheck->check($caller, $link, $options);
 
         $apiKey = $link->apiKey;
 

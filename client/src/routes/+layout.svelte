@@ -5,11 +5,12 @@
      * icons and the web app manifest are the Next.js site's, linked through `asset()` so they follow the base path
      * of the deployment. The page column stretches so the footer stays at the bottom of a short page, and clips what
      * spills past the sides of the viewport, such as the blurred glow behind the home preview, so it never adds a
-     * horizontal scroll; `clip` rather than `hidden` keeps the header sticky. Every page
-     * listens for the secret word of the hidden terminal. A client-side navigation to another page runs inside a
-     * view transition, animated by `app.css`; reaching the page already open moves nothing, so it is left alone.
-     * Leaving an error page swaps at once: WebKit closes the tab when a view transition starts from one. The
-     * analytics scripts, when the build enables them, load on every page.
+     * horizontal scroll; `clip` rather than `hidden` keeps the header sticky. Every page listens for the secret word
+     * of the hidden terminal. A client-side navigation to another page runs inside a view transition, animated by
+     * `app.css`; reaching the page already open moves nothing, so it is left alone. Leaving an error page swaps at
+     * once: WebKit closes the tab when a view transition starts from one. A redirect swaps at once too (see
+     * redirectTo()). The analytics scripts, when the build enables them, load on every page.
+     * An instance not set up yet sends its main pages to its setup page (see SetupGuard).
      *
      * The first stop of the keyboard is a link to the main content of the page, the `content` element of every
      * page, hidden until it takes the focus. It is hand-written, since Flowbite has no skip link: it shows as a
@@ -24,8 +25,10 @@
     import { onNavigate } from "$app/navigation";
     import * as m from "#lib/locales/messages.js";
     import { locale } from "#lib/state/locale.svelte.js";
+    import { isRedirecting } from "#lib/utils/redirect.js";
     import { runViewTransition } from "#lib/utils/motion.js";
     import { getTextDirection } from "#lib/locales/runtime.js";
+    import SetupGuard from "#lib/components/setup/SetupGuard.svelte";
     import SiteHeader from "#lib/components/layout/SiteHeader.svelte";
     import SiteFooter from "#lib/components/layout/SiteFooter.svelte";
     import AnalyticsScripts from "#lib/components/layout/AnalyticsScripts.svelte";
@@ -45,7 +48,7 @@
         const staysOnPage = destination === undefined || destination === navigation.from?.url.pathname;
         const leavesErrorPage = page.error !== null;
 
-        if ( staysOnPage || leavesErrorPage )
+        if ( staysOnPage || leavesErrorPage || isRedirecting() )
         {
             return;
         }
@@ -81,6 +84,8 @@
 
     <SiteFooter />
 </div>
+
+<SetupGuard />
 
 <HyperloopTrigger />
 

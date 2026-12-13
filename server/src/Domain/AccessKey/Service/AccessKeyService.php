@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Domain\AccessKey\Service;
 
 use Random\RandomException;
+use App\Domain\Shared\SecretKey;
 use App\Domain\Shared\ExpirationDate;
 use App\Domain\Shared\ValidationFailed;
 use App\Domain\AccessKey\Entity\AccessKey;
 use App\Domain\AccessKey\Port\AccessKeyRepository;
 use App\Domain\AccessKey\Factory\AccessKeyFactory;
+use App\Domain\AccessKey\Exception\AccessKeyInUse;
 use App\Domain\AccessKey\Port\AccessKeyCacheInvalidator;
 use App\Domain\AccessKey\Exception\AccessKeyAlreadyRevoked;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -77,13 +79,31 @@ final readonly class AccessKeyService
     }
 
     /**
+     * Refuses to change the key the request itself sends, so an administrator never locks themselves out.
+     *
+     * @param string $presentedKey Clear key the request sends, empty for the console.
+     * @throws AccessKeyInUse When the key is the one the request sends.
+     *
+     * @author Claude
+     */
+    private static function checkNotInUse(AccessKey $accessKey, string $presentedKey): void
+    {
+        if ($presentedKey !== '' && hash_equals($accessKey->key, SecretKey::hash($presentedKey))) {
+            throw new AccessKeyInUse();
+        }
+    }
+
+    /**
      * Revokes the key: the requests sending it are refused from then on, its cached entry included,
      *  and it stays listed.
+     * @param string $presentedKey Clear key the request sends, empty for the console.
      * @throws AccessKeyAlreadyRevoked When the key has already been revoked.
+     * @throws AccessKeyInUse When the key is the one the request sends.
      */
-    public function revokeAccessKey(AccessKey $accessKey): AccessKey
+    public function revokeAccessKey(AccessKey $accessKey, string $presentedKey = ''): AccessKey
     {
         self::checkNotRevoked($accessKey);
+        self::checkNotInUse($accessKey, $presentedKey);
 
         AccessKeyFactory::revoke($accessKey);
 
@@ -125,21 +145,26 @@ final readonly class AccessKeyService
 
     /**
      * Changes the capabilities, the origins or the expiration date of a key, keeping its value.
-     *  Called by the console (see AccessKeyCommand). A null value leaves its field as it is.
+     *  Called by the console (see AccessKeyCommand) and the API (see UpdateAccessKeyAction). A null value leaves its
+     *  field as it is.
      *
      * @param list<string>|null $capabilities
      * @param list<string>|null $allowedOrigins
      * @param string|null $expiration Any date understood by PHP, empty when the key never expires.
+     * @param string $presentedKey Clear key the request sends, empty for the console.
      * @throws AccessKeyAlreadyRevoked When the key has already been revoked.
+     * @throws AccessKeyInUse When the key is the one the request sends.
      * @throws ValidationFailed When a value breaks a constraint of AccessKey, or the date cannot be parsed.
      */
     public function updateAccessKey(
         AccessKey $accessKey,
         ?array $capabilities,
         ?array $allowedOrigins,
-        ?string $expiration
+        ?string $expiration,
+        string $presentedKey = ''
     ): AccessKey {
         self::checkNotRevoked($accessKey);
+        self::checkNotInUse($accessKey, $presentedKey);
 
         $accessKey->capabilities = $capabilities ?? $accessKey->capabilities;
         $accessKey->allowedOrigins = AccessKeyFactory::normalizeOrigins($allowedOrigins ?? $accessKey->allowedOrigins);

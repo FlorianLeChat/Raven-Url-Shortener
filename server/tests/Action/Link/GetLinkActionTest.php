@@ -15,6 +15,7 @@ use App\Domain\Statistics\Entity\VisitCount;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
 
 /**
  * Tests of `GET /v1/link/{id|slug}`.
@@ -66,7 +67,9 @@ final class GetLinkActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
 
-        $this->client->request('GET', '/v1/link/test5', server: ['HTTP_Authorization' => 'Bearer test_admin_api_key']);
+        $this->client->request('GET', '/v1/link/test5', server: [
+            'HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY
+        ]);
 
         self::assertResponseIsSuccessful();
         self::assertSame(0, $this->getResponseOptions()['visits']);
@@ -207,7 +210,7 @@ final class GetLinkActionTest extends WebTestCase
         self::assertResponseIsSuccessful();
 
         $this->client->request('GET', '/v1/link/0196cb17-b0f8-7e9c-b381-ef17aa05f3d7', server: [
-            'HTTP_Authorization' => 'Bearer test_admin_api_key'
+            'HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY
         ]);
 
         self::assertResponseIsSuccessful();

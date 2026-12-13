@@ -8,6 +8,7 @@ use App\Tests\TestHelperTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
 
 /**
  * Tests of `GET /v1/link/{id|slug}/statistics`.
@@ -51,7 +52,7 @@ final class GetLinkStatisticsActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
 
-        $this->requestStatistics('/v1/link/test3/statistics', 'test_admin_api_key');
+        $this->requestStatistics('/v1/link/test3/statistics', AccessKeyFixture::ADMIN_KEY);
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
 
@@ -75,7 +76,7 @@ final class GetLinkStatisticsActionTest extends WebTestCase
         self::assertSame(7, $body['daily'][29]['visits']);
         self::assertSame($body['period']['to'], $body['daily'][29]['date']);
 
-        $body = $this->requestStatistics('/v1/link/test2/statistics?days=365', 'test_admin_api_key');
+        $body = $this->requestStatistics('/v1/link/test2/statistics?days=365', AccessKeyFixture::ADMIN_KEY);
 
         self::assertResponseIsSuccessful();
         self::assertCount(365, $body['daily']);

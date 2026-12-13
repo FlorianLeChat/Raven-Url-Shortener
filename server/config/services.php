@@ -139,7 +139,6 @@ return static function (ContainerConfigurator $container): void {
         ->bind('string $encryptionKey', '%app.encryption_key%');
 
     $services->set(AdminApiKeyListener::class)
-        ->bind('string $adminApiKey', '%env(string:ADMIN_API_KEY)%')
         ->tag('kernel.event_listener', ['event' => 'kernel.request', 'method' => 'onKernelRequest', 'priority' => 128]);
 
     $services->set(AccessKeyListener::class)

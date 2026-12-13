@@ -43,7 +43,7 @@
     <ul class="flex flex-wrap gap-x-3 ps-6 text-xs" aria-label={m.consent_documents()}>
         {#each LEGAL_DOCUMENTS as document ( document.path )}
             <li>
-                <A class="inline-flex min-h-6 items-center text-primary-700 dark:text-primary-400" href={document.path}>
+                <A class="inline-flex min-h-11 items-center text-primary-700 sm:min-h-6 dark:text-primary-400" href={document.path}>
                     {document.label()}
                 </A>
             </li>

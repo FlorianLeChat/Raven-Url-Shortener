@@ -23,6 +23,7 @@
     import Badge from "flowbite-svelte/Badge.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
+    import { NEUTRAL_BADGE } from "#lib/config/badges.js";
     import CopyButton from "#lib/components/ui/CopyButton.svelte";
     import { shortUrl, shortUrlPrefix } from "#lib/utils/links.js";
     import { formatApiDate, formatNumber } from "#lib/utils/format.js";
@@ -53,7 +54,7 @@
 </script>
 
 <li class="border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-    <div class="grid items-center gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_6rem_auto]">
+    <div class="grid items-center gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto]">
         <div class="min-w-0">
             <a
                 class="font-mono font-medium text-primary-700 hover:underline dark:text-primary-400"
@@ -78,16 +79,14 @@
             {/if}
         </div>
 
-        <div class="flex flex-wrap gap-1.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+            <Badge color="green" rounded>{m.common_active()}</Badge>
+
             {#each facts as fact ( fact )}
-                <Badge color="gray" rounded>{fact}</Badge>
+                <Badge class={NEUTRAL_BADGE} color="gray" rounded>{fact}</Badge>
             {:else}
                 <span class="text-sm text-zinc-600 dark:text-zinc-400">{m.results_fact_none()}</span>
             {/each}
-        </div>
-
-        <div>
-            <Badge color="green" rounded>{m.common_active()}</Badge>
         </div>
 
         <div class="flex gap-1.5 md:justify-end">

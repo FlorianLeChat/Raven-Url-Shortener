@@ -6,6 +6,7 @@ namespace App\Infrastructure\Messaging;
 
 use Symfony\Component\Uid\Uuid;
 use App\Domain\Link\Exception\DestinationRateLimited;
+use App\Domain\Instance\Port\InstanceSettingsRepository;
 use App\Infrastructure\Persistence\LinkEventFailureCounter;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\RateLimiter\Exception\RateLimitExceededException;
@@ -18,6 +19,7 @@ use Symfony\Component\RateLimiter\Exception\RateLimitExceededException;
  * Each destination also gets 10 seconds of delivery a minute, retries included: an endpoint that answers slowly
  *  without failing would otherwise hold a worker for up to 3 seconds on each of its events, and a few of them
  *  would delay the deliveries of every link. The last delivery of the minute may overrun the budget by its timeout.
+ * A destination only receives events while the administrator keeps its kind open for the instance (see InstanceSettings).
  * The limit fails open like the API limits (see LimiterListener).
  */
 final readonly class LinkDestinationGuard
@@ -29,8 +31,24 @@ final readonly class LinkDestinationGuard
         private int $rateLimit,
         private RateLimiterFactoryInterface $linkWebhookLimiter,
         private RateLimiterFactoryInterface $deliveryTimeLimiter,
-        private LinkEventFailureCounter $failureCounter
+        private LinkEventFailureCounter $failureCounter,
+        private InstanceSettingsRepository $instanceSettings
     ) {
+    }
+
+    /**
+     * Tells which kinds of destination the administrator keeps open for the instance: the webhooks, then the MQTT
+     *  brokers of the links.
+     *
+     * @return array{bool, bool}
+     *
+     * @author Claude
+     */
+    public function getOpenDestinations(): array
+    {
+        $settings = $this->instanceSettings->get();
+
+        return [$settings->webhooks, $settings->mqtt];
     }
 
     /**

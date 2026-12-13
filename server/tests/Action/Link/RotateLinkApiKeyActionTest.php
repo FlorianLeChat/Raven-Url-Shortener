@@ -12,6 +12,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
 
 /**
  * Tests of `POST /v1/link/{id|slug}/api-key/rotate`.
@@ -44,7 +45,7 @@ final class RotateLinkApiKeyActionTest extends WebTestCase
     public function testRotateApiKeyOfLinkWithoutApiKey(): void
     {
         $this->client->request('POST', '/v1/link/test4/api-key/rotate', server: [
-            'HTTP_Authorization' => 'Bearer test_admin_api_key'
+            'HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);

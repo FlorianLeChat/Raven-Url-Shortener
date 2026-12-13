@@ -1,7 +1,8 @@
 <script lang="ts">
     /**
      * One option of the second step: its name, an optional badge (primary for a recommended option, purple for an
-     * advanced one), what it does and its switch. The fields of the option show only while the switch is on.
+     * advanced one), what it does in one line and its switch. Its rules and its fields show only while the switch is
+     * on, so the reader weighs each option by its line before reading the fine print.
      *
      * @author Claude
      */
@@ -14,6 +15,7 @@
     let {
         title,
         description,
+        details,
         badge,
         badgeColor = "primary",
         disabled = false,
@@ -22,6 +24,7 @@
     }: {
         title: string;
         description: string;
+        details?: string;
         badge?: string;
         badgeColor?: "primary" | "purple";
         disabled?: boolean;
@@ -57,6 +60,10 @@
 
     {#if checked && !disabled && children}
         <div class="mt-4 grid gap-4">
+            {#if details}
+                <P class="max-w-prose text-sm text-zinc-600 dark:text-zinc-400">{details}</P>
+            {/if}
+
             {@render children()}
         </div>
     {/if}

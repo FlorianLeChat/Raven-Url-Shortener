@@ -14,12 +14,13 @@ use App\Domain\Shared\CredentialRequired;
 use App\Domain\Link\Exception\LinkLocked;
 use App\Domain\Link\Exception\LinkExpired;
 use App\Domain\Link\Exception\ApiKeyExpired;
+use Symfony\Component\HttpFoundation\Response;
 use App\Domain\Link\Exception\MaxVisitsReached;
 use App\Domain\Link\Exception\UnknownPatchField;
 use App\Domain\Link\Exception\LinkOptionMissing;
 use App\Domain\Link\Exception\SelfReferencingUrl;
-use Symfony\Component\HttpFoundation\Response;
 use App\Domain\Link\Exception\UnexpectedPassword;
+use App\Domain\Instance\Exception\FeatureDisabled;
 use App\Domain\Link\Exception\InvalidReminderToken;
 use App\Domain\Report\Exception\MaximumReportsReached;
 
@@ -50,6 +51,7 @@ final class DomainExceptionMapper
         CredentialRequired::class => Response::HTTP_UNAUTHORIZED,
         InvalidCredential::class => Response::HTTP_FORBIDDEN,
         LinkLocked::class => Response::HTTP_FORBIDDEN,
+        FeatureDisabled::class => Response::HTTP_FORBIDDEN,
         Conflict::class => Response::HTTP_CONFLICT,
         LinkExpired::class => Response::HTTP_GONE,
         MaxVisitsReached::class => Response::HTTP_GONE,

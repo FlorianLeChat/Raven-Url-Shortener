@@ -5,7 +5,8 @@
      * confirmation and a cancel button, rather than in a dialog: the reader keeps the description in view while they
      * decide. A refusal of the API shows under the description in its own words, and a success says what changed in the
      * same place, so the reader learns the outcome beside the button they pressed. Both lines live in a region that
-     * stays mounted, so screen readers announce them when their text changes.
+     * stays mounted, so screen readers announce them when their text changes. The button of a destructive action, such
+     * as deleting the link, is written in red.
      *
      * @author Claude
      */
@@ -16,6 +17,7 @@
     import Heading from "flowbite-svelte/Heading.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import type { IconName } from "#lib/config/icons.js";
+    import { DANGER_BUTTON } from "#lib/config/buttons.js";
     import type { ManageResult } from "#lib/api/manage.js";
 
     let {
@@ -25,6 +27,7 @@
         icon,
         confirmation,
         disabled = false,
+        destructive = false,
         run,
         success,
         ondone
@@ -35,6 +38,7 @@
         icon: IconName;
         confirmation?: string;
         disabled?: boolean;
+        destructive?: boolean;
         run: () => Promise<ManageResult<T>>;
         success?: ( data: T ) => string;
         ondone: ( data: T ) => void;
@@ -108,7 +112,7 @@
             <Button color="alternative" disabled={running} onclick={() => ( confirming = false )}>{m.common_cancel()}</Button>
         {/if}
 
-        <Button class="gap-2" color="alternative" disabled={disabled || running} onclick={start}>
+        <Button class={destructive ? `gap-2 ${ DANGER_BUTTON }` : "gap-2"} color="alternative" disabled={disabled || running} onclick={start}>
             {#if running}
                 <Spinner class="me-1" size="4" color="gray" />
             {:else}

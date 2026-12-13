@@ -2,10 +2,13 @@
     /**
      * Second step: the raven's good practice banner, then the options shared by every address, one switchable section
      * per option of the API, beside the summary. The password carries the "Recommended" badge, the disclosure of the
-     * webhook and the MQTT broker the "Advanced" one. The webhook and the MQTT broker, which only developers wire up, sit behind a disclosure
-     * at the bottom of the card, closed unless one of them is on, so a reader who wants a plain link faces four options.
-     * They need the link management, so their switches are disabled without it. The link management holds the optional reminder address. Below the options, a hint says
-     * how long a link lives when nothing ends it sooner.
+     * webhook and the MQTT broker the "Advanced" one. The webhook and the MQTT broker, which only developers wire up,
+     * sit behind a disclosure at the bottom of the card, closed unless one of them is on, so a reader who wants a plain
+     * link faces four options. They need the link management, so their switches are disabled without it. The link
+     * management holds the optional reminder address. Below the options, a hint says how long a link lives when
+     * nothing ends it sooner. The webhook and the MQTT broker are left out while the administrator has closed them on
+     * the instance, unless the reader applied the administrator API key in the summary, and the disclosure goes with
+     * them when both are closed.
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a labelled `<section>`.
      *
      * @author Claude
@@ -23,6 +26,7 @@
     import PasswordFields from "./PasswordFields.svelte";
     import OptionsSummary from "./OptionsSummary.svelte";
     import ReminderFields from "./ReminderFields.svelte";
+    import { access } from "#lib/state/access.svelte.js";
     import { backToAddresses } from "#lib/utils/history.js";
     import ExpirationFields from "./ExpirationFields.svelte";
     import VisitLimitFields from "./VisitLimitFields.svelte";
@@ -33,7 +37,10 @@
     const hosts = $derived( [ ...new Set( shortener.rows.map( ( row ) => hostOf( row.url ) ) ) ] );
     const advancedId = $props.id();
 
-    let showAdvanced = $state( shortener.options.webhookEnabled || shortener.options.mqttEnabled );
+    const hasAdvancedChoice = shortener.options.webhookEnabled || shortener.options.mqttEnabled;
+    const hasAdvanced = $derived( access.canUseWebhooks || access.canUseMqtt );
+
+    let showAdvanced = $state( hasAdvancedChoice );
 </script>
 
 <StepHeader
@@ -68,6 +75,7 @@
                 bind:checked={options.passwordEnabled}
                 title={m.common_password()}
                 description={m.options_password_description()}
+                details={m.options_password_details()}
                 badge={m.options_badge_recommended()}
             >
                 <PasswordFields />
@@ -77,6 +85,7 @@
                 bind:checked={options.expirationEnabled}
                 title={m.options_expiration_title()}
                 description={m.options_expiration_description()}
+                details={m.options_expiration_details()}
             >
                 <ExpirationFields />
             </OptionSection>
@@ -85,6 +94,7 @@
                 bind:checked={options.maxVisitsEnabled}
                 title={m.common_visit_limit()}
                 description={m.options_max_visits_description()}
+                details={m.options_max_visits_details()}
             >
                 <VisitLimitFields />
             </OptionSection>
@@ -93,44 +103,53 @@
                 bind:checked={options.apiManagement}
                 title={m.options_api_title()}
                 description={m.options_api_description()}
+                details={m.options_api_details()}
             >
                 <ReminderFields />
             </OptionSection>
 
-            <Button
-                class="w-full justify-between gap-3 rounded-none rounded-b-xl border-0 px-5 py-3.5 text-start text-sm font-medium focus-within:ring-inset aria-expanded:rounded-b-none aria-expanded:border-b aria-expanded:border-zinc-200 dark:aria-expanded:border-zinc-800"
-                color="alternative"
-                aria-expanded={showAdvanced}
-                aria-controls={advancedId}
-                onclick={() => ( showAdvanced = !showAdvanced )}
-            >
-                <span class="flex items-center gap-2">
-                    {m.options_advanced()}
-                    <Badge color="purple" rounded>{m.options_badge_advanced()}</Badge>
-                </span>
-
-                <Icon name={showAdvanced ? "chevronUp" : "chevronDown"} />
-            </Button>
-
-            <div id={advancedId} hidden={!showAdvanced}>
-                <OptionSection
-                    bind:checked={options.webhookEnabled}
-                    title={m.options_webhook_title()}
-                    description={options.apiManagement ? m.options_webhook_description() : m.options_requires_api()}
-                    disabled={!options.apiManagement}
+            {#if hasAdvanced}
+                <Button
+                    class="w-full justify-between gap-3 rounded-none rounded-b-xl border-0 px-5 py-3.5 text-start text-sm font-medium focus-within:ring-inset aria-expanded:rounded-b-none aria-expanded:border-b aria-expanded:border-zinc-200 dark:aria-expanded:border-zinc-800"
+                    color="alternative"
+                    aria-expanded={showAdvanced}
+                    aria-controls={advancedId}
+                    onclick={() => ( showAdvanced = !showAdvanced )}
                 >
-                    <WebhookFields />
-                </OptionSection>
+                    <span class="flex items-center gap-2">
+                        {m.options_advanced()}
+                        <Badge color="purple" rounded>{m.options_badge_advanced()}</Badge>
+                    </span>
 
-                <OptionSection
-                    bind:checked={options.mqttEnabled}
-                    title={m.options_mqtt_title()}
-                    description={options.apiManagement ? m.options_mqtt_description() : m.options_requires_api()}
-                    disabled={!options.apiManagement}
-                >
-                    <MqttFields />
-                </OptionSection>
-            </div>
+                    <Icon name={showAdvanced ? "chevronUp" : "chevronDown"} />
+                </Button>
+
+                <div id={advancedId} hidden={!showAdvanced}>
+                    {#if access.canUseWebhooks}
+                        <OptionSection
+                            bind:checked={options.webhookEnabled}
+                            title={m.options_webhook_title()}
+                            description={options.apiManagement ? m.options_webhook_description() : m.options_requires_api()}
+                            details={m.options_webhook_details()}
+                            disabled={!options.apiManagement}
+                        >
+                            <WebhookFields />
+                        </OptionSection>
+                    {/if}
+
+                    {#if access.canUseMqtt}
+                        <OptionSection
+                            bind:checked={options.mqttEnabled}
+                            title={m.options_mqtt_title()}
+                            description={options.apiManagement ? m.options_mqtt_description() : m.options_requires_api()}
+                            details={m.options_mqtt_details()}
+                            disabled={!options.apiManagement}
+                        >
+                            <MqttFields />
+                        </OptionSection>
+                    {/if}
+                </div>
+            {/if}
         </section>
 
         <P class="mt-3.5 flex items-start gap-1.5 text-sm text-zinc-600 dark:text-zinc-400">

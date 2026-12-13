@@ -145,7 +145,8 @@ PhpStorm also runs EA Extended and SonarLint inspections. Code must be free of t
 ### Client tests
 
 - End-to-end tests live in `client/tests/e2e/` (config: `client/playwright.config.ts`). Playwright's own `webServer` builds and serves the site: never start a server for them by hand.
-- `npm run test` needs no permission and runs as often as needed, **headless only**: never pass `--headed`, `--ui` or `--debug`, which would open a browser in front of the user. The report lands in `playwright-report/`, traces and screenshots in `test-results/`.
+- `npm run test` needs no permission and runs **headless only**: never pass `--headed`, `--ui` or `--debug`, which would open a browser in front of the user. The report lands in `playwright-report/`, traces and screenshots in `test-results/`.
+- **The end-to-end suite runs once, at the very end of a development**, after every batch is written (and committed, when commits were asked for), never between the steps: the other checks cover the steps. A failure it finds is fixed, then the suite runs again.
 - **Every change to what a reader sees or does updates the matching spec in the same commit**; a new page, form or shortcut without a spec is unfinished.
 - Add tests sparingly: every test runs on every project of the config. Before writing a new `test(...)`, extend the one that already reaches the same page in the same state. A spec that asserts nothing a component could break, repeats the case above it or only proves the framework works is deleted rather than kept for the count. Never force a viewport with `setViewportSize`: branch on `isMobile` when a behaviour really differs.
 - Assert on the English strings (the config pins `locale: "en-GB"`), through accessible queries (`getByRole`, `getByLabel`, `getByText`) rather than CSS selectors.
@@ -172,6 +173,7 @@ PhpStorm also runs EA Extended and SonarLint inspections. Code must be free of t
   - method: prove a finding through the real code path (a PHPUnit test, a Playwright spec, the build, a request, a measurement), not on a copy of the logic.
 - A full audit of a whole application is recorded in `docs/audits/<date>-<scope>.md`, with its follow-up in a worklog next to it.
 - Fix what the change introduced. Report the rest instead of widening the change; a fix found by the audit is a commit of its own.
+- At the end of every development, run the `humanizer` skill over every text the change added or rewrote: the interface copy of both locales, the messages of the server, `docs/`, `SETUP.md`, the README, the descriptions of `openapi.yaml`, comments and doc blocks. Apply its edits, without changing what the text says, and commit them on their own.
 
 ## Commits
 

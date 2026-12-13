@@ -260,3 +260,53 @@ export type InstanceStatistics = {
     visits: VisitStatistics;
     topLinks: { id: string; slug: string; visits: number }[];
 };
+
+/**
+ * Features the administrator opens or closes for the whole instance.
+ *
+ * @author Claude
+ */
+export type InstanceFeatures = {
+    linkCreation: boolean;
+    webhooks: boolean;
+    mqtt: boolean;
+};
+
+/**
+ * Whether the instance is set up, its features and what the credential of the request unlocks, answered by
+ * `GET /v1/instance` and `PATCH /v1/instance`.
+ *
+ * @author Claude
+ */
+export type Instance = {
+    initialized: boolean;
+    features: InstanceFeatures;
+    caller: { admin: boolean; capabilities: string[] };
+    updatedAt: ApiDate | null;
+};
+
+/**
+ * Answer of `POST /v1/instance/setup`: the instance just set up and its first administrator API key, shown once.
+ *
+ * @author Claude
+ */
+export type InstanceSetup = Omit<Instance, "caller"> & { apiKey: string };
+
+/**
+ * Access key of the instance, as `GET /v1/access-key` lists it. `key` holds its clear value only in the answer that
+ * created it, and `current` marks the key the request was sent with, which the API refuses to change.
+ *
+ * @author Claude
+ */
+export type AccessKey = {
+    id: string;
+    name: string;
+    key: string | null;
+    capabilities: string[];
+    allowedOrigins: string[];
+    active: boolean;
+    createdAt: ApiDate;
+    expiresAt: ApiDate | null;
+    revokedAt: ApiDate | null;
+    current: boolean;
+};

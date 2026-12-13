@@ -32,7 +32,8 @@ test( "Confirms a reminder address with the token of its email, and says why the
     await page.goto( "/reminder", { waitUntil: "networkidle" } );
     await expect( page ).toHaveTitle( "Confirm the reminders · Raven Url Shortener" );
     await expect( page.getByText( "This page holds no confirmation token. Open the link in the email again." ) ).toBeVisible();
-    await expect( confirm ).toBeDisabled();
+    await expect( confirm ).toHaveCount( 0 );
+    await expect( page.getByRole( "main" ).getByRole( "link", { name: "Manage a link" } ) ).toBeVisible();
 
     await page.goto( `/reminder#${ TOKEN }`, { waitUntil: "networkidle" } );
     await page.reload( { waitUntil: "networkidle" } );

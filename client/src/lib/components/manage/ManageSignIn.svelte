@@ -53,6 +53,8 @@
     let addressedIdentifier: string | null = null;
 
     const isOwner = $derived( role === "owner" );
+    const lead = $derived( isOwner ? m.manage_lead() : m.manage_lead_admin() );
+    const keyHelp = $derived( isOwner ? m.manage_key_help() : m.manage_admin_key_help() );
     const canSend = $derived( key.trim() !== "" && ( !isOwner || link.trim() !== "" ) && !checking );
 
     /**
@@ -233,7 +235,7 @@
     } );
 </script>
 
-<ManageHeader keyword={m.manage_keyword()} title={m.manage_title()} lead={m.manage_lead()} />
+<ManageHeader keyword={m.manage_keyword()} title={m.manage_title()} {lead} />
 
 {#if manager.deletedSlug}
     <div class="mt-6 max-w-xl">
@@ -301,7 +303,7 @@
         </Input>
 
         <Helper class={[ "mt-1.5", errors.key && "text-red-700 dark:text-red-400" ]} id="manage-key-help" aria-live="polite">
-            {errors.key ?? m.manage_key_help()}
+            {errors.key ?? keyHelp}
         </Helper>
     </div>
 

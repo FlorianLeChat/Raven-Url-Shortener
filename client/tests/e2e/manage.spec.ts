@@ -1,5 +1,5 @@
 import type { Route } from "@playwright/test";
-import { api, test, expect, LINK_ID, linkBody, fulfillError, serveStatistics } from "./fixtures.js";
+import { api, test, expect, LINK_ID, linkBody, fulfillError, instanceBody, serveStatistics } from "./fixtures.js";
 
 /**
  * API key the creator of the mocked link signs in with.
@@ -183,6 +183,7 @@ test( "Lets the creator sign in with the API key, change and rotate the link, as
     ] );
 
     await page.getByRole( "tab", { name: "Settings" } ).click();
+    await expect( page.getByRole( "heading", { level: 2, name: "Settings of the link" } ) ).toBeVisible();
 
     const url = page.getByRole( "textbox", { name: "Target address" } );
 
@@ -317,6 +318,7 @@ test( "Lets the administrator search every link, open one and come back to the r
 
     await page.goto( "/manage", { waitUntil: "networkidle" } );
     await page.getByText( "I run this instance" ).click();
+    await expect( page.getByText( "Sent only to the API, never kept in this browser." ) ).toBeVisible();
     await expect( page.getByLabel( "Short link" ) ).toHaveCount( 0 );
     await page.getByRole( "textbox", { name: "Administrator API key" } ).fill( ADMIN_KEY );
     await page.getByRole( "button", { name: "Open the links" } ).click();
@@ -384,4 +386,180 @@ test( "Lets the administrator search every link, open one and come back to the r
     await expect( managed ).toBeVisible();
     await page.goBack();
     await expect( searchbox ).toBeVisible();
+} );
+
+test( "Lets the administrator act on a link from its row, turn the pages by number and switch the features and the keys of the instance", async ( { page, context, browserName } ) =>
+{
+    const calls: string[] = [];
+    const other = linkBody( { id: "0193b6a0-0000-7000-8000-00000000cccc", slug: "other" } );
+
+    await page.route( `${ api( "/v1/link" ) }?*`, async ( route ) =>
+    {
+        const pageNumber = Number( new URL( route.request().url() ).searchParams.get( "page" ) );
+
+        calls.push( `search ${ pageNumber }` );
+        await route.fulfill( { json: { items: [ linkBody(), other ], total: 45, page: pageNumber, pageSize: 20 } } );
+    } );
+    await page.route( api( `/v1/link/${ LINK_ID }/disable` ), async ( route ) =>
+    {
+        calls.push( `disable ${ keyOf( route ) }` );
+        await route.fulfill( { json: linkBody( { enabled: false } ) } );
+    } );
+    await page.route( api( `/v1/link/${ other.id }` ), async ( route ) =>
+    {
+        calls.push( `${ route.request().method() } ${ keyOf( route ) }` );
+        await route.fulfill( { status: 204 } );
+    } );
+    await page.route( api( "/v1/instance" ), async ( route ) =>
+    {
+        const body = route.request().postDataJSON() as Record<string, boolean> | null;
+
+        calls.push( `${ route.request().method() } instance ${ JSON.stringify( body ) }` );
+
+        if ( body?.mqtt === false )
+        {
+            await fulfillError( route, 500, "The API failed. Try again later." );
+
+            return;
+        }
+
+        await route.fulfill( { json: instanceBody( body ?? {}, { admin: true } ) } );
+    } );
+
+    if ( browserName === "chromium" )
+    {
+        await context.grantPermissions( [ "clipboard-read", "clipboard-write" ] );
+    }
+
+    await page.goto( "/manage", { waitUntil: "networkidle" } );
+    await page.getByText( "I run this instance" ).click();
+    await page.getByRole( "textbox", { name: "Administrator API key" } ).fill( ADMIN_KEY );
+    await page.getByRole( "button", { name: "Open the links" } ).click();
+    await expect( page.getByText( "Page 1 of 3" ) ).toBeVisible();
+
+    await page.getByRole( "navigation", { name: "Pages of results" } ).getByRole( "button", { name: "3", exact: true } ).click();
+    await expect( page.getByText( "Page 3 of 3" ) ).toBeVisible();
+    await expect( page.getByRole( "button", { name: "Next" } ) ).toBeDisabled();
+
+    await page.getByRole( "button", { name: "Actions for docs" } ).click();
+    await expect( page.getByRole( "link", { name: "Open the target address" } ) ).toHaveAttribute( "target", "_blank" );
+    await page.getByRole( "button", { name: "Disable the link" } ).click();
+    await expect( page.getByText( "Link disabled." ) ).toBeVisible();
+
+    await page.getByRole( "button", { name: "Actions for other" } ).click();
+    await page.getByRole( "button", { name: "Delete the link" } ).click();
+    await expect( page.getByRole( "group", { name: "Delete other?" } ) ).toBeFocused();
+    await page.getByRole( "button", { name: "Delete for good" } ).click();
+    await expect( page.getByText( "The link other is deleted." ) ).toBeVisible();
+    await expect( page.getByRole( "button", { name: "Manage other" } ) ).toHaveCount( 0 );
+    await expect( page.getByText( "44 links" ) ).toBeVisible();
+
+    if ( browserName === "chromium" )
+    {
+        await page.getByRole( "button", { name: "Actions for docs" } ).click();
+        await page.getByRole( "button", { name: "Copy the short link" } ).click();
+        await expect( page.getByText( "Copied", { exact: true } ) ).toBeVisible();
+        expect( await page.evaluate( () => navigator.clipboard.readText() ) ).toMatch( /\/redirect\/docs$/ );
+    }
+
+    await page.getByRole( "tab", { name: "Settings" } ).click();
+
+    const webhooks = page.getByRole( "checkbox", { name: "Webhooks" } );
+    const mqtt = page.getByRole( "checkbox", { name: "MQTT brokers" } );
+
+    await expect( webhooks ).toBeChecked();
+    await webhooks.press( "Space" );
+    await expect( webhooks ).not.toBeChecked();
+    await expect( mqtt ).toBeEnabled();
+    await mqtt.press( "Space" );
+    await expect( page.getByText( "The API failed. Try again later." ) ).toBeVisible();
+    await expect( mqtt ).toBeChecked();
+
+    const keyBody = ( overrides: Record<string, unknown> ) => ( {
+        id: "0193b6a0-0000-7000-8000-00000000a001",
+        name: "Administrator",
+        key: null,
+        capabilities: [ "admin" ],
+        allowedOrigins: [],
+        active: true,
+        createdAt: apiDate( -30 ),
+        expiresAt: null,
+        revokedAt: null,
+        current: false,
+        ...overrides
+    } );
+    const monitoring = keyBody( { id: "0193b6a0-0000-7000-8000-00000000a002", name: "Monitoring", capabilities: [ "captcha_bypass" ] } );
+
+    await page.route( api( "/v1/access-key" ), async ( route ) =>
+    {
+        if ( route.request().method() === "GET" )
+        {
+            calls.push( `list keys ${ keyOf( route ) }` );
+            await route.fulfill( { json: [ keyBody( { current: true } ), monitoring ] } );
+
+            return;
+        }
+
+        const body = route.request().postDataJSON() as Record<string, unknown>;
+
+        calls.push( `create key ${ JSON.stringify( body ) }` );
+        await route.fulfill( {
+            status: 201,
+            json: keyBody( { id: "0193b6a0-0000-7000-8000-00000000a003", name: body.name, capabilities: body.capabilities, key: "partner-secret-key" } )
+        } );
+    } );
+    await page.route( api( `/v1/access-key/${ monitoring.id }` ), async ( route ) =>
+    {
+        const method = route.request().method();
+
+        calls.push( `${ method } key ${ JSON.stringify( route.request().postDataJSON() ) }` );
+        await route.fulfill( {
+            json: method === "DELETE"
+                ? { ...monitoring, active: false, revokedAt: apiDate( 0 ) }
+                : { ...monitoring, capabilities: [ "captcha_bypass", "rate_limit_bypass" ] }
+        } );
+    } );
+
+    await page.getByRole( "tab", { name: "Keys" } ).click();
+    await expect( page.getByText( "In use" ) ).toBeVisible();
+    await expect( page.getByRole( "button", { name: "Change the key of Administrator" } ) ).toHaveCount( 0 );
+    await expect( page.getByRole( "button", { name: "Revoke the key of Administrator" } ) ).toHaveCount( 0 );
+
+    await page.getByRole( "button", { name: "New key" } ).click();
+    await expect( page.getByRole( "textbox", { name: "Holder" } ) ).toBeFocused();
+    await page.getByRole( "textbox", { name: "Holder" } ).fill( "Partner" );
+    await page.getByRole( "checkbox", { name: /^Trusted links/ } ).check();
+    await page.getByRole( "button", { name: "Create the key" } ).click();
+    await expect( page.getByText( "partner-secret-key" ) ).toBeVisible();
+    await page.getByRole( "button", { name: "I saved it" } ).click();
+    await expect( page.getByText( "partner-secret-key" ) ).toHaveCount( 0 );
+    await expect( page.getByText( "Partner", { exact: true } ) ).toBeVisible();
+
+    await page.getByRole( "button", { name: "Change the key of Monitoring" } ).click();
+    await expect( page.getByRole( "checkbox", { name: /^No anti-robot check/ } ) ).toBeChecked();
+    await page.getByRole( "checkbox", { name: /^No rate limit/ } ).check();
+    await page.getByRole( "button", { name: "Save" } ).click();
+    await expect( page.getByText( "Key saved." ) ).toBeVisible();
+
+    await page.getByRole( "button", { name: "Revoke the key of Monitoring" } ).click();
+    await expect( page.getByRole( "group", { name: "Revoke the key of Monitoring?" } ) ).toBeFocused();
+    await page.getByRole( "button", { name: "Revoke the key", exact: true } ).click();
+    await expect( page.getByText( "Key revoked." ) ).toBeVisible();
+    await expect( page.getByText( "Revoked", { exact: true } ) ).toBeVisible();
+    await expect( page.getByRole( "button", { name: "Change the key of Monitoring" } ) ).toHaveCount( 0 );
+
+    expect( calls ).toEqual( [
+        "GET instance null",
+        "search 1",
+        "search 3",
+        `disable ${ ADMIN_KEY }`,
+        `DELETE ${ ADMIN_KEY }`,
+        "GET instance null",
+        "PATCH instance {\"webhooks\":false}",
+        "PATCH instance {\"mqtt\":false}",
+        `list keys ${ ADMIN_KEY }`,
+        "create key {\"name\":\"Partner\",\"capabilities\":[\"trusted_links\"],\"expiresAt\":\"\"}",
+        "PATCH key {\"capabilities\":[\"captcha_bypass\",\"rate_limit_bypass\"],\"expiresAt\":\"\"}",
+        "DELETE key null"
+    ] );
 } );

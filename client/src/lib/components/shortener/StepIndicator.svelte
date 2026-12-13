@@ -1,21 +1,15 @@
 <script lang="ts">
     /**
-     * Segmented progress bar of the three steps. A finished step carries a check mark and the current
-     * one is announced with `aria-current`.
+     * Segmented progress bar of the steps of a page, those of the shortener unless the page gives its own. A finished
+     * step carries a check mark and the current one is announced with `aria-current`.
      *
      * @author Claude
      */
     import * as m from "#lib/locales/messages.js";
     import Icon from "#lib/components/ui/Icon.svelte";
-    import type { Step } from "#lib/state/shortener.svelte.js";
+    import { SHORTENER_STEPS, type StepItem } from "#lib/config/steps.js";
 
-    let { current }: { current: Step } = $props();
-
-    const steps: { id: Step; label: () => string }[] = [
-        { id: "addresses", label: m.steps_addresses },
-        { id: "options", label: m.steps_options },
-        { id: "results", label: m.steps_results }
-    ];
+    let { current, steps = SHORTENER_STEPS }: { current: string; steps?: StepItem[] } = $props();
 
     const currentIndex = $derived( steps.findIndex( ( step ) => step.id === current ) );
 </script>

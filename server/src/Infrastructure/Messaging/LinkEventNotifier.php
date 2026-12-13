@@ -22,7 +22,8 @@ use Symfony\Component\Messenger\Exception\ExceptionInterface;
  * Sends the events of the links to their destinations: the webhook of the operator (`ADMIN_WEBHOOK_*`)
  *  and its MQTT broker (`ADMIN_MQTT_*`) receive every event of every link unless `ADMIN_WEBHOOK_EVENTS`
  *  or `ADMIN_MQTT_EVENTS` narrows them, and the webhook and the MQTT broker of a link receive the events
- *  its owner subscribed them to, within the limits of LinkDestinationGuard.
+ *  its owner subscribed them to, within the limits of LinkDestinationGuard, while the administrator keeps the
+ *  webhooks and the MQTT brokers of the links open for the instance (see InstanceSettings).
  * Events are queued during the request and handed to Messenger on `kernel.terminate` (see `config/services.php`),
  *  once the response is sent; the scheduled tasks hand theirs on `console.terminate`. The `worker` service delivers
  *  them (see LinkEventDeliveryHandler): a slow endpoint holds neither the visitor nor the FrankenPHP worker.
@@ -197,6 +198,8 @@ final class LinkEventNotifier implements LinkEventPublisher, DestinationVerifier
      * Queues the delivery of the queued events and empties the queue, which a FrankenPHP worker keeps between
      *  requests: one message per event and webhook, and one per MQTT broker holding all the events of the request,
      *  published over a single connection.
+     * The settings of the instance are read once, and only when an event goes to the destination of a link: the
+     *  destinations of the operator ignore them.
      * @throws ExceptionInterface When the queue cannot be reached.
      */
     public function dispatchQueuedEvents(): void
@@ -205,13 +208,15 @@ final class LinkEventNotifier implements LinkEventPublisher, DestinationVerifier
         $this->queue = [];
         $operatorMessages = [];
         $brokers = [];
+        $hasLinkTarget = array_any($queue, static fn (array $entry): bool => $entry[1] !== null || $entry[2] !== null);
+        [$isWebhookOpen, $isMqttOpen] = $hasLinkTarget ? $this->guard->getOpenDestinations() : [false, false];
 
         foreach ($queue as [$message, $webhookTarget, $mqttTarget]) {
             if ($this->hasOperatorWebhook() && self::isSubscribed($this->operatorEvents, $message->event)) {
                 $this->bus->dispatch(new DeliverLinkEvent(null, $message));
             }
 
-            if ($webhookTarget?->webhookId !== null) {
+            if ($isWebhookOpen && $webhookTarget?->webhookId !== null) {
                 $this->dispatchToWebhook($webhookTarget->webhookId, $webhookTarget, $message);
             }
 
@@ -219,7 +224,7 @@ final class LinkEventNotifier implements LinkEventPublisher, DestinationVerifier
                 $operatorMessages[] = $message;
             }
 
-            $brokerId = $mqttTarget?->brokerId;
+            $brokerId = $isMqttOpen ? $mqttTarget?->brokerId : null;
 
             if ($brokerId !== null && $this->guard->tryConsume($brokerId)) {
                 $brokers[$brokerId->toRfc4122()] ??= [$mqttTarget, []];

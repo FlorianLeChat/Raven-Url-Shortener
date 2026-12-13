@@ -51,9 +51,13 @@ info:
         - **Link password** (`Authorization: Password <password>`): required to read the details of a
           password-protected link.
         - **Administrator API key** (`Authorization: Bearer <key>`): required by the administrator endpoints,
-          such as reviewing a report, whether the API is private or public. On any endpoint, it
+          such as reviewing a report, whether the API is private or public. It is an access key granting `admin`:
+          the setup of a new instance issues the first one (see `POST /v1/instance/setup`), and an administrator
+          creates others with `POST /v1/access-key`. On any endpoint, it
           replaces the private API key and the link's password and API key, skips the CAPTCHA, and counts
-          toward neither the rate limit nor the link's visit limit. A link locked by a pending report still
+          toward neither the rate limit nor the link's visit limit. It goes through the features closed for the
+          instance (see `PATCH /v1/instance`), and skips the requests that check the target URL, the webhook and
+          the MQTT broker of a link it creates or updates. A link locked by a pending report still
           waits for its review.
           An administrator endpoint checks this key before it looks for the resource: without the key, the answer
           is `401` or `403`, never `404`.
@@ -71,11 +75,13 @@ info:
           `allowedOrigins` the key declares, which also answer its preflight `OPTIONS` requests;
         - `rate_limit_bypass`: the requests don't count toward the rate limit;
         - `captcha_bypass`: the requests need no CAPTCHA;
-        - `trusted_links`: the links created or updated with the key are trusted and skip the warning page.
+        - `trusted_links`: the links created or updated with the key are trusted and skip the warning page;
+        - `admin`: the key is an administrator API key, sent as `Authorization: Bearer <key>` instead.
 
-        An access key never opens the administrator endpoints. An expired or revoked key is treated like
-        an unknown value: the API answers `403` to any `X-RVN-Api-Key` header that holds neither the private API key
-        nor an active access key, whether the API is private or public. Any endpoint can answer with this `403`.
+        In the `X-RVN-Api-Key` header, an access key never opens the administrator endpoints. An expired or
+        revoked key is treated like an unknown value: the API answers `403` to any `X-RVN-Api-Key` header that holds
+        neither the private API key nor an active access key, whether the API is private or public. Any endpoint can
+        answer with this `403`.
         A private API also answers `403` to a browser origin it does not allow.
 
         An endpoint answers `400` to an `Authorization` header it does not read, unless the header holds the
@@ -335,6 +341,10 @@ servers:
 tags:
     -   name: Server
         description: 'Health of the API server.'
+    -   name: Instance
+        description: >-
+            Features the administrator opens or closes for the whole instance: the creation of links, the webhooks
+            and the MQTT brokers.
     -   name: Link
         description: >-
             Create, read and manage short links. Updating or deleting a link requires the API key
@@ -680,6 +690,11 @@ paths:
                 That URL must first answer a verification request with its challenge (see the Webhooks and MQTT
                 section).
 
+                The administrator can close the creation of links, the webhooks or the MQTT brokers for the instance
+                (see `PATCH /v1/instance`): the request then answers `403`. The administrator API key goes through
+                them, and skips the requests to the target URL, the webhook and the MQTT broker: it can shorten an
+                address the API cannot reach.
+
                 When the CAPTCHA is enabled, the `captcha` field must also hold a solved challenge.
             security:
                 -   {}
@@ -827,7 +842,7 @@ paths:
                 '400':
                     $ref: '#/components/responses/ValidationFailed'
                 '403':
-                    $ref: '#/components/responses/PrivateApiForbidden'
+                    $ref: '#/components/responses/CreationForbidden'
                 '413':
                     $ref: '#/components/responses/PayloadTooLarge'
                 '415':
@@ -2882,6 +2897,7 @@ paths:
                                     timezone_type: 1
                                     timezone: '+02:00'
                                 revokedAt: null
+                                current: false
                 '400':
                     description: 'Invalid name, capabilities or expiration date'
                     headers:
@@ -2971,6 +2987,7 @@ paths:
                                         timezone_type: 3
                                         timezone: Europe/Paris
                                     revokedAt: null
+                                    current: false
                                 -   id: 01a2239d-a7b8-783a-baf5-c421d265a72d
                                     name: 'Former partner'
                                     key: null
@@ -2990,6 +3007,7 @@ paths:
                                         date: '2026-11-28 14:25:10.000000'
                                         timezone_type: 3
                                         timezone: Europe/Paris
+                                    current: false
                 '401':
                     $ref: '#/components/responses/ApiKeyMissing'
                 '403':
@@ -3008,6 +3026,93 @@ paths:
                     type: string
                     format: uuid
                 example: 01a2239e-23a4-771b-b71b-c2981e342853
+        patch:
+            tags:
+                - Access key
+            operationId: updateAccessKey
+            summary: 'Change an access key'
+            description: >-
+                Change the capabilities, the browser origins or the expiration date of an access key, keeping its
+                value. Each field left out keeps its value, and an empty `expiresAt` makes the key never expire.
+                Granting `admin` makes the key an administrator API key. Administrators only. The request cannot
+                change the key it is sent with: another administrator key does, so no administrator locks
+                themselves out.
+            security:
+                -   AdminApiKeyAuth: []
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl -X PATCH \
+                            https://api.url.florian-dev.fr/v1/access-key/01a2239e-23a4-771b-b71b-c2981e342853 \
+                            -H "Authorization: Bearer <administrator API key>" \
+                            -H "Content-Type: application/json" \
+                            -d '{"capabilities": ["captcha_bypass", "trusted_links"]}'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            properties:
+                                capabilities:
+                                    $ref: '#/components/schemas/AccessKeyCapabilities'
+                                allowedOrigins:
+                                    $ref: '#/components/schemas/AccessKeyAllowedOrigins'
+                                expiresAt:
+                                    type: string
+                                    description: >-
+                                        New expiration date, any date PHP understands, between tomorrow and one year
+                                        from now. Empty, the key never expires.
+                                    example: '+6 months'
+            responses:
+                '200':
+                    description: 'Access key changed'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AccessKey'
+                            example:
+                                id: 01a2239e-23a4-771b-b71b-c2981e342853
+                                name: 'Partner integration'
+                                key: null
+                                capabilities:
+                                    - captcha_bypass
+                                    - trusted_links
+                                allowedOrigins:
+                                    - 'https://partner.example.org'
+                                active: true
+                                createdAt:
+                                    date: '2026-11-28 14:24:56.000000'
+                                    timezone_type: 3
+                                    timezone: Europe/Paris
+                                expiresAt:
+                                    date: '2027-06-30 23:59:59.000000'
+                                    timezone_type: 3
+                                    timezone: Europe/Paris
+                                revokedAt: null
+                                current: false
+                '400':
+                    $ref: '#/components/responses/ValidationFailed'
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    $ref: '#/components/responses/AdminApiKeyInvalid'
+                '404':
+                    $ref: '#/components/responses/AccessKeyNotFound'
+                '409':
+                    $ref: '#/components/responses/AccessKeyConflict'
+                '415':
+                    $ref: '#/components/responses/UnsupportedMediaType'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
         delete:
             tags:
                 - Access key
@@ -3015,7 +3120,8 @@ paths:
             summary: 'Revoke an access key'
             description: >-
                 Revoke an access key: requests that send it are rejected from then on. The key stays listed
-                with its revocation date and cannot be enabled again. Administrators only.
+                with its revocation date and cannot be enabled again. Administrators only. The request cannot
+                revoke the key it is sent with.
             security:
                 -   AdminApiKeyAuth: []
             x-codeSamples:
@@ -3059,12 +3165,239 @@ paths:
                                     date: '2026-11-28 14:24:56.139877'
                                     timezone_type: 3
                                     timezone: Europe/Paris
+                                current: false
                 '401':
                     $ref: '#/components/responses/ApiKeyMissing'
                 '403':
                     $ref: '#/components/responses/AdminApiKeyInvalid'
                 '404':
-                    description: 'Access key not found'
+                    $ref: '#/components/responses/AccessKeyNotFound'
+                '409':
+                    $ref: '#/components/responses/AccessKeyConflict'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+    /v1/instance:
+        get:
+            tags:
+                - Instance
+            operationId: getInstance
+            summary: 'Read instance features'
+            description: |
+                Read whether the instance is set up, the features it offers, which the administrator opens or closes
+                with `PATCH /v1/instance`, and what the credential of the request unlocks: `caller.admin` is `true` for
+                the administrator API key, and `caller.capabilities` lists the capabilities of an access key sent in
+                the `X-RVN-Api-Key` header. A client can call it to tell the two kinds of key apart before it uses one.
+                The website reads `initialized` to send the first visitor of a new instance to its setup page.
+                An unknown access key gets `403`, and an `Authorization` header that holds anything but the
+                administrator API key gets `400`.
+            security:
+                -   {}
+                -   PrivateApiKeyAuth: []
+                -   AdminApiKeyAuth: []
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: 'curl https://api.url.florian-dev.fr/v1/instance'
+            responses:
+                '200':
+                    description: 'Instance features and rights of the caller'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Instance'
+                            example:
+                                initialized: true
+                                features:
+                                    linkCreation: true
+                                    webhooks: true
+                                    mqtt: true
+                                caller:
+                                    admin: false
+                                    capabilities: []
+                                updatedAt: null
+                '400':
+                    $ref: '#/components/responses/UnexpectedAuthorization'
+                '403':
+                    $ref: '#/components/responses/PrivateApiForbidden'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+        patch:
+            tags:
+                - Instance
+            operationId: updateInstance
+            summary: 'Open or close instance features'
+            description: |
+                Open or close the creation of links, the webhooks and the MQTT brokers for the whole instance.
+                Each feature left out of the body keeps its state. Administrators only: the request requires the
+                administrator API key, which goes through every closed feature.
+
+                - `linkCreation: false`: `POST /v1/link` answers `403`.
+                - `webhooks: false`: a request setting `options.webhookUrl`, or testing a webhook, answers `403`.
+                  The existing webhooks of the links receive no event until the webhooks open again.
+                - `mqtt: false`: the same for `options.mqttUrl` and the MQTT brokers of the links.
+
+                Removing a webhook or an MQTT broker stays possible while its feature is closed. The destinations of
+                the operator (`ADMIN_WEBHOOK_*`, `ADMIN_MQTT_*`) ignore these settings.
+            security:
+                -   AdminApiKeyAuth: []
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl -X PATCH https://api.url.florian-dev.fr/v1/instance \
+                            -H "Authorization: Bearer <administrator API key>" \
+                            -H "Content-Type: application/json" \
+                            -d '{"webhooks": false, "mqtt": false}'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/InstanceFeaturesInput'
+            responses:
+                '200':
+                    description: 'Instance features as they are now'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Instance'
+                            example:
+                                initialized: true
+                                features:
+                                    linkCreation: true
+                                    webhooks: false
+                                    mqtt: false
+                                caller:
+                                    admin: true
+                                    capabilities: []
+                                updatedAt:
+                                    date: '2026-12-13 14:05:09.412377'
+                                    timezone_type: 3
+                                    timezone: Europe/Paris
+                '400':
+                    $ref: '#/components/responses/ValidationFailed'
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    $ref: '#/components/responses/AdminApiKeyInvalid'
+                '415':
+                    $ref: '#/components/responses/UnsupportedMediaType'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+    /v1/instance/setup:
+        post:
+            tags:
+                - Instance
+            operationId: setUpInstance
+            summary: 'Set up a new instance'
+            description: |
+                Set up a new instance and receive its first administrator API key, an access key granting `admin`,
+                returned only once in `apiKey`: the server stores its SHA-256 hash and can never disclose it again.
+                The website calls it from its setup page, shown while `GET /v1/instance` answers
+                `initialized: false`.
+
+                The request needs a setup token, printed on the server by `php bin/console app:setup-token`, valid
+                for 60 minutes and used once: a new instance cannot be taken by its first visitor. The body may also
+                open or close the features of the instance, each left out staying open. The instance is set up while
+                an access key granting `admin` is neither revoked nor expired: it then answers `409`, and a lost
+                administrator key is replaced with the `app:access-key` console command.
+            security:
+                -   {}
+                -   PrivateApiKeyAuth: []
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl -X POST https://api.url.florian-dev.fr/v1/instance/setup \
+                            -H "Content-Type: application/json" \
+                            -d '{"token": "<setup token>", "webhooks": false}'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required:
+                                - token
+                            properties:
+                                token:
+                                    type: string
+                                    maxLength: 100
+                                    description: 'Setup token printed by `app:setup-token`.'
+                                    example: 'Zq3m0e7XbV2nR5tY8uA1cD4fG6hJ9kL0mN2oP5qS7wE='
+                                linkCreation:
+                                    type: boolean
+                                    description: 'Opens or closes the creation of links. Open when left out.'
+                                webhooks:
+                                    type: boolean
+                                    description: 'Opens or closes the webhooks of the links. Open when left out.'
+                                mqtt:
+                                    type: boolean
+                                    description: 'Opens or closes the MQTT brokers of the links. Open when left out.'
+            responses:
+                '201':
+                    description: 'Instance set up, with its administrator API key'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                required:
+                                    - apiKey
+                                    - initialized
+                                    - features
+                                    - updatedAt
+                                properties:
+                                    apiKey:
+                                        type: string
+                                        title: 'Administrator API key, returned only once'
+                                        description: >-
+                                            32 random bytes encoded in base64, to send as
+                                            `Authorization: Bearer <key>`.
+                                    initialized:
+                                        type: boolean
+                                        title: 'Always true'
+                                    features:
+                                        $ref: '#/components/schemas/InstanceFeatures'
+                                    updatedAt:
+                                        allOf:
+                                            -   $ref: '#/components/schemas/DateTime'
+                                        title: 'Moment of the setup'
+                            example:
+                                apiKey: 'kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s='
+                                initialized: true
+                                features:
+                                    linkCreation: true
+                                    webhooks: false
+                                    mqtt: true
+                                updatedAt:
+                                    date: '2026-12-13 17:02:41.000000'
+                                    timezone_type: 3
+                                    timezone: Europe/Paris
+                '400':
+                    $ref: '#/components/responses/ValidationFailed'
+                '403':
+                    description: 'Setup token wrong, expired or never issued'
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
@@ -3075,11 +3408,13 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                             example:
-                                code: 404
-                                message: 'The requested resource was not found.'
+                                code: 403
+                                message: >-
+                                    The setup token is wrong or expired. Ask the server for a new one with
+                                    "php bin/console app:setup-token".
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '409':
-                    description: 'Access key already revoked'
+                    description: 'Instance already set up'
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
@@ -3091,8 +3426,11 @@ paths:
                                 $ref: '#/components/schemas/Error'
                             example:
                                 code: 409
-                                message: 'This access key has already been revoked.'
+                                message: >-
+                                    This instance is already set up: an administrator key is active.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '415':
+                    $ref: '#/components/responses/UnsupportedMediaType'
                 '429':
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
@@ -3251,10 +3589,12 @@ components:
             type: http
             scheme: bearer
             description: >-
-                Administrator API key, set by `ADMIN_API_KEY` on the server. The administrator endpoints of a
+                Administrator API key: an access key granting `admin`, issued by `POST /v1/instance/setup` or
+                created with `POST /v1/access-key`. The administrator endpoints of a
                 private or public API require it. Send it as `Authorization: Bearer <key>`. On any endpoint,
                 it replaces the private API key and the link's secrets, and skips the CAPTCHA and the rate limit.
-                When the server sets no key, the administrator endpoints reject every request.
+                Until an active key grants `admin`, the administrator endpoints reject every request and the
+                website shows its setup page.
     parameters:
         Link:
             in: path
@@ -3577,6 +3917,47 @@ components:
                         code: 401
                         message: 'The API key is missing. Send it in the "Authorization" HTTP header.'
                         requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+        AccessKeyNotFound:
+            description: 'Access key not found'
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Error'
+                    example:
+                        code: 404
+                        message: 'The requested resource was not found.'
+                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+        AccessKeyConflict:
+            description: 'Access key already revoked, or sent by the request itself'
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Error'
+                    examples:
+                        alreadyRevoked:
+                            summary: 'Access key already revoked'
+                            value:
+                                code: 409
+                                message: 'This access key has already been revoked.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        inUse:
+                            summary: 'Access key sent by the request'
+                            value:
+                                code: 409
+                                message: >-
+                                    This request is sent with this access key: change or revoke it with another
+                                    administrator key.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         AdminApiKeyInvalid:
             description: 'Invalid administrator API key, or private API key or origin rejected'
             headers:
@@ -3649,10 +4030,59 @@ components:
                                 code: 403
                                 message: 'Access denied: requests from this origin are not allowed.'
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+        CreationForbidden:
+            description: 'Feature closed for the instance, or private API key, access key or browser origin rejected'
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Error'
+                    examples:
+                        linkCreationDisabled:
+                            summary: 'Creation of links closed'
+                            value:
+                                code: 403
+                                message: >-
+                                    The administrator has turned off the creation of short links on this instance.
+                                    Try again later.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        webhooksDisabled:
+                            summary: 'Webhooks closed'
+                            value:
+                                code: 403
+                                message: >-
+                                    The administrator has turned off the webhooks on this instance: remove the
+                                    "webhookUrl" option.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        mqttDisabled:
+                            summary: 'MQTT brokers closed'
+                            value:
+                                code: 403
+                                message: >-
+                                    The administrator has turned off the MQTT brokers on this instance: remove the
+                                    "mqttUrl" option.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        invalidPrivateApiKey:
+                            summary: 'Private API key or access key rejected'
+                            value:
+                                code: 403
+                                message: >-
+                                    Access denied: the "X-RVN-Api-Key" HTTP header is missing or holds no valid key.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        invalidOrigin:
+                            summary: 'Browser origin not allowed'
+                            value:
+                                code: 403
+                                message: 'Access denied: requests from this origin are not allowed.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         ManagementForbidden:
             description: >-
                 Invalid or expired API key, disabled or reported link, owner enabling a link disabled after a
-                review, or private API key or origin rejected
+                review, webhook or MQTT broker closed for the instance, or private API key or origin rejected
             headers:
                 X-RVN-Request-Id:
                     $ref: '#/components/headers/X-RVN-Request-Id'
@@ -3692,6 +4122,22 @@ components:
                                 message: >-
                                     This short link was reported and is waiting for an administrator to review it.
                                     It cannot be reached until then.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        webhooksDisabled:
+                            summary: 'Webhooks closed'
+                            value:
+                                code: 403
+                                message: >-
+                                    The administrator has turned off the webhooks on this instance: remove the
+                                    "webhookUrl" option.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        mqttDisabled:
+                            summary: 'MQTT brokers closed'
+                            value:
+                                code: 403
+                                message: >-
+                                    The administrator has turned off the MQTT brokers on this instance: remove the
+                                    "mqttUrl" option.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         invalidPrivateApiKey:
                             summary: 'Private API key or access key rejected'
@@ -4555,6 +5001,75 @@ components:
             maxLength: 500
             description: 'Why the owner wants their link to be trusted. Surrounding spaces are removed.'
             example: 'My own video channel, linked from my website.'
+        Instance:
+            type: object
+            required:
+                - initialized
+                - features
+                - caller
+                - updatedAt
+            properties:
+                initialized:
+                    type: boolean
+                    title: 'Whether an access key granting `admin` is neither revoked nor expired'
+                features:
+                    $ref: '#/components/schemas/InstanceFeatures'
+                caller:
+                    type: object
+                    title: 'What the credential of the request unlocks'
+                    required:
+                        - admin
+                        - capabilities
+                    properties:
+                        admin:
+                            type: boolean
+                            title: 'Whether the request sends an administrator API key'
+                        capabilities:
+                            type: array
+                            title: 'Capabilities of the access key the request sends, empty without one'
+                            items:
+                                type: string
+                                enum:
+                                    - admin
+                                    - private_api
+                                    - rate_limit_bypass
+                                    - captcha_bypass
+                                    - trusted_links
+                updatedAt:
+                    allOf:
+                        -   $ref: '#/components/schemas/NullableDateTime'
+                    title: 'Last change of the features, or null when every feature has always been open'
+        InstanceFeatures:
+            type: object
+            title: 'Features the instance offers'
+            required:
+                - linkCreation
+                - webhooks
+                - mqtt
+            properties:
+                linkCreation:
+                    type: boolean
+                    title: 'Whether links can be created'
+                webhooks:
+                    type: boolean
+                    title: 'Whether links can have a webhook, and their webhooks receive events'
+                mqtt:
+                    type: boolean
+                    title: 'Whether links can have an MQTT broker, and their brokers receive events'
+        InstanceFeaturesInput:
+            type: object
+            properties:
+                linkCreation:
+                    type: boolean
+                    description: 'Opens or closes the creation of links.'
+                webhooks:
+                    type: boolean
+                    description: 'Opens or closes the webhooks of the links.'
+                mqtt:
+                    type: boolean
+                    description: 'Opens or closes the MQTT brokers of the links.'
+            example:
+                webhooks: false
         AccessKey:
             type: object
             required:
@@ -4567,6 +5082,7 @@ components:
                 - createdAt
                 - expiresAt
                 - revokedAt
+                - current
             properties:
                 id:
                     type: string
@@ -4601,6 +5117,12 @@ components:
                     allOf:
                         -   $ref: '#/components/schemas/NullableDateTime'
                     title: 'Revocation date of the access key'
+                current:
+                    type: boolean
+                    title: 'Whether the request is sent with this access key'
+                    description: >-
+                        The API refuses to change or revoke the key a request sends, so an administrator never
+                        locks themselves out.
         AccessKeyName:
             type: string
             minLength: 1
@@ -4615,6 +5137,7 @@ components:
             items:
                 type: string
                 enum:
+                    - admin
                     - private_api
                     - rate_limit_bypass
                     - captcha_bypass

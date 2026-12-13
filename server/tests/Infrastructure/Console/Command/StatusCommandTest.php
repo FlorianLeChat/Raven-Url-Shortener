@@ -56,7 +56,7 @@ final class StatusCommandTest extends KernelTestCase
         self::assertSame(5, $status['counters']['links']);
         self::assertSame(1, $status['counters']['links disabled']);
         self::assertSame(1, $status['counters']['reports pending']);
-        self::assertSame(2, $status['counters']['access keys active']);
+        self::assertSame(3, $status['counters']['access keys active']);
     }
 
     public function testUnhealthyStatus(): void

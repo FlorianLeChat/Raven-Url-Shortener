@@ -13,3 +13,12 @@ export const GLOW_BUTTON = [
     "motion-safe:not-disabled:hover:-translate-y-0.5 motion-safe:not-disabled:active:translate-y-0",
     "disabled:shadow-none"
 ].join( " " );
+
+/**
+ * Classes of the button of an action that destroys something for good, deleting a link or revoking a key, added to an
+ * alternative Flowbite `Button` or a dropdown item: red text on the neutral fill, so it stands apart from the actions
+ * beside it that can be undone. A filled red button would outweigh the rest of the row.
+ *
+ * @author Claude
+ */
+export const DANGER_BUTTON = "text-red-700 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300";

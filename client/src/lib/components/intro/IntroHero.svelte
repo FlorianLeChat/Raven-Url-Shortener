@@ -1,9 +1,10 @@
 <script lang="ts">
     /**
-     * Opening of the home page: what the service is, the way into the shortener and, from 1024px, a picture
-     * of the links it hands out. The title, the lead and the button rise one after the other as the page opens, and
-     * the preview floats on a soft primary glow; the arrow of the button leans forward on hover. A reader who asked
-     * to reduce motion sees them in place.
+     * Opening of the home page: what the service is, the way into the shortener and a picture of the links it hands
+     * out, beside them from 1024px and below them on smaller screens. The title, the lead and the button rise one after
+     * the other as the page opens. From 1024px the preview floats on a soft primary glow, left out on smaller screens
+     * where its blur would widen the page. The arrow of the button leans forward on hover. A reader who asked to
+     * reduce motion sees them in place.
      *
      * @author Claude
      */
@@ -41,8 +42,8 @@
         </div>
     </div>
 
-    <div class="relative isolate hidden lg:block">
-        <div class="absolute -inset-8 -z-10 rounded-full bg-primary-500/15 blur-3xl dark:bg-primary-500/10"></div>
+    <div class="relative isolate">
+        <div class="absolute -inset-8 -z-10 hidden rounded-full bg-primary-500/15 blur-3xl lg:block dark:bg-primary-500/10"></div>
 
         <IntroPreview />
     </div>

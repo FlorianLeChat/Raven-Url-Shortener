@@ -13,6 +13,7 @@
     import AddressRow from "./AddressRow.svelte";
     import StepHeader from "./StepHeader.svelte";
     import * as m from "#lib/locales/messages.js";
+    import ClosedNotice from "./ClosedNotice.svelte";
     import Input from "flowbite-svelte/Input.svelte";
     import { isSingular } from "#lib/utils/format.js";
     import Icon from "#lib/components/ui/Icon.svelte";
@@ -80,6 +81,8 @@
     title={m.addresses_title()}
     lead={m.addresses_lead()}
 />
+
+<ClosedNotice />
 
 <section
     class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"

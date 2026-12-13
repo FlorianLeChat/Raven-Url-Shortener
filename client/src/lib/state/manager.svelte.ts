@@ -11,11 +11,11 @@ import type { Link, LinkPage, ManagedLink } from "#lib/api/types.js";
 export type ManagerRole = "owner" | "admin";
 
 /**
- * Tab of the administrator's screen: the search of the links or the statistics of the instance.
+ * Tab of the administrator's screen: the search of the links, the statistics of the instance, its features or its keys.
  *
  * @author Claude
  */
-export type AdminTab = "links" | "instance";
+export type AdminTab = "links" | "instance" | "settings" | "keys";
 
 /**
  * Tab of a managed link: its overview and trust, its settings and actions, or its statistics.
@@ -146,6 +146,39 @@ class Manager
         this.link = null;
         this.issuedKey = null;
         this.deletedSlug = null;
+    }
+
+    /**
+     * Shows a link of the search as the API answered it after a quick action of its row.
+     *
+     * @param link Link the API answered.
+     * @author Claude
+     */
+    updateResult( link: Link )
+    {
+        if ( this.results )
+        {
+            this.results.items = this.results.items.map( ( item ) => ( item.id === link.id ? link : item ) );
+        }
+    }
+
+    /**
+     * Drops a link deleted from its row of the search, from the page and from the count, and tells which one went
+     * above the tabs. This device forgets it too if it remembered it.
+     *
+     * @param link Link deleted.
+     * @author Claude
+     */
+    dropResult( link: Link )
+    {
+        if ( this.results )
+        {
+            this.results.items = this.results.items.filter( ( item ) => item.id !== link.id );
+            this.results.total -= 1;
+        }
+
+        remembered.forget( link.id );
+        this.deletedSlug = link.slug;
     }
 
     /**

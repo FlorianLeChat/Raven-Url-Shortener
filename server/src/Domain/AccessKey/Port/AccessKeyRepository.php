@@ -19,6 +19,13 @@ interface AccessKeyRepository
     public function findAllNewestFirst(): array;
 
     /**
+     * Tells whether a key granting `admin` is neither revoked nor expired.
+     *
+     * @author Claude
+     */
+    public function hasActiveAdminKey(): bool;
+
+    /**
      * Writes the new or changed key at once.
      */
     public function save(AccessKey $accessKey): void;

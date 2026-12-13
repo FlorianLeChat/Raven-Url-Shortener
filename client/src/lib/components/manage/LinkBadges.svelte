@@ -9,6 +9,7 @@
     import type { Link } from "#lib/api/types.js";
     import * as m from "#lib/locales/messages.js";
     import Badge from "flowbite-svelte/Badge.svelte";
+    import { NEUTRAL_BADGE } from "#lib/config/badges.js";
 
     let { link }: { link: Link } = $props();
 </script>
@@ -17,11 +18,11 @@
     {#if link.enabled}
         <Badge color="green" rounded>{m.common_active()}</Badge>
     {:else}
-        <Badge color="gray" rounded>{m.manage_state_disabled()}</Badge>
+        <Badge class={NEUTRAL_BADGE} color="gray" rounded>{m.manage_state_disabled()}</Badge>
     {/if}
 
     {#if link.reported}
-        <Badge color="gray" rounded>{m.manage_state_reported()}</Badge>
+        <Badge class={NEUTRAL_BADGE} color="gray" rounded>{m.manage_state_reported()}</Badge>
     {/if}
 
     {#if link.trusted}

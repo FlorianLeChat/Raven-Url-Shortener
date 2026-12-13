@@ -1,4 +1,5 @@
-import { api, test, expect, linkBody, goToOptions, serveCaptcha } from "./fixtures.js";
+import type { Route } from "@playwright/test";
+import { api, test, expect, linkBody, goToOptions, fulfillError, instanceBody, serveCaptcha } from "./fixtures.js";
 
 /**
  * One day, in milliseconds.
@@ -7,7 +8,7 @@ import { api, test, expect, linkBody, goToOptions, serveCaptcha } from "./fixtur
  */
 const DAY_IN_MS = 86_400_000;
 
-test( "Validates the options, sums them up, asks the consent again after a change of the documents, then sends them with every address", async ( { page } ) =>
+test( "Validates the options, sums them up, asks the consent again after a change of the documents, then sends them with every address", async ( { page, isMobile } ) =>
 {
     const requests: Record<string, unknown>[] = [];
 
@@ -42,6 +43,12 @@ test( "Validates the options, sums them up, asks the consent again after a chang
     await expect( page.getByRole( "list", { name: "Legal documents" } ).getByRole( "link" ) ).toHaveCount( 3 );
     await expect( createButton ).toBeDisabled();
 
+    if ( isMobile )
+    {
+        await page.getByRole( "button", { name: "Review and create" } ).click();
+        await expect( consent ).toBeFocused();
+    }
+
     await page.evaluate( () => localStorage.setItem( "raven:consent", "2020-01-01" ) );
     await page.getByRole( "button", { name: "Back to addresses" } ).click();
     await page.getByRole( "button", { name: "Continue to options" } ).click();
@@ -56,6 +63,7 @@ test( "Validates the options, sums them up, asks the consent again after a chang
     await expect( createButton ).not.toHaveAccessibleDescription( /./ );
 
     await page.getByRole( "checkbox", { name: "Password", exact: true } ).press( "Space" );
+    await expect( page.getByText( "All the links created here share it. After 10 wrong tries, a visitor has to wait 15 minutes." ) ).toBeVisible();
     await expect( tips.getByText( "Guard a private destination with a password. (applied)" ) ).toBeVisible();
     await expect( invalidNotice ).toBeVisible();
     await expect( createButton ).toBeDisabled();
@@ -82,6 +90,8 @@ test( "Validates the options, sums them up, asks the consent again after a chang
     await page.getByLabel( "Number of visits" ).fill( "250" );
     await page.getByRole( "radio", { name: "Delete the link" } ).check();
     await expect( summary.getByText( "250 visits, then deleted" ) ).toBeVisible();
+
+    await expect( summary.getByRole( "button", { name: "Have a key?" } ) ).toHaveAttribute( "aria-expanded", "false" );
 
     const advanced = page.getByRole( "button", { name: "Webhook and MQTT broker Advanced" } );
     const webhook = page.getByRole( "checkbox", { name: "Webhook" } );
@@ -176,4 +186,84 @@ test( "Remembers the acceptance of the legal documents until the reader withdraw
     await consent.uncheck();
     await expect( page.getByRole( "button", { name: "Create the link" } ) ).toBeDisabled();
     expect( await readConsent() ).toBeNull();
+} );
+
+test( "Pauses the creation on a closed instance until an administrator key is applied in the summary, then sends the key instead of the anti-robot check", async ( { page } ) =>
+{
+    const adminKey = "admin-key-0000000000000000000000000000000=";
+    const accessKey = "access-key-000000000000000000000000000000=";
+    const closed = { linkCreation: false, webhooks: false, mqtt: false };
+    const creations: { authorization: string | undefined; captcha: unknown }[] = [];
+
+    await page.route( api( "/v1/instance" ), async ( route: Route ) =>
+    {
+        const { authorization, "x-rvn-api-key": headerKey } = route.request().headers();
+
+        if ( authorization === `Bearer ${ adminKey }` )
+        {
+            await route.fulfill( { json: instanceBody( closed, { admin: true } ) } );
+        }
+        else if ( authorization !== undefined )
+        {
+            await fulfillError( route, 400, "This endpoint does not read the \"Authorization\" HTTP header. Remove it." );
+        }
+        else if ( headerKey === accessKey )
+        {
+            await route.fulfill( { json: instanceBody( closed, { capabilities: [ "captcha_bypass" ] } ) } );
+        }
+        else if ( headerKey === undefined )
+        {
+            await route.fulfill( { json: instanceBody( closed ) } );
+        }
+        else
+        {
+            await fulfillError( route, 403, "Access denied: the \"X-RVN-Api-Key\" HTTP header is missing or holds no valid key." );
+        }
+    } );
+    await page.route( api( "/v1/link" ), async ( route ) =>
+    {
+        const { captcha } = route.request().postDataJSON() as { captcha?: string };
+
+        creations.push( { authorization: route.request().headers().authorization, captcha } );
+        await route.fulfill( { status: 201, json: linkBody() } );
+    } );
+
+    await page.goto( "/shorten", { waitUntil: "networkidle" } );
+    await expect( page.getByText( "Link creation is paused" ) ).toBeVisible();
+
+    await goToOptions( page, [ "https://www.example.org/guide" ] );
+
+    const createButton = page.getByRole( "button", { name: "Create the link" } );
+    const keyField = page.getByRole( "textbox", { name: "Administrator or access key" } );
+    const apply = page.getByRole( "button", { name: "Apply" } );
+    const advanced = page.getByRole( "button", { name: "Webhook and MQTT broker Advanced" } );
+
+    await page.getByRole( "checkbox", { name: "I have read and accept the legal notice" } ).check();
+    await expect( createButton ).toBeDisabled();
+    await expect( createButton ).toHaveAccessibleDescription( "Link creation is paused: apply an administrator key above." );
+    await expect( advanced ).toHaveCount( 0 );
+    await expect( page.getByRole( "button", { name: "Have a key?" } ) ).toHaveAttribute( "aria-expanded", "true" );
+    await expect( keyField ).toBeVisible();
+
+    await keyField.fill( "not-a-key" );
+    await apply.click();
+    await expect( page.getByText( "The API recognizes neither an administrator key nor an access key." ) ).toBeVisible();
+
+    await keyField.fill( accessKey );
+    await apply.click();
+    await expect( page.getByText( "Your access key goes with each link and lifts the checks it was granted." ) ).toBeVisible();
+    await expect( page.getByText( "Your browser handles the anti-robot check" ) ).toHaveCount( 0 );
+    await expect( createButton ).toBeDisabled();
+    await page.getByRole( "button", { name: "Remove the key" } ).click();
+
+    await keyField.fill( adminKey );
+    await apply.click();
+    await expect( page.getByText( "Administrator", { exact: true } ) ).toBeVisible();
+    await advanced.click();
+    await expect( page.getByRole( "heading", { name: "Webhook", exact: true } ) ).toBeVisible();
+    await expect( createButton ).toBeEnabled();
+
+    await createButton.click();
+    await expect( page.getByRole( "heading", { level: 1, name: /Your link is ready/ } ) ).toBeVisible();
+    expect( creations ).toEqual( [ { authorization: `Bearer ${ adminKey }`, captcha: undefined } ] );
 } );

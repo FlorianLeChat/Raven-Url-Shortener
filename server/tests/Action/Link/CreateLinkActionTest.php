@@ -13,6 +13,7 @@ use App\Tests\Mock\HttpClientResponseFactory;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
 
 /**
  * Tests of `POST /v1/link`.
@@ -69,7 +70,7 @@ final class CreateLinkActionTest extends WebTestCase
         );
 
         $this->client->request('POST', '/v1/link', ['url' => 'https://www.google.com/'], server: [
-            'HTTP_Authorization' => 'Bearer test_admin_api_key'
+            'HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);

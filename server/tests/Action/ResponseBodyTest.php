@@ -7,6 +7,7 @@ namespace App\Tests\Action;
 use App\Tests\TestHelperTrait;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
 
 /**
  * Compares the whole JSON body of each endpoint answering one with a recorded copy in `Snapshot/`, so a change
@@ -17,7 +18,7 @@ final class ResponseBodyTest extends WebTestCase
 {
     use TestHelperTrait;
 
-    private const array ADMIN_HEADERS = ['HTTP_Authorization' => 'Bearer test_admin_api_key'];
+    private const array ADMIN_HEADERS = ['HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY];
 
     /**
      * A UUID, such as the identifier of an entity.

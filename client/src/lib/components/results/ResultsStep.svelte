@@ -27,6 +27,7 @@
     import { saveSecrets } from "#lib/utils/secrets.js";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import Heading from "flowbite-svelte/Heading.svelte";
+    import { NEUTRAL_BADGE } from "#lib/config/badges.js";
     import { shortener } from "#lib/state/shortener.svelte.js";
     import CopyButton from "#lib/components/ui/CopyButton.svelte";
     import StepHeader from "#lib/components/shortener/StepHeader.svelte";
@@ -139,7 +140,7 @@
     <div class="flex items-center gap-2 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
         <Heading class="flex items-center gap-2 font-semibold text-base text-inherit dark:text-inherit" tag="h2" id={titleId}>
             {m.common_links()}
-            <Badge color="gray" rounded>{total}</Badge>
+            <Badge class={NEUTRAL_BADGE} color="gray" rounded>{total}</Badge>
         </Heading>
 
         {#if created.length > 0}

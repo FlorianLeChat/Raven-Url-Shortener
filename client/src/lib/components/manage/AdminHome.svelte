@@ -1,13 +1,16 @@
 <script lang="ts">
     /**
-     * Screen of the administrator: two tabs, the search of every link and the statistics of the instance. The tab
-     * chosen last stays while the administrator opens a link and comes back. Only the chosen tab is rendered, so the
-     * statistics, and the code of their charts, are loaded when their tab opens, never on the path of a search.
+     * Screen of the administrator: four tabs, the search of every link, the statistics of the instance, the features
+     * it offers and its access keys. The tab chosen last stays while the administrator opens a link and comes back.
+     * Only the chosen tab is rendered, so the statistics, and the code of their charts, are loaded when their tab
+     * opens, never on the path of a search. The button forgetting the key sits beside the title, where the screen of a
+     * link puts its own, so it stays in the same place whatever the tab.
      *
      * @author Claude
      */
     import P from "flowbite-svelte/P.svelte";
     import LinkFinder from "./LinkFinder.svelte";
+    import AccessKeys from "./AccessKeys.svelte";
     import * as m from "#lib/locales/messages.js";
     import Tabs from "flowbite-svelte/Tabs.svelte";
     import ManageHeader from "./ManageHeader.svelte";
@@ -15,6 +18,7 @@
     import Button from "flowbite-svelte/Button.svelte";
     import { clearManage } from "#lib/utils/history.js";
     import TabItem from "flowbite-svelte/TabItem.svelte";
+    import InstanceSettings from "./InstanceSettings.svelte";
     import { manager, type AdminTab } from "#lib/state/manager.svelte.js";
 
     /**
@@ -41,7 +45,13 @@
     };
 </script>
 
-<ManageHeader keyword={m.manage_search_keyword()} title={m.manage_admin_title()} lead={m.manage_admin_lead()} />
+<div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+    <div>
+        <ManageHeader keyword={m.manage_search_keyword()} title={m.manage_admin_title()} lead={m.manage_admin_lead()} />
+    </div>
+
+    <Button class="max-sm:w-full" color="alternative" onclick={signOut}>{m.manage_sign_out()}</Button>
+</div>
 
 {#if manager.deletedSlug}
     <div class="mt-6">
@@ -67,8 +77,12 @@
             <P class="text-sm text-red-700 dark:text-red-400" role="alert">{m.common_error_network()}</P>
         {/await}
     </TabItem>
-</Tabs>
 
-<div class="mt-6 flex justify-end max-sm:flex-col">
-    <Button color="alternative" onclick={signOut}>{m.manage_sign_out()}</Button>
-</div>
+    <TabItem key="settings" title={m.manage_admin_tab_settings()} onclick={() => choose( "settings" )}>
+        <InstanceSettings />
+    </TabItem>
+
+    <TabItem key="keys" title={m.manage_admin_tab_keys()} onclick={() => choose( "keys" )}>
+        <AccessKeys />
+    </TabItem>
+</Tabs>
