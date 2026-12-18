@@ -16,13 +16,15 @@ use App\Infrastructure\Http\AccessKeyListener;
 use App\Infrastructure\Http\AdminApiKeyListener;
 use App\Domain\AccessKey\Enum\AccessKeyCapability;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use App\Domain\Instance\Port\InstanceSettingsRepository;
 use Symfony\Component\Lock\Exception\LockAcquiringException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 /**
- * Creates the ALTCHA proof of work challenges and checks their solutions when `CAPTCHA_ENABLED` is set,
- *  whether the API is private or public. Scripts and integrations skip it with an access key granting
- *  the `captcha_bypass` capability.
+ * Creates the ALTCHA proof of work challenges and checks their solutions while the administrator keeps the CAPTCHA
+ *  on (see CaptchaSettings), whether the API is private or public. The challenges are signed with the key of the
+ *  settings, read at each call, so turning the CAPTCHA on or off applies at once. Scripts and integrations skip it
+ *  with an access key granting the `captcha_bypass` capability.
  * The browser solves the challenge with `altcha-lib` and sends the base64 payload in the `captcha` body field.
  * A solution is accepted once: the first request acquires a lock on its challenge, never released,
  *  which expires with the challenge. The lock is atomic, so concurrent requests cannot both use it.
@@ -40,19 +42,22 @@ final readonly class CaptchaVerifier
     private const string FIELD_NAME = 'captcha';
     private const string LOCK_KEY_PREFIX = 'captcha.';
 
-    private Altcha $altcha;
+    public function __construct(
+        private LockFactory $lockFactory,
+        private TranslatorInterface $translator,
+        private InstanceSettingsRepository $settings
+    ) {
+    }
 
     /**
-     * @param string $hmacKey Secret signing the challenges (`CAPTCHA_HMAC`), never empty when the CAPTCHA
-     *  is enabled: the Kernel refuses to boot without it.
+     * Builds the ALTCHA client signing with the key of the settings. The key is drawn when the CAPTCHA is first turned
+     *  on (see InstanceSettings::apply()), and the challenges are only created and checked while it is on.
+     *
+     * @author Claude
      */
-    public function __construct(
-        private bool $isEnabled,
-        private string $hmacKey,
-        private LockFactory $lockFactory,
-        private TranslatorInterface $translator
-    ) {
-        $this->altcha = new Altcha($this->hmacKey);
+    private function createAltcha(): Altcha
+    {
+        return new Altcha((string) $this->settings->get()->captcha->hmacKey);
     }
 
     /**
@@ -60,7 +65,7 @@ final readonly class CaptchaVerifier
      */
     public function isRequired(): bool
     {
-        return $this->isEnabled;
+        return $this->settings->get()->captcha->enabled;
     }
 
     /**
@@ -71,7 +76,7 @@ final readonly class CaptchaVerifier
     public function createChallenge(): array
     {
         $expires = new DateTimeImmutable()->setTimestamp(time() + self::CHALLENGE_LIFETIME);
-        $challenge = $this->altcha->createChallenge(new ChallengeOptions(
+        $challenge = $this->createAltcha()->createChallenge(new ChallengeOptions(
             maxNumber: self::CHALLENGE_MAX_NUMBER,
             expires: $expires
         ));
@@ -115,7 +120,7 @@ final readonly class CaptchaVerifier
         }
 
         $challenge = is_array($data) && is_string($data['challenge'] ?? null) ? $data['challenge'] : '';
-        $isValidSolution = $this->altcha->verifySolution($payload) && $this->lockChallenge($challenge);
+        $isValidSolution = $this->createAltcha()->verifySolution($payload) && $this->lockChallenge($challenge);
 
         if (!$isValidSolution) {
             $this->throwViolation('CAPTCHA_INVALID_ERROR', 'invalid');

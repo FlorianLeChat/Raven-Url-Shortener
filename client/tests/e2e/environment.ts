@@ -8,14 +8,11 @@ export const API_URL = "https://api.raven.test";
 
 /**
  * Public variables the site is built with for the suite. Vite gives the variables of the process precedence over the
- * `.env` files, so a developer's `.env.local` never changes what the suite tests: the anti-robot check is on, as in
- * production, so its request is exercised, and the analytics script is never loaded.
+ * `.env` files, so a developer's `.env.local` never changes the address of the API the suite mocks. The version, the
+ * anti-robot check and the analytics come from `GET /v1/instance`, which `instanceBody()` answers.
  *
  * @author Claude
  */
 export const BUILD_ENV = {
-    PUBLIC_API_URL: API_URL,
-    PUBLIC_VERSION: "1.2.3",
-    PUBLIC_CAPTCHA_ENABLED: "true",
-    PUBLIC_ANALYTICS_ENABLED: "false"
+    PUBLIC_API_URL: API_URL
 };

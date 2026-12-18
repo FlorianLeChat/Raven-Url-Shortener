@@ -26,5 +26,6 @@ export const SHORTENER_STEPS: StepItem[] = [
 export const SETUP_STEPS: StepItem[] = [
     { id: "token", label: m.setup_step_token },
     { id: "features", label: m.setup_step_features },
+    { id: "settings", label: m.setup_step_settings },
     { id: "key", label: m.setup_step_key }
 ];

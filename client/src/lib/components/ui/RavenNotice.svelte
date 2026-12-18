@@ -11,7 +11,6 @@
     import P from "flowbite-svelte/P.svelte";
     import { asset, resolve } from "$app/paths";
     import * as m from "#lib/locales/messages.js";
-    import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import PageTitle from "#lib/components/ui/PageTitle.svelte";
@@ -40,10 +39,7 @@
                     {m.error_home()}
                 </Button>
 
-                <Button class="gap-2" color="alternative" size="lg" href={resolve( "/shorten" )}>
-                    {m.header_shorten()}
-                    <Icon name="forward" />
-                </Button>
+                <Button color="alternative" size="lg" href={resolve( "/shorten" )}>{m.header_shorten()}</Button>
             {/if}
         </div>
     </div>

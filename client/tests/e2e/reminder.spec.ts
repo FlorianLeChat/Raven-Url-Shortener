@@ -31,6 +31,7 @@ test( "Confirms a reminder address with the token of its email, and says why the
 
     await page.goto( "/reminder", { waitUntil: "networkidle" } );
     await expect( page ).toHaveTitle( "Confirm the reminders · Raven Url Shortener" );
+    await expect( page.getByRole( "heading", { level: 1, name: "Caw... This page needs the link from the email" } ) ).toBeVisible();
     await expect( page.getByText( "This page holds no confirmation token. Open the link in the email again." ) ).toBeVisible();
     await expect( confirm ).toHaveCount( 0 );
     await expect( page.getByRole( "main" ).getByRole( "link", { name: "Manage a link" } ) ).toBeVisible();
@@ -41,7 +42,7 @@ test( "Confirms a reminder address with the token of its email, and says why the
     await expect( page.getByText( "This confirmation link is invalid or has expired. Set the reminder email again to receive a new one." ) ).toBeVisible();
 
     await confirm.click();
-    await expect( page.getByRole( "status" ) ).toHaveText( "Your address is confirmed. The reminders will come a week before the API key expires, then again the day before." );
+    await expect( page.getByRole( "status" ) ).toHaveText( "Your address is confirmed. The reminders will come a week before the management key expires, then again the day before." );
     await expect( page.getByRole( "main" ).getByRole( "link", { name: "Manage a link" } ) ).toBeVisible();
     expect( tokens ).toEqual( [ TOKEN, TOKEN ] );
 } );

@@ -118,7 +118,7 @@
         {/snippet}
 
         <div class="grid min-w-0 flex-1 gap-3">
-            <P class="text-inherit dark:text-inherit">
+            <P class="text-sm text-inherit dark:text-inherit">
                 <strong class="block font-semibold">{m.keys_created_title( { name: created.name } )}</strong>
                 {m.keys_created_text()}
             </P>
@@ -140,7 +140,7 @@
     class="mt-4 rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
     aria-labelledby={titleId}
 >
-    <div class="flex items-center gap-2 border-b border-zinc-200 px-5 py-3 dark:border-zinc-800">
+    <div class="flex items-center gap-2 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
         <Heading class="flex items-center gap-2 font-semibold text-base text-inherit dark:text-inherit" tag="h2" id={titleId}>
             {m.keys_title()}
 
@@ -158,7 +158,7 @@
     </div>
 
     {#if isCreating}
-        <form class="grid gap-4 border-b border-zinc-200 bg-zinc-50 px-5 py-4.5 dark:border-zinc-800 dark:bg-zinc-950/60" onsubmit={create}>
+        <form class="grid gap-4 border-b border-zinc-200 bg-zinc-50 px-4 py-4 dark:border-zinc-800 dark:bg-zinc-950/60" onsubmit={create}>
             <div class="grid max-w-md gap-1.5">
                 <Label for={nameId}>{m.keys_name()}</Label>
 
@@ -199,12 +199,12 @@
             {/each}
         </ul>
     {:else if loadError}
-        <P class="flex items-start gap-1.5 px-5 py-4 text-sm text-red-700 dark:text-red-400" role="alert">
+        <P class="flex items-start gap-1.5 px-4 py-4 text-sm text-red-700 dark:text-red-400" role="alert">
             <Icon name="error" class="mt-0.5 size-3.5 shrink-0" />
             {loadError}
         </P>
     {:else}
-        <P class="flex items-center gap-2 px-5 py-6 text-zinc-600 dark:text-zinc-400">
+        <P class="flex items-center gap-2 px-4 py-6 text-zinc-600 dark:text-zinc-400">
             <Spinner size="4" color="gray" />
             {m.keys_loading()}
         </P>

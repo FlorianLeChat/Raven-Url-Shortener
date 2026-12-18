@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
 use Psr\Log\LogLevel;
+use App\Infrastructure\Logging\CriticalAlertHandler;
 
 /**
  * One daily file in `logs/`, kept 31 days, in the line format of `monolog.formatter.raven_line`
@@ -14,10 +15,10 @@ use Psr\Log\LogLevel;
  *  sanitized parameters), `http_client` (full URLs; the outbound calls log their host) and `lock`. The `messenger`
  *  channel keeps its warnings and errors only: its `info` lines repeat each queued event and email, up to sixteen
  *  lines a visit, while the handlers log the deliveries themselves.
- * In production, a `critical` record also sends an email to the administrator, its subject naming the deployment,
- *  except on the `messenger` channel: Messenger logs at `critical` every delivery that used its retries, such as
- *  the events of a webhook of a link creator that stays down, which is the creator's business; the message waits
- *  in the `failed` queue and the line stays in the log file.
+ * In production, a `critical` record also sends an email to the administrator (see CriticalAlertHandler), its subject
+ *  naming the deployment, except on the `messenger` channel: Messenger logs at `critical` every delivery that used
+ *  its retries, such as the events of a webhook of a link creator that stays down, which is the creator's business;
+ *  the message waits in the `failed` queue and the line stays in the log file.
  *
  * @see https://symfony.com/doc/current/logging.html
  * @see https://symfony.com/doc/current/logging/monolog_email.html
@@ -69,17 +70,11 @@ return App::config([
                 ],
                 'deduplication_handler' => [
                     'type' => 'deduplication',
-                    'handler' => 'symfony_mailer',
+                    'handler' => 'critical_alert_handler',
                 ],
-                'symfony_mailer' => [
-                    'type' => 'symfony_mailer',
-                    'level' => LogLevel::INFO,
-                    'subject' => '[%env(ENVIRONMENT)%] An Error Occurred! %%message%%',
-                    'enabled' => env('SMTP_ENABLED')->bool(),
-                    'to_email' => ['%env(SMTP_USERNAME)%'],
-                    'from_email' => '%app.mailer_sender%',
-                    'formatter' => 'monolog.formatter.html',
-                    'content_type' => 'text/html',
+                'critical_alert_handler' => [
+                    'type' => 'service',
+                    'id' => CriticalAlertHandler::class,
                 ],
             ],
         ],

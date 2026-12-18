@@ -137,11 +137,13 @@
             {m.addresses_add_row()}
         </Button>
 
-        <span class="ms-auto">{countLabel}</span>
+        <span class="ms-auto flex flex-wrap justify-end gap-x-3">
+            <span>{countLabel}</span>
 
-        {#if showProblemCount}
-            <span class="text-red-700 dark:text-red-400">· {problemLabel}</span>
-        {/if}
+            {#if showProblemCount}
+                <span class="text-red-700 dark:text-red-400">{problemLabel}</span>
+            {/if}
+        </span>
     </div>
 </section>
 

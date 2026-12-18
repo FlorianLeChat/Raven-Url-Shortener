@@ -1,8 +1,9 @@
 <script lang="ts">
     /**
-     * One option of the second step: its name, an optional badge (primary for a recommended option, purple for an
-     * advanced one), what it does in one line and its switch. Its rules and its fields show only while the switch is
-     * on, so the reader weighs each option by its line before reading the fine print.
+     * One option of the second step, or one group of the settings of the instance (its heading then a level lower):
+     * its name, an optional badge (primary for a recommended option, purple for an advanced one), what it does in one
+     * line and its switch. Its rules and its fields show only while the switch is on, so the reader weighs each option
+     * by its line before reading the fine print.
      *
      * @author Claude
      */
@@ -20,6 +21,7 @@
         badgeColor = "primary",
         disabled = false,
         checked = $bindable( false ),
+        level = "h2",
         children
     }: {
         title: string;
@@ -29,6 +31,7 @@
         badgeColor?: "primary" | "purple";
         disabled?: boolean;
         checked?: boolean;
+        level?: "h2" | "h3";
         children?: Snippet;
     } = $props();
 
@@ -38,7 +41,7 @@
 <div class="border-b border-zinc-200 px-5 py-4.5 last:border-b-0 dark:border-zinc-800">
     <div class="flex items-start gap-4">
         <div class="flex-1">
-            <Heading class="flex items-center gap-2 font-medium text-base text-inherit dark:text-inherit" tag="h2">
+            <Heading class="flex items-center gap-2 font-medium text-base text-inherit dark:text-inherit" tag={level}>
                 {title}
                 {#if badge}
                     <Badge color={badgeColor} rounded>{badge}</Badge>

@@ -20,15 +20,15 @@
     ] );
 </script>
 
-<Card class="flex-col rounded-xl border-zinc-200 dark:border-zinc-800 dark:bg-zinc-900" size="xl" shadow="xs">
+<Card class="max-w-[34rem] flex-col rounded-xl border-zinc-200 dark:border-zinc-800 dark:bg-zinc-900" size="xl" shadow="xs">
     <dl class="px-5 text-sm">
         {#each facts as fact ( fact.label )}
             <div
-                class="grid gap-1 border-b border-zinc-200 py-3 last:border-b-0 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] sm:gap-4 dark:border-zinc-800"
+                class="grid gap-1 border-b border-zinc-200 py-3 last:border-b-0 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] sm:gap-4 dark:border-zinc-800"
             >
-                <DescriptionList class="text-zinc-600 dark:text-zinc-400" tag="dt">{fact.label}</DescriptionList>
+                <DescriptionList class="text-sm text-zinc-600 md:text-sm dark:text-zinc-400" tag="dt">{fact.label}</DescriptionList>
 
-                <DescriptionList class="font-medium text-zinc-950 dark:text-zinc-50" tag="dd">
+                <DescriptionList class="text-sm font-medium text-zinc-950 dark:text-zinc-50" tag="dd">
                     {#if fact.isEmail}
                         <A class="text-primary-700 dark:text-primary-400" href={`mailto:${ fact.value }`}>{fact.value}</A>
                     {:else}

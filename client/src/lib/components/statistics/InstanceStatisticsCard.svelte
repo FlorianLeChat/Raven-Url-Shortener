@@ -41,7 +41,7 @@
             { label: m.common_visits(), value: formatNumber( statistics.visits.total ) },
             { label: m.statistics_created(), value: formatNumber( links.created ) },
             {
-                label: m.common_links(),
+                label: m.statistics_links_total(),
                 value: formatNumber( links.total ),
                 detail: m.statistics_links_detail( { disabled: formatNumber( links.disabled ), reported: formatNumber( links.reported ) } )
             },

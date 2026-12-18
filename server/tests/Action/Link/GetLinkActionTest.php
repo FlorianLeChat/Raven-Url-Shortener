@@ -267,8 +267,14 @@ final class GetLinkActionTest extends WebTestCase
             static fn (LogRecord $record): bool => str_starts_with($record->context['sql'] ?? '', 'SELECT')
         );
 
+        $settingsReads = array_filter(
+            $reads,
+            static fn (LogRecord $record): bool => str_contains($record->context['sql'], 'instance_settings')
+        );
+
         self::assertResponseIsSuccessful();
-        self::assertCount(1, $reads);
+        self::assertCount(2, $reads);
+        self::assertCount(1, $settingsReads);
         self::assertJson($this->client->getResponse()->getContent());
         self::assertEquals($today, $this->getVisitedAt());
         self::assertSame(1, $this->getVisitCounts('test1')['safari ios mobile example.com']);

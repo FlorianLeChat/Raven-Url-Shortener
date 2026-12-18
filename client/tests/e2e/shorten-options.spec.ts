@@ -91,7 +91,7 @@ test( "Validates the options, sums them up, asks the consent again after a chang
     await page.getByRole( "radio", { name: "Delete the link" } ).check();
     await expect( summary.getByText( "250 visits, then deleted" ) ).toBeVisible();
 
-    await expect( summary.getByRole( "button", { name: "Have a key?" } ) ).toHaveAttribute( "aria-expanded", "false" );
+    await expect( summary.getByRole( "button", { name: "Have an administrator or access key?" } ) ).toHaveAttribute( "aria-expanded", "false" );
 
     const advanced = page.getByRole( "button", { name: "Webhook and MQTT broker Advanced" } );
     const webhook = page.getByRole( "checkbox", { name: "Webhook" } );
@@ -136,7 +136,7 @@ test( "Validates the options, sums them up, asks the consent again after a chang
     await page.getByRole( "textbox", { name: "Topic" } ).fill( "raven/links" );
     await expect( invalidNotice ).toBeHidden();
 
-    await expect( tips ).toHaveAccessibleName( "A well-guarded nest. The raven approves." );
+    await expect( tips ).toHaveAccessibleName( "Your links are well protected." );
     await expect( summary.getByText( "2 events" ) ).toBeVisible();
     await expect( summary.getByText( "All events" ) ).toBeVisible();
 
@@ -240,9 +240,9 @@ test( "Pauses the creation on a closed instance until an administrator key is ap
 
     await page.getByRole( "checkbox", { name: "I have read and accept the legal notice" } ).check();
     await expect( createButton ).toBeDisabled();
-    await expect( createButton ).toHaveAccessibleDescription( "Link creation is paused: apply an administrator key above." );
+    await expect( createButton ).toHaveAccessibleDescription( "Only an administrator key can create links for now." );
     await expect( advanced ).toHaveCount( 0 );
-    await expect( page.getByRole( "button", { name: "Have a key?" } ) ).toHaveAttribute( "aria-expanded", "true" );
+    await expect( page.getByRole( "button", { name: "Have an administrator or access key?" } ) ).toHaveAttribute( "aria-expanded", "true" );
     await expect( keyField ).toBeVisible();
 
     await keyField.fill( "not-a-key" );

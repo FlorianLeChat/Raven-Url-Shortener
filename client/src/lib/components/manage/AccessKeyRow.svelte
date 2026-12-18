@@ -128,7 +128,7 @@
     };
 </script>
 
-<li class="grid gap-3 px-5 py-4">
+<li class="grid gap-3 px-4 py-4">
     <div class="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-start md:gap-4">
         <div class="min-w-0">
             <P class="flex flex-wrap items-center gap-2 font-medium text-zinc-950 dark:text-zinc-50">

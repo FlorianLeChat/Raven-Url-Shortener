@@ -18,6 +18,7 @@ use App\Infrastructure\Security\CaptchaVerifier;
 use App\Infrastructure\Http\AdminApiKeyListener;
 use App\Domain\AccessKey\Enum\AccessKeyCapability;
 use Symfony\Component\Lock\PersistingStoreInterface;
+use App\Tests\Mock\InMemoryInstanceSettingsRepository;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\Component\Lock\Exception\LockStorageException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
@@ -37,7 +38,11 @@ final class CaptchaVerifierTest extends TestCase
         $translator = $this->createStub(TranslatorInterface::class);
         $translator->method('trans')->willReturnArgument(0);
 
-        return new CaptchaVerifier($isEnabled, $hmacKey, new LockFactory($lockStore), $translator);
+        $settings = new InMemoryInstanceSettingsRepository();
+        $settings->settings->captcha->enabled = $isEnabled;
+        $settings->settings->captcha->hmacKey = $hmacKey;
+
+        return new CaptchaVerifier(new LockFactory($lockStore), $translator, $settings);
     }
 
     /**

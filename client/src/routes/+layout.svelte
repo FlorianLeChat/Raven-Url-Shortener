@@ -9,7 +9,8 @@
      * of the hidden terminal. A client-side navigation to another page runs inside a view transition, animated by
      * `app.css`; reaching the page already open moves nothing, so it is left alone. Leaving an error page swaps at
      * once: WebKit closes the tab when a view transition starts from one. A redirect swaps at once too (see
-     * redirectTo()). The analytics scripts, when the build enables them, load on every page.
+     * redirectTo()). Every page reads the instance once mounted (see `access`): its version, its anti-robot check and
+     * the analytics the administrator turned on, which load on every page.
      * An instance not set up yet sends its main pages to its setup page (see SetupGuard).
      *
      * The first stop of the keyboard is a link to the main content of the page, the `content` element of every
@@ -25,6 +26,7 @@
     import { onNavigate } from "$app/navigation";
     import * as m from "#lib/locales/messages.js";
     import { locale } from "#lib/state/locale.svelte.js";
+    import { access } from "#lib/state/access.svelte.js";
     import { isRedirecting } from "#lib/utils/redirect.js";
     import { runViewTransition } from "#lib/utils/motion.js";
     import { getTextDirection } from "#lib/locales/runtime.js";
@@ -40,6 +42,8 @@
     {
         document.documentElement.lang = locale.current;
         document.documentElement.dir = getTextDirection( locale.current );
+
+        void access.load();
     } );
 
     onNavigate( ( navigation ) =>

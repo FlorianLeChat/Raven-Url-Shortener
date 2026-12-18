@@ -5,8 +5,10 @@
      * main button of the page, inside the warning, and "Shorten more links" a secondary one; leaving the results through
      * the page asks once more in the leave dialog. The confetti waits for the download, so the page celebrates once the
      * links are safe rather than over the warning. When the links carry a reminder address, a line says one confirmation
-     * email is on its way to it. When no address was created, the header drops its thanks and says so, and the failed
-     * rows stop promising that the other links were kept.
+     * email is on its way to it. When only some addresses were created, the header says "Almost." instead of its
+     * thanks; when none was, it says so, and the failed rows stop promising that the other links were kept.
+     * From 768px the list holds the three columns its rows share as a subgrid, so the badges of a failed row line up
+     * under those of the created links whatever the width of their buttons.
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a labelled `<section>`.
      *
      * @author Claude
@@ -41,6 +43,7 @@
     const firstCreated = $derived( shortener.results.findIndex( ( result ) => result.link !== null ) );
 
     const hasNone = $derived( created.length === 0 );
+    const isPartial = $derived( !hasNone && created.length < total );
     const againIsMain = $derived( !shortener.hasUnsavedSecrets );
 
     const title = $derived.by( () =>
@@ -50,7 +53,22 @@
             return m.results_title_none();
         }
 
+        if ( isPartial )
+        {
+            return m.results_title_partial();
+        }
+
         return isSingular( created.length ) ? m.results_title_one() : m.results_title_other();
+    } );
+
+    const keyword = $derived.by( () =>
+    {
+        if ( hasNone )
+        {
+            return m.results_keyword_none();
+        }
+
+        return isPartial ? m.results_keyword_partial() : m.results_keyword();
     } );
 
     const lead = $derived.by( () =>
@@ -60,7 +78,7 @@
             return isSingular( total ) ? m.results_lead_none_one() : m.results_lead_none_other( { count: total } );
         }
 
-        if ( created.length < total )
+        if ( isPartial )
         {
             const counts = { created: created.length, count: total };
 
@@ -94,19 +112,19 @@
 
 <StepHeader
     step="results"
-    keyword={hasNone ? m.results_keyword_none() : m.results_keyword()}
+    keyword={keyword}
     title={title}
     {lead}
 />
 
 {#if hasSecrets}
-    <Alert class="mb-5 flex items-start gap-3 border border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+    <Alert class="mb-5 flex items-start gap-3 border *:last:flex-1 border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
         {#snippet icon()}
             <Icon name="alert" class="mt-0.5 size-4.5" />
         {/snippet}
 
         <div class="flex flex-1 flex-col items-start gap-3 sm:flex-row sm:items-center">
-            <P class="sm:flex-1 text-inherit dark:text-inherit">
+            <P class="text-sm text-inherit sm:flex-1 dark:text-inherit">
                 <strong class="block font-semibold">{m.results_secrets_title()}</strong>
                 {m.results_secrets_text()}
             </P>
@@ -150,7 +168,7 @@
         {/if}
     </div>
 
-    <ul>
+    <ul class="md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] md:gap-x-3">
         {#each shortener.results as result, index ( result.row.id )}
             {#if result.link}
                 <CreatedLink link={result.link} open={index === firstCreated} />

@@ -273,16 +273,98 @@ export type InstanceFeatures = {
 };
 
 /**
- * Whether the instance is set up, its features and what the credential of the request unlocks, answered by
- * `GET /v1/instance` and `PATCH /v1/instance`.
+ * Events the destinations of the operator can receive: those of the links, and the reports and trust requests that
+ * only the operator receives.
+ *
+ * @author Claude
+ */
+export type OperatorEvent = LinkEvent | "link.reported" | "link.trust_requested";
+
+/**
+ * Umami analytics the website loads, as the administrator set them.
+ *
+ * @author Claude
+ */
+export type AnalyticsSettings = {
+    enabled: boolean;
+    endpoint: string;
+    projectId: string;
+    environment: string;
+    respectDnt: boolean;
+};
+
+/**
+ * Rate limits of the instance: requests per minute of each address, and events per minute of each destination of a
+ * link, `0` for no limit.
+ *
+ * @author Claude
+ */
+export type RateLimitSettings = {
+    enabled: boolean;
+    readApi: number;
+    writeApi: number;
+    webhook: number;
+};
+
+/**
+ * Settings only the administrator reads, as `GET /v1/instance` answers them: each secret is replaced by whether one
+ * is set.
+ *
+ * @author Claude
+ */
+export type InstanceAdminSettings = {
+    frontendUrl: string;
+    privateApi: { enabled: boolean; allowedOrigins: string[]; hasKey: boolean };
+    rateLimits: RateLimitSettings;
+    smtp: { enabled: boolean; host: string; port: number; username: string; hasPassword: boolean };
+    operatorWebhook: { enabled: boolean; url: string; events: OperatorEvent[]; hasSecret: boolean };
+    operatorMqtt: {
+        enabled: boolean;
+        host: string;
+        port: number;
+        username: string;
+        hasPassword: boolean;
+        tls: boolean;
+        tlsCaFile: string;
+        topicPrefix: string;
+        qos: number;
+        retain: boolean;
+        events: OperatorEvent[];
+    };
+};
+
+/**
+ * Settings of the instance as `PATCH /v1/instance` and `POST /v1/instance/setup` take them. A secret is `null` to keep
+ * the one set, an empty string to remove it, or its new value.
+ *
+ * @author Claude
+ */
+export type InstanceSettingsInput = {
+    frontendUrl: string;
+    captcha: { enabled: boolean };
+    privateApi: { enabled: boolean; allowedOrigins: string[]; key: string | null };
+    rateLimits: RateLimitSettings;
+    smtp: { enabled: boolean; host: string; port: number; username: string; password: string | null };
+    operatorWebhook: { enabled: boolean; url: string; events: OperatorEvent[]; secret: string | null };
+    operatorMqtt: Omit<InstanceAdminSettings[ "operatorMqtt" ], "hasPassword"> & { password: string | null };
+    analytics: AnalyticsSettings;
+};
+
+/**
+ * Whether the instance is set up, its version, its features, its public settings and what the credential of the
+ * request unlocks, answered by `GET /v1/instance` and `PATCH /v1/instance`; `settings` only for the administrator.
  *
  * @author Claude
  */
 export type Instance = {
     initialized: boolean;
+    version: string;
     features: InstanceFeatures;
+    captcha: { enabled: boolean };
+    analytics: AnalyticsSettings;
     caller: { admin: boolean; capabilities: string[] };
     updatedAt: ApiDate | null;
+    settings?: InstanceAdminSettings;
 };
 
 /**

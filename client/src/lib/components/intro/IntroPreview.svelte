@@ -116,7 +116,7 @@
 
     const highest = Math.max( ...VISITS );
     const totalVisits = VISITS.reduce( ( total, visits ) => total + visits, 0 );
-    const expiresOn = formatDay( "2027-06-30" );
+    const expiresOn = $derived( formatDay( "2027-06-30" ) );
 
     let prefix = $state( "/redirect/" );
 

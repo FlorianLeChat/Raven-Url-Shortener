@@ -2,21 +2,21 @@ import type { Route } from "@playwright/test";
 import { api, test, expect, LINK_ID, linkBody, fulfillError, instanceBody, serveStatistics } from "./fixtures.js";
 
 /**
- * API key the creator of the mocked link signs in with.
+ * Management key the creator of the mocked link signs in with.
  *
  * @author Claude
  */
 const OWNER_KEY = "owner-key-0000000000000000000000000000000=";
 
 /**
- * API key a rotation issues, which replaces the key of the creator.
+ * Management key a rotation issues, which replaces the key of the creator.
  *
  * @author Claude
  */
 const NEW_KEY = "rotated-key-000000000000000000000000000000=";
 
 /**
- * Administrator API key of the mocked instance.
+ * Administrator key of the mocked instance.
  *
  * @author Claude
  */
@@ -42,7 +42,7 @@ const apiDate = ( days: number ) => ( {
     timezone_type: 3
 } );
 
-test( "Lets the creator sign in with the API key, change and rotate the link, ask for trust, then delete it", async ( { page } ) =>
+test( "Lets the creator sign in with the management key, change and rotate the link, ask for trust, then delete it", async ( { page } ) =>
 {
     const keys: string[] = [];
     const patches: unknown[] = [];
@@ -55,7 +55,7 @@ test( "Lets the creator sign in with the API key, change and rotate the link, as
     {
         if ( keyOf( route ) !== OWNER_KEY )
         {
-            await fulfillError( route, 403, "This API key is not valid. Check it and try again." );
+            await fulfillError( route, 403, "This key is not valid. Check it and try again." );
 
             return;
         }
@@ -131,11 +131,11 @@ test( "Lets the creator sign in with the API key, change and rotate the link, as
     await expect( page ).toHaveTitle( "Manage a link · Raven Url Shortener" );
 
     await page.getByLabel( "Short link" ).fill( "https://url.example.org/redirect/docs" );
-    await page.getByLabel( "API key of the link" ).fill( "wrong-key" );
+    await page.getByLabel( "Management key of the link" ).fill( "wrong-key" );
     await page.getByRole( "button", { name: "Open the link" } ).click();
-    await expect( page.getByText( "This API key is not valid. Check it and try again." ) ).toBeVisible();
+    await expect( page.getByText( "This key is not valid. Check it and try again." ) ).toBeVisible();
 
-    await page.getByLabel( "API key of the link" ).fill( OWNER_KEY );
+    await page.getByLabel( "Management key of the link" ).fill( OWNER_KEY );
     await page.getByText( "Remember this link and its key on this device" ).click();
     await expect( page.getByText( "The key stays unencrypted in this browser until you forget it" ) ).toBeVisible();
     await page.getByRole( "button", { name: "Open the link" } ).click();
@@ -149,8 +149,8 @@ test( "Lets the creator sign in with the API key, change and rotate the link, as
     await expect( page.getByRole( "heading", { level: 2, name: /\/redirect\/docs$/ } ) ).toBeVisible();
     await expect( page ).toHaveURL( /\/manage\?link=docs$/ );
     await expect( page.getByText( LINK_ID ) ).toBeVisible();
-    await expect( page.getByText( "API key expires", { exact: true } ) ).toBeVisible();
-    await expect( page.getByText( /^The API key expires on / ) ).toBeVisible();
+    await expect( page.getByText( "Management key expires", { exact: true } ) ).toBeVisible();
+    await expect( page.getByText( /^The management key expires on / ) ).toBeVisible();
     await expect( page.getByRole( "tab", { name: "Overview" } ) ).toHaveAttribute( "aria-selected", "true" );
     expect( statisticsRequests ).toEqual( [] );
 
@@ -200,7 +200,7 @@ test( "Lets the creator sign in with the API key, change and rotate the link, as
 
     const reminder = page.getByRole( "textbox", { name: "Reminder email" } );
 
-    await expect( page.getByText( "No reminder. Leave an address to be reminded a week before the API key expires, then again the day before." ) ).toBeVisible();
+    await expect( page.getByText( "No reminder. Leave an address to be reminded a week before the management key expires, then again the day before." ) ).toBeVisible();
     await reminder.fill( "owner@example.org" );
     await reminder.press( "Enter" );
     await expect( page.getByRole( "button", { name: "Remove" } ) ).toBeVisible();
@@ -217,17 +217,17 @@ test( "Lets the creator sign in with the API key, change and rotate the link, as
     ] );
 
     await page.getByRole( "button", { name: "Replace the key" } ).click();
-    await expect( page.getByText( "The new API key is shown only once." ) ).toBeVisible();
+    await expect( page.getByText( "The new management key is shown only once." ) ).toBeVisible();
     await expect( page.getByText( NEW_KEY ) ).toBeVisible();
-    await expect( page.getByText( "Done. Copy the new API key from the alert above: it is shown only once." ) ).toBeVisible();
-    await expect( page.getByText( /^The API key expires on / ) ).toHaveCount( 0 );
+    await expect( page.getByText( "Copy the new management key from the alert above: it is shown only once." ) ).toBeVisible();
+    await expect( page.getByText( /^The management key expires on / ) ).toHaveCount( 0 );
     await page.getByRole( "tab", { name: "Statistics" } ).click();
     await expect.poll( () => statisticsRequests.at( -1 ) ).toBe( `/v1/link/${ LINK_ID }/statistics?days=30 ${ NEW_KEY }` );
     await page.getByRole( "tab", { name: "Settings" } ).click();
 
     await page.getByRole( "button", { name: "Disable", exact: true } ).click();
     await expect( page.getByText( "The link is disabled: enable it to change its settings." ) ).toBeVisible();
-    await expect( page.getByText( "Done: the link is disabled, and its visitors are told so." ) ).toBeVisible();
+    await expect( page.getByText( "The link is disabled. Its visitors are told so." ) ).toBeVisible();
     await expect( url ).toBeDisabled();
     await page.getByRole( "button", { name: "Enable", exact: true } ).click();
     await expect( url ).toBeEnabled();
@@ -267,7 +267,7 @@ test( "Offers the creator of a key expired within its grace period to replace it
     await page.route( api( "/v1/link/docs/manage" ), ( route ) => route.fulfill( {
         status: 403,
         headers: { "Access-Control-Expose-Headers": "X-RVN-Api-Key-Rotation-Deadline", "X-RVN-Api-Key-Rotation-Deadline": "2027-01-10T10:00:00+00:00" },
-        json: { code: 403, message: "This API key has expired. Rotate it with \"POST /v1/link/{identifier}/api-key/rotate\" before 2027-01-10T10:00:00+00:00, or the link can no longer be managed." }
+        json: { code: 403, message: "This management key has expired. Rotate it with \"POST /v1/link/{identifier}/api-key/rotate\" before 2027-01-10T10:00:00+00:00, or the link can no longer be managed." }
     } ) );
     await page.route( api( "/v1/link/docs/api-key/rotate" ), async ( route ) =>
     {
@@ -282,16 +282,16 @@ test( "Offers the creator of a key expired within its grace period to replace it
 
     await page.goto( "/manage", { waitUntil: "networkidle" } );
     await page.getByLabel( "Short link" ).fill( "docs" );
-    await page.getByLabel( "API key of the link" ).fill( OWNER_KEY );
+    await page.getByLabel( "Management key of the link" ).fill( OWNER_KEY );
     await page.getByRole( "button", { name: "Open the link" } ).click();
-    await expect( page.getByText( "This API key has expired." ) ).toBeVisible();
+    await expect( page.getByText( "This management key has expired." ) ).toBeVisible();
     await expect( page.getByText( "api-key/rotate" ) ).toHaveCount( 0 );
 
     await page.getByRole( "button", { name: "Replace the key and open the link" } ).click();
-    await expect( page.getByText( "The new API key is shown only once." ) ).toBeVisible();
+    await expect( page.getByText( "The new management key is shown only once." ) ).toBeVisible();
     await expect( page.getByText( NEW_KEY ) ).toBeVisible();
     await expect( page ).toHaveURL( /\/manage\?link=docs$/ );
-    await expect( page.getByText( /^The API key expires on / ) ).toHaveCount( 0 );
+    await expect( page.getByText( /^The management key expires on / ) ).toHaveCount( 0 );
     expect( keys ).toEqual( [ `POST ${ OWNER_KEY }`, `GET ${ NEW_KEY }` ] );
 } );
 
@@ -320,7 +320,7 @@ test( "Lets the administrator search every link, open one and come back to the r
     await page.getByText( "I run this instance" ).click();
     await expect( page.getByText( "Sent only to the API, never kept in this browser." ) ).toBeVisible();
     await expect( page.getByLabel( "Short link" ) ).toHaveCount( 0 );
-    await page.getByRole( "textbox", { name: "Administrator API key" } ).fill( ADMIN_KEY );
+    await page.getByRole( "textbox", { name: "Administrator key" } ).fill( ADMIN_KEY );
     await page.getByRole( "button", { name: "Open the links" } ).click();
     await expect( page.getByRole( "heading", { level: 1, name: "The whole flock. Run the instance" } ) ).toBeFocused();
     await expect( page.getByRole( "tab", { name: "Links" } ) ).toHaveAttribute( "aria-selected", "true" );
@@ -337,14 +337,14 @@ test( "Lets the administrator search every link, open one and come back to the r
     await page.getByRole( "button", { name: "Manage flagged" } ).click();
     await expect( page.getByText( "The specified shortcut link has been reported by one or more users." ) ).toBeVisible();
 
-    const managed = page.getByText( "You manage this link with the administrator API key. Every change applies at once." );
+    const managed = page.getByText( "You manage this link with the administrator key. Every change applies at once." );
     const searchbox = page.getByRole( "searchbox", { name: "Search the links" } );
 
     await page.getByRole( "button", { name: "Manage docs" } ).click();
     await expect( managed ).toBeVisible();
     await page.getByRole( "tab", { name: "Settings" } ).click();
     await expect( page.getByRole( "textbox", { name: "Reminder email" } ) ).toHaveValue( "owner@example.org" );
-    await expect( page.getByText( "Confirmed: reminders go to this address a week before the API key expires, then again the day before." ) ).toBeVisible();
+    await expect( page.getByText( "Confirmed: reminders go to this address a week before the management key expires, then again the day before." ) ).toBeVisible();
     await expect( page ).toHaveURL( /\/manage\?q=docs&link=docs$/ );
     await page.goBack();
     await expect( searchbox ).toHaveValue( "docs" );
@@ -381,7 +381,7 @@ test( "Lets the administrator search every link, open one and come back to the r
     await page.goto( "/manage?link=docs", { waitUntil: "networkidle" } );
     await expect( page.getByLabel( "Short link" ) ).toHaveValue( "docs" );
     await page.getByText( "I run this instance" ).click();
-    await page.getByRole( "textbox", { name: "Administrator API key" } ).fill( ADMIN_KEY );
+    await page.getByRole( "textbox", { name: "Administrator key" } ).fill( ADMIN_KEY );
     await page.getByRole( "button", { name: "Open the links" } ).click();
     await expect( managed ).toBeVisible();
     await page.goBack();
@@ -412,9 +412,12 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
     } );
     await page.route( api( "/v1/instance" ), async ( route ) =>
     {
-        const body = route.request().postDataJSON() as Record<string, boolean> | null;
+        const body = route.request().postDataJSON() as Record<string, unknown> | null;
+        const isSettings = body !== null && "frontendUrl" in body;
 
-        calls.push( `${ route.request().method() } instance ${ JSON.stringify( body ) }` );
+        calls.push( isSettings
+            ? `PATCH settings ${ JSON.stringify( body.smtp ) }`
+            : `${ route.request().method() } instance ${ JSON.stringify( body ) }` );
 
         if ( body?.mqtt === false )
         {
@@ -423,7 +426,9 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
             return;
         }
 
-        await route.fulfill( { json: instanceBody( body ?? {}, { admin: true } ) } );
+        const features = isSettings ? {} : body as Record<string, boolean> | null;
+
+        await route.fulfill( { json: instanceBody( features ?? {}, { admin: true } ) } );
     } );
 
     if ( browserName === "chromium" )
@@ -433,7 +438,7 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
 
     await page.goto( "/manage", { waitUntil: "networkidle" } );
     await page.getByText( "I run this instance" ).click();
-    await page.getByRole( "textbox", { name: "Administrator API key" } ).fill( ADMIN_KEY );
+    await page.getByRole( "textbox", { name: "Administrator key" } ).fill( ADMIN_KEY );
     await page.getByRole( "button", { name: "Open the links" } ).click();
     await expect( page.getByText( "Page 1 of 3" ) ).toBeVisible();
 
@@ -474,6 +479,16 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
     await mqtt.press( "Space" );
     await expect( page.getByText( "The API failed. Try again later." ) ).toBeVisible();
     await expect( mqtt ).toBeChecked();
+
+    const mailServer = page.getByRole( "checkbox", { name: "Mail server" } );
+
+    await mailServer.press( "Space" );
+    await page.getByRole( "textbox", { name: "SMTP host" } ).fill( "smtp.example.com" );
+    await page.getByRole( "textbox", { name: "Username" } ).fill( "raven@example.com" );
+    await page.getByLabel( "Password", { exact: true } ).fill( "smtp-password" );
+    await page.getByRole( "button", { name: "Save the settings" } ).click();
+    await expect( page.getByText( "Settings saved." ) ).toBeVisible();
+    await expect( mailServer ).not.toBeChecked();
 
     const keyBody = ( overrides: Record<string, unknown> ) => ( {
         id: "0193b6a0-0000-7000-8000-00000000a001",
@@ -557,6 +572,7 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
         "GET instance null",
         "PATCH instance {\"webhooks\":false}",
         "PATCH instance {\"mqtt\":false}",
+        "PATCH settings {\"enabled\":true,\"host\":\"smtp.example.com\",\"port\":587,\"username\":\"raven@example.com\",\"password\":\"smtp-password\"}",
         `list keys ${ ADMIN_KEY }`,
         "create key {\"name\":\"Partner\",\"capabilities\":[\"trusted_links\"],\"expiresAt\":\"\"}",
         "PATCH key {\"capabilities\":[\"captcha_bypass\",\"rate_limit_bypass\"],\"expiresAt\":\"\"}",

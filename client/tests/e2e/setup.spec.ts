@@ -1,20 +1,20 @@
 import { api, test, expect, fulfillError, instanceBody } from "./fixtures.js";
 
 /**
- * Administrator API key the mocked setup issues.
+ * Administrator key the mocked setup issues.
  *
  * @author Claude
  */
 const ISSUED_KEY = "issued-admin-key-000000000000000000000000000=";
 
-test( "Sends a fresh instance to its setup, which refuses a wrong token, then issues the key and leaves for the home page", async ( { page } ) =>
+test( "Sends a fresh instance to its setup, which refuses a wrong token and a wrong setting, then issues the key and leaves home", async ( { page } ) =>
 {
     const bodies: unknown[] = [];
 
     await page.route( api( "/v1/instance" ), ( route ) => route.fulfill( { json: { ...instanceBody(), initialized: false } } ) );
     await page.route( api( "/v1/instance/setup" ), async ( route ) =>
     {
-        const body = route.request().postDataJSON() as { token: string };
+        const body = route.request().postDataJSON() as { token: string; smtp: { username: string } };
 
         bodies.push( body );
 
@@ -25,9 +25,16 @@ test( "Sends a fresh instance to its setup, which refuses a wrong token, then is
             return;
         }
 
+        if ( body.smtp.username === "" )
+        {
+            await fulfillError( route, 400, "The request is invalid.", { "smtp.username": "Enter the username." } );
+
+            return;
+        }
+
         await route.fulfill( {
             status: 201,
-            json: { apiKey: ISSUED_KEY, initialized: true, features: { linkCreation: true, webhooks: false, mqtt: true }, updatedAt: null }
+            json: { ...instanceBody( { webhooks: false } ), apiKey: ISSUED_KEY, caller: undefined }
         } );
     } );
 
@@ -46,6 +53,14 @@ test( "Sends a fresh instance to its setup, which refuses a wrong token, then is
 
     await expect( webhooks ).toBeChecked();
     await webhooks.press( "Space" );
+    await continueButton.click();
+
+    const website = page.getByRole( "textbox", { name: "Address of the website" } );
+
+    await expect( website ).toHaveValue( new URL( page.url() ).origin );
+    await expect( page.getByRole( "textbox", { name: "SMTP host" } ) ).toBeHidden();
+    await page.getByRole( "checkbox", { name: "Mail server" } ).press( "Space" );
+    await page.getByRole( "textbox", { name: "SMTP host" } ).fill( "smtp.example.com" );
     await page.getByRole( "button", { name: "Set up the instance" } ).click();
     await expect( page.getByText( "The setup token is wrong or expired." ) ).toBeVisible();
     await expect( page.getByRole( "textbox", { name: "Setup token" } ) ).toHaveAttribute( "aria-invalid", "true" );
@@ -53,6 +68,14 @@ test( "Sends a fresh instance to its setup, which refuses a wrong token, then is
     await page.getByRole( "textbox", { name: "Setup token" } ).fill( "good-token" );
     await continueButton.click();
     await expect( webhooks ).not.toBeChecked();
+    await continueButton.click();
+    await page.getByRole( "button", { name: "Set up the instance" } ).click();
+
+    const account = page.getByRole( "textbox", { name: "Username" } );
+
+    await expect( account ).toHaveAttribute( "aria-invalid", "true" );
+    await expect( page.getByText( "Enter the username." ) ).toBeVisible();
+    await account.fill( "raven@example.com" );
     await page.getByRole( "button", { name: "Set up the instance" } ).click();
 
     await expect( page.getByText( ISSUED_KEY ) ).toBeVisible();
@@ -67,9 +90,10 @@ test( "Sends a fresh instance to its setup, which refuses a wrong token, then is
     await page.getByRole( "checkbox", { name: /^I saved the key/ } ).check();
     await finish.click();
     await expect( page ).toHaveURL( /\/$/ );
-    expect( bodies ).toEqual( [
-        { token: "wrong-token", linkCreation: true, webhooks: false, mqtt: true },
-        { token: "good-token", linkCreation: true, webhooks: false, mqtt: true }
+    expect( bodies ).toMatchObject( [
+        { token: "wrong-token", linkCreation: true, webhooks: false, mqtt: true, smtp: { enabled: true, username: "" } },
+        { token: "good-token", smtp: { host: "smtp.example.com", username: "" } },
+        { token: "good-token", smtp: { username: "raven@example.com", password: null }, captcha: { enabled: false } }
     ] );
 } );
 

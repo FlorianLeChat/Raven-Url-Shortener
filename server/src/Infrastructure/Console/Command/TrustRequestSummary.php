@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Infrastructure\Console\Command;
 
 use Symfony\Component\Mime\Email;
-use Symfony\Component\Mime\Address;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Domain\Trust\Entity\TrustRequest;
 use App\Infrastructure\Mailer\EmailRenderer;
@@ -31,13 +30,9 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 final class TrustRequestSummary extends Command
 {
     /**
-     * @param bool $isSmtpEnabled Whether emails can be sent (`SMTP_ENABLED`).
-     * @param string $smtpUsername Address receiving the summary, which is also the SMTP account (`SMTP_USERNAME`).
      * @param string $locale Language of the summary (`kernel.default_locale`).
      */
     public function __construct(
-        private readonly bool $isSmtpEnabled,
-        private readonly string $smtpUsername,
         private readonly string $locale,
         private readonly MailerInterface $mailer,
         private readonly EmailRenderer $renderer,
@@ -56,7 +51,9 @@ final class TrustRequestSummary extends Command
     {
         $subject = $this->translator->trans('trust_summary.subject', ['%count%' => $count], 'emails', $this->locale);
 
-        return $this->renderer->create(new Address($this->smtpUsername), $subject, 'trust_requests_summary', [
+        $recipient = $this->renderer->getAdministratorAddress();
+
+        return $this->renderer->create($recipient, $subject, 'trust_requests_summary', [
             'count' => $count,
             'locale' => $this->locale
         ]);
@@ -82,7 +79,7 @@ final class TrustRequestSummary extends Command
         $io = new SymfonyStyle($input, $output);
         $io->title(sprintf('Summary of %d trust request(s)', $count));
 
-        if (!$this->isSmtpEnabled) {
+        if (!$this->renderer->canSend()) {
             $io->error('SMTP is disabled.');
 
             return Command::SUCCESS;

@@ -1,11 +1,12 @@
 <script lang="ts">
     /**
      * What a managed link is now: its short link with a copy button, its target address, its states, and a list of
-     * facts (UUID, dates, the expiration of its API key, visits). The target address is printed as text, never as a
+     * facts (UUID, dates, the expiration of its management key, visits). The target address is printed as text, never as a
      * link: the page only manages it. The short link is built in the browser, since the address of the site is unknown
      * at build time, and shows without its scheme, as on the results of the shortener, while the copy button copies it
      * whole. It wraps between its prefix and its slug before it breaks anywhere. The UUID is set in mono small
-     * to fit the side column.
+     * to fit the side column and may break anywhere; a date or a count wraps between words only, so a time never
+     * splits at its colon.
      *
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
      *
@@ -75,7 +76,7 @@
                 <div class="flex justify-between gap-3 border-b border-zinc-200 py-2.5 last:border-b-0 dark:border-zinc-800">
                     <dt class="text-zinc-600 dark:text-zinc-400">{fact.label}</dt>
 
-                    <dd class={[ "min-w-0 text-end font-medium break-all text-zinc-950 tabular-nums dark:text-zinc-50", fact.isMachine && "font-mono", "isSmall" in fact && "text-xs" ]}>
+                    <dd class={[ "min-w-0 text-end font-medium text-zinc-950 tabular-nums dark:text-zinc-50", fact.isMachine ? "font-mono break-all" : "text-balance", "isSmall" in fact && "text-xs" ]}>
                         {fact.value}
                     </dd>
                 </div>

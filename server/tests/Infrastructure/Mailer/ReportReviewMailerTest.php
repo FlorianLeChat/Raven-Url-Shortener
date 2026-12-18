@@ -62,10 +62,12 @@ final class ReportReviewMailerTest extends KernelTestCase
     }
 
     /**
-     * Creates the mailer service with SMTP enabled or not.
+     * Creates the mailer service, SMTP turned on or off in the settings of the instance.
      */
     private function createMailer(bool $isSmtpEnabled, MailerInterface $mailer, LoggerInterface $logger): ReportReviewMailer
     {
+        self::changeSmtp($isSmtpEnabled);
+
         /** @var EmailRenderer $renderer */
         $renderer = self::getContainer()->get(EmailRenderer::class);
 
@@ -83,7 +85,6 @@ final class ReportReviewMailerTest extends KernelTestCase
         });
 
         return new ReportReviewMailer(
-            $isSmtpEnabled,
             $logger,
             $mailer,
             $renderer,
@@ -132,10 +133,10 @@ final class ReportReviewMailerTest extends KernelTestCase
         self::assertSame(['raven.png', 'inline'], [$logo->getFilename(), $logo->getDisposition()]);
         self::assertStringContainsString('Link: test3', (string) $emails[0]->getTextBody());
         self::assertStringContainsString('Next step: Nothing else to do.', (string) $emails[0]->getTextBody());
-        self::assertSame('[DEV] Signalement examiné : « test3 » reste accessible', $emails[1]->getSubject());
+        self::assertSame('[DEV] Signalement examiné : « test3 » reste accessible', $emails[1]->getSubject());
         self::assertStringContainsString('<html lang="fr">', (string) $emails[1]->getHtmlBody());
-        self::assertStringContainsString('Lien : test3', (string) $emails[1]->getTextBody());
-        self::assertStringContainsString('Examiné le : ' . $dateFormatter->format(time()), (string) $emails[1]->getTextBody());
+        self::assertStringContainsString('Lien : test3', (string) $emails[1]->getTextBody());
+        self::assertStringContainsString('Examiné le : ' . $dateFormatter->format(time()), (string) $emails[1]->getTextBody());
         self::assertStringContainsString('répondez à ce courriel', (string) $emails[1]->getTextBody());
     }
 

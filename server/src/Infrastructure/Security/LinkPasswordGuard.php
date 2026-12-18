@@ -13,8 +13,8 @@ use App\Domain\Link\Exception\TooManyPasswordAttempts;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
 /**
- * Limits the wrong passwords sent to a protected link with two limits, whatever
- *  `RATE_LIMIT_ENABLED` says (see `config/packages/rate_limiter.php`): 10 per 15 minutes for a client
+ * Limits the wrong passwords sent to a protected link with two limits, whether the API limits are on or not
+ *  (see `config/packages/rate_limiter.php`): 10 per 15 minutes for a client
  *  of a link (see ClientKey), so one client cannot lock the link for its other visitors, and 100 per 15 minutes
  *  for the link, so clients spread over many addresses cannot guess at will.
  *  The limits are read before the hash is checked, so a guess past them costs no bcrypt computation.

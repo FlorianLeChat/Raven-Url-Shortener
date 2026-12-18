@@ -141,4 +141,74 @@ final class UpdateInstanceActionTest extends WebTestCase
             self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         }
     }
+    public function testUpdateSettings(): void
+    {
+        $this->patchInstance([
+            'rateLimits' => ['enabled' => true, 'readApi' => 0],
+            'operatorMqtt' => ['topicPrefix' => 'raven/#']
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString(
+            'The topic prefix cannot hold the MQTT wildcards # and +.',
+            (string) $this->client->getResponse()->getContent()
+        );
+
+        $this->patchInstance(['smtp' => ['enabled' => true, 'host' => 'smtp.example.com']]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+
+        $this->patchInstance([
+            'frontendUrl' => 'https://short.example.org',
+            'privateApi' => [
+                'enabled' => false,
+                'allowedOrigins' => ['https://app.example.org', 'https://app.example.org'],
+                'key' => 'private-api-key'
+            ],
+            'rateLimits' => ['enabled' => false, 'readApi' => 120, 'writeApi' => 40, 'webhook' => 0],
+            'smtp' => [
+                'enabled' => true,
+                'host' => 'smtp.example.com',
+                'port' => 465,
+                'username' => 'raven@example.com',
+                'password' => 'smtp-password'
+            ],
+            'operatorWebhook' => [
+                'enabled' => true,
+                'url' => 'https://operator.example.com/hook',
+                'events' => ['link.deleted']
+            ],
+            'operatorMqtt' => ['enabled' => false, 'host' => 'broker.example.com', 'password' => 'mqtt-password'],
+            'analytics' => [
+                'enabled' => true,
+                'endpoint' => 'https://analytics.example.org',
+                'projectId' => 'raven',
+                'environment' => 'production',
+                'respectDnt' => true
+            ]
+        ]);
+
+        self::assertResponseIsSuccessful();
+
+        $body = json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        $settings = $body['settings'];
+
+        self::assertSame('https://short.example.org', $settings['frontendUrl']);
+        self::assertSame(['https://app.example.org'], $settings['privateApi']['allowedOrigins']);
+        self::assertTrue($settings['privateApi']['hasKey']);
+        self::assertSame(0, $settings['rateLimits']['webhook']);
+        self::assertTrue($settings['smtp']['hasPassword']);
+        self::assertSame(['link.deleted'], $settings['operatorWebhook']['events']);
+        self::assertTrue($settings['operatorWebhook']['hasSecret']);
+        self::assertTrue($settings['operatorMqtt']['hasPassword']);
+        self::assertSame('https://analytics.example.org', $body['analytics']['endpoint']);
+        self::assertStringNotContainsString('password', (string) $this->client->getResponse()->getContent());
+
+        $this->patchInstance(['operatorWebhook' => ['enabled' => false, 'secret' => ''], 'smtp' => null]);
+
+        $body = json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+
+        self::assertFalse($body['settings']['operatorWebhook']['hasSecret']);
+        self::assertTrue($body['settings']['smtp']['hasPassword']);
+    }
 }

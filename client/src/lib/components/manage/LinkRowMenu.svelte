@@ -54,7 +54,7 @@
 
 <div>
     <Button
-        class="size-11 p-0 sm:size-8"
+        class="size-11 p-0 sm:size-8.5"
         size="xs"
         color="alternative"
         disabled={disabled || running}

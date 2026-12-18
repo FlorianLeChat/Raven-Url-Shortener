@@ -57,12 +57,12 @@ final class ReviewReportActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
         self::assertResponseHeaderSame('WWW-Authenticate', 'Bearer');
-        self::assertErrorBody('{"code":401,"message":"The API key is missing. Send it in the \"Authorization\" HTTP header."}', $content);
+        self::assertErrorBody('{"code":401,"message":"The key is missing. Send it in the \"Authorization\" HTTP header."}', $content);
 
         $content = $this->reviewFixtureReport(['status' => 'accepted'], 'wrong_key');
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
-        self::assertErrorBody('{"code":403,"message":"This API key is not valid. Check it and try again."}', $content);
+        self::assertErrorBody('{"code":403,"message":"This key is not valid. Check it and try again."}', $content);
 
         $this->client->request('PATCH', '/v1/report/0196cb20-1c4a-7d3e-9f21-5a8b7c6d4e3f', ['status' => 'accepted']);
 

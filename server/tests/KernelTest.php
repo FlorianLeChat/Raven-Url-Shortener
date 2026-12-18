@@ -34,20 +34,6 @@ final class KernelTest extends KernelTestCase
         Kernel::symfonyEnvironment('prod');
     }
 
-    public function testCaptchaWithoutKey(): void
-    {
-        $_SERVER['CAPTCHA_ENABLED'] = $_ENV['CAPTCHA_ENABLED'] = 'true';
-
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('CAPTCHA_HMAC must be set when the CAPTCHA is enabled.');
-
-        try {
-            self::bootKernel();
-        } finally {
-            $_SERVER['CAPTCHA_ENABLED'] = $_ENV['CAPTCHA_ENABLED'] = 'false';
-        }
-    }
-
     public function testInvalidEncryptionKey(): void
     {
         $key = $_ENV['ENCRYPTION_KEY'];

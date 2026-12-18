@@ -13,8 +13,8 @@ use App\Domain\Instance\Service\InstanceSettingsService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 
 /**
- * Endpoint telling a client whether the instance is set up, which features it offers, and what the credential it
- *  sends unlocks.
+ * Endpoint telling a client whether the instance is set up, which features and settings it offers, and what the
+ *  credential it sends unlocks.
  *
  * @author Claude
  */
@@ -34,7 +34,7 @@ final class GetInstanceAction extends AbstractController
     }
 
     /**
-     * Answers the features of the instance and the rights of the caller.
+     * Answers the public settings of the instance, all of them for the administrator, and the rights of the caller.
      *
      * @author Claude
      */

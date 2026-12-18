@@ -606,7 +606,7 @@ class Shortener
      */
     async #create( row: AddressRow ): Promise<LinkResult>
     {
-        const captcha = access.skipsCaptcha ? undefined : await solveCaptcha();
+        const captcha = await solveCaptcha( access.captchaEnabled && !access.skipsCaptcha );
 
         if ( captcha === null )
         {

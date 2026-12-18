@@ -34,7 +34,7 @@ final class GetManagedLinkActionTest extends WebTestCase
         $this->client->request('GET', '/v1/link/test1/manage');
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
-        self::assertErrorBody('{"code":401,"message":"The API key is missing. Send it in the \"Authorization\" HTTP header."}', $this->client->getResponse()->getContent());
+        self::assertErrorBody('{"code":401,"message":"The key is missing. Send it in the \"Authorization\" HTTP header."}', $this->client->getResponse()->getContent());
 
         $this->client->request('GET', '/v1/link/test1/manage', server: [
             'HTTP_Authorization' => 'Bearer i8tyoJjI3PUw+cqLdLCGipV6IPodANondBSqBkPzhfo='

@@ -88,7 +88,7 @@
 >
     <div class="flex flex-wrap items-end justify-between gap-4 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
         <div class="min-w-0">
-            <Heading class="font-medium text-zinc-950 dark:text-zinc-50 text-base" tag="h2" id={titleId}>{title}</Heading>
+            <Heading class="font-semibold text-zinc-950 dark:text-zinc-50 text-base" tag="h2" id={titleId}>{title}</Heading>
 
             <P class="mt-1 max-w-prose text-sm text-zinc-600 dark:text-zinc-400">{lead}</P>
         </div>

@@ -26,6 +26,7 @@
 
         <Input
             id="password"
+            class="pe-10"
             type={showPassword ? "text" : "password"}
             color={isTooShort ? "red" : "default"}
             bind:value={options.password}

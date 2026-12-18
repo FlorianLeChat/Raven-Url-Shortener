@@ -26,7 +26,6 @@
     import Heading from "flowbite-svelte/Heading.svelte";
     import { access } from "#lib/state/access.svelte.js";
     import { consent } from "#lib/state/consent.svelte.js";
-    import { PUBLIC_CAPTCHA_ENABLED } from "$app/env/public";
     import { shortener } from "#lib/state/shortener.svelte.js";
     import LegalConsent from "#lib/components/legal/LegalConsent.svelte";
     import { recordResults, backToAddresses } from "#lib/utils/history.js";
@@ -54,7 +53,7 @@
     const options = $derived( shortener.options );
     const count = $derived( shortener.rows.length );
     const canCreate = $derived( access.canCreate && options.isValid && consent.accepted && !shortener.submitting );
-    const showsCaptcha = $derived( PUBLIC_CAPTCHA_ENABLED && !access.skipsCaptcha );
+    const showsCaptcha = $derived( access.captchaEnabled && !access.skipsCaptcha );
 
     const hasExpiration = $derived( options.expirationEnabled && options.expiresAt !== "" );
     const expiration = $derived( hasExpiration ? formatLocalDateTime( options.expiresAt ) : null );
@@ -109,6 +108,8 @@
 
     const blockerId = `${ titleId }-blocker`;
     const createId = `${ titleId }-create`;
+
+    const isBlockedByOptions = $derived( access.canCreate && !options.isValid );
 
     const blocker = $derived.by( () =>
     {
@@ -186,7 +187,7 @@
         </Button>
 
         <P
-            class={[ "text-center text-xs empty:hidden", options.isValid && access.canCreate ? "text-zinc-600 dark:text-zinc-400" : "text-red-700 dark:text-red-400" ]}
+            class={[ "text-center text-xs empty:hidden", isBlockedByOptions ? "text-red-700 dark:text-red-400" : "text-zinc-600 dark:text-zinc-400" ]}
             id={blockerId}
             role="status"
         >

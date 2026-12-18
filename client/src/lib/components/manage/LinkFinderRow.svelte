@@ -185,7 +185,7 @@
 
             <div class="flex items-center gap-1.5">
                 <Button
-                    class="gap-1.5"
+                    class="min-h-11 gap-1.5 sm:min-h-0"
                     size="xs"
                     color="alternative"
                     disabled={disabled || running}

@@ -18,6 +18,7 @@ use App\Domain\Link\Entity\LinkMqttBroker;
 use App\Infrastructure\Messaging\MqttTarget;
 use App\Tests\Mock\HttpClientResponseFactory;
 use App\Infrastructure\Messaging\WebhookTarget;
+use App\Domain\Instance\Entity\InstanceSettings;
 use App\Infrastructure\Messaging\LinkEventMessage;
 use App\Infrastructure\Messaging\DeliverLinkEvent;
 use App\Infrastructure\Messaging\MqttClientFactory;
@@ -171,6 +172,18 @@ final class LinkEventDeliveryHandlerTest extends KernelTestCase
 
         self::assertSame([], self::getWebhookRequests(self::LINK_WEBHOOK));
         self::assertCount(1, self::getMqttTopics(self::LINK_BROKER));
+
+        self::changeSettings(static function (InstanceSettings $settings): void {
+            $settings->operatorWebhook->enabled = false;
+            $settings->operatorMqtt->enabled = false;
+        });
+
+        $bus->dispatch(new DeliverLinkEvent(null, $message));
+        $bus->dispatch(new PublishLinkEvents(null, [$message]));
+        $runner->consume();
+
+        self::assertSame([], self::getWebhookRequests(self::OPERATOR_WEBHOOK));
+        self::assertSame([], self::getMqttTopics(self::OPERATOR_BROKER));
     }
 
     public function testDeliveryTimeBudget(): void

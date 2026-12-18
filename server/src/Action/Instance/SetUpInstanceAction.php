@@ -14,7 +14,7 @@ use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 
 /**
- * Endpoint of the setup page of a new instance: it takes the setup token printed by the console and the features
+ * Endpoint of the setup page of a new instance: it takes the setup token printed by the console and the settings
  *  chosen, and answers the first administrator API key, once.
  *
  * @author Claude
@@ -43,7 +43,7 @@ final class SetUpInstanceAction extends AbstractController
         #[MapRequestPayload(validationFailedStatusCode: 400)]
         SetUpInstanceRequest $input = new SetUpInstanceRequest()
     ): JsonResponse {
-        $setup = $this->service->setUp($input->token, $input->linkCreation, $input->webhooks, $input->mqtt);
+        $setup = $this->service->setUp($input->token, $input);
 
         return $this->responder->setUp($setup);
     }

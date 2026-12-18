@@ -1,0 +1,175 @@
+<script lang="ts">
+    /**
+     * Card of the settings of the instance, shared by the setup page and the Settings tab of the administrator: the
+     * address of the website, then one row a group (the anti-robot check, the private API, the rate limits of the API,
+     * the limit of the destinations of the links, the mail server, the webhook and the MQTT broker of the operator, the
+     * analytics), each with its switch and its fields once on. It edits the settings it is bound to and saves nothing:
+     * the parent sends them from the footer it renders, which needs no hairline: every row closes on one. A refusal of
+     * the API turns the field it names red; any other shows above the footer. Its frame is hand-written: the Flowbite
+     * card always renders a `<div>`, and this one is a labelled `<section>`.
+     *
+     * @author Claude
+     */
+    import type { Snippet } from "svelte";
+    import P from "flowbite-svelte/P.svelte";
+    import SmtpFields from "./SmtpFields.svelte";
+    import * as m from "#lib/locales/messages.js";
+    import SettingInput from "./SettingInput.svelte";
+    import Icon from "#lib/components/ui/Icon.svelte";
+    import Heading from "flowbite-svelte/Heading.svelte";
+    import AnalyticsFields from "./AnalyticsFields.svelte";
+    import RateLimitFields from "./RateLimitFields.svelte";
+    import PrivateApiFields from "./PrivateApiFields.svelte";
+    import { RATE_LIMIT_MAX } from "#lib/config/settings.js";
+    import OperatorMqttFields from "./OperatorMqttFields.svelte";
+    import type { InstanceSettingsInput } from "#lib/api/types.js";
+    import OperatorWebhookFields from "./OperatorWebhookFields.svelte";
+    import OptionSection from "#lib/components/options/OptionSection.svelte";
+    import { findFieldError, type SettingsSecrets } from "#lib/utils/settings.js";
+
+    let {
+        settings = $bindable(),
+        secrets,
+        errors,
+        error,
+        disabled = false,
+        footer
+    }: {
+        settings: InstanceSettingsInput;
+        secrets: SettingsSecrets;
+        errors: Record<string, string>;
+        error: string | null;
+        disabled?: boolean;
+        footer: Snippet;
+    } = $props();
+
+    const titleId = $props.id();
+</script>
+
+{#snippet plainRow( title: string, description: string, content: Snippet )}
+    <div class="border-b border-zinc-200 px-5 py-4.5 dark:border-zinc-800">
+        <Heading class="font-medium text-base text-inherit dark:text-inherit" tag="h3">{title}</Heading>
+
+        <P class="mt-0.5 max-w-prose text-sm text-zinc-600 dark:text-zinc-400">{description}</P>
+
+        <div class="mt-4 grid gap-4">
+            {@render content()}
+        </div>
+    </div>
+{/snippet}
+
+{#snippet website()}
+    <SettingInput
+        label={m.settings_website_url()}
+        type="url"
+        bind:value={settings.frontendUrl}
+        placeholder="https://"
+        mono
+        error={findFieldError( errors, "frontendUrl" )}
+        {disabled}
+    />
+{/snippet}
+
+{#snippet destinationLimit()}
+    <div class="sm:max-w-56">
+        <SettingInput
+            label={m.settings_rate_limits_webhook()}
+            type="number"
+            bind:value={settings.rateLimits.webhook}
+            min={0}
+            max={RATE_LIMIT_MAX}
+            help={m.settings_rate_limits_webhook_help()}
+            mono
+            error={findFieldError( errors, "rateLimits.webhook" )}
+            {disabled}
+        />
+    </div>
+{/snippet}
+
+<section
+    class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
+    aria-labelledby={titleId}
+>
+    <Heading class="sr-only" tag="h2" id={titleId}>{m.settings_title()}</Heading>
+
+    {@render plainRow( m.settings_website(), m.settings_website_description(), website )}
+
+    <OptionSection
+        title={m.settings_captcha()}
+        description={m.settings_captcha_description()}
+        level="h3"
+        bind:checked={settings.captcha.enabled}
+    />
+
+    <OptionSection
+        title={m.settings_private_api()}
+        description={m.settings_private_api_description()}
+        level="h3"
+        bind:checked={settings.privateApi.enabled}
+    >
+        <PrivateApiFields bind:value={settings.privateApi} {errors} hasKey={secrets.privateApiKey} {disabled} />
+    </OptionSection>
+
+    <OptionSection
+        title={m.settings_rate_limits()}
+        description={m.settings_rate_limits_description()}
+        level="h3"
+        bind:checked={settings.rateLimits.enabled}
+    >
+        <RateLimitFields bind:value={settings.rateLimits} {errors} {disabled} />
+    </OptionSection>
+
+    {@render plainRow( m.settings_destinations(), m.settings_destinations_description(), destinationLimit )}
+
+    <OptionSection
+        title={m.settings_smtp()}
+        description={m.settings_smtp_description()}
+        level="h3"
+        bind:checked={settings.smtp.enabled}
+    >
+        <SmtpFields bind:value={settings.smtp} {errors} hasPassword={secrets.smtpPassword} {disabled} />
+    </OptionSection>
+
+    <OptionSection
+        title={m.settings_webhook()}
+        description={m.settings_webhook_description()}
+        level="h3"
+        bind:checked={settings.operatorWebhook.enabled}
+    >
+        <OperatorWebhookFields
+            bind:value={settings.operatorWebhook}
+            {errors}
+            hasSecret={secrets.webhookSecret}
+            {disabled}
+        />
+    </OptionSection>
+
+    <OptionSection
+        title={m.settings_mqtt()}
+        description={m.settings_mqtt_description()}
+        level="h3"
+        bind:checked={settings.operatorMqtt.enabled}
+    >
+        <OperatorMqttFields bind:value={settings.operatorMqtt} {errors} hasPassword={secrets.mqttPassword} {disabled} />
+    </OptionSection>
+
+    <OptionSection
+        title={m.settings_analytics()}
+        description={m.settings_analytics_description()}
+        level="h3"
+        bind:checked={settings.analytics.enabled}
+    >
+        <AnalyticsFields bind:value={settings.analytics} {errors} {disabled} />
+    </OptionSection>
+
+    <div role="status">
+        {#if error}
+            <P class="flex items-start gap-1.5 px-5 pt-3 text-sm text-red-700 dark:text-red-400">
+                <Icon name="error" class="mt-0.5 size-3.5 shrink-0" />
+                {error}
+            </P>
+        {/if}
+    </div>
+
+    {@render footer()}
+</section>

@@ -15,6 +15,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\Envelope;
 use App\Infrastructure\Mailer\EmailRenderer;
 use Symfony\Component\Mailer\MailerInterface;
+use App\Domain\Instance\Entity\InstanceSettings;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use App\Infrastructure\Mailer\ReminderEmailMailer;
 use App\Infrastructure\Messaging\SendApiKeyReminder;
@@ -74,7 +75,7 @@ final class ReminderEmailMailerTest extends KernelTestCase
     }
 
     /**
-     * Creates the mailer with SMTP enabled or not, and the address of the website.
+     * Creates the mailer, SMTP turned on or off and the address of the website set in the settings of the instance.
      *
      * @author Claude
      */
@@ -84,6 +85,11 @@ final class ReminderEmailMailerTest extends KernelTestCase
         MailerInterface $mailer,
         LoggerInterface $logger
     ): ReminderEmailMailer {
+        self::changeSmtp($isSmtpEnabled);
+        self::changeSettings(static function (InstanceSettings $settings) use ($siteUrl): void {
+            $settings->frontendUrl = $siteUrl;
+        });
+
         $bus = $this->createStub(MessageBusInterface::class);
         $bus->method('dispatch')->willReturnCallback(function (object $message): Envelope {
             $this->dispatched[] = $message;
@@ -92,8 +98,6 @@ final class ReminderEmailMailerTest extends KernelTestCase
         });
 
         return new ReminderEmailMailer(
-            $isSmtpEnabled,
-            $siteUrl,
             $logger,
             $mailer,
             self::getContainer()->get(EmailRenderer::class),
@@ -119,7 +123,6 @@ final class ReminderEmailMailerTest extends KernelTestCase
         $apiKey = $this->requestReminder('en');
 
         self::assertTrue($service->isAvailable());
-        self::assertFalse($this->createMailer(true, '', $mailer, $logger)->isAvailable());
 
         $service->queueConfirmation($apiKey, self::TOKEN);
         $service->queueReminder($apiKey);
@@ -149,12 +152,13 @@ final class ReminderEmailMailerTest extends KernelTestCase
         );
         self::assertStringContainsString('after 7 days without confirmation', (string) $emails[0]->getTextBody());
         self::assertStringContainsString('Links: test1, test2', (string) $emails[0]->getTextBody());
-        self::assertSame('[DEV] La clé d\'API de « test1 » expire bientôt', $emails[1]->getSubject());
+        self::assertSame('[DEV] La clé de gestion de « test1 » expire bientôt', $emails[1]->getSubject());
         self::assertStringContainsString(
-            'Ouvrir la page de gestion : https://raven.example.org/shortener/manage?link=test1',
+            'Ouvrir la page de gestion : https://raven.example.org/shortener/manage?link=test1',
             (string) $emails[1]->getTextBody()
         );
         self::assertStringNotContainsString('youtube', (string) $emails[1]->getTextBody());
+        self::assertFalse($this->createMailer(true, '', $mailer, $logger)->isAvailable());
     }
 
     public function testDispatchWithoutSmtp(): void

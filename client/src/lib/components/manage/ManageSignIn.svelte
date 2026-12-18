@@ -288,7 +288,7 @@
 
         <Input
             id="manage-key"
-            class="font-mono"
+            class="pe-10 font-mono"
             type={shown ? "text" : "password"}
             color={errors.key ? "red" : "default"}
             bind:value={key}

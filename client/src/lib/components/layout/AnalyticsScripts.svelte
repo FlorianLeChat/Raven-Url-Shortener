@@ -1,6 +1,7 @@
 <script lang="ts">
     /**
-     * Umami tracker, loaded only when the build enables it and the visitor sends no opt-out signal that applies. The
+     * Umami tracker, loaded only when the administrator turned the analytics on (read from `GET /v1/instance`, see
+     * `access`), their address is an `http:` or `https:` one, and the visitor sends no opt-out signal that applies. The
      * tracker ignores Global Privacy Control, so honouring Do Not Track or GPC means never loading it. The signals are
      * read in `onMount`, since the prerender cannot read the preference of the browser: the prerendered page never
      * carries the script. Hashes and query strings stay out of the recorded addresses.
@@ -16,20 +17,20 @@
      * @author Claude
      */
     import { onMount } from "svelte";
-    import {
-        PUBLIC_VERSION,
-        PUBLIC_ANALYTICS_ENABLED,
-        PUBLIC_ANALYTICS_ENDPOINT,
-        PUBLIC_ANALYTICS_PROJECT_ID,
-        PUBLIC_ANALYTICS_RESPECT_DNT,
-        PUBLIC_ANALYTICS_ENVIRONMENT
-    } from "$app/env/public";
+    import { isHttpUrl } from "#lib/utils/url.js";
+    import { access } from "#lib/state/access.svelte.js";
 
     const BEFORE_SEND_HOOK = "ravenAnalyticsBeforeSend";
     const REDIRECT_IDENTIFIER = /\/redirect\/[^/?#]+/;
     const REDIRECT_PATTERN = "/redirect/[identifier]";
+    const TRAILING_SLASH = /\/$/;
 
-    let canTrack = $state( false );
+    let optedOut = $state<boolean | null>( null );
+
+    const analytics = $derived( access.analytics );
+    const hasEndpoint = $derived( analytics !== null && isHttpUrl( analytics.endpoint ) );
+    const honoursOptOut = $derived( analytics?.respectDnt === true && optedOut === true );
+    const canTrack = $derived( analytics?.enabled === true && hasEndpoint && optedOut !== null && !honoursOptOut );
 
     /**
      * Hides the identifier of a redirection page in the addresses of a payload about to leave for Umami.
@@ -57,41 +58,40 @@
     };
 
     /**
-     * Tells whether the analytics script may load for this visitor. The cast covers GPC, missing from the DOM
+     * Tells whether the visitor sends Do Not Track or Global Privacy Control. The cast covers GPC, missing from the DOM
      * library of TypeScript.
      *
-     * @returns `true` when the visitor sends no opt-out signal that applies.
+     * @returns `true` when the visitor asks not to be tracked.
      * @author Claude
      */
-    const isTrackingAllowed = (): boolean =>
+    const readOptOut = (): boolean =>
     {
         const privacyNavigator = navigator as Navigator & { globalPrivacyControl?: boolean };
         const dntRequested = [ "1", "yes" ].includes( privacyNavigator.doNotTrack ?? "" );
         const gpcRequested = privacyNavigator.globalPrivacyControl === true;
-        const optedOut = dntRequested || gpcRequested;
 
-        return !( PUBLIC_ANALYTICS_RESPECT_DNT && optedOut );
+        return dntRequested || gpcRequested;
     };
 
     onMount( () =>
     {
         Object.assign( window, { [ BEFORE_SEND_HOOK ]: hideLinkIdentifier } );
 
-        canTrack = isTrackingAllowed();
+        optedOut = readOptOut();
     } );
 </script>
 
 <svelte:head>
-    {#if PUBLIC_ANALYTICS_ENABLED && canTrack}
+    {#if analytics && canTrack}
         <script
-            src={PUBLIC_ANALYTICS_ENDPOINT + "/script.js"}
+            src={`${ analytics.endpoint.replace( TRAILING_SLASH, "" ) }/script.js`}
             defer
             data-errors="true"
-            data-release={PUBLIC_VERSION}
-            data-website-id={PUBLIC_ANALYTICS_PROJECT_ID}
+            data-release={access.version}
+            data-website-id={analytics.projectId}
             data-performance="true"
-            data-environment={PUBLIC_ANALYTICS_ENVIRONMENT}
-            data-do-not-track={PUBLIC_ANALYTICS_RESPECT_DNT}
+            data-environment={analytics.environment}
+            data-do-not-track={analytics.respectDnt}
             data-exclude-hash="true"
             data-exclude-search="true"
             data-before-send={BEFORE_SEND_HOOK}

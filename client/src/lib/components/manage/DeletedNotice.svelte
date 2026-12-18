@@ -23,7 +23,7 @@
         <Icon name="check" class="mt-0.5 size-4.5 shrink-0" />
     {/snippet}
 
-    <P class="text-inherit dark:text-inherit">
+    <P class="text-sm text-inherit dark:text-inherit">
         <strong class="block font-semibold">{m.manage_deleted_title()}</strong>
         {m.manage_deleted( { slug } )}
     </P>

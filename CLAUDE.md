@@ -5,7 +5,7 @@ Raven Url Shortener is a URL shortener split into two applications: a SvelteKit 
 ## Environment
 
 - Local PHP is Windows PHP 8.5 with no coverage driver (no Xdebug, no PCOV). Docker is not installed. GitLab CI (`.gitlab/.gitlab-ci.yml`) runs PHP 8.4 with Xdebug and is the reference for coverage.
-- `ENVIRONMENT` (`server/.env`) names the deployment: `production` and `test` run the Symfony `prod` environment, `development` the `dev` one. The tests use `phpunit`, the Symfony `test` environment: SQLite (`server/var/data.db`), loading `.env` and the values of `phpunit.xml` (the test `ENCRYPTION_KEY` and `FRONTEND_URL`), never `.env.local`.
+- `ENVIRONMENT` (`server/.env`) names the deployment: `production` and `test` run the Symfony `prod` environment, `development` the `dev` one. The tests use `phpunit`, the Symfony `test` environment: SQLite (`server/var/data.db`), loading `.env` and the values of `phpunit.xml` (the test `ENCRYPTION_KEY`), never `.env.local`.
 - The client is prerendered by `adapter-static`: nothing in it may require a server at runtime, and there is no `+page.server.ts`. Its environment variables are `PUBLIC_` prefixed, imported from `$app/env/public` and inlined at build time, so changing one means rebuilding and redeploying the GitLab Pages site.
 - Never run `composer update` or `composer require` without `--no-plugins`: Symfony Flex then applies recipes and creates or rewrites files (`compose.yaml`, `.env.*`, `config/bundles.php`, `<env>` variables in `phpunit.xml`, auto-scripts in `composer.json`...). To refresh only the lock hash, run `composer update --lock --no-plugins`.
 
@@ -95,7 +95,7 @@ PhpStorm also runs EA Extended and SonarLint inspections. Code must be free of t
 ## API documentation
 
 - The OpenAPI 3.0 specification is `server/openapi.yaml`, written by hand. The Docker build turns it into the Redocly page served at `/docs`; the API itself does not serve it.
-- Its `${VERSION}`, `${RATE_LIMIT_ENABLED}`, `${RATE_LIMIT_READ_API}`, `${RATE_LIMIT_WRITE_API}` and `${RATE_LIMIT_WEBHOOK}` placeholders are replaced from `server/.env` by `envsubst` in `server/docker/Dockerfile`. A new placeholder must be added to both lists of that step.
+- Its `${VERSION}` placeholder is replaced from `server/.env` by `envsubst` in `server/docker/Dockerfile`. A new placeholder must be added to both lists of that step.
 - **Every change to the API updates the specification in the same commit**: a new or changed endpoint, request body field, validation constraint, status code, error message, response header or response field. Keep its descriptions, examples (`examples`, taken from real responses) and `x-codeSamples` in line with the code.
 - A nullable `$ref` is written `allOf` with a nullable schema, such as `NullableDateTime`: OpenAPI 3.0 ignores the siblings of a `$ref`.
 - Check it from `server/` with `npx @redocly/cli@2.78.0 lint openapi.yaml`: no error allowed. The Docker build runs the same lint.

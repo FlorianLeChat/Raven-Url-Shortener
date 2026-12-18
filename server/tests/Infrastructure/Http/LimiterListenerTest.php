@@ -9,56 +9,67 @@ use Monolog\Logger;
 use Psr\Log\NullLogger;
 use PHPUnit\Framework\TestCase;
 use Monolog\Handler\TestHandler;
+use Symfony\Component\Lock\LockFactory;
 use App\Tests\Mock\UnreachableCachePool;
+use App\Infrastructure\Security\RateLimit;
 use App\Infrastructure\Http\LimiterListener;
 use Symfony\Component\HttpFoundation\Request;
 use App\Infrastructure\Http\AccessKeyListener;
+use Symfony\Component\Lock\Store\InMemoryStore;
 use App\Infrastructure\Http\AdminApiKeyListener;
 use App\Domain\AccessKey\Enum\AccessKeyCapability;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
-use Symfony\Component\RateLimiter\RateLimiterFactory;
+use App\Tests\Mock\InMemoryInstanceSettingsRepository;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\Component\RateLimiter\Storage\CacheStorage;
 use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
+use App\Infrastructure\Security\SettingsRateLimiterFactory;
 use Symfony\Component\RateLimiter\Storage\StorageInterface;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 /**
- * Tests of LimiterListener, with in-memory limiters allowing a single request.
+ * Tests of LimiterListener and SettingsRateLimiterFactory, with in-memory limiters whose settings allow a single
+ *  request.
  */
 final class LimiterListenerTest extends TestCase
 {
     private const string CLIENT_IP = '203.0.113.5';
 
     /**
-     * Creates a fixed window limiter of one minute, stored in memory unless another storage is given.
+     * Creates the limiter of the kind, reading its limit from the settings, stored in memory unless another storage
+     *  is given.
      */
-    private function createLimiter(string $id, ?StorageInterface $storage = null): RateLimiterFactory
-    {
-        return new RateLimiterFactory([
-            'id' => $id,
-            'policy' => 'fixed_window',
-            'limit' => 1,
-            'interval' => '1 minute'
-        ], $storage ?? new InMemoryStorage());
+    private function createLimiter(
+        RateLimit $rateLimit,
+        InMemoryInstanceSettingsRepository $settings,
+        ?StorageInterface $storage
+    ): SettingsRateLimiterFactory {
+        $lockFactory = new LockFactory(new InMemoryStore());
+
+        return new SettingsRateLimiterFactory($rateLimit, $settings, $storage ?? new InMemoryStorage(), $lockFactory);
     }
 
     /**
-     * Creates the listener with a translator answering the translation keys.
+     * Creates the listener with a translator answering the translation keys, and limits of a single request.
      */
     private function createListener(bool $isEnabled, ?StorageInterface $storage = null): LimiterListener
     {
         $translator = $this->createStub(TranslatorInterface::class);
         $translator->method('trans')->willReturnArgument(0);
 
+        $settings = new InMemoryInstanceSettingsRepository();
+        $settings->settings->rateLimits->enabled = $isEnabled;
+        $settings->settings->rateLimits->readApi = 1;
+        $settings->settings->rateLimits->writeApi = 1;
+
         return new LimiterListener(
-            $isEnabled,
             ['en', 'fr'],
             new NullLogger(),
-            $this->createLimiter('read', $storage),
-            $this->createLimiter('write', $storage),
-            $translator
+            $this->createLimiter(RateLimit::ReadApi, $settings, $storage),
+            $this->createLimiter(RateLimit::WriteApi, $settings, $storage),
+            $translator,
+            $settings
         );
     }
 

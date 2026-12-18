@@ -99,19 +99,18 @@
         </Button>
 
         <form class="px-4 pb-4" id={regionId} hidden={!open} onsubmit={apply}>
-            <div class="flex items-start gap-2">
+            <div class="flex items-stretch gap-2">
                 <div class="min-w-0 grow">
                     <Label class="sr-only" for={inputId}>{m.summary_key_label()}</Label>
 
                     <Input
                         id={inputId}
-                        class="font-mono"
-                        size="sm"
+                        class="pe-10 font-mono"
                         type={shown ? "text" : "password"}
                         color={error ? "red" : "default"}
                         bind:value={draft}
                         autocomplete="off"
-                        placeholder={m.summary_key_label()}
+                        placeholder={m.summary_key_placeholder()}
                         aria-invalid={error !== null}
                         aria-describedby={helpId}
                     >
@@ -121,7 +120,7 @@
                     </Input>
                 </div>
 
-                <Button class="shrink-0 gap-2" size="sm" type="submit" color="alternative" disabled={!canApply}>
+                <Button class="shrink-0 gap-2" type="submit" color="alternative" disabled={!canApply}>
                     {#if checking}
                         <Spinner class="me-1" size="4" color="gray" />
                     {/if}

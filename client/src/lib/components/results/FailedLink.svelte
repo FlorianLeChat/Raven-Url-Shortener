@@ -1,8 +1,9 @@
 <script lang="ts">
     /**
      * One address the API refused, with the reason it gave. The reader can correct the address and its custom
-     * slug in place, an empty slug asking for a random one, and send it again; the links already created stay as they are, which the row says only when there are some.
-     * Under 768px the badge and the buttons share one line instead of stacking under the message.
+     * slug in place, an empty slug asking for a random one, and send it again; the links already created stay as they
+     * are, which a line under the message says only when there are some. From 768px its columns follow those of a
+     * created link, the badge under theirs; below, the badge and the buttons share one line under the message.
      * An address leading back to the shortener (`418` from the API) keeps the plain message of the API, below a line
      * of the raven beside its peeking mark, and its badge names the status, "I'm a teapot", instead of "Failed".
      *
@@ -33,13 +34,11 @@
     const message = $derived( result.errorCode ? codeMessages[ result.errorCode ]() : result.error );
 </script>
 
-<li class="border-b border-zinc-200 bg-red-50 px-4 py-3 dark:border-zinc-800 dark:bg-red-950/30">
-    <div class="grid items-center gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_6rem_auto]">
+<li class="border-b md:col-span-full md:grid md:grid-cols-subgrid border-zinc-200 bg-red-50 px-4 py-3 last:rounded-b-xl last:border-b-0 dark:border-zinc-800 dark:bg-red-950/30">
+    <div class="grid items-center gap-3 md:col-span-full md:grid-cols-subgrid">
         <div class="min-w-0">
-            <span class="text-sm text-zinc-600 dark:text-zinc-400">{m.results_not_created()}</span>
-
             {#if editing}
-                <div class="mt-1 grid gap-2 lg:grid-cols-[minmax(0,1fr)_9rem]">
+                <div class="grid gap-2 lg:grid-cols-[minmax(0,1fr)_9rem]">
                     <Input
                         class="font-sans"
                         type="url"
@@ -77,17 +76,15 @@
                 </P>
             {/if}
 
-            <P class="mt-1 flex items-center gap-1.5 text-sm text-red-700 dark:text-red-400" id={messageId}>
-                <Icon name="error" class="size-3.5" />
+            <P class="mt-1 flex items-start gap-1.5 text-sm text-red-700 dark:text-red-400" id={messageId}>
+                <Icon name="error" class="mt-0.75 size-3.5 shrink-0" />
                 {message}
             </P>
-        </div>
 
-        {#if othersKept}
-            <P class="text-sm text-zinc-600 dark:text-zinc-400">{m.results_others_kept()}</P>
-        {:else}
-            <span class="hidden md:block"></span>
-        {/if}
+            {#if othersKept}
+                <P class="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">{m.results_others_kept()}</P>
+            {/if}
+        </div>
 
         <div class="flex items-center justify-between gap-3 md:contents">
             <div>
@@ -98,10 +95,12 @@
 
             <div class="flex gap-1.5 md:justify-end">
                 {#if !editing}
-                    <Button size="xs" color="alternative" onclick={() => ( editing = true )}>{m.results_fix()}</Button>
+                    <Button class="min-h-11 sm:min-h-0" size="xs" color="alternative" onclick={() => ( editing = true )}>
+                        {m.results_fix()}
+                    </Button>
                 {/if}
 
-                <Button size="xs" color="alternative" disabled={!canRetry} onclick={onretry}>
+                <Button class="min-h-11 sm:min-h-0" size="xs" color="alternative" disabled={!canRetry} onclick={onretry}>
                     {m.common_retry()}
                 </Button>
             </div>

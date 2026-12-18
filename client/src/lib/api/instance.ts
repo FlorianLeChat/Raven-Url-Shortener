@@ -1,6 +1,6 @@
-import type { Instance, ApiError, InstanceSetup, InstanceFeatures } from "./types.js";
 import { PUBLIC_API_URL } from "$app/env/public";
 import { getLocale } from "#lib/locales/runtime.js";
+import type { Instance, ApiError, InstanceSetup, InstanceFeatures, InstanceSettingsInput } from "./types.js";
 
 /**
  * Outcome of reading the instance: its answer, `rejected` when the API refused the credential sent, or `network`
@@ -43,7 +43,7 @@ export const keyHeaders = ( identity: KeyIdentity, key: string ): Record<string,
     ( identity.kind === "admin" ? { Authorization: `Bearer ${ key }` } : { [ ACCESS_KEY_HEADER ]: key } );
 
 /**
- * Reads the features of the instance through `GET /v1/instance`, with the headers of a key when one is given.
+ * Reads the instance through `GET /v1/instance`, with the headers of a key when one is given.
  *
  * @param headers Headers carrying the key, empty for an anonymous reader.
  * @returns The instance or the reason of the failure.
@@ -116,15 +116,20 @@ type SetupResult = { ok: true; data: InstanceSetup } | { ok: false; status: numb
  *
  * @param token Setup token the operator typed.
  * @param features Features chosen for the instance.
+ * @param settings Other settings chosen for the instance.
  * @returns The instance and its administrator API key, or the reason of the failure.
  * @author Claude
  */
-export const setUpInstance = async ( token: string, features: InstanceFeatures ): Promise<SetupResult> =>
+export const setUpInstance = async (
+    token: string,
+    features: InstanceFeatures,
+    settings: InstanceSettingsInput
+): Promise<SetupResult> =>
 {
     try
     {
         const response = await fetch( `${ PUBLIC_API_URL }/v1/instance/setup`, {
-            body: JSON.stringify( { token, ...features } ),
+            body: JSON.stringify( { token, ...features, ...settings } ),
             cache: "no-store",
             method: "POST",
             headers: { "Content-Type": "application/json", "Accept-Language": getLocale() }

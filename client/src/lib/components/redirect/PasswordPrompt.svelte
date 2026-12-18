@@ -58,6 +58,7 @@
 
         <Input
             id="link-password"
+            class="pe-10"
             type={shown ? "text" : "password"}
             color={error ? "red" : "default"}
             bind:value={password}

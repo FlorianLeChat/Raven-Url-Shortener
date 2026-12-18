@@ -1,8 +1,9 @@
 <script lang="ts">
     /**
-     * Last step of the setup page: the administrator API key, shown this once, in the amber of a secret, with its copy
+     * Last step of the setup page: the administrator key, shown this once, in the amber of a secret, with its copy
      * and download buttons, then a checkbox the operator ticks once the key is kept somewhere safe, which unlocks the
-     * way to the home page. Leaving the page before it is ticked is held by SetupPage.
+     * way to the home page. Leaving the page before it is ticked is held by SetupPage. The console command that replaces
+     * a lost key moves to a line of its own rather than split at its spaces.
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a labelled `<section>`.
      *
      * @author Claude
@@ -16,6 +17,7 @@
     import Checkbox from "flowbite-svelte/Checkbox.svelte";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import { downloadFile } from "#lib/utils/browser.js";
+    import { ACCESS_KEY_COMMAND } from "#lib/config/settings.js";
     import CopyButton from "#lib/components/ui/CopyButton.svelte";
 
     let {
@@ -46,9 +48,10 @@
         <Icon name="alert" class="mt-0.5 size-4.5" />
     {/snippet}
 
-    <P class="text-inherit dark:text-inherit">
+    <P class="text-sm text-inherit dark:text-inherit">
         <strong class="block font-semibold">{m.setup_key_title()}</strong>
-        {m.setup_key_text()}
+        {m.setup_key_text_before()}
+        <code class="inline-block max-w-full font-mono wrap-anywhere">{ACCESS_KEY_COMMAND}</code>{m.setup_key_text_after()}
     </P>
 </Alert>
 
@@ -56,21 +59,21 @@
     class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
     aria-labelledby={titleId}
 >
-    <div class="grid gap-3 border-b border-zinc-200 px-5 py-4.5 dark:border-zinc-800">
-        <Heading class="flex items-center gap-2 font-medium text-base text-inherit dark:text-inherit" tag="h2" id={titleId}>
+    <div class="grid grid-cols-[minmax(0,1fr)] gap-3 border-b border-zinc-200 px-5 py-4.5 dark:border-zinc-800">
+        <Heading class="flex items-center gap-2 font-semibold text-base text-inherit dark:text-inherit" tag="h2" id={titleId}>
             <Icon name="key" class="size-4" />
             {m.setup_key_label()}
         </Heading>
 
         <div class="flex flex-wrap items-center gap-2">
-            <code class="min-w-0 flex-1 basis-72 truncate rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 font-mono text-sm text-zinc-950 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50">
+            <code class="min-w-0 flex-1 basis-72 truncate rounded-md border border-zinc-200 bg-zinc-50 px-3 py-1.5 font-mono text-sm text-zinc-950 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50">
                 {apiKey}
             </code>
 
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 max-sm:w-full max-sm:*:flex-1">
                 <CopyButton text={apiKey} label={m.setup_key_copy()} />
 
-                <Button class="gap-1.5" size="xs" color="alternative" onclick={download}>
+                <Button class="min-h-11 gap-1.5 sm:min-h-0" size="xs" color="alternative" onclick={download}>
                     <Icon name="download" class="size-3.5" />
                     {m.setup_key_download()}
                 </Button>

@@ -11,6 +11,7 @@ use App\Infrastructure\Http\AccessKeyListener;
 use App\Infrastructure\Security\AccessKeyCache;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use App\Tests\Mock\InMemoryInstanceSettingsRepository;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
@@ -31,7 +32,10 @@ final class AccessKeyListenerTest extends KernelTestCase
 
         $container->get(CacheItemPoolInterface::class)->deleteItem('access_key_origins');
 
-        $this->listener = new AccessKeyListener(true, '', $container->get(AccessKeyCache::class));
+        $settings = new InMemoryInstanceSettingsRepository();
+        $settings->settings->privateApi->enabled = true;
+
+        $this->listener = new AccessKeyListener($container->get(AccessKeyCache::class), $settings);
     }
 
     /**

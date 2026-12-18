@@ -20,23 +20,11 @@ use PhpMqtt\Client\Exceptions\MqttClientException;
  */
 final readonly class MqttPublisher
 {
-    /**
-     * @param bool $isEnabled Whether the operator enabled its broker (`ADMIN_MQTT_ENABLED`).
-     */
     public function __construct(
-        private bool $isEnabled,
         private LoggerInterface $logger,
         private MqttClientFactory $clientFactory,
         private PublicHostChecker $hostChecker
     ) {
-    }
-
-    /**
-     * Tells whether the operator enabled its broker (`ADMIN_MQTT_ENABLED`).
-     */
-    public function isEnabled(): bool
-    {
-        return $this->isEnabled;
     }
 
     /**

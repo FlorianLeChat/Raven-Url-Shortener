@@ -5,26 +5,15 @@ declare(strict_types=1);
 namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
 /**
- * The `app.mailer_sender` parameter names the API as the sender of every email, the Monolog alerts included.
- * The credentials of the DSN are encoded: the username is an email address, and the password may hold `@`, `:`
- *  or `/`.
+ * The mailer sends through the mail server of the settings of the instance, read at each email by the `raven://`
+ *  transport (see SettingsTransport): the administrator changes the server, its account and its password from the
+ *  website, without a restart. The sender of each email is set by EmailRenderer and CriticalAlertHandler.
  * @see https://symfony.com/doc/current/mailer.html
  */
 return App::config([
-    'parameters' => [
-        'app.mailer_sender' => 'Raven Url Shortener <%env(SMTP_USERNAME)%>',
-    ],
     'framework' => [
         'mailer' => [
-            'dsn' => 'smtp://%env(urlencode:SMTP_USERNAME)%:%env(urlencode:SMTP_PASSWORD)%'
-                . '@%env(SMTP_HOST)%:%env(SMTP_PORT)%',
-            'headers' => [
-                'From' => '%app.mailer_sender%',
-            ],
-            'enabled' => env('SMTP_ENABLED')->bool(),
-            'envelope' => [
-                'sender' => '%env(SMTP_USERNAME)%',
-            ],
+            'dsn' => 'raven://default',
         ],
     ],
 ]);
