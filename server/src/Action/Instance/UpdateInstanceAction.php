@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Action\Instance;
 
+use Random\RandomException;
 use App\Domain\Shared\Caller;
 use App\Responder\InstanceResponder;
 use App\Infrastructure\Http\OriginListener;
@@ -15,7 +16,7 @@ use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 
 /**
- * Endpoint letting the administrator open or close the features of the instance.
+ * Endpoint letting the administrator change the settings of the instance.
  *
  * @author Claude
  */
@@ -35,8 +36,10 @@ final class UpdateInstanceAction extends AbstractController
     }
 
     /**
-     * Opens or closes the features of the request body and answers the settings as they are now. The caller holds an
+     * Applies the settings of the request body and answers them as they are now. The caller holds an
      *  active administrator key, so the instance is set up.
+     *
+     * @throws RandomException
      *
      * @author Claude
      */
@@ -45,7 +48,7 @@ final class UpdateInstanceAction extends AbstractController
         #[MapRequestPayload(validationFailedStatusCode: 400)]
         UpdateInstanceRequest $input = new UpdateInstanceRequest()
     ): JsonResponse {
-        $settings = $this->service->updateSettings($input->linkCreation, $input->webhooks, $input->mqtt);
+        $settings = $this->service->updateSettings($input);
 
         return $this->responder->settings($settings, true, $caller);
     }

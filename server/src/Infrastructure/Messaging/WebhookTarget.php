@@ -8,7 +8,7 @@ use Symfony\Component\Uid\Uuid;
 use App\Domain\Link\Entity\LinkWebhook;
 
 /**
- * Endpoint a webhook request goes to: the webhook of a link, or the one of the operator (`ADMIN_WEBHOOK_URL`).
+ * Endpoint a webhook request goes to: the webhook of a link, or the one of the operator (see OperatorWebhookSettings).
  * Its URL and secret are copied when the event is queued: the link and its webhook may be deleted
  *  before the request runs.
  */

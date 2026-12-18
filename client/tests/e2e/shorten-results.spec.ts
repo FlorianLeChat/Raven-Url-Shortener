@@ -81,7 +81,7 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
     await expect( page.getByText( "0 / 100 visits" ) ).toBeVisible();
     await expect( page.getByText( "No options" ) ).toBeVisible();
 
-    await expect( page.getByText( "API keys and webhook secrets are shown only once." ) ).toBeVisible();
+    await expect( page.getByText( "Management keys and webhook secrets are shown only once." ) ).toBeVisible();
 
     const leaveDialog = page.getByRole( "dialog", { name: "Leave without your keys?" } );
     const title = page.getByRole( "heading", { level: 1, name: "Thank you! Your links are ready" } );
@@ -111,7 +111,7 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
     expect( await readDownload( await secretsFile ) ).toBe( [
         `${ baseURL }/redirect/docs`,
         "Target: https://www.example.org/guide",
-        `API key: ${ API_KEY }`,
+        `Management key: ${ API_KEY }`,
         `Webhook secret: ${ WEBHOOK_SECRET }`,
         "",
         `${ baseURL }/redirect/report`,
@@ -153,12 +153,12 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
     if ( canReadClipboard )
     {
         expect( await readClipboard( page ) ).toBe( `${ baseURL }/redirect/docs\n${ baseURL }/redirect/report` );
-        await page.getByRole( "button", { name: "Copy the API key of docs" } ).click();
+        await page.getByRole( "button", { name: "Copy: Management key of docs" } ).click();
         expect( await readClipboard( page ) ).toBe( API_KEY );
     }
 
     await page.getByRole( "button", { name: "Show the details of report" } ).click();
-    await expect( page.getByText( "No API key or webhook secret for this link." ) ).toBeVisible();
+    await expect( page.getByText( "No management key or webhook secret for this link." ) ).toBeVisible();
 
     await page.goBack();
     await expect( page.getByText( "The nest is empty. Enter an address above to start." ) ).toBeVisible();
@@ -220,7 +220,7 @@ test( "Lets the reader fix and retry the refused addresses, and says so when no 
     await page.getByRole( "checkbox", { name: "I have read and accept the legal notice" } ).check();
     await page.getByRole( "button", { name: "Create the 3 links" } ).click();
 
-    await expect( page.getByRole( "heading", { level: 1, name: "Thank you! Your link is ready" } ) ).toBeFocused();
+    await expect( page.getByRole( "heading", { level: 1, name: "Almost. Some of your links are ready" } ) ).toBeFocused();
     await expect( page.getByText( "1 of 3 links created. Fix the others below and try again." ) ).toBeVisible();
     await expect( page.getByText( "This does not affect the other links." ) ).toHaveCount( 2 );
 
@@ -239,6 +239,7 @@ test( "Lets the reader fix and retry the refused addresses, and says so when no 
     await expect( unreachable.getByText( "The server could not be reached. Check your connection and try again." ) ).toBeVisible();
     await unreachable.getByRole( "button", { name: "Try again" } ).click();
     await expect( page.getByText( "All 3 links are ready, and the raven is on watch." ) ).toBeVisible();
+    await expect( page.getByRole( "heading", { level: 1, name: "Thank you! Your links are ready" } ) ).toBeVisible();
     await expect( page.getByText( "Failed" ) ).toBeHidden();
 
     isCaptchaDown = true;
@@ -259,7 +260,7 @@ test( "Lets the reader fix and retry the refused addresses, and says so when no 
     await expect( page.getByText( "The raven could not create any of the 2 links. Fix them below and try again." ) ).toBeVisible();
     await expect( page.getByText( "The anti-robot check failed. Try again." ) ).toBeVisible();
     await expect( page.getByText( "The specified URL leads to the URL shortener itself." ) ).toBeVisible();
-    await expect( page.getByText( "The raven won't fly in circles" ) ).toBeVisible();
+    await expect( page.getByText( "A short link cannot lead back to this site." ) ).toBeVisible();
     await expect( page.getByText( "418 I'm a teapot" ) ).toBeVisible();
     await expect( page.getByText( "This does not affect the other links." ) ).toBeHidden();
 } );

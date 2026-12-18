@@ -1,17 +1,18 @@
+import { PUBLIC_API_URL } from "$app/env/public";
 import type { CaptchaChallenge } from "./types.js";
-import { PUBLIC_API_URL, PUBLIC_CAPTCHA_ENABLED } from "$app/env/public";
 
 /**
  * Gets an ALTCHA challenge from the API and solves its proof of work in Web Workers. The solver is
  * loaded on demand, so a site without CAPTCHA never downloads it.
  *
+ * @param enabled Whether the instance asks for the anti-robot check (see `access.captchaEnabled`).
  * @returns `undefined` when the CAPTCHA is disabled, the base64 payload the API expects in the `captcha`
  * field, or `null` when the challenge could not be obtained or solved.
  * @author Claude
  */
-export const solveCaptcha = async (): Promise<string | null | undefined> =>
+export const solveCaptcha = async ( enabled: boolean ): Promise<string | null | undefined> =>
 {
-    if ( !PUBLIC_CAPTCHA_ENABLED )
+    if ( !enabled )
     {
         return undefined;
     }

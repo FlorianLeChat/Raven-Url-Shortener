@@ -6,9 +6,11 @@ namespace App\Tests\Infrastructure\Mailer;
 
 use LogicException;
 use Twig\Environment;
+use App\Tests\TestHelperTrait;
 use App\Infrastructure\Deployment;
 use Symfony\Component\Mime\Address;
 use App\Infrastructure\Mailer\EmailRenderer;
+use App\Tests\Mock\InMemoryInstanceSettingsRepository;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
@@ -17,6 +19,8 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  */
 final class EmailRendererTest extends KernelTestCase
 {
+    use TestHelperTrait;
+
     /**
      * Creates the renderer of the given deployment, with the templates of the container.
      */
@@ -26,11 +30,16 @@ final class EmailRendererTest extends KernelTestCase
         $twig = self::getContainer()->get(Environment::class);
         $logoPath = self::getContainer()->getParameter('kernel.project_dir') . '/templates/emails/images/raven.png';
 
-        return new EmailRenderer($twig, $logoPath, '', new Deployment($environment, '1.4.0'));
+        $settings = new InMemoryInstanceSettingsRepository();
+        $settings->settings->smtp->username = 'raven@domain.com';
+
+        return new EmailRenderer($twig, $logoPath, new Deployment($environment, '1.4.0'), $settings);
     }
 
     public function testCreateWithMissingVariable(): void
     {
+        self::changeSmtp(true);
+
         /** @var EmailRenderer $renderer */
         $renderer = self::getContainer()->get(EmailRenderer::class);
 

@@ -1,9 +1,10 @@
 <script lang="ts">
     /**
      * Settings tab of the administrator: one switch per feature of the instance, the creation of links, the webhooks
-     * and the MQTT brokers. A switch saves its feature at once; a refusal of the API puts it back and says why under
-     * the list. The features are read once the tab opens, with the administrator API key, so the switches never show a
-     * state the API did not give. A saved switch also changes what the shortener offers for the rest of the visit.
+     * and the MQTT brokers, then the other settings of the instance (see `AdminSettings`). A switch saves its feature
+     * at once; a refusal of the API puts it back and says why under the list. The instance is read once the tab opens,
+     * with the administrator API key, so the switches and the fields never show a state the API did not give. A saved
+     * switch also changes what the shortener offers for the rest of the visit.
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a labelled `<section>`.
      *
      * @author Claude
@@ -14,17 +15,19 @@
     import Icon from "#lib/components/ui/Icon.svelte";
     import { FEATURES } from "#lib/config/features.js";
     import Toggle from "flowbite-svelte/Toggle.svelte";
+    import AdminSettings from "./AdminSettings.svelte";
     import { updateInstance } from "#lib/api/manage.js";
     import { access } from "#lib/state/access.svelte.js";
     import Heading from "flowbite-svelte/Heading.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { manager } from "#lib/state/manager.svelte.js";
-    import type { InstanceFeatures } from "#lib/api/types.js";
     import { getInstance, keyHeaders } from "#lib/api/instance.js";
+    import type { Instance, InstanceFeatures } from "#lib/api/types.js";
 
     const titleId = $props.id();
 
     let features = $state<InstanceFeatures | null>( null );
+    let instance = $state.raw<Instance | null>( null );
     let saving = $state<keyof InstanceFeatures | null>( null );
     let error = $state<string | null>( null );
 
@@ -34,8 +37,9 @@
 
         if ( result.ok )
         {
+            instance = result.data;
             features = result.data.features;
-            access.features = result.data.features;
+            access.apply( result.data );
         }
         else
         {
@@ -129,3 +133,9 @@
         {/if}
     </div>
 </section>
+
+{#if instance?.settings}
+    <div class="mt-6">
+        <AdminSettings {instance} adminSettings={instance.settings} />
+    </div>
+{/if}

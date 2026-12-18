@@ -16,6 +16,7 @@ use App\Domain\AccessKey\Enum\AccessKeyCapability;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use App\Tests\Mock\InMemoryInstanceSettingsRepository;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -47,7 +48,12 @@ final class OriginListenerTest extends TestCase
         $translator = $this->createStub(TranslatorInterface::class);
         $translator->method('trans')->willReturnArgument(0);
 
-        return new OriginListener($isPrivateApi, $allowedOrigins, $apiKey, $logger, $translator);
+        $settings = new InMemoryInstanceSettingsRepository();
+        $settings->settings->privateApi->enabled = $isPrivateApi;
+        $settings->settings->privateApi->allowedOrigins = $allowedOrigins;
+        $settings->settings->privateApi->key = $apiKey === '' ? null : $apiKey;
+
+        return new OriginListener($logger, $translator, $settings);
     }
 
     /**

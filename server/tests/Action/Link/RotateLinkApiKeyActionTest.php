@@ -39,7 +39,7 @@ final class RotateLinkApiKeyActionTest extends WebTestCase
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
-        self::assertErrorBody('{"code":403,"message":"This API key is not valid. Check it and try again."}', $this->client->getResponse()->getContent());
+        self::assertErrorBody('{"code":403,"message":"This key is not valid. Check it and try again."}', $this->client->getResponse()->getContent());
     }
 
     public function testRotateApiKeyOfLinkWithoutApiKey(): void
@@ -49,7 +49,7 @@ final class RotateLinkApiKeyActionTest extends WebTestCase
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
-        self::assertErrorBody('{"code":400,"message":"This short link has no API key."}', $this->client->getResponse()->getContent());
+        self::assertErrorBody('{"code":400,"message":"This short link has no management key."}', $this->client->getResponse()->getContent());
     }
 
     public function testRotateApiKeyWithSuccess(): void
@@ -108,7 +108,7 @@ final class RotateLinkApiKeyActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         self::assertResponseNotHasHeader(DomainExceptionMapper::ROTATION_DEADLINE_HEADER);
-        self::assertErrorBody('{"code":403,"message":"This API key expired more than 30 days ago, so the link can no longer be managed."}', $this->client->getResponse()->getContent());
+        self::assertErrorBody('{"code":403,"message":"This management key expired more than 30 days ago, so the link can no longer be managed."}', $this->client->getResponse()->getContent());
 
         $deadline = $this->expireApiKey('-10 days');
 

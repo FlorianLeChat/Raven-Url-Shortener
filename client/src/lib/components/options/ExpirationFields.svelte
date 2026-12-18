@@ -34,12 +34,12 @@
     {/each}
 </div>
 
-<div class="max-w-xs">
+<div>
     <Label class="mb-1.5" for="expires-at">{m.options_expiration_label()}</Label>
 
     <Input
         id="expires-at"
-        class="font-mono"
+        class="max-w-xs font-mono"
         type="datetime-local"
         min={options.expirationMin}
         max={options.expirationMax}

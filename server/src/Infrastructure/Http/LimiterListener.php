@@ -11,6 +11,7 @@ use Symfony\Component\HttpFoundation\Request;
 use App\Domain\AccessKey\Enum\AccessKeyCapability;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use App\Domain\Instance\Port\InstanceSettingsRepository;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
@@ -34,12 +35,12 @@ final readonly class LimiterListener
      * @author Florian Trayon
      */
     public function __construct(
-        private bool $isRateLimitEnabled,
         private array $enabledLocales,
         private LoggerInterface $logger,
         private RateLimiterFactoryInterface $readApiLimiter,
         private RateLimiterFactoryInterface $writeApiLimiter,
-        protected TranslatorInterface $translator
+        protected TranslatorInterface $translator,
+        private InstanceSettingsRepository $settings
     ) {
     }
 
@@ -97,9 +98,10 @@ final readonly class LimiterListener
     }
 
     /**
-     * Checks the limit of every request when `RATE_LIMIT_ENABLED` is set, except the administrator ones
-     *  (see AdminApiKeyListener) and those of an access key granting the `rate_limit_bypass` capability
-     *  (see AccessKeyListener).
+     * Checks the limit of every request while the administrator keeps the rate limits on (see RateLimitSettings),
+     *  except the administrator ones (see AdminApiKeyListener) and those of an access key granting the
+     *  `rate_limit_bypass` capability (see AccessKeyListener). The limits themselves are read by the factories
+     *  (see SettingsRateLimiterFactory).
      *
      * @author Florian Trayon
      */
@@ -109,7 +111,7 @@ final readonly class LimiterListener
         $isAdmin = $request->attributes->getBoolean(AdminApiKeyListener::IS_ADMIN);
         $isBypassed = AccessKeyListener::hasCapability($request, AccessKeyCapability::RateLimitBypass);
 
-        if (!$this->isRateLimitEnabled || $isAdmin || $isBypassed) {
+        if ($isAdmin || $isBypassed || !$this->settings->get()->rateLimits->enabled) {
             return;
         }
 

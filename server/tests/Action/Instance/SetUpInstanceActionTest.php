@@ -117,12 +117,19 @@ final class SetUpInstanceActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
 
-        $setup = $this->setUpInstance(['token' => $matches[1], 'linkCreation' => false]);
+        $setup = $this->setUpInstance([
+            'token' => $matches[1],
+            'linkCreation' => false,
+            'frontendUrl' => 'https://raven.example.org',
+            'captcha' => ['enabled' => true]
+        ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         self::assertTrue($setup['initialized']);
         self::assertSame(['linkCreation' => false, 'webhooks' => true, 'mqtt' => true], $setup['features']);
         self::assertIsString($setup['apiKey']);
+        self::assertSame(['enabled' => true], $setup['captcha']);
+        self::assertSame('https://raven.example.org', $setup['settings']['frontendUrl']);
 
         $this->client->request('GET', '/v1/instance', server: ['HTTP_Authorization' => 'Bearer ' . $setup['apiKey']]);
 

@@ -8,8 +8,11 @@ use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Process\Process;
 use App\Tests\Mock\MqttClientSpyFactory;
 use App\Tests\Mock\HttpClientResponseFactory;
+use App\Domain\Instance\Entity\InstanceSettings;
 use Symfony\Component\Process\PhpExecutableFinder;
 use App\Infrastructure\Messaging\MqttClientFactory;
+use App\Domain\Instance\Port\InstanceSettingsRepository;
+use App\Infrastructure\Persistence\Fixture\InstanceSettingsFixture;
 
 /**
  * Helpers shared by the tests.
@@ -17,9 +20,9 @@ use App\Infrastructure\Messaging\MqttClientFactory;
 trait TestHelperTrait
 {
     /**
-     * Webhook of the operator in the test environment (see `phpunit.xml`).
+     * Webhook of the operator in the fixtures.
      */
-    protected const string OPERATOR_WEBHOOK = 'https://operator.example.com/webhook';
+    protected const string OPERATOR_WEBHOOK = InstanceSettingsFixture::OPERATOR_WEBHOOK;
 
     /**
      * Webhook of `link1` in the fixtures.
@@ -27,9 +30,9 @@ trait TestHelperTrait
     protected const string LINK_WEBHOOK = 'https://webhook.example.com/link1';
 
     /**
-     * MQTT broker of the operator in the test environment (`ADMIN_MQTT_HOST` of `.env`).
+     * MQTT broker of the operator in the fixtures.
      */
-    protected const string OPERATOR_BROKER = 'mosquitto';
+    protected const string OPERATOR_BROKER = InstanceSettingsFixture::OPERATOR_BROKER;
 
     /**
      * MQTT broker of `link1` in the fixtures.
@@ -88,6 +91,33 @@ trait TestHelperTrait
     }
 
     /**
+     * Changes the settings of the instance in the test database, as the administrator would.
+     *
+     * @param callable(InstanceSettings): void $change
+     */
+    protected static function changeSettings(callable $change): void
+    {
+        /** @var InstanceSettingsRepository $repository */
+        $repository = self::getContainer()->get(InstanceSettingsRepository::class);
+        $settings = $repository->get();
+
+        $change($settings);
+        $repository->save($settings);
+    }
+
+    /**
+     * Turns SMTP on, the administrator receiving the summaries at `$address`, or off.
+     */
+    protected static function changeSmtp(bool $isEnabled, string $address = 'admin@domain.com'): void
+    {
+        self::changeSettings(static function (InstanceSettings $settings) use ($isEnabled, $address): void {
+            $settings->smtp->enabled = $isEnabled;
+            $settings->smtp->host = 'smtp.example.com';
+            $settings->smtp->username = $address;
+        });
+    }
+
+    /**
      * Requests the container sent to the webhook at `$url`, in order, each with its decoded body
      *  and its headers as `Name: value` lines.
      *
@@ -125,7 +155,7 @@ trait TestHelperTrait
 
     /**
      * Topics the container published on the MQTT brokers of the host, in order: the operator broker
-     *  by default (`ADMIN_MQTT_HOST`).
+     *  by default.
      *
      * @return string[]
      */

@@ -12,8 +12,8 @@ final readonly class PublishLinkEvents
 {
     /**
      * @param MqttTarget|null $target Broker of a link, read again at each attempt and used as it is only once
-     *  deleted; null for the one of the operator: its settings are read from the configuration of the worker,
-     *  so the queue never holds its password.
+     *  deleted; null for the one of the operator: its settings are read from the settings of the instance at each
+     *  attempt, so the queue never holds its password.
      * @param LinkEventMessage[] $messages
      */
     public function __construct(

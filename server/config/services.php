@@ -5,20 +5,20 @@ declare(strict_types=1);
 namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
 use App\Infrastructure\Deployment;
+use App\Responder\InstanceResponder;
 use Monolog\Formatter\LineFormatter;
 use App\Tests\Mock\DnsRecordResolver;
 use App\Responder\ServerIndexResponder;
 use App\Tests\Mock\MqttClientSpyFactory;
 use App\Tests\Mock\MessengerWorkerRunner;
+use App\Infrastructure\Security\RateLimit;
 use App\Infrastructure\Http\OriginListener;
-use App\Infrastructure\Messaging\MqttTarget;
 use App\Infrastructure\Mailer\EmailRenderer;
 use App\Infrastructure\Http\LimiterListener;
 use App\Tests\Mock\HttpClientResponseFactory;
 use App\Infrastructure\Http\AccessKeyListener;
 use App\Infrastructure\Http\ExceptionListener;
 use App\Infrastructure\Messaging\WebhookSender;
-use App\Infrastructure\Messaging\MqttPublisher;
 use App\Infrastructure\Http\AdminRouteListener;
 use App\Infrastructure\Security\CaptchaVerifier;
 use App\Infrastructure\Http\AdminApiKeyListener;
@@ -29,11 +29,12 @@ use App\Infrastructure\Messaging\MqttClientFactory;
 use App\Infrastructure\Messaging\LinkEventNotifier;
 use App\Infrastructure\Console\Command\StatusCommand;
 use App\Infrastructure\Messaging\LinkDestinationGuard;
-use App\Infrastructure\Http\RequestShortenerAddresses;
+use App\Infrastructure\Mailer\SettingsTransportFactory;
+use Symfony\Component\RateLimiter\Storage\CacheStorage;
 use App\Infrastructure\Console\Command\UserReportSummary;
-use App\Infrastructure\Console\Command\TrustRequestSummary;
-use App\Infrastructure\Messaging\LinkEventDeliveryHandler;
 use Egulias\EmailValidator\Validation\DNSGetRecordWrapper;
+use App\Infrastructure\Security\SettingsRateLimiterFactory;
+use App\Infrastructure\Console\Command\TrustRequestSummary;
 use App\Infrastructure\Console\Command\FailedMessageCleanup;
 use App\Infrastructure\Messaging\EncryptedMessageSerializer;
 use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
@@ -44,9 +45,6 @@ use Doctrine\DBAL\Driver\AbstractSQLiteDriver\Middleware\EnableForeignKeys;
  */
 return static function (ContainerConfigurator $container): void {
     $container->parameters()
-        ->set('app.private_api', '%env(bool:PRIVATE_API)%')
-        ->set('app.captcha_enabled', '%env(bool:CAPTCHA_ENABLED)%')
-        ->set('app.captcha_hmac', '%env(string:CAPTCHA_HMAC)%')
         ->set('app.encryption_key', '%env(string:ENCRYPTION_KEY)%');
 
     $services = $container->services()
@@ -70,70 +68,48 @@ return static function (ContainerConfigurator $container): void {
         ->arg('$failedTransport', service('messenger.transport.failed'));
 
     $services->set(UserReportSummary::class)
-        ->bind('bool $isSmtpEnabled', '%env(bool:SMTP_ENABLED)%')
-        ->bind('string $smtpUsername', '%env(string:SMTP_USERNAME)%')
         ->bind('string $locale', '%kernel.default_locale%')
         ->tag('console.command');
 
     $services->set(TrustRequestSummary::class)
-        ->bind('bool $isSmtpEnabled', '%env(bool:SMTP_ENABLED)%')
-        ->bind('string $smtpUsername', '%env(string:SMTP_USERNAME)%')
         ->bind('string $locale', '%kernel.default_locale%')
         ->tag('console.command');
 
     $services->set(EmailRenderer::class)
-        ->bind('string $logoPath', '%kernel.project_dir%/templates/emails/images/raven.png')
-        ->bind('string $siteUrl', '%env(string:FRONTEND_URL)%');
+        ->bind('string $logoPath', '%kernel.project_dir%/templates/emails/images/raven.png');
 
-    $services->set(RequestShortenerAddresses::class)
-        ->bind('string $siteUrl', '%env(string:FRONTEND_URL)%');
+    $services->set(SettingsTransportFactory::class)
+        ->arg('$smtpFactory', service('mailer.transport_factory.smtp'))
+        ->tag('mailer.transport_factory');
 
     $services->set(ReportReviewMailer::class)
-        ->bind('bool $isSmtpEnabled', '%env(bool:SMTP_ENABLED)%')
         ->tag('kernel.event_listener', ['event' => 'kernel.terminate', 'method' => 'dispatchQueuedOutcomes'])
         ->tag('kernel.event_listener', ['event' => 'console.terminate', 'method' => 'dispatchQueuedOutcomes']);
 
     $services->set(ReminderEmailMailer::class)
-        ->bind('bool $isSmtpEnabled', '%env(bool:SMTP_ENABLED)%')
-        ->bind('string $siteUrl', '%env(string:FRONTEND_URL)%')
         ->tag('kernel.event_listener', ['event' => 'kernel.terminate', 'method' => 'dispatchQueuedEmails'])
         ->tag('kernel.event_listener', ['event' => 'console.terminate', 'method' => 'dispatchQueuedEmails']);
 
     $services->set(LinkEventNotifier::class)
-        ->bind('bool $isWebhookEnabled', '%env(bool:ADMIN_WEBHOOK_ENABLED)%')
-        ->bind('string $operatorUrl', '%env(string:ADMIN_WEBHOOK_URL)%')
-        ->bind('array $operatorEvents', '%env(csv:ADMIN_WEBHOOK_EVENTS)%')
-        ->bind('array $mqttEvents', '%env(csv:ADMIN_MQTT_EVENTS)%')
         ->tag('kernel.event_listener', ['event' => 'kernel.terminate', 'method' => 'dispatchQueuedEvents'])
         ->tag('kernel.event_listener', ['event' => 'console.terminate', 'method' => 'dispatchQueuedEvents']);
 
     $services->set(WebhookSender::class)
         ->arg('$operatorHttpClient', service('http_client.transport'));
 
+    $services->set('app.rate_limiter_storage', CacheStorage::class)
+        ->args([service('cache.rate_limiter')]);
+
+    foreach (RateLimit::cases() as $rateLimit) {
+        $services->set('limiter.' . $rateLimit->value, SettingsRateLimiterFactory::class)
+            ->arg('$rateLimit', $rateLimit)
+            ->arg('$storage', service('app.rate_limiter_storage'))
+            ->arg('$lockFactory', service('lock.default.factory'));
+    }
+
     $services->set(LinkDestinationGuard::class)
-        ->bind('int $rateLimit', '%env(int:RATE_LIMIT_WEBHOOK)%');
-
-    $services->set('app.operator_mqtt_target', MqttTarget::class)
-        ->factory([MqttTarget::class, 'forOperator'])
-        ->args([
-            '%env(string:ADMIN_MQTT_HOST)%',
-            '%env(int:ADMIN_MQTT_PORT)%',
-            '%env(string:ADMIN_MQTT_USERNAME)%',
-            '%env(string:ADMIN_MQTT_PASSWORD)%',
-            '%env(bool:ADMIN_MQTT_TLS)%',
-            '%env(string:ADMIN_MQTT_TLS_CA_FILE)%',
-            '%env(string:ADMIN_MQTT_TOPIC_PREFIX)%',
-            '%env(int:ADMIN_MQTT_QOS)%',
-            '%env(bool:ADMIN_MQTT_RETAIN)%'
-        ]);
-
-    $services->set(MqttPublisher::class)
-        ->bind('bool $isEnabled', '%env(bool:ADMIN_MQTT_ENABLED)%');
-
-    $services->set(LinkEventDeliveryHandler::class)
-        ->bind('string $operatorUrl', '%env(string:ADMIN_WEBHOOK_URL)%')
-        ->bind('string $operatorSecret', '%env(string:ADMIN_WEBHOOK_SECRET)%')
-        ->bind(MqttTarget::class . ' $operatorTarget', service('app.operator_mqtt_target'));
+        ->arg('$linkWebhookLimiter', service('limiter.' . RateLimit::LinkWebhook->value))
+        ->arg('$deliveryTimeLimiter', service('limiter.delivery_time'));
 
     $services->set(EncryptedMessageSerializer::class)
         ->bind('string $encryptionKey', '%app.encryption_key%');
@@ -142,13 +118,9 @@ return static function (ContainerConfigurator $container): void {
         ->tag('kernel.event_listener', ['event' => 'kernel.request', 'method' => 'onKernelRequest', 'priority' => 128]);
 
     $services->set(AccessKeyListener::class)
-        ->bind('bool $isPrivateApi', '%app.private_api%')
-        ->bind('string $privateApiKey', '%env(string:PRIVATE_API_KEY)%')
         ->tag('kernel.event_listener', ['event' => 'kernel.request', 'method' => 'onKernelRequest', 'priority' => 128]);
 
     $services->set(CaptchaVerifier::class)
-        ->bind('bool $isEnabled', '%app.captcha_enabled%')
-        ->bind('string $hmacKey', '%app.captcha_hmac%')
         ->arg('$lockFactory', service('lock.captcha.factory'));
 
     $services->set('monolog.formatter.raven_line', LineFormatter::class)
@@ -165,13 +137,13 @@ return static function (ContainerConfigurator $container): void {
     $services->set(ServerIndexResponder::class)
         ->bind('string $version', '%env(string:VERSION)%');
 
+    $services->set(InstanceResponder::class)
+        ->bind('string $version', '%env(string:VERSION)%');
+
     $services->set(ExceptionListener::class)
         ->tag('kernel.event_listener');
 
     $services->set(OriginListener::class)
-        ->bind('bool $isPrivateApi', '%env(bool:PRIVATE_API)%')
-        ->bind('array $allowedOrigins', '%env(csv:PRIVATE_API_ALLOWED_ORIGINS)%')
-        ->bind('string $apiKey', '%env(string:PRIVATE_API_KEY)%')
         ->tag('kernel.event_listener', ['event' => 'kernel.request', 'method' => 'onKernelRequest', 'priority' => 24])
         ->tag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onKernelResponse']);
 
@@ -209,8 +181,9 @@ return static function (ContainerConfigurator $container): void {
 
     if ($container->env() === 'prod') {
         $services->set(LimiterListener::class)
-            ->bind('bool $isRateLimitEnabled', '%env(bool:RATE_LIMIT_ENABLED)%')
             ->bind('array $enabledLocales', '%kernel.enabled_locales%')
+            ->arg('$readApiLimiter', service('limiter.' . RateLimit::ReadApi->value))
+            ->arg('$writeApiLimiter', service('limiter.' . RateLimit::WriteApi->value))
             ->tag('kernel.event_listener', ['priority' => 64]);
     }
 };

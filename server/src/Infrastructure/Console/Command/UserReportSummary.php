@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Infrastructure\Console\Command;
 
 use Symfony\Component\Mime\Email;
-use Symfony\Component\Mime\Address;
 use App\Domain\Report\Entity\Report;
 use App\Domain\Report\Enum\ReportStatus;
 use Doctrine\ORM\EntityManagerInterface;
@@ -30,15 +29,11 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 final class UserReportSummary extends Command
 {
     /**
-     * @param bool $isSmtpEnabled Whether emails can be sent (`SMTP_ENABLED`).
-     * @param string $smtpUsername Address receiving the summary, which is also the SMTP account (`SMTP_USERNAME`).
      * @param string $locale Language of the summary (`kernel.default_locale`).
      *
      * @author Florian Trayon
      */
     public function __construct(
-        private readonly bool $isSmtpEnabled,
-        private readonly string $smtpUsername,
         private readonly string $locale,
         private readonly MailerInterface $mailer,
         private readonly EmailRenderer $renderer,
@@ -57,7 +52,9 @@ final class UserReportSummary extends Command
     {
         $subject = $this->translator->trans('summary.subject', ['%count%' => $count], 'emails', $this->locale);
 
-        return $this->renderer->create(new Address($this->smtpUsername), $subject, 'reports_summary', [
+        $recipient = $this->renderer->getAdministratorAddress();
+
+        return $this->renderer->create($recipient, $subject, 'reports_summary', [
             'count' => $count,
             'locale' => $this->locale
         ]);
@@ -103,7 +100,7 @@ final class UserReportSummary extends Command
         $io = new SymfonyStyle($input, $output);
         $io->title(sprintf('Summary of %d user report(s)', $count));
 
-        if (!$this->isSmtpEnabled) {
+        if (!$this->renderer->canSend()) {
             $io->error('SMTP is disabled.');
             return Command::SUCCESS;
         }

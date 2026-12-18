@@ -15,9 +15,10 @@ info:
 
         **By using this service, you accept our [legal notice](https://url.florian-dev.fr/legal).**
 
-        Rate limiting enabled: **${RATE_LIMIT_ENABLED}**. When it is on, each IPv4 address, or each IPv6 /64 prefix
-        (the block an internet provider gives a single subscriber), can send
-        **${RATE_LIMIT_READ_API} read requests** and **${RATE_LIMIT_WRITE_API} write requests** per minute.
+        The administrator of the instance can turn rate limiting on. Each IPv4 address, or each IPv6 /64 prefix
+        (the block an internet provider gives a single subscriber), can then send a number of read requests and
+        a number of write requests per minute, both set by the administrator (see `PATCH /v1/instance`); the
+        `X-RVN-RateLimit-Limit` header of each response gives the current one.
         These limits may change with the use and load of the service. To raise them for your own use,
         contact an administrator at `contact@florian-dev.fr`.
 
@@ -62,9 +63,9 @@ info:
           An administrator endpoint checks this key before it looks for the resource: without the key, the answer
           is `401` or `403`, never `404`.
 
-        The **private API key** has its own header, `X-RVN-Api-Key: <key>`. When the server runs as
-        a private API with a key, every request must send it from an allowed origin, in addition to the
-        endpoint's own secret, unless it sends the administrator API key.
+        The **private API key** has its own header, `X-RVN-Api-Key: <key>`. When the administrator turns the
+        private API on with a key (see `PATCH /v1/instance`), every request must send it from an allowed origin,
+        in addition to the endpoint's own secret, unless it sends the administrator API key.
 
         The `X-RVN-Api-Key` header can carry an **access key** instead. An administrator creates one with
         `POST /v1/access-key`, or with the `app:access-key` console command on the server, and gives it to a trusted
@@ -89,8 +90,9 @@ info:
 
         # CAPTCHA
 
-        When the CAPTCHA is enabled on the server, whether the API is private or public, creating and reporting
-        a link require a solved [ALTCHA](https://altcha.org/) proof-of-work challenge.
+        When the administrator turns the CAPTCHA on (`captcha.enabled` in `GET /v1/instance`), whether the API
+        is private or public, creating and reporting a link require a solved [ALTCHA](https://altcha.org/)
+        proof-of-work challenge.
         Get a challenge from `GET /v1/captcha` and find the `number` for which the
         SHA-256 hash of `salt` + `number` equals `challenge` (as `altcha-lib` does). Then send the JSON object
         `{algorithm, challenge, number, salt, signature}`, encoded in base64, in the `captcha` body field.
@@ -129,9 +131,9 @@ info:
         # Webhooks and MQTT
 
         The API sends an event when something happens to a link. The server operator can receive every
-        event of every link on their own webhook and MQTT broker. A link creator can receive the events
-        of their own link: set `options.webhookUrl`, together with `options.apiManagement`, and choose the events
-        in `options.webhookEvents`.
+        event of every link on their own webhook and MQTT broker, set by the administrator (see
+        `PATCH /v1/instance`). A link creator can receive the events of their own link: set `options.webhookUrl`,
+        together with `options.apiManagement`, and choose the events in `options.webhookEvents`.
 
         | Event | Sent when | `data` |
         | --- | --- | --- |
@@ -192,10 +194,11 @@ info:
         ```
 
         A link's webhook must use HTTPS and cannot point to a private network address. It has 3 seconds
-        to answer with a 2xx status, and redirections are not followed. It receives at most **${RATE_LIMIT_WEBHOOK}**
-        requests per minute (0 means no limit) and 10 seconds of delivery per minute, retries included. Events
-        beyond that are dropped, so an endpoint should answer at once and do its work afterwards. After 5 failed
-        requests in a row, it stops receiving events until its owner updates it or a test request succeeds.
+        to answer with a 2xx status, and redirections are not followed. It receives at most the number of
+        requests per minute the administrator sets (`settings.rateLimits.webhook`, 0 meaning no limit) and
+        10 seconds of delivery per minute, retries included. Events beyond that are dropped, so an endpoint should
+        answer at once and do its work afterwards. After 5 failed requests in a row, it stops receiving events until
+        its owner updates it or a test request succeeds.
 
         Before a link's webhook is saved, for a new link or a new URL, the API sends it `link.ping` with
         a random `data.challenge`. The endpoint must answer within 3 seconds with a 2xx status and the challenge
@@ -1334,7 +1337,7 @@ paths:
                 The response says whether the endpoint answered with a 2xx status. Such an answer enables
                 a disabled webhook again. A failed test does not count as a failure.
 
-                The test counts toward the webhook's limit of **${RATE_LIMIT_WEBHOOK}** requests per minute.
+                The test counts toward the webhook's limit of requests per minute (see the Webhooks and MQTT section).
                 Beyond that limit, the test gets `429` with a `Retry-After` header, without the API rate limit
                 headers, and a message saying the destination has received its events for this minute.
                 A disabled or reported link cannot be tested.
@@ -1438,7 +1441,7 @@ paths:
                 the broker acknowledged it. An acknowledgment enables a disabled broker again. A failed test does
                 not count as a failure.
 
-                The test counts toward the broker's limit of **${RATE_LIMIT_WEBHOOK}** events per minute.
+                The test counts toward the broker's limit of events per minute (see the Webhooks and MQTT section).
                 Beyond that limit, the test gets `429` with a `Retry-After` header, without the API rate limit
                 headers, and a message saying the destination has received its events for this minute.
                 A disabled or reported link cannot be tested.
@@ -2033,7 +2036,7 @@ paths:
                                 $ref: '#/components/schemas/Error'
                             example:
                                 code: 400
-                                message: 'This short link has no API key.'
+                                message: 'This short link has no management key.'
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '401':
                     $ref: '#/components/responses/ApiKeyMissing'
@@ -3183,13 +3186,16 @@ paths:
             tags:
                 - Instance
             operationId: getInstance
-            summary: 'Read instance features'
+            summary: 'Read instance settings'
             description: |
-                Read whether the instance is set up, the features it offers, which the administrator opens or closes
-                with `PATCH /v1/instance`, and what the credential of the request unlocks: `caller.admin` is `true` for
+                Read whether the instance is set up, its version, the features it offers, which the administrator
+                opens or closes with `PATCH /v1/instance`, its public settings (the CAPTCHA and the analytics the
+                website loads), and what the credential of the request unlocks: `caller.admin` is `true` for
                 the administrator API key, and `caller.capabilities` lists the capabilities of an access key sent in
                 the `X-RVN-Api-Key` header. A client can call it to tell the two kinds of key apart before it uses one.
                 The website reads `initialized` to send the first visitor of a new instance to its setup page.
+                With the administrator API key, the answer also holds `settings`, the other settings of the instance.
+                Their secrets are never returned: `hasKey`, `hasPassword` and `hasSecret` only tell whether one is set.
                 An unknown access key gets `403`, and an `Authorization` header that holds anything but the
                 administrator API key gets `400`.
             security:
@@ -3202,7 +3208,7 @@ paths:
                     source: 'curl https://api.url.florian-dev.fr/v1/instance'
             responses:
                 '200':
-                    description: 'Instance features and rights of the caller'
+                    description: 'Instance settings and rights of the caller'
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
@@ -3214,14 +3220,23 @@ paths:
                                 $ref: '#/components/schemas/Instance'
                             example:
                                 initialized: true
+                                version: '1.4.0'
                                 features:
                                     linkCreation: true
                                     webhooks: true
                                     mqtt: true
+                                captcha:
+                                    enabled: false
+                                analytics:
+                                    enabled: false
+                                    endpoint: ''
+                                    projectId: ''
+                                    environment: ''
+                                    respectDnt: true
+                                updatedAt: null
                                 caller:
                                     admin: false
                                     capabilities: []
-                                updatedAt: null
                 '400':
                     $ref: '#/components/responses/UnexpectedAuthorization'
                 '403':
@@ -3234,19 +3249,34 @@ paths:
             tags:
                 - Instance
             operationId: updateInstance
-            summary: 'Open or close instance features'
+            summary: 'Change instance settings'
             description: |
-                Open or close the creation of links, the webhooks and the MQTT brokers for the whole instance.
-                Each feature left out of the body keeps its state. Administrators only: the request requires the
-                administrator API key, which goes through every closed feature.
+                Change the settings of the whole instance. Administrators only: the request requires the
+                administrator API key, which goes through every closed feature. Each setting left out of the body,
+                or sent as `null`, keeps its value. A group sent (`captcha`, `smtp`...) replaces the whole group: its
+                fields left out take their default. Its secret is the exception: a secret left out or `null` keeps the
+                current one, and an empty string removes it. The changes apply from the next request, without a
+                restart.
 
                 - `linkCreation: false`: `POST /v1/link` answers `403`.
                 - `webhooks: false`: a request setting `options.webhookUrl`, or testing a webhook, answers `403`.
                   The existing webhooks of the links receive no event until the webhooks open again.
                 - `mqtt: false`: the same for `options.mqttUrl` and the MQTT brokers of the links.
+                - `frontendUrl`: address of the website, used for the links in the emails.
+                - `captcha`: turns the CAPTCHA on or off. The server draws the key signing the challenges the first
+                  time it is turned on; a body cannot set it.
+                - `privateApi`: makes the API private, with the browser origins allowed to call it (`*` for any) and
+                  the private API key the requests send in `X-RVN-Api-Key`.
+                - `rateLimits`: the requests per minute of each address, and the events per minute of the webhook
+                  and the MQTT broker of each link (`0` for no limit).
+                - `smtp`: the mail server. The account in `username` sends the emails and receives the summaries and
+                  the alerts of the administrator.
+                - `operatorWebhook` and `operatorMqtt`: the destinations of the operator, which receive the events
+                  of every link (all of them when `events` is empty), whatever `webhooks` and `mqtt` say.
+                - `analytics`: the Umami analytics the website loads, never for a visitor who sends Do Not Track
+                  or Global Privacy Control when `respectDnt` is on.
 
-                Removing a webhook or an MQTT broker stays possible while its feature is closed. The destinations of
-                the operator (`ADMIN_WEBHOOK_*`, `ADMIN_MQTT_*`) ignore these settings.
+                Removing a webhook or an MQTT broker stays possible while its feature is closed.
             security:
                 -   AdminApiKeyAuth: []
             x-codeSamples:
@@ -3256,16 +3286,16 @@ paths:
                         curl -X PATCH https://api.url.florian-dev.fr/v1/instance \
                             -H "Authorization: Bearer <administrator API key>" \
                             -H "Content-Type: application/json" \
-                            -d '{"webhooks": false, "mqtt": false}'
+                            -d '{"webhooks": false, "captcha": {"enabled": true}}'
             requestBody:
                 required: true
                 content:
                     application/json:
                         schema:
-                            $ref: '#/components/schemas/InstanceFeaturesInput'
+                            $ref: '#/components/schemas/InstanceSettingsInput'
             responses:
                 '200':
-                    description: 'Instance features as they are now'
+                    description: 'Instance settings as they are now'
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
@@ -3277,17 +3307,60 @@ paths:
                                 $ref: '#/components/schemas/Instance'
                             example:
                                 initialized: true
+                                version: '1.4.0'
                                 features:
                                     linkCreation: true
                                     webhooks: false
-                                    mqtt: false
+                                    mqtt: true
+                                captcha:
+                                    enabled: true
+                                analytics:
+                                    enabled: true
+                                    endpoint: 'https://analytics.example.com'
+                                    projectId: 'raven'
+                                    environment: 'production'
+                                    respectDnt: true
+                                updatedAt:
+                                    date: '2026-12-15 20:19:24.141011'
+                                    timezone_type: 3
+                                    timezone: Europe/Paris
                                 caller:
                                     admin: true
                                     capabilities: []
-                                updatedAt:
-                                    date: '2026-12-13 14:05:09.412377'
-                                    timezone_type: 3
-                                    timezone: Europe/Paris
+                                settings:
+                                    frontendUrl: 'https://url.example.org'
+                                    privateApi:
+                                        enabled: false
+                                        allowedOrigins: []
+                                        hasKey: false
+                                    rateLimits:
+                                        enabled: true
+                                        readApi: 60
+                                        writeApi: 30
+                                        webhook: 60
+                                    smtp:
+                                        enabled: true
+                                        host: 'smtp.example.com'
+                                        port: 465
+                                        username: 'raven@example.com'
+                                        hasPassword: true
+                                    operatorWebhook:
+                                        enabled: true
+                                        url: 'https://operator.example.com/webhook'
+                                        events: []
+                                        hasSecret: true
+                                    operatorMqtt:
+                                        enabled: false
+                                        host: ''
+                                        port: 1883
+                                        username: ''
+                                        hasPassword: false
+                                        tls: false
+                                        tlsCaFile: ''
+                                        topicPrefix: 'raven'
+                                        qos: 1
+                                        retain: false
+                                        events: []
                 '400':
                     $ref: '#/components/responses/ValidationFailed'
                 '401':
@@ -3314,9 +3387,11 @@ paths:
 
                 The request needs a setup token, printed on the server by `php bin/console app:setup-token`, valid
                 for 60 minutes and used once: a new instance cannot be taken by its first visitor. The body may also
-                open or close the features of the instance, each left out staying open. The instance is set up while
-                an access key granting `admin` is neither revoked nor expired: it then answers `409`, and a lost
-                administrator key is replaced with the `app:access-key` console command.
+                hold every setting of `PATCH /v1/instance`: the features left out stay open, the other settings left
+                out keep their defaults (CAPTCHA, private API, rate limits, SMTP, operator destinations and analytics
+                off). The instance is set up while an access key granting `admin` is neither revoked nor expired: it
+                then answers `409`, and a lost administrator key is replaced with the `app:access-key` console
+                command.
             security:
                 -   {}
                 -   PrivateApiKeyAuth: []
@@ -3326,30 +3401,23 @@ paths:
                     source: |
                         curl -X POST https://api.url.florian-dev.fr/v1/instance/setup \
                             -H "Content-Type: application/json" \
-                            -d '{"token": "<setup token>", "webhooks": false}'
+                            -d '{"token": "<setup token>", "frontendUrl": "https://url.example.org"}'
             requestBody:
                 required: true
                 content:
                     application/json:
                         schema:
-                            type: object
-                            required:
-                                - token
-                            properties:
-                                token:
-                                    type: string
-                                    maxLength: 100
-                                    description: 'Setup token printed by `app:setup-token`.'
-                                    example: 'Zq3m0e7XbV2nR5tY8uA1cD4fG6hJ9kL0mN2oP5qS7wE='
-                                linkCreation:
-                                    type: boolean
-                                    description: 'Opens or closes the creation of links. Open when left out.'
-                                webhooks:
-                                    type: boolean
-                                    description: 'Opens or closes the webhooks of the links. Open when left out.'
-                                mqtt:
-                                    type: boolean
-                                    description: 'Opens or closes the MQTT brokers of the links. Open when left out.'
+                            allOf:
+                                -   type: object
+                                    required:
+                                        - token
+                                    properties:
+                                        token:
+                                            type: string
+                                            maxLength: 100
+                                            description: 'Setup token printed by `app:setup-token`.'
+                                            example: 'Zq3m0e7XbV2nR5tY8uA1cD4fG6hJ9kL0mN2oP5qS7wE='
+                                -   $ref: '#/components/schemas/InstanceSettingsInput'
             responses:
                 '201':
                     description: 'Instance set up, with its administrator API key'
@@ -3365,8 +3433,12 @@ paths:
                                 required:
                                     - apiKey
                                     - initialized
+                                    - version
                                     - features
+                                    - captcha
+                                    - analytics
                                     - updatedAt
+                                    - settings
                                 properties:
                                     apiKey:
                                         type: string
@@ -3377,23 +3449,75 @@ paths:
                                     initialized:
                                         type: boolean
                                         title: 'Always true'
+                                    version:
+                                        type: string
+                                        title: 'Version of the API'
                                     features:
                                         $ref: '#/components/schemas/InstanceFeatures'
+                                    captcha:
+                                        $ref: '#/components/schemas/InstanceCaptcha'
+                                    analytics:
+                                        $ref: '#/components/schemas/InstanceAnalytics'
                                     updatedAt:
                                         allOf:
                                             -   $ref: '#/components/schemas/DateTime'
                                         title: 'Moment of the setup'
+                                    settings:
+                                        $ref: '#/components/schemas/InstanceAdminSettings'
                             example:
                                 apiKey: 'kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s='
                                 initialized: true
+                                version: '1.4.0'
                                 features:
                                     linkCreation: true
-                                    webhooks: false
+                                    webhooks: true
                                     mqtt: true
+                                captcha:
+                                    enabled: false
+                                analytics:
+                                    enabled: false
+                                    endpoint: ''
+                                    projectId: ''
+                                    environment: ''
+                                    respectDnt: true
                                 updatedAt:
                                     date: '2026-12-13 17:02:41.000000'
                                     timezone_type: 3
                                     timezone: Europe/Paris
+                                settings:
+                                    frontendUrl: 'https://url.example.org'
+                                    privateApi:
+                                        enabled: false
+                                        allowedOrigins: []
+                                        hasKey: false
+                                    rateLimits:
+                                        enabled: false
+                                        readApi: 60
+                                        writeApi: 30
+                                        webhook: 60
+                                    smtp:
+                                        enabled: false
+                                        host: ''
+                                        port: 587
+                                        username: ''
+                                        hasPassword: false
+                                    operatorWebhook:
+                                        enabled: false
+                                        url: ''
+                                        events: []
+                                        hasSecret: false
+                                    operatorMqtt:
+                                        enabled: false
+                                        host: ''
+                                        port: 1883
+                                        username: ''
+                                        hasPassword: false
+                                        tls: false
+                                        tlsCaFile: ''
+                                        topicPrefix: 'raven'
+                                        qos: 1
+                                        retain: false
+                                        events: []
                 '400':
                     $ref: '#/components/responses/ValidationFailed'
                 '403':
@@ -3915,7 +4039,7 @@ components:
                         $ref: '#/components/schemas/Error'
                     example:
                         code: 401
-                        message: 'The API key is missing. Send it in the "Authorization" HTTP header.'
+                        message: 'The key is missing. Send it in the "Authorization" HTTP header.'
                         requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         AccessKeyNotFound:
             description: 'Access key not found'
@@ -3974,14 +4098,14 @@ components:
                             summary: 'Invalid administrator API key'
                             value:
                                 code: 403
-                                message: 'This API key is not valid. Check it and try again.'
+                                message: 'This key is not valid. Check it and try again.'
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         expiredApiKey:
                             summary: 'API key expired, still rotatable'
                             value:
                                 code: 403
                                 message: >-
-                                    This API key has expired. Rotate it with
+                                    This management key has expired. Rotate it with
                                     "POST /v1/link/{identifier}/api-key/rotate" before 2027-01-11T09:12:43+01:00,
                                     or the link can no longer be managed.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
@@ -3990,7 +4114,7 @@ components:
                             value:
                                 code: 403
                                 message: >-
-                                    This API key expired more than 30 days ago, so the link can no longer be managed.
+                                    This management key expired more than 30 days ago, so the link can no longer be managed.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         invalidPrivateApiKey:
                             summary: 'Private API key or access key rejected'
@@ -4099,7 +4223,7 @@ components:
                             summary: 'Invalid API key'
                             value:
                                 code: 403
-                                message: 'This API key is not valid. Check it and try again.'
+                                message: 'This key is not valid. Check it and try again.'
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         disabled:
                             summary: 'Link disabled'
@@ -5005,15 +5129,30 @@ components:
             type: object
             required:
                 - initialized
+                - version
                 - features
-                - caller
+                - captcha
+                - analytics
                 - updatedAt
+                - caller
             properties:
                 initialized:
                     type: boolean
                     title: 'Whether an access key granting `admin` is neither revoked nor expired'
+                version:
+                    type: string
+                    title: 'Version of the API'
+                    example: '1.4.0'
                 features:
                     $ref: '#/components/schemas/InstanceFeatures'
+                captcha:
+                    $ref: '#/components/schemas/InstanceCaptcha'
+                analytics:
+                    $ref: '#/components/schemas/InstanceAnalytics'
+                updatedAt:
+                    allOf:
+                        -   $ref: '#/components/schemas/NullableDateTime'
+                    title: 'Last change of the settings, or null when they have never changed'
                 caller:
                     type: object
                     title: 'What the credential of the request unlocks'
@@ -5035,10 +5174,8 @@ components:
                                     - rate_limit_bypass
                                     - captcha_bypass
                                     - trusted_links
-                updatedAt:
-                    allOf:
-                        -   $ref: '#/components/schemas/NullableDateTime'
-                    title: 'Last change of the features, or null when every feature has always been open'
+                settings:
+                    $ref: '#/components/schemas/InstanceAdminSettings'
         InstanceFeatures:
             type: object
             title: 'Features the instance offers'
@@ -5056,20 +5193,357 @@ components:
                 mqtt:
                     type: boolean
                     title: 'Whether links can have an MQTT broker, and their brokers receive events'
-        InstanceFeaturesInput:
+        InstanceCaptcha:
             type: object
+            title: 'CAPTCHA of the instance'
+            required:
+                - enabled
+            properties:
+                enabled:
+                    type: boolean
+                    title: 'Whether creating and reporting a link need a solved challenge (see `GET /v1/captcha`)'
+        InstanceAnalytics:
+            type: object
+            title: 'Umami analytics the website loads'
+            required:
+                - enabled
+                - endpoint
+                - projectId
+                - environment
+                - respectDnt
+            properties:
+                enabled:
+                    type: boolean
+                    title: 'Whether the website loads the analytics'
+                endpoint:
+                    type: string
+                    maxLength: 2048
+                    title: 'Address of the Umami instance serving the tracker, HTTP or HTTPS'
+                    description: 'Required when `enabled` is `true`.'
+                projectId:
+                    type: string
+                    maxLength: 100
+                    title: 'Identifier of the website in Umami'
+                    description: 'Required when `enabled` is `true`.'
+                environment:
+                    type: string
+                    maxLength: 50
+                    title: 'Name of the environment sent with each event'
+                respectDnt:
+                    type: boolean
+                    title: 'Whether a visitor sending Do Not Track or Global Privacy Control is never tracked'
+        InstanceAdminSettings:
+            type: object
+            title: 'Settings of the instance only the administrator reads, without their secrets'
+            required:
+                - frontendUrl
+                - privateApi
+                - rateLimits
+                - smtp
+                - operatorWebhook
+                - operatorMqtt
+            properties:
+                frontendUrl:
+                    type: string
+                    title: 'Address of the website, empty for none'
+                privateApi:
+                    type: object
+                    required:
+                        - enabled
+                        - allowedOrigins
+                        - hasKey
+                    properties:
+                        enabled:
+                            type: boolean
+                        allowedOrigins:
+                            type: array
+                            items:
+                                type: string
+                        hasKey:
+                            type: boolean
+                            title: 'Whether a private API key is set'
+                rateLimits:
+                    $ref: '#/components/schemas/InstanceRateLimits'
+                smtp:
+                    type: object
+                    required:
+                        - enabled
+                        - host
+                        - port
+                        - username
+                        - hasPassword
+                    properties:
+                        enabled:
+                            type: boolean
+                        host:
+                            type: string
+                        port:
+                            type: integer
+                        username:
+                            type: string
+                        hasPassword:
+                            type: boolean
+                            title: 'Whether a password of the mail server is set'
+                operatorWebhook:
+                    type: object
+                    required:
+                        - enabled
+                        - url
+                        - events
+                        - hasSecret
+                    properties:
+                        enabled:
+                            type: boolean
+                        url:
+                            type: string
+                        events:
+                            $ref: '#/components/schemas/InstanceOperatorEvents'
+                        hasSecret:
+                            type: boolean
+                            title: 'Whether a signing secret is set'
+                operatorMqtt:
+                    type: object
+                    required:
+                        - enabled
+                        - host
+                        - port
+                        - username
+                        - hasPassword
+                        - tls
+                        - tlsCaFile
+                        - topicPrefix
+                        - qos
+                        - retain
+                        - events
+                    properties:
+                        enabled:
+                            type: boolean
+                        host:
+                            type: string
+                        port:
+                            type: integer
+                        username:
+                            type: string
+                        hasPassword:
+                            type: boolean
+                            title: 'Whether a password of the broker is set'
+                        tls:
+                            type: boolean
+                        tlsCaFile:
+                            type: string
+                        topicPrefix:
+                            type: string
+                        qos:
+                            type: integer
+                        retain:
+                            type: boolean
+                        events:
+                            $ref: '#/components/schemas/InstanceOperatorEvents'
+        InstanceRateLimits:
+            type: object
+            title: 'Rate limits of the instance'
+            required:
+                - enabled
+                - readApi
+                - writeApi
+                - webhook
+            properties:
+                enabled:
+                    type: boolean
+                    title: 'Whether the read and write requests of each address are limited'
+                readApi:
+                    type: integer
+                    minimum: 1
+                    maximum: 100000
+                    default: 60
+                    title: 'Read requests per minute of each address'
+                writeApi:
+                    type: integer
+                    minimum: 1
+                    maximum: 100000
+                    default: 30
+                    title: 'Write requests per minute of each address'
+                webhook:
+                    type: integer
+                    minimum: 0
+                    maximum: 100000
+                    default: 60
+                    title: 'Events per minute of the webhook and the MQTT broker of each link, 0 for no limit'
+        InstanceOperatorEvents:
+            type: array
+            title: 'Events the destination of the operator receives, all of them when empty'
+            items:
+                type: string
+                enum:
+                    - link.visited
+                    - link.max_visits_reached
+                    - link.updated
+                    - link.deleted
+                    - link.expiring
+                    - link.expired
+                    - link.api_key_expiring
+                    - link.api_key_expired
+                    - link.trusted
+                    - link.reported
+                    - link.report_reviewed
+                    - link.trust_requested
+                    - link.ping
+        InstanceSettingsInput:
+            type: object
+            description: |
+                Each setting left out, or `null`, keeps its value. A group sent replaces the whole group, its fields
+                left out taking their default, except its secret (`key`, `password`, `secret`): left out or `null`, it
+                keeps the current one, and an empty string removes it.
             properties:
                 linkCreation:
                     type: boolean
+                    nullable: true
                     description: 'Opens or closes the creation of links.'
                 webhooks:
                     type: boolean
+                    nullable: true
                     description: 'Opens or closes the webhooks of the links.'
                 mqtt:
                     type: boolean
+                    nullable: true
                     description: 'Opens or closes the MQTT brokers of the links.'
+                frontendUrl:
+                    type: string
+                    nullable: true
+                    maxLength: 2048
+                    format: uri
+                    description: 'Address of the website, used for the links in the emails.'
+                captcha:
+                    type: object
+                    nullable: true
+                    properties:
+                        enabled:
+                            type: boolean
+                            default: false
+                privateApi:
+                    type: object
+                    nullable: true
+                    properties:
+                        enabled:
+                            type: boolean
+                            default: false
+                        allowedOrigins:
+                            type: array
+                            maxItems: 50
+                            description: 'Browser origins allowed to call a private API: URLs, or `*` for any.'
+                            items:
+                                type: string
+                                maxLength: 255
+                        key:
+                            type: string
+                            nullable: true
+                            maxLength: 255
+                            description: 'Private API key the requests send in `X-RVN-Api-Key`.'
+                rateLimits:
+                    type: object
+                    allOf:
+                        -   $ref: '#/components/schemas/InstanceRateLimits'
+                    nullable: true
+                smtp:
+                    type: object
+                    nullable: true
+                    properties:
+                        enabled:
+                            type: boolean
+                            default: false
+                        host:
+                            type: string
+                            maxLength: 255
+                            description: 'Host name of the mail server. Required when `enabled` is `true`.'
+                        port:
+                            type: integer
+                            minimum: 1
+                            maximum: 65535
+                            default: 587
+                        username:
+                            type: string
+                            format: email
+                            maxLength: 255
+                            description: >-
+                                Account of the mail server, which sends the emails and receives the summaries and
+                                the alerts. Required when `enabled` is `true`.
+                        password:
+                            type: string
+                            nullable: true
+                            maxLength: 255
+                operatorWebhook:
+                    type: object
+                    nullable: true
+                    properties:
+                        enabled:
+                            type: boolean
+                            default: false
+                        url:
+                            type: string
+                            maxLength: 2048
+                            format: uri
+                            description: 'Required when `enabled` is `true`.'
+                        secret:
+                            type: string
+                            nullable: true
+                            maxLength: 255
+                            description: 'Secret signing the requests (see the Webhooks and MQTT section).'
+                        events:
+                            $ref: '#/components/schemas/InstanceOperatorEvents'
+                operatorMqtt:
+                    type: object
+                    nullable: true
+                    properties:
+                        enabled:
+                            type: boolean
+                            default: false
+                        host:
+                            type: string
+                            maxLength: 255
+                            description: 'Host name of the broker. Required when `enabled` is `true`.'
+                        port:
+                            type: integer
+                            minimum: 1
+                            maximum: 65535
+                            default: 1883
+                        username:
+                            type: string
+                            maxLength: 255
+                        password:
+                            type: string
+                            nullable: true
+                            maxLength: 255
+                        tls:
+                            type: boolean
+                            default: false
+                        tlsCaFile:
+                            type: string
+                            maxLength: 255
+                            description: 'Path, on the server, of the certificate authority checking the broker.'
+                        topicPrefix:
+                            type: string
+                            maxLength: 100
+                            pattern: '^[^#+]*$'
+                            default: raven
+                        qos:
+                            type: integer
+                            minimum: 0
+                            maximum: 2
+                            default: 1
+                        retain:
+                            type: boolean
+                            default: false
+                        events:
+                            $ref: '#/components/schemas/InstanceOperatorEvents'
+                analytics:
+                    type: object
+                    allOf:
+                        -   $ref: '#/components/schemas/InstanceAnalytics'
+                    nullable: true
             example:
                 webhooks: false
+                captcha:
+                    enabled: true
         AccessKey:
             type: object
             required:

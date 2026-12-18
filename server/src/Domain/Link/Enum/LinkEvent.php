@@ -6,7 +6,8 @@ namespace App\Domain\Link\Enum;
 
 /**
  * Event sent to the webhooks and the MQTT broker when something happens to a link (see LinkEventNotifier).
- * The operator receives every event of every link, unless `ADMIN_WEBHOOK_EVENTS` or `ADMIN_MQTT_EVENTS` narrows them.
+ * The operator receives every event of every link, unless the settings of its webhook or broker narrow them
+ *  (see OperatorWebhookSettings and OperatorMqttSettings).
  *  A link creator picks among the events of their own link, except `link.reported`: warning the author
  *  of an abusive link of a report would let them move it before the review, and `link.trust_requested`, which only
  *  tells the operator what the owner asked. `link.ping` is only sent to a destination of a link creator, to verify
@@ -28,6 +29,18 @@ enum LinkEvent: string
     case ReportReviewed = 'link.report_reviewed';
     case TrustRequested = 'link.trust_requested';
     case Ping = 'link.ping';
+
+    /**
+     * Values of every event, which the destinations of the administrator may be narrowed to.
+     *
+     * @return string[]
+     *
+     * @author Claude
+     */
+    public static function values(): array
+    {
+        return array_column(self::cases(), 'value');
+    }
 
     /**
      * Events a link creator can subscribe the webhook of their link to.

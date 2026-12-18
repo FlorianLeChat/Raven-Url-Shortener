@@ -8,9 +8,11 @@ use App\Tests\TestHelperTrait;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
+use App\Infrastructure\Persistence\Fixture\InstanceSettingsFixture;
 
 /**
- * Tests of `GET /v1/instance`.
+ * Tests of `GET /v1/instance`: the public settings for everyone, the others for the administrator only, without
+ *  their secrets.
  *
  * @author Claude
  */
@@ -58,14 +60,28 @@ final class GetInstanceActionTest extends WebTestCase
         self::assertSame(['linkCreation' => true, 'webhooks' => true, 'mqtt' => true], $anonymous['features']);
         self::assertSame(['admin' => false, 'capabilities' => []], $anonymous['caller']);
         self::assertNull($anonymous['updatedAt']);
+        self::assertSame($_ENV['VERSION'], $anonymous['version']);
+        self::assertSame(['enabled' => false], $anonymous['captcha']);
+        self::assertFalse($anonymous['analytics']['enabled']);
+        self::assertArrayNotHasKey('settings', $anonymous);
 
         $accessKey = $this->getInstance(['HTTP_X-RVN-Api-Key' => 'ysvT1q67SCh7h+jAqC/gbrISbIMsuCBONZL4sK8/Urs=']);
 
         self::assertFalse($accessKey['caller']['admin']);
+        self::assertArrayNotHasKey('settings', $accessKey);
         self::assertContains('captcha_bypass', $accessKey['caller']['capabilities']);
 
         $admin = $this->getInstance(['HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY]);
 
         self::assertTrue($admin['caller']['admin']);
+        self::assertSame(InstanceSettingsFixture::FRONTEND_URL, $admin['settings']['frontendUrl']);
+        self::assertSame(5, $admin['settings']['rateLimits']['webhook']);
+        self::assertSame(InstanceSettingsFixture::OPERATOR_WEBHOOK, $admin['settings']['operatorWebhook']['url']);
+        self::assertTrue($admin['settings']['operatorWebhook']['hasSecret']);
+        self::assertSame(InstanceSettingsFixture::OPERATOR_BROKER, $admin['settings']['operatorMqtt']['host']);
+        self::assertFalse($admin['settings']['operatorMqtt']['hasPassword']);
+        self::assertFalse($admin['settings']['privateApi']['hasKey']);
+        self::assertFalse($admin['settings']['smtp']['hasPassword']);
+        self::assertStringNotContainsString(InstanceSettingsFixture::OPERATOR_SECRET, (string) json_encode($admin));
     }
 }

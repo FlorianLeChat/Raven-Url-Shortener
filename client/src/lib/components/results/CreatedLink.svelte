@@ -53,8 +53,8 @@
     } );
 </script>
 
-<li class="border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-    <div class="grid items-center gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto]">
+<li class="border-b md:col-span-full md:grid md:grid-cols-subgrid border-zinc-200 px-4 py-3 last:border-b-0 dark:border-zinc-800">
+    <div class="grid items-center gap-3 md:col-span-full md:grid-cols-subgrid">
         <div class="min-w-0">
             <a
                 class="font-mono font-medium text-primary-700 hover:underline dark:text-primary-400"
@@ -110,7 +110,7 @@
 
     {#if expanded}
         <div
-            class="mt-3 grid gap-5 rounded-lg border border-zinc-200 bg-zinc-50 p-3.5 sm:grid-cols-[auto_minmax(0,1fr)] dark:border-zinc-800 dark:bg-zinc-950/60"
+            class="mt-3 grid gap-5 md:col-span-full rounded-lg border border-zinc-200 bg-zinc-50 p-3.5 sm:grid-cols-[auto_minmax(0,1fr)] dark:border-zinc-800 dark:bg-zinc-950/60"
             id={detailsId}
         >
             <QrCode {url} slug={link.slug} />

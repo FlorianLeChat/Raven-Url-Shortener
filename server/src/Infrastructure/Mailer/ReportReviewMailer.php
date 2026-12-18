@@ -37,11 +37,7 @@ final class ReportReviewMailer implements ReportOutcomeNotifier
      */
     private array $queuedReports = [];
 
-    /**
-     * @param bool $isSmtpEnabled Whether emails can be sent (`SMTP_ENABLED`).
-     */
     public function __construct(
-        private readonly bool $isSmtpEnabled,
         private readonly LoggerInterface $logger,
         private readonly MailerInterface $mailer,
         private readonly EmailRenderer $renderer,
@@ -100,7 +96,7 @@ final class ReportReviewMailer implements ReportOutcomeNotifier
         $this->queuedReports = [];
 
         foreach ($reports as $report) {
-            if (!$this->isSmtpEnabled) {
+            if (!$this->renderer->canSend()) {
                 $this->logger->warning('SMTP is disabled: the outcome of report {id} is not emailed.', [
                     'id' => $report->id->toRfc4122()
                 ]);

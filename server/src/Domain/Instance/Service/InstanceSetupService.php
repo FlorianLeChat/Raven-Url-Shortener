@@ -15,11 +15,12 @@ use App\Domain\AccessKey\Service\AccessKeyService;
 use App\Domain\AccessKey\Enum\AccessKeyCapability;
 use App\Domain\Instance\Exception\InvalidSetupToken;
 use App\Domain\Instance\Port\InstanceSettingsRepository;
+use App\Domain\Instance\ValueObject\InstanceSettingsUpdate;
 use App\Domain\Instance\Exception\InstanceAlreadyInitialized;
 
 /**
  * Sets up a new instance: the console issues a setup token (see SetupTokenCommand), which the setup page of the
- *  website sends with the features chosen for the instance, and the API answers the first administrator API key,
+ *  website sends with the settings chosen for the instance, and the API answers the first administrator API key,
  *  an access key granting `admin`, shown once. The instance counts as set up while an administrator key is active:
  *  it then accepts no setup token, and a lost administrator key is replaced from the console (see AccessKeyCommand).
  * The token is short-lived and kept as its hash only, so a copy of the database or of the logs discloses none.
@@ -98,12 +99,9 @@ final readonly class InstanceSetupService
     }
 
     /**
-     * Sets the instance up with the setup token: it opens or closes the features given and creates the first
-     *  administrator API key.
+     * Sets the instance up with the setup token: it applies the settings chosen (see InstanceSettings::apply()) and
+     *  creates the first administrator API key.
      *
-     * @param bool|null $linkCreation Whether links can be created, null to keep it open.
-     * @param bool|null $webhooks Whether links can have a webhook, null to keep them open.
-     * @param bool|null $mqtt Whether links can have an MQTT broker, null to keep them open.
      * @return InstanceSetup The settings and the administrator API key, holding its clear value.
      * @throws InstanceAlreadyInitialized When the instance is already set up.
      * @throws InvalidSetupToken When the token is wrong, expired or was never issued.
@@ -112,7 +110,7 @@ final readonly class InstanceSetupService
      *
      * @author Claude
      */
-    public function setUp(string $token, ?bool $linkCreation, ?bool $webhooks, ?bool $mqtt): InstanceSetup
+    public function setUp(string $token, InstanceSettingsUpdate $update): InstanceSetup
     {
         $settings = $this->getSettingsToSetUp();
         $now = new DateTimeImmutable();
@@ -128,9 +126,7 @@ final readonly class InstanceSetupService
             ''
         );
 
-        $settings->linkCreation = $linkCreation ?? $settings->linkCreation;
-        $settings->webhooks = $webhooks ?? $settings->webhooks;
-        $settings->mqtt = $mqtt ?? $settings->mqtt;
+        $settings->apply($update);
         $settings->setupToken = null;
         $settings->setupTokenExpiresAt = null;
         $settings->updatedAt = $now;

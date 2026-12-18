@@ -11,6 +11,7 @@ use Symfony\Component\Mime\Email;
 use App\Infrastructure\Deployment;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Part\DataPart;
+use App\Domain\Instance\Port\InstanceSettingsRepository;
 
 /**
  * Builds the emails of the API from a pair of templates in `templates/emails`: `<name>.html.twig`, which extends
@@ -20,20 +21,28 @@ use Symfony\Component\Mime\Part\DataPart;
  *  reaches the transport, whichever transport it is.
  * The raven mark travels inside the message as the `raven.png` inline part: a remote image would be blocked by most
  *  clients and would tell the server who opened the email.
+ * The sender is the account of the mail server (see SmtpSettings), named after the application, and the footer links
+ *  to the website (see InstanceSettings::$frontendUrl): both are read from the settings of the instance at each email.
  * Outside production, the subject starts with `[TEST]` or `[DEV]` and the layout opens with a banner naming the
  *  deployment, so a test email is never taken for a real one.
  */
 final readonly class EmailRenderer
 {
     /**
+     * Name of the sender of every email.
+     *
+     * @author Claude
+     */
+    public const string SENDER_NAME = 'Raven Url Shortener';
+
+    /**
      * @param string $logoPath Raven mark attached to every email (`templates/emails/images/raven.png`).
-     * @param string $siteUrl Address of the public website linked in the footer (`FRONTEND_URL`), empty for none.
      */
     public function __construct(
         private Environment $twig,
         private string $logoPath,
-        private string $siteUrl,
-        private Deployment $deployment
+        private Deployment $deployment,
+        private InstanceSettingsRepository $settings
     ) {
     }
 
@@ -66,6 +75,36 @@ final readonly class EmailRenderer
     }
 
     /**
+     * Tells whether emails can go out: SMTP is on, with a server and a sender (see SmtpSettings::canSend()).
+     *
+     * @author Claude
+     */
+    public function canSend(): bool
+    {
+        return $this->settings->get()->smtp->canSend();
+    }
+
+    /**
+     * Address of the website, empty for none.
+     *
+     * @author Claude
+     */
+    public function getSiteUrl(): string
+    {
+        return $this->settings->get()->frontendUrl;
+    }
+
+    /**
+     * Address of the administrator, which receives the summaries: the account of the mail server.
+     *
+     * @author Claude
+     */
+    public function getAdministratorAddress(): Address
+    {
+        return new Address($this->settings->get()->smtp->username);
+    }
+
+    /**
      * @param string $template Name of the template pair, without folder nor extension.
      * @param array<string, mixed> $context Variables of the templates, `locale` included; `subject`, `site_url`
      *  and `environment` (empty in production) are added. The templates receive the subject without the prefix
@@ -73,11 +112,13 @@ final readonly class EmailRenderer
      */
     public function create(Address $recipient, string $subject, string $template, array $context): Email
     {
+        $settings = $this->settings->get();
         $context['subject'] = $subject;
-        $context['site_url'] = $this->siteUrl;
+        $context['site_url'] = $settings->frontendUrl;
         $context['environment'] = $this->deployment->isProduction() ? '' : $this->deployment->environment;
 
         return new Email()
+            ->from(new Address($settings->smtp->username, self::SENDER_NAME))
             ->to($recipient)
             ->subject($this->prefixSubject($subject))
             ->html($this->render(sprintf('emails/%s.html.twig', $template), $context))

@@ -4,38 +4,48 @@ declare(strict_types=1);
 
 namespace App\Tests\Action\Captcha;
 
-use App\Responder\CaptchaResponder;
-use Symfony\Component\Lock\LockFactory;
+use App\Tests\TestHelperTrait;
+use App\Domain\Shared\SecretKey;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Lock\Store\InMemoryStore;
-use App\Infrastructure\Security\CaptchaVerifier;
-use App\Action\Captcha\GetCaptchaChallengeAction;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
-use Symfony\Contracts\Translation\TranslatorInterface;
+use App\Domain\Instance\Port\InstanceSettingsRepository;
+use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
 
 /**
- * Tests of `GET /v1/captcha`.
+ * Tests of `GET /v1/captcha`, before and after the administrator turns the CAPTCHA on: the API
+ *  draws the key signing the challenges and ignores the one a body sends.
  */
 final class GetCaptchaChallengeActionTest extends WebTestCase
 {
-    public function testChallengeWithDisabledCaptcha(): void
+    use TestHelperTrait;
+
+    public function testChallenge(): void
     {
         $client = self::createClient();
+
+        self::loadFixtures($client->getKernel()->getProjectDir());
+
         $client->request('GET', '/v1/captcha');
 
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
-    }
 
-    public function testChallengeWithEnabledCaptcha(): void
-    {
-        $translator = $this->createStub(TranslatorInterface::class);
-        $verifier = new CaptchaVerifier(true, 'captcha-hmac-key', new LockFactory(new InMemoryStore()), $translator);
-        $action = new GetCaptchaChallengeAction($verifier, new CaptchaResponder());
+        $client->request('PATCH', '/v1/instance', server: [
+            'HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY
+        ] + self::JSON_HEADERS, content: '{"captcha":{"enabled":true,"hmacKey":"chosen-by-the-client"}}');
 
-        $response = $action();
+        /** @var InstanceSettingsRepository $repository */
+        $repository = self::getContainer()->get(InstanceSettingsRepository::class);
+        $hmacKey = (string) $repository->get()->captcha->hmacKey;
+
+        self::assertResponseIsSuccessful();
+        self::assertTrue(SecretKey::isWellFormed($hmacKey));
+
+        $client->request('GET', '/v1/captcha');
+
+        $response = $client->getResponse();
         $content = (string) $response->getContent();
 
-        self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        self::assertResponseIsSuccessful();
         self::assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
         self::assertJson($content);
         self::assertStringContainsString('"algorithm":"SHA-256"', $content);

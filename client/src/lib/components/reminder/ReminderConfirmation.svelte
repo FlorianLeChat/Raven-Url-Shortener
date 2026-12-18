@@ -4,7 +4,8 @@
      * of the address, which the browser never sends to a server, and is read once the page is in the browser: the
      * prerendered page holds none, so its button waits until then. Confirming is a click, never the opening of the
      * page, so a mail client previewing the link confirms nothing. The API answers a refused token in its own words.
-     * An address without a token says so and offers the management page in place of a button that could never work.
+     * An address without a token is a dead end, drawn as the error page with the ways out, rather than a page asking to
+     * confirm an address it does not hold.
      *
      * @author Claude
      */
@@ -18,6 +19,7 @@
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { confirmReminder } from "#lib/api/reminder.js";
     import PageTitle from "#lib/components/ui/PageTitle.svelte";
+    import RavenNotice from "#lib/components/ui/RavenNotice.svelte";
 
     /**
      * Shape of a confirmation token: 32 bytes in hexadecimal, as the API draws it.
@@ -33,7 +35,6 @@
     let error = $state<string | null>( null );
 
     const isMissing = $derived( isRead && token === null );
-    const problem = $derived( isMissing ? m.reminder_missing() : error );
 
     /**
      * Sends the token to the API.
@@ -73,34 +74,44 @@
     } );
 </script>
 
-<PageTitle keyword={m.reminder_keyword()} tone="iris" title={m.reminder_title()} />
+{#snippet ways()}
+    <Button class={GLOW_BUTTON} color="primary" size="lg" shadow href={resolve( "/" )}>
+        {m.error_home()}
+    </Button>
 
-<P class="mt-2 max-w-prose text-zinc-600 dark:text-zinc-400">{m.reminder_lead()}</P>
-
-{#if confirmed}
-    <P class="mt-6 flex max-w-xl items-start gap-2 text-zinc-950 dark:text-zinc-100" role="status">
-        <Icon name="check" class="mt-1 size-4 shrink-0 text-primary-700 dark:text-primary-400" />
-        {m.reminder_confirmed()}
-    </P>
-
-    <Button class="mt-6 gap-2" color="alternative" href={resolve( "/manage" )}>
+    <Button class="gap-2" color="alternative" size="lg" href={resolve( "/manage" )}>
         <Icon name="key" />
         {m.reminder_manage()}
     </Button>
-{:else}
-    {#if problem}
-        <P class="mt-6 flex max-w-xl items-start gap-2 text-red-700 dark:text-red-400" role="alert">
-            <Icon name="error" class="mt-1 size-4 shrink-0" />
-            {problem}
-        </P>
-    {/if}
+{/snippet}
 
-    {#if isMissing}
+{#if isMissing}
+    <RavenNotice keyword={m.error_keyword_generic()} title={m.reminder_missing_title()} actions={ways}>
+        {m.reminder_missing()}
+    </RavenNotice>
+{:else}
+    <PageTitle keyword={m.reminder_keyword()} tone="iris" title={m.reminder_title()} />
+
+    <P class="mt-2 max-w-prose text-zinc-600 dark:text-zinc-400">{m.reminder_lead()}</P>
+
+    {#if confirmed}
+        <P class="mt-6 flex max-w-xl items-start gap-2 text-zinc-950 dark:text-zinc-100" role="status">
+            <Icon name="check" class="mt-1 size-4 shrink-0 text-primary-700 dark:text-primary-400" />
+            {m.reminder_confirmed()}
+        </P>
+
         <Button class="mt-6 gap-2" color="alternative" href={resolve( "/manage" )}>
             <Icon name="key" />
             {m.reminder_manage()}
         </Button>
     {:else}
+        {#if error}
+            <P class="mt-6 flex max-w-xl items-start gap-2 text-red-700 dark:text-red-400" role="alert">
+                <Icon name="error" class="mt-1 size-4 shrink-0" />
+                {error}
+            </P>
+        {/if}
+
         <Button class={`mt-6 gap-2 ${ GLOW_BUTTON }`} color="primary" shadow disabled={token === null || confirming} onclick={confirm}>
             {#if confirming}
                 <Spinner class="me-1" size="4" color="gray" />

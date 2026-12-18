@@ -45,13 +45,7 @@ final class ReminderEmailMailer implements ReminderMailer
      */
     private array $queuedEmails = [];
 
-    /**
-     * @param bool $isSmtpEnabled Whether emails can be sent (`SMTP_ENABLED`).
-     * @param string $siteUrl Address of the public website (`FRONTEND_URL`), empty for none.
-     */
     public function __construct(
-        private readonly bool $isSmtpEnabled,
-        private readonly string $siteUrl,
         private readonly LoggerInterface $logger,
         private readonly MailerInterface $mailer,
         private readonly EmailRenderer $renderer,
@@ -63,13 +57,13 @@ final class ReminderEmailMailer implements ReminderMailer
     }
 
     /**
-     * Address of a page of the website, without the trailing slash of `FRONTEND_URL`.
+     * Address of a page of the website, without the trailing slash of its address (see InstanceSettings::$frontendUrl).
      *
      * @author Claude
      */
     private function getPageUrl(string $path): string
     {
-        return rtrim($this->siteUrl, '/') . $path;
+        return rtrim($this->renderer->getSiteUrl(), '/') . $path;
     }
 
     /**
@@ -117,7 +111,7 @@ final class ReminderEmailMailer implements ReminderMailer
      */
     public function isAvailable(): bool
     {
-        return $this->isSmtpEnabled && $this->siteUrl !== '';
+        return $this->renderer->canSend() && $this->renderer->getSiteUrl() !== '';
     }
 
     /**
@@ -168,7 +162,7 @@ final class ReminderEmailMailer implements ReminderMailer
         $this->queuedEmails = [];
 
         foreach ($emails as $email) {
-            if (!$this->isSmtpEnabled) {
+            if (!$this->renderer->canSend()) {
                 $this->logger->warning('SMTP is disabled: the reminder email of API key {id} is not sent.', [
                     'id' => $email->apiKeyId->toRfc4122()
                 ]);

@@ -1,4 +1,4 @@
-<script lang="ts" generics="T extends string">
+<script lang="ts" generics="T extends string | number">
     /**
      * Choice of a radio group drawn as a card: a title and one line of help beside the radio, the whole card being its
      * label. The selected card takes a primary border on a primary tint.
@@ -31,7 +31,7 @@
     bind:group
 >
     <span>
-        <span class="block text-sm font-medium">{title}</span>
+        <span class="block text-sm font-medium text-balance">{title}</span>
 
         <span class="block text-xs font-normal text-zinc-600 dark:text-zinc-400">{help}</span>
     </span>

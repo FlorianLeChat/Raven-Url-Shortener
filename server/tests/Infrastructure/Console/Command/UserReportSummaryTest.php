@@ -45,7 +45,9 @@ final class UserReportSummaryTest extends KernelTestCase
         /** @var TranslatorInterface $translator */
         $translator = self::getContainer()->get(TranslatorInterface::class);
 
-        return new UserReportSummary(true, 'admin@domain.com', 'en', $mailer, $renderer, $translator, $entityManager);
+        self::changeSmtp(true);
+
+        return new UserReportSummary('en', $mailer, $renderer, $translator, $entityManager);
     }
 
     public function testExecuteWithSmtpDisabled(): void

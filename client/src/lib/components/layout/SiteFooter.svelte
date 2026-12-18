@@ -1,9 +1,10 @@
 <script lang="ts">
     /**
-     * Bottom bar of the site, worded as on the Next.js site: the copyright with the version of the application, the
-     * credit to the developer, the ALTCHA notice when the anti-robot check is enabled, and the links to the legal
-     * notice, the terms of use and the privacy policy. Its content sits in the page column, like the header. The legal
-     * links are 44px tall on a phone and 24px from 640px, the smallest target WCAG accepts without counting the gaps.
+     * Bottom bar of the site, worded as on the Next.js site: the copyright with the version of the API, once it
+     * answered, the credit to the developer, the ALTCHA notice when the administrator turned the anti-robot check on,
+     * and the links to the legal notice, the terms of use and the privacy policy. Its content sits in the page column,
+     * like the header. The legal links are 44px tall on a phone and 24px from 640px, the smallest target WCAG accepts
+     * without counting the gaps.
      *
      * @author Claude
      */
@@ -12,10 +13,10 @@
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import Footer from "flowbite-svelte/Footer.svelte";
+    import { access } from "#lib/state/access.svelte.js";
     import FooterLink from "flowbite-svelte/FooterLink.svelte";
     import FooterLinkGroup from "flowbite-svelte/FooterLinkGroup.svelte";
     import FooterCopyright from "flowbite-svelte/FooterCopyright.svelte";
-    import { PUBLIC_VERSION, PUBLIC_CAPTCHA_ENABLED } from "$app/env/public";
     import { AUTHOR, ALTCHA_URL, LEGAL_DOCUMENTS } from "#lib/config/legal.js";
 </script>
 
@@ -23,7 +24,7 @@
     <div
         class="mx-auto flex w-[min(65rem,100%-2rem)] flex-col gap-4 py-6 text-sm text-zinc-600 sm:flex-row sm:items-start sm:justify-between dark:text-zinc-400"
     >
-        <div class="grid max-w-prose gap-1">
+        <div class="grid min-w-0 flex-1 gap-1">
             <P class="text-sm text-zinc-600 dark:text-zinc-400">
                 <FooterCopyright
                     class="inline text-sm text-zinc-600 sm:text-start dark:text-zinc-400"
@@ -32,7 +33,9 @@
                     copyrightMessage={m.footer_rights()}
                 />
 
-                <span class="whitespace-nowrap tabular-nums">{m.footer_version( { version: PUBLIC_VERSION } )}</span>
+                {#if access.version}
+                    <span class="whitespace-nowrap tabular-nums">{m.footer_version( { version: access.version } )}</span>
+                {/if}
             </P>
 
             <P class="text-sm text-zinc-600 dark:text-zinc-400">
@@ -47,7 +50,7 @@
                 </A>
             </P>
 
-            {#if PUBLIC_CAPTCHA_ENABLED}
+            {#if access.captchaEnabled}
                 <P class="text-xs text-zinc-600 dark:text-zinc-400">
                     {m.footer_captcha_before()}
                     <A

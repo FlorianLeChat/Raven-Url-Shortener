@@ -49,7 +49,9 @@ final class TrustRequestSummaryTest extends KernelTestCase
         /** @var TranslatorInterface $translator */
         $translator = self::getContainer()->get(TranslatorInterface::class);
 
-        return new TrustRequestSummary(true, 'admin@domain.com', 'en', $mailer, $renderer, $translator, $entityManager);
+        self::changeSmtp(true);
+
+        return new TrustRequestSummary('en', $mailer, $renderer, $translator, $entityManager);
     }
 
     public function testExecuteWithoutRequestsOrSmtp(): void

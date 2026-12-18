@@ -1,9 +1,10 @@
 <script lang="ts">
     /**
      * Text of the privacy policy: who is responsible, what the browser keeps and the optional audience measurement,
-     * whose opt-out sentence shows only when the build honours Do Not Track, what the server stores for a link, for
-     * its reminder address, for a report and for the statistics of a visit and how long, the technical logs, who
-     * receives the data, the legal basis and the rights of the reader, with the contact address of the legal notice.
+     * whose opt-out sentence shows unless the administrator turned the analytics on without honouring Do Not Track,
+     * what the server stores for a link, for its reminder address, for a report and for the statistics of a visit and
+     * how long, the technical logs, who receives the data, the legal basis and the rights of the reader, with the
+     * contact address of the legal notice.
      * Each fact follows the API: change this text when the API changes what it stores or how long it keeps it.
      *
      * @author Claude
@@ -13,7 +14,7 @@
     import * as m from "#lib/locales/messages.js";
     import LegalSection from "./LegalSection.svelte";
     import { LEGAL_FACTS } from "#lib/config/legal.js";
-    import { PUBLIC_ANALYTICS_RESPECT_DNT } from "$app/env/public";
+    import { access } from "#lib/state/access.svelte.js";
 </script>
 
 <LegalSection title={m.privacy_controller_title()}>
@@ -26,7 +27,7 @@
     <P class="leading-7">
         {m.privacy_browser_statistics()}
 
-        {#if PUBLIC_ANALYTICS_RESPECT_DNT}
+        {#if access.analytics?.respectDnt !== false}
             {m.privacy_browser_statistics_opt_out()}
         {/if}
     </P>

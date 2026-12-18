@@ -10,7 +10,7 @@ use App\Domain\Link\Entity\LinkWebhook;
 use App\Domain\Link\Entity\LinkMqttBroker;
 use Symfony\Component\Stopwatch\Stopwatch;
 use App\Domain\Link\ValueObject\WebhookPing;
-use Symfony\Component\Stopwatch\StopwatchEvent;
+use App\Domain\Instance\Port\InstanceSettingsRepository;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\Exception\RuntimeException;
 use App\Infrastructure\Persistence\Repository\LinkWebhookRepository;
@@ -23,7 +23,8 @@ use App\Infrastructure\Persistence\Repository\LinkMqttBrokerRepository;
  *  which a success clears (see LinkDestinationGuard). The number of the attempt comes from
  *  DeliveryAttemptMiddleware. A destination of a link that used its delivery time of the minute gets no attempt:
  *  its events are dropped. The destinations of the operator are tried as often, never timed and never counted.
- * Each attempt reads the destination of the link again: it goes to the current URL, secret or broker settings,
+ * Each attempt reads the destination again: the one of the operator from the settings of the instance, skipped once
+ *  the administrator turned it off, and the one of the link, going to its current URL, secret or broker settings,
  *  skips the events the destination was disabled or unsubscribed from meanwhile, and counts its current failures.
  *  A destination deleted with its link meanwhile, such as for `link.deleted`, gets the copy queued with the event.
  */
@@ -34,21 +35,14 @@ final readonly class LinkEventDeliveryHandler
      */
     public const int MAX_RETRIES = 3;
 
-    /**
-     * @param string $operatorUrl `ADMIN_WEBHOOK_URL`.
-     * @param string $operatorSecret `ADMIN_WEBHOOK_SECRET`, signing the requests of the operator webhook.
-     * @param MqttTarget $operatorTarget Broker of the operator (`ADMIN_MQTT_*`).
-     */
     public function __construct(
-        private string $operatorUrl,
-        private string $operatorSecret,
-        private MqttTarget $operatorTarget,
         private LoggerInterface $logger,
         private MqttPublisher $mqttPublisher,
         private WebhookSender $webhookSender,
         private LinkDestinationGuard $guard,
         private LinkWebhookRepository $webhookRepository,
-        private LinkMqttBrokerRepository $brokerRepository
+        private LinkMqttBrokerRepository $brokerRepository,
+        private InstanceSettingsRepository $settings
     ) {
     }
 
@@ -56,14 +50,18 @@ final readonly class LinkEventDeliveryHandler
      * Finds the webhook the attempt goes to: the operator one, the current state of the webhook of the link,
      *  or the queued copy of a webhook deleted meanwhile.
      *
-     * @return WebhookTarget|null Null when the webhook of the link no longer receives the event.
+     * @return WebhookTarget|null Null when the webhook, of the operator or of the link, no longer receives the event.
      */
     private function findWebhookTarget(DeliverLinkEvent $delivery): ?WebhookTarget
     {
         $target = $delivery->target;
 
         if ($target === null) {
-            return new WebhookTarget($this->operatorUrl, $this->operatorSecret);
+            $operatorWebhook = $this->settings->get()->operatorWebhook;
+
+            return $operatorWebhook->isActive()
+                ? new WebhookTarget($operatorWebhook->url, (string) $operatorWebhook->secret)
+                : null;
         }
 
         $webhook = $target->webhookId === null ? null : $this->webhookRepository->find($target->webhookId);
@@ -85,7 +83,10 @@ final readonly class LinkEventDeliveryHandler
         $target = $publication->target;
 
         if ($target === null) {
-            return [$this->operatorTarget, $publication->messages];
+            $operatorMqtt = $this->settings->get()->operatorMqtt;
+            $messages = $operatorMqtt->isActive() ? $publication->messages : [];
+
+            return [MqttTarget::forOperator($operatorMqtt), $messages];
         }
 
         $broker = $target->brokerId === null ? null : $this->brokerRepository->find($target->brokerId);
@@ -123,10 +124,10 @@ final readonly class LinkEventDeliveryHandler
     /**
      * Spends the time of a delivery from the budget of a destination of a link.
      */
-    private function spendDeliveryTime(?Uuid $destinationId, StopwatchEvent $timer): void
+    private function spendDeliveryTime(?Uuid $destinationId, float $milliseconds): void
     {
         if ($destinationId !== null) {
-            $this->guard->spendDeliveryTime($destinationId, $timer->getDuration());
+            $this->guard->spendDeliveryTime($destinationId, $milliseconds);
         }
     }
 
@@ -149,7 +150,7 @@ final readonly class LinkEventDeliveryHandler
         $isSuccessful = WebhookPing::isSuccessful($statusCode);
         $isLastAttempt = $attempt > self::MAX_RETRIES;
 
-        $this->spendDeliveryTime($target->webhookId, $timer);
+        $this->spendDeliveryTime($target->webhookId, $timer->getDuration());
 
         if ($target->webhookId !== null && ($isSuccessful || $isLastAttempt)) {
             $this->guard->recordOutcome(LinkWebhook::class, $target->webhookId, $target->failures, $isSuccessful);
@@ -178,7 +179,7 @@ final readonly class LinkEventDeliveryHandler
         $isPublished = $this->mqttPublisher->publish($target, $messages);
         $isLastAttempt = $attempt > self::MAX_RETRIES;
 
-        $this->spendDeliveryTime($target->brokerId, $timer);
+        $this->spendDeliveryTime($target->brokerId, $timer->getDuration());
 
         if ($target->brokerId !== null && ($isPublished || $isLastAttempt)) {
             $this->guard->recordOutcome(LinkMqttBroker::class, $target->brokerId, $target->failures, $isPublished);

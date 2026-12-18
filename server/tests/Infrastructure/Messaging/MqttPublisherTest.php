@@ -17,6 +17,7 @@ use App\Infrastructure\Messaging\MqttPublisher;
 use App\Infrastructure\Messaging\LinkEventMessage;
 use App\Infrastructure\Security\PublicHostChecker;
 use App\Infrastructure\Messaging\MqttClientFactory;
+use App\Domain\Instance\Entity\OperatorMqttSettings;
 
 /**
  * Tests of MqttPublisher with the MQTT clients and the DNS lookups of the test environment.
@@ -40,7 +41,7 @@ final class MqttPublisherTest extends TestCase
      */
     private function createPublisher(MqttClientSpyFactory $factory, LoggerInterface $logger): MqttPublisher
     {
-        return new MqttPublisher(true, $logger, $factory, new PublicHostChecker(new DnsRecordResolver()));
+        return new MqttPublisher($logger, $factory, new PublicHostChecker(new DnsRecordResolver()));
     }
 
     /**
@@ -60,20 +61,20 @@ final class MqttPublisherTest extends TestCase
         $factory = new MqttClientSpyFactory();
         $message = $this->createMessage();
 
-        $target = MqttTarget::forOperator(
-            'broker.example.com',
-            8883,
-            'user',
-            'pass',
-            true,
-            '/etc/ssl/ca.pem',
-            'raven/',
-            5,
-            true
-        );
+        $broker = new OperatorMqttSettings();
+        $broker->host = 'broker.example.com';
+        $broker->port = 8883;
+        $broker->username = 'user';
+        $broker->password = 'pass';
+        $broker->tls = true;
+        $broker->tlsCaFile = '/etc/ssl/ca.pem';
+        $broker->topicPrefix = 'raven/';
+        $broker->qos = 2;
+        $broker->retain = true;
+
+        $target = MqttTarget::forOperator($broker);
         $publisher = $this->createPublisher($factory, $this->createStub(LoggerInterface::class));
 
-        self::assertTrue($publisher->isEnabled());
         self::assertTrue($publisher->publish($target, [$message]));
 
         $client = $factory->clients[0];

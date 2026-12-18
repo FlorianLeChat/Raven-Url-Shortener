@@ -51,7 +51,7 @@ final class ReplaceLinkActionTest extends WebTestCase
         $content = $this->client->getResponse()->getContent();
 
         self::assertJson($content);
-        self::assertErrorBody('{"code":401,"message":"The API key is missing. Send it in the \"Authorization\" HTTP header."}', $content);
+        self::assertErrorBody('{"code":401,"message":"The key is missing. Send it in the \"Authorization\" HTTP header."}', $content);
     }
 
     public function testPutLinkWithInvalidApiKey(): void
@@ -65,7 +65,7 @@ final class ReplaceLinkActionTest extends WebTestCase
         $content = $this->client->getResponse()->getContent();
 
         self::assertJson($content);
-        self::assertErrorBody('{"code":403,"message":"This API key is not valid. Check it and try again."}', $content);
+        self::assertErrorBody('{"code":403,"message":"This key is not valid. Check it and try again."}', $content);
     }
 
     public function testPutDisabledLink(): void

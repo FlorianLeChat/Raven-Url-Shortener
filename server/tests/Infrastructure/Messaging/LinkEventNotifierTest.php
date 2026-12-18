@@ -17,6 +17,7 @@ use App\Tests\Mock\HttpClientResponseFactory;
 use App\Infrastructure\Messaging\MqttPublisher;
 use App\Infrastructure\Messaging\WebhookSender;
 use Symfony\Component\HttpClient\MockHttpClient;
+use App\Domain\Instance\Entity\InstanceSettings;
 use App\Infrastructure\Messaging\DeliverLinkEvent;
 use App\Infrastructure\Security\PublicHostChecker;
 use App\Infrastructure\Messaging\LinkEventNotifier;
@@ -47,16 +48,27 @@ final class LinkEventNotifierTest extends KernelTestCase
      * Creates a notifier whose destinations of a link receive one event a minute, and whose messages are kept
      *  in `$dispatched` instead of being queued.
      *
+     * The webhook and the MQTT broker of the operator, set by the fixtures, are turned on or off and narrowed to
+     *  the given events in the settings of the instance.
+     *
      * @param string[] $operatorEvents
      * @param string[] $mqttEvents
      */
     private function createNotifier(
-        string $operatorUrl,
+        bool $hasOperator,
         array $operatorEvents,
         array $mqttEvents,
-        bool $isMqttEnabled,
         LoggerInterface $logger
     ): LinkEventNotifier {
+        $change = static function (InstanceSettings $settings) use ($hasOperator, $operatorEvents, $mqttEvents): void {
+            $settings->operatorWebhook->enabled = $hasOperator;
+            $settings->operatorWebhook->events = $operatorEvents;
+            $settings->operatorMqtt->enabled = $hasOperator;
+            $settings->operatorMqtt->events = $mqttEvents;
+        };
+
+        self::changeSettings($change);
+
         $httpClient = new MockHttpClient(new HttpClientResponseFactory());
         $hostChecker = new PublicHostChecker(new DnsRecordResolver());
         $limiter = new RateLimiterFactory(
@@ -75,15 +87,11 @@ final class LinkEventNotifierTest extends KernelTestCase
         });
 
         return new LinkEventNotifier(
-            $operatorUrl !== '',
-            $operatorUrl,
-            $operatorEvents,
-            $mqttEvents,
             new Deployment('test', '1.4.0'),
             $logger,
-            new MqttPublisher($isMqttEnabled, $logger, new MqttClientSpyFactory(), $hostChecker),
+            new MqttPublisher($logger, new MqttClientSpyFactory(), $hostChecker),
             new WebhookSender($logger, $httpClient, $httpClient),
-            new LinkDestinationGuard(1, $limiter, $limiter, $failureCounter, self::getInstanceSettings()),
+            new LinkDestinationGuard($limiter, $limiter, $failureCounter, self::getInstanceSettings()),
             $bus
         );
     }
@@ -113,7 +121,7 @@ final class LinkEventNotifierTest extends KernelTestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->exactly(2))->method('warning')->with(self::stringContains('rate limited'));
 
-        $notifier = $this->createNotifier(self::OPERATOR_WEBHOOK, ['link.deleted'], ['link.visited'], true, $logger);
+        $notifier = $this->createNotifier(true, ['link.deleted'], ['link.visited'], $logger);
         $notifier->notify(LinkEvent::Visited, $link);
         $notifier->notify(LinkEvent::Visited, $link);
         $notifier->notify(LinkEvent::Deleted, $link);
@@ -145,7 +153,7 @@ final class LinkEventNotifierTest extends KernelTestCase
         self::assertSame(self::LINK_BROKER, $publications[1]->target?->host);
         self::assertCount(1, $publications[1]->messages);
 
-        $silentNotifier = $this->createNotifier('', [], [], false, $logger);
+        $silentNotifier = $this->createNotifier(false, [], [], $logger);
         $unmanagedLink = $entityManager->getRepository(Link::class)->findOneBy(['slug' => 'test4']);
 
         $silentNotifier->notify(LinkEvent::Visited, $unmanagedLink);
@@ -158,7 +166,7 @@ final class LinkEventNotifierTest extends KernelTestCase
         $settings->mqtt = false;
         self::getInstanceSettings()->save($settings);
 
-        $closedNotifier = $this->createNotifier(self::OPERATOR_WEBHOOK, [], [], true, $logger);
+        $closedNotifier = $this->createNotifier(true, [], [], $logger);
         $closedNotifier->notify(LinkEvent::Visited, $link);
         $closedNotifier->dispatchQueuedEvents();
 

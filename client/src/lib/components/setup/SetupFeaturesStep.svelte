@@ -1,8 +1,7 @@
 <script lang="ts">
     /**
      * Second step of the setup page: one switch per feature of the instance, all open by default, then the button that
-     * sends the setup. Nothing is saved before that button: the switches only shape the request. A refusal of the API
-     * other than a wrong token says why under the card.
+     * leads to the other settings. Nothing is saved here: the switches only shape the request the last step sends.
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a labelled `<section>`.
      *
      * @author Claude
@@ -14,22 +13,17 @@
     import Button from "flowbite-svelte/Button.svelte";
     import { FEATURES } from "#lib/config/features.js";
     import Heading from "flowbite-svelte/Heading.svelte";
-    import Spinner from "flowbite-svelte/Spinner.svelte";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import type { InstanceFeatures } from "#lib/api/types.js";
 
     let {
         features = $bindable(),
-        saving,
-        error,
         onback,
-        onsubmit
+        oncontinue
     }: {
         features: InstanceFeatures;
-        saving: boolean;
-        error: string | null;
         onback: () => void;
-        onsubmit: () => void;
+        oncontinue: () => void;
     } = $props();
 
     const titleId = $props.id();
@@ -57,7 +51,6 @@
                     class="mt-0.5"
                     classes={{ span: "me-0" }}
                     bind:checked={features[ feature.key ]}
-                    disabled={saving}
                     aria-label={feature.title()}
                     aria-describedby={descriptionId}
                 />
@@ -65,29 +58,15 @@
         {/each}
     </ul>
 
-    <div role="status">
-        {#if error}
-            <P class="flex items-start gap-1.5 border-t border-zinc-200 px-5 py-3 text-sm text-red-700 dark:border-zinc-800 dark:text-red-400">
-                <Icon name="error" class="mt-0.5 size-3.5 shrink-0" />
-                {error}
-            </P>
-        {/if}
-    </div>
-
     <div class="flex flex-wrap justify-between gap-2 border-t border-zinc-200 px-5 py-4 dark:border-zinc-800 max-sm:flex-col-reverse">
-        <Button class="gap-2" color="alternative" disabled={saving} onclick={onback}>
+        <Button class="gap-2" color="alternative" onclick={onback}>
             <Icon name="back" />
             {m.setup_back()}
         </Button>
 
-        <Button class={`gap-2 ${ GLOW_BUTTON }`} color="primary" shadow disabled={saving} onclick={onsubmit}>
-            {#if saving}
-                <Spinner class="me-1" size="4" color="gray" />
-            {:else}
-                <Icon name="key" />
-            {/if}
-
-            {m.setup_submit()}
+        <Button class={`gap-2 ${ GLOW_BUTTON }`} color="primary" shadow onclick={oncontinue}>
+            {m.setup_continue()}
+            <Icon name="forward" />
         </Button>
     </div>
 </section>

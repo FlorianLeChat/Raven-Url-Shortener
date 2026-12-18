@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Instance\Service;
 
 use DateTimeImmutable;
+use Random\RandomException;
 use App\Domain\Shared\Caller;
 use App\Domain\Link\ValueObject\LinkOptions;
 use App\Domain\Instance\Exception\MqttDisabled;
@@ -12,9 +13,10 @@ use App\Domain\Instance\Entity\InstanceSettings;
 use App\Domain\Instance\Exception\WebhooksDisabled;
 use App\Domain\Instance\Exception\LinkCreationDisabled;
 use App\Domain\Instance\Port\InstanceSettingsRepository;
+use App\Domain\Instance\ValueObject\InstanceSettingsUpdate;
 
 /**
- * Reads and changes the features of the instance, and refuses a request using a closed one. The administrator
+ * Reads and changes the settings of the instance, and refuses a request using a closed feature. The administrator
  *  goes through every closed feature, so they can still create a link or set a destination while the others cannot.
  *
  * @author Claude
@@ -37,20 +39,17 @@ final readonly class InstanceSettingsService
     }
 
     /**
-     * Opens or closes the features given, keeps the others, and saves the settings.
+     * Applies the changes of the administrator, keeps the other settings, and saves them (see
+     *  InstanceSettings::apply()).
      *
-     * @param bool|null $linkCreation Whether links can be created, null to keep the current value.
-     * @param bool|null $webhooks Whether links can have a webhook, null to keep the current value.
-     * @param bool|null $mqtt Whether links can have an MQTT broker, null to keep the current value.
+     * @throws RandomException
      *
      * @author Claude
      */
-    public function updateSettings(?bool $linkCreation, ?bool $webhooks, ?bool $mqtt): InstanceSettings
+    public function updateSettings(InstanceSettingsUpdate $update): InstanceSettings
     {
         $settings = $this->repository->get();
-        $settings->linkCreation = $linkCreation ?? $settings->linkCreation;
-        $settings->webhooks = $webhooks ?? $settings->webhooks;
-        $settings->mqtt = $mqtt ?? $settings->mqtt;
+        $settings->apply($update);
         $settings->updatedAt = new DateTimeImmutable();
 
         $this->repository->save($settings);

@@ -20,12 +20,12 @@ final class Kernel extends BaseKernel
     use MicroKernelTrait;
 
     /**
-     * Boots the kernel, checks the CAPTCHA settings, hands the encryption key to EncryptedStringType,
+     * Boots the kernel, hands the encryption key to EncryptedStringType,
      *  then sets the default time zone of PHP from the `TZ` environment variable.
      * `getenv()` only reads the real environment of the process, not the `.env` file loaded by Symfony:
      *  the Docker services therefore receive `TZ` from Compose. Without it, the time zone is `Europe/Paris`,
      *  the default of `.env`, so the logs of every process share one offset.
-     * @throws LogicException When the CAPTCHA is enabled without `CAPTCHA_HMAC`, or `ENCRYPTION_KEY` is invalid.
+     * @throws LogicException When `ENCRYPTION_KEY` is invalid.
      *
      * @author Florian Trayon
      */
@@ -33,25 +33,9 @@ final class Kernel extends BaseKernel
     {
         parent::boot();
 
-        $this->checkCaptchaKey();
         $this->checkEncryptionKey();
 
         date_default_timezone_set(getenv('TZ') ?: 'Europe/Paris');
-    }
-
-    /**
-     * Refuses to start with the CAPTCHA enabled but no `CAPTCHA_HMAC`: its challenges would be signed
-     *  with an empty key, which anyone can reproduce.
-     * @throws LogicException When `CAPTCHA_ENABLED` is set and `CAPTCHA_HMAC` is empty.
-     */
-    private function checkCaptchaKey(): void
-    {
-        $isEnabled = $this->getContainer()->getParameter('app.captcha_enabled') === true;
-        $isMissingKey = $this->getContainer()->getParameter('app.captcha_hmac') === '';
-
-        if ($isEnabled && $isMissingKey) {
-            throw new LogicException('CAPTCHA_HMAC must be set when the CAPTCHA is enabled.');
-        }
     }
 
     /**

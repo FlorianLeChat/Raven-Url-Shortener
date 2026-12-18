@@ -19,9 +19,9 @@ use App\Domain\Link\Exception\DestinationRateLimited;
 use Symfony\Component\Messenger\Exception\ExceptionInterface;
 
 /**
- * Sends the events of the links to their destinations: the webhook of the operator (`ADMIN_WEBHOOK_*`)
- *  and its MQTT broker (`ADMIN_MQTT_*`) receive every event of every link unless `ADMIN_WEBHOOK_EVENTS`
- *  or `ADMIN_MQTT_EVENTS` narrows them, and the webhook and the MQTT broker of a link receive the events
+ * Sends the events of the links to their destinations: the webhook and the MQTT broker of the operator, settings of
+ *  the instance (see OperatorWebhookSettings and OperatorMqttSettings), receive every event of every link unless
+ *  their settings narrow them, and the webhook and the MQTT broker of a link receive the events
  *  its owner subscribed them to, within the limits of LinkDestinationGuard, while the administrator keeps the
  *  webhooks and the MQTT brokers of the links open for the instance (see InstanceSettings).
  * Events are queued during the request and handed to Messenger on `kernel.terminate` (see `config/services.php`),
@@ -38,17 +38,9 @@ final class LinkEventNotifier implements LinkEventPublisher, DestinationVerifier
     private array $queue = [];
 
     /**
-     * @param bool $isWebhookEnabled Whether the operator enabled its webhook (`ADMIN_WEBHOOK_ENABLED`).
-     * @param string $operatorUrl `ADMIN_WEBHOOK_URL`, empty when the operator has no webhook.
-     * @param string[] $operatorEvents `ADMIN_WEBHOOK_EVENTS`, empty for every event.
-     * @param string[] $mqttEvents `ADMIN_MQTT_EVENTS`, empty for every event.
      * @param Deployment $deployment Deployment and version of the API, told in every event.
      */
     public function __construct(
-        private readonly bool $isWebhookEnabled,
-        private readonly string $operatorUrl,
-        private readonly array $operatorEvents,
-        private readonly array $mqttEvents,
         private readonly Deployment $deployment,
         private readonly LoggerInterface $logger,
         private readonly MqttPublisher $mqttPublisher,
@@ -66,14 +58,6 @@ final class LinkEventNotifier implements LinkEventPublisher, DestinationVerifier
     private static function isSubscribed(array $events, LinkEvent $event): bool
     {
         return $events === [] || in_array($event->value, array_map('trim', $events), true);
-    }
-
-    /**
-     * Tells whether the operator webhook receives events: enabled, with a URL.
-     */
-    private function hasOperatorWebhook(): bool
-    {
-        return $this->isWebhookEnabled && $this->operatorUrl !== '';
     }
 
     /**
@@ -118,7 +102,8 @@ final class LinkEventNotifier implements LinkEventPublisher, DestinationVerifier
         $webhookTarget = $webhook?->receives($event) === true ? WebhookTarget::fromWebhook($webhook) : null;
         $mqttTarget = $broker?->receives($event) === true ? MqttTarget::fromBroker($broker) : null;
 
-        $hasOperator = $this->hasOperatorWebhook() || $this->mqttPublisher->isEnabled();
+        $settings = $this->guard->getSettings();
+        $hasOperator = $settings->operatorWebhook->isActive() || $settings->operatorMqtt->isActive();
 
         if ($webhookTarget === null && $mqttTarget === null && !$hasOperator) {
             return;
@@ -198,33 +183,39 @@ final class LinkEventNotifier implements LinkEventPublisher, DestinationVerifier
      * Queues the delivery of the queued events and empties the queue, which a FrankenPHP worker keeps between
      *  requests: one message per event and webhook, and one per MQTT broker holding all the events of the request,
      *  published over a single connection.
-     * The settings of the instance are read once, and only when an event goes to the destination of a link: the
-     *  destinations of the operator ignore them.
+     * The settings of the instance are read once, and only when events are queued: they tell which destinations of
+     *  the operator receive the events, and whether the destinations of the links are open.
      * @throws ExceptionInterface When the queue cannot be reached.
      */
     public function dispatchQueuedEvents(): void
     {
         $queue = $this->queue;
         $this->queue = [];
+
+        if ($queue === []) {
+            return;
+        }
+
+        $settings = $this->guard->getSettings();
+        $operatorWebhook = $settings->operatorWebhook;
+        $operatorMqtt = $settings->operatorMqtt;
         $operatorMessages = [];
         $brokers = [];
-        $hasLinkTarget = array_any($queue, static fn (array $entry): bool => $entry[1] !== null || $entry[2] !== null);
-        [$isWebhookOpen, $isMqttOpen] = $hasLinkTarget ? $this->guard->getOpenDestinations() : [false, false];
 
         foreach ($queue as [$message, $webhookTarget, $mqttTarget]) {
-            if ($this->hasOperatorWebhook() && self::isSubscribed($this->operatorEvents, $message->event)) {
+            if ($operatorWebhook->isActive() && self::isSubscribed($operatorWebhook->events, $message->event)) {
                 $this->bus->dispatch(new DeliverLinkEvent(null, $message));
             }
 
-            if ($isWebhookOpen && $webhookTarget?->webhookId !== null) {
+            if ($settings->webhooks && $webhookTarget?->webhookId !== null) {
                 $this->dispatchToWebhook($webhookTarget->webhookId, $webhookTarget, $message);
             }
 
-            if ($this->mqttPublisher->isEnabled() && self::isSubscribed($this->mqttEvents, $message->event)) {
+            if ($operatorMqtt->isActive() && self::isSubscribed($operatorMqtt->events, $message->event)) {
                 $operatorMessages[] = $message;
             }
 
-            $brokerId = $isMqttOpen ? $mqttTarget?->brokerId : null;
+            $brokerId = $settings->mqtt ? $mqttTarget?->brokerId : null;
 
             if ($brokerId !== null && $this->guard->tryConsume($brokerId)) {
                 $brokers[$brokerId->toRfc4122()] ??= [$mqttTarget, []];

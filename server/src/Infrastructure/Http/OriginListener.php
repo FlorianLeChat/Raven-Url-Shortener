@@ -10,10 +10,12 @@ use App\Infrastructure\Logging\Credential;
 use App\Infrastructure\Logging\LogSanitizer;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use App\Domain\Instance\Entity\PrivateApiSettings;
 use App\Domain\AccessKey\Enum\AccessKeyCapability;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use App\Domain\Instance\Port\InstanceSettingsRepository;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
@@ -27,6 +29,8 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  *  or the administrator API key. A route reading it declares its secret in the `CREDENTIALS_ROUTE` default;
  *  any other route refuses it, except with the administrator API key, which also skips the private API key
  *  (see AdminApiKeyListener).
+ * The private API, its origins and its key are settings of the instance (see PrivateApiSettings), read at each
+ *  request so a change of the administrator applies at once.
  * The checks run on `kernel.request`, after the routing, and the headers on `kernel.response`
  *  (see `config/services.php`).
  *
@@ -39,24 +43,21 @@ final readonly class OriginListener
     public const string LINK_PASSWORD = 'link_password';
     public const string ADMIN_API_KEY = 'admin_api_key';
 
-    /**
-     * Whether the allowed origins start with `*`, which allows every origin. An empty list allows none.
-     */
-    private bool $allowsAnyOrigin;
+    public function __construct(
+        private LoggerInterface $logger,
+        private TranslatorInterface $translator,
+        private InstanceSettingsRepository $settings
+    ) {
+    }
 
     /**
-     * @param string[] $allowedOrigins Allowed origins list for CORS requests, empty when none is configured.
+     * Tells whether the allowed origins start with `*`, which allows every origin. An empty list allows none.
      *
-     * @author Florian Trayon
+     * @author Claude
      */
-    public function __construct(
-        private bool $isPrivateApi,
-        private array $allowedOrigins,
-        private string $apiKey,
-        private LoggerInterface $logger,
-        private TranslatorInterface $translator
-    ) {
-        $this->allowsAnyOrigin = ($allowedOrigins[0] ?? null) === '*';
+    private static function allowsAnyOrigin(PrivateApiSettings $privateApi): bool
+    {
+        return ($privateApi->allowedOrigins[0] ?? null) === '*';
     }
 
     /**
@@ -80,9 +81,9 @@ final readonly class OriginListener
      *
      * @author Florian Trayon
      */
-    private function isAllowedOrigin(string $headerOrigin): bool
+    private static function isAllowedOrigin(PrivateApiSettings $privateApi, string $headerOrigin): bool
     {
-        return $this->allowsAnyOrigin || in_array($headerOrigin, $this->allowedOrigins, true);
+        return self::allowsAnyOrigin($privateApi) || in_array($headerOrigin, $privateApi->allowedOrigins, true);
     }
 
     /**
@@ -92,11 +93,16 @@ final readonly class OriginListener
      *
      * @author Florian Trayon
      */
-    private function checkRequestOrigin(Request $request, string $headerOrigin, bool $hasPrivateApiAccess): void
-    {
+    private function checkRequestOrigin(
+        PrivateApiSettings $privateApi,
+        Request $request,
+        string $headerOrigin,
+        bool $hasPrivateApiAccess
+    ): void {
         $isKeyOrigin = in_array($headerOrigin, AccessKeyListener::getAllowedOrigins($request), true);
         $isAccessKeyOrigin = $hasPrivateApiAccess && ($headerOrigin === '' || $isKeyOrigin);
-        $isValidOrigin = $this->isAllowedOrigin($headerOrigin) || $isAccessKeyOrigin || $this->isLocalRequest($request);
+        $isListedOrigin = self::isAllowedOrigin($privateApi, $headerOrigin);
+        $isValidOrigin = $isListedOrigin || $isAccessKeyOrigin || $this->isLocalRequest($request);
 
         if (!$isValidOrigin) {
             $this->logger->warning('HTTP request from unauthorized origin: {origin}', [
@@ -108,7 +114,7 @@ final readonly class OriginListener
     }
 
     /**
-     * Checks the `X-RVN-Api-Key` header: when sent, it must hold `PRIVATE_API_KEY` (compared in constant time)
+     * Checks the `X-RVN-Api-Key` header: when sent, it must hold the private API key (compared in constant time)
      *  or an access key AccessKeyListener recognized. An API reading a private API key also requires one,
      *  except from an administrator or with an access key granting the `private_api` capability.
      * The log only says whether a key was sent: a refused value can be a mistyped real key. The outcome of the private
@@ -117,12 +123,17 @@ final readonly class OriginListener
      *
      * @author Florian Trayon
      */
-    private function checkApiKey(Request $request, bool $isAdmin, bool $hasPrivateApiAccess): void
-    {
+    private function checkApiKey(
+        PrivateApiSettings $privateApi,
+        Request $request,
+        bool $isAdmin,
+        bool $hasPrivateApiAccess
+    ): void {
         $headerApiKey = $request->headers->get(AccessKeyListener::API_KEY_HEADER) ?? '';
         $hasAccessKey = $request->attributes->has(AccessKeyListener::CAPABILITIES);
-        $isApiKeyRead = $this->isPrivateApi && $this->apiKey !== '';
-        $isPrivateApiKey = $isApiKeyRead && hash_equals($this->apiKey, $headerApiKey);
+        $privateApiKey = $privateApi->key ?? '';
+        $isApiKeyRead = $privateApi->enabled && $privateApiKey !== '';
+        $isPrivateApiKey = $isApiKeyRead && hash_equals($privateApiKey, $headerApiKey);
 
         $isKnownKey = $headerApiKey === '' || $isPrivateApiKey || $hasAccessKey;
         $isAccessGranted = !$isApiKeyRead || $isAdmin || $isPrivateApiKey || $hasPrivateApiAccess;
@@ -150,11 +161,12 @@ final readonly class OriginListener
      */
     private function handleCorsHeaders(Request $request, Response $response, string $headerOrigin): void
     {
+        $privateApi = $this->settings->get()->privateApi;
         $isKeyOrigin = in_array($headerOrigin, AccessKeyListener::getAllowedOrigins($request), true);
 
-        if (!$this->isPrivateApi || $this->allowsAnyOrigin) {
+        if (!$privateApi->enabled || self::allowsAnyOrigin($privateApi)) {
             $response->headers->set('Access-Control-Allow-Origin', '*');
-        } elseif ($isKeyOrigin || $this->isAllowedOrigin($headerOrigin)) {
+        } elseif ($isKeyOrigin || self::isAllowedOrigin($privateApi, $headerOrigin)) {
             $response->headers->set('Access-Control-Allow-Origin', $headerOrigin);
             $response->setVary('Origin', false);
         }
@@ -203,7 +215,7 @@ final readonly class OriginListener
     /**
      * Restricts a private API before the action runs, so a refused request changes nothing.
      * Preflight `OPTIONS` requests carry no credentials and are left to `onKernelResponse()`.
-     * An empty `PRIVATE_API_KEY` restricts the private API to its origins, without key check.
+     * A private API without key is restricted to its origins, without key check.
      * @throws AccessDeniedHttpException When the origin or the API key is refused.
      * @throws BadRequestHttpException When the request sends an `Authorization` header no check reads.
      */
@@ -217,12 +229,14 @@ final readonly class OriginListener
 
         $isAdmin = $request->attributes->getBoolean(AdminApiKeyListener::IS_ADMIN);
         $hasPrivateApiAccess = AccessKeyListener::hasCapability($request, AccessKeyCapability::PrivateApi);
+        $privateApi = $this->settings->get()->privateApi;
+        $headerOrigin = $request->headers->get('Origin') ?? '';
 
-        if ($this->isPrivateApi) {
-            $this->checkRequestOrigin($request, $request->headers->get('Origin') ?? '', $hasPrivateApiAccess);
+        if ($privateApi->enabled) {
+            $this->checkRequestOrigin($privateApi, $request, $headerOrigin, $hasPrivateApiAccess);
         }
 
         $this->checkUnreadAuthorization($request, $isAdmin);
-        $this->checkApiKey($request, $isAdmin, $hasPrivateApiAccess);
+        $this->checkApiKey($privateApi, $request, $isAdmin, $hasPrivateApiAccess);
     }
 }

@@ -54,9 +54,9 @@
     <div class="grid gap-3 border-b border-zinc-200 px-5 py-4.5 dark:border-zinc-800">
         <P class="text-sm text-zinc-600 dark:text-zinc-400">{m.setup_token_command()}</P>
 
-        <div class="flex items-center gap-2">
-            <code class="min-w-0 flex-1 truncate rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 font-mono text-sm text-zinc-950 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50">
-                {SETUP_COMMAND}
+        <div class="flex items-stretch gap-2">
+            <code class="flex min-w-0 flex-1 items-center rounded-md border border-zinc-200 bg-zinc-50 px-3 font-mono text-sm text-zinc-950 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50">
+                <span class="truncate">{SETUP_COMMAND}</span>
             </code>
 
             <CopyButton text={SETUP_COMMAND} label={m.setup_token_copy()} iconOnly />

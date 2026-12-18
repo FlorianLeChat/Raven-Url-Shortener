@@ -26,9 +26,9 @@
     import { formatNumber } from "#lib/utils/format.js";
     import Heading from "flowbite-svelte/Heading.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
+    import { access } from "#lib/state/access.svelte.js";
     import Checkbox from "flowbite-svelte/Checkbox.svelte";
     import Textarea from "flowbite-svelte/Textarea.svelte";
-    import { PUBLIC_CAPTCHA_ENABLED } from "$app/env/public";
     import type { ApiError, ReportInput } from "#lib/api/types.js";
     import { REPORT_REASON_LENGTH, REPORT_EMAIL_MAX_LENGTH } from "#lib/config/report.js";
 
@@ -84,7 +84,7 @@
         errors = {};
 
         const input: ReportInput = { reason: reason.trim() };
-        const captcha = await solveCaptcha();
+        const captcha = await solveCaptcha( access.captchaEnabled );
 
         if ( hasEmail )
         {
@@ -209,7 +209,7 @@
             {/if}
 
             <div class="flex flex-wrap items-center justify-end gap-3 max-sm:flex-col-reverse max-sm:items-stretch">
-                {#if PUBLIC_CAPTCHA_ENABLED}
+                {#if access.captchaEnabled}
                     <P class="me-auto flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
                         <Icon name="shield" class="size-3.5" />
                         {m.common_captcha()}

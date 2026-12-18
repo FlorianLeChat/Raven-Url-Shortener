@@ -8,9 +8,10 @@ use PhpMqtt\Client\MqttClient;
 use Symfony\Component\Uid\Uuid;
 use PhpMqtt\Client\ConnectionSettings;
 use App\Domain\Link\Entity\LinkMqttBroker;
+use App\Domain\Instance\Entity\OperatorMqttSettings;
 
 /**
- * Broker an event is published on: the broker of the operator (`ADMIN_MQTT_*`) or the broker of a link.
+ * Broker an event is published on: the broker of the operator (see OperatorMqttSettings) or the broker of a link.
  * Its settings are copied when the event is queued: the link and its broker may be deleted before the event goes out.
  */
 final readonly class MqttTarget
@@ -55,29 +56,22 @@ final readonly class MqttTarget
     }
 
     /**
-     * Builds the broker of the operator from `ADMIN_MQTT_*`. The quality of service is brought back between 0 and 2,
-     *  and the certificate of the broker is checked against `ADMIN_MQTT_TLS_CA_FILE` when it is set.
+     * Builds the broker of the operator from the settings of the instance. The quality of service is brought back
+     *  between 0 and 2, and the certificate of the broker is checked against its certificate authority when one is
+     *  set.
      */
-    public static function forOperator(
-        string $host,
-        int $port,
-        string $username,
-        string $password,
-        bool $useTls,
-        string $caFile,
-        string $topicPrefix,
-        int $qualityOfService,
-        bool $retain
-    ): self {
-        $settings = self::createSettings($username, $password, $useTls);
+    public static function forOperator(OperatorMqttSettings $broker): self
+    {
+        $settings = self::createSettings($broker->username, $broker->password, $broker->tls);
 
-        if ($caFile !== '') {
-            $settings = $settings->setTlsCertificateAuthorityFile($caFile);
+        if ($broker->tlsCaFile !== '') {
+            $settings = $settings->setTlsCertificateAuthorityFile($broker->tlsCaFile);
         }
 
-        $qualityOfService = max(MqttClient::QOS_AT_MOST_ONCE, min(MqttClient::QOS_EXACTLY_ONCE, $qualityOfService));
+        $qualityOfService = max(MqttClient::QOS_AT_MOST_ONCE, min(MqttClient::QOS_EXACTLY_ONCE, $broker->qos));
+        $topicPrefix = rtrim($broker->topicPrefix, '/');
 
-        return new self($host, $port, $settings, rtrim($topicPrefix, '/'), $qualityOfService, $retain);
+        return new self($broker->host, $broker->port, $settings, $topicPrefix, $qualityOfService, $broker->retain);
     }
 
     /**

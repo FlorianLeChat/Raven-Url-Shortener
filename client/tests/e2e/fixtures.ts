@@ -92,8 +92,35 @@ export const serveCaptcha = ( page: Page ) =>
     } } ) );
 
 /**
+ * Settings of an instance at the defaults of the server, as the administrator reads them.
+ *
+ * @author Claude
+ */
+const ADMIN_SETTINGS = {
+    frontendUrl: "https://url.raven.test",
+    privateApi: { enabled: false, allowedOrigins: [], hasKey: false },
+    rateLimits: { enabled: false, readApi: 60, writeApi: 30, webhook: 60 },
+    smtp: { enabled: false, host: "", port: 587, username: "", hasPassword: false },
+    operatorWebhook: { enabled: false, url: "", events: [], hasSecret: false },
+    operatorMqtt: {
+        enabled: false,
+        host: "",
+        port: 1883,
+        username: "",
+        hasPassword: false,
+        tls: false,
+        tlsCaFile: "",
+        topicPrefix: "raven",
+        qos: 1,
+        retain: false,
+        events: []
+    }
+};
+
+/**
  * Body of `GET /v1/instance` and `PATCH /v1/instance`: every feature open and an anonymous caller, unless the test
- * says otherwise.
+ * says otherwise. The anti-robot check is on, as in production, so its request is exercised, and the analytics are
+ * off, so their script is never loaded. An administrator also reads the settings of the instance, at their defaults.
  *
  * @param features Features that differ from an open instance.
  * @param caller Rights of the credential the request sent.
@@ -104,9 +131,13 @@ export const instanceBody = (
     caller: { admin?: boolean; capabilities?: string[] } = {}
 ) => ( {
     initialized: true,
+    version: "1.2.3",
     features: { linkCreation: true, webhooks: true, mqtt: true, ...features },
+    captcha: { enabled: true },
+    analytics: { enabled: false, endpoint: "", projectId: "", environment: "", respectDnt: true },
     caller: { admin: false, capabilities: [], ...caller },
-    updatedAt: null
+    updatedAt: null,
+    ...( caller.admin ? { settings: ADMIN_SETTINGS } : {} )
 } );
 
 /**

@@ -6,7 +6,8 @@
      * removed, which sends an empty value. A date typed in the reader's time zone is sent as an ISO date, as the
      * shortener does. The field starts from the saved value and follows it when a save changes it; a typed password
      * is cleared once saved. A number field binds a number, or nothing once emptied, so the typed value is read as
-     * text before it is checked or sent.
+     * text before it is checked or sent. From 640px its buttons sit in a column of one fixed width, wide enough for
+     * both of them in French, so the fields of every row of the card end on the same edge.
      *
      * @author Claude
      */
@@ -104,13 +105,13 @@
     };
 </script>
 
-<form class="grid gap-x-4 gap-y-1.5 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end" onsubmit={submit}>
+<form class="grid gap-x-4 gap-y-1.5 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-end" onsubmit={submit}>
     <div class="min-w-0">
         <Label class="mb-1.5" for={fieldId}>{label}</Label>
 
         <Input
             id={fieldId}
-            class={isMachine ? "font-mono" : "font-sans"}
+            class={[ isMachine ? "font-mono" : "font-sans", field === "password" && "pe-10" ]}
             {type}
             color={error ? "red" : "default"}
             {disabled}
@@ -127,7 +128,7 @@
         </Input>
     </div>
 
-    <div class="flex gap-2 max-sm:order-last">
+    <div class="flex gap-2 max-sm:order-last sm:justify-end">
         {#if isRemovable && isSet}
             <Button color="alternative" disabled={disabled || saving} onclick={() => save( "" )}>{m.manage_setting_remove()}</Button>
         {/if}

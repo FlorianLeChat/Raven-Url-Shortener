@@ -10,6 +10,7 @@ use Symfony\Component\HttpFoundation\Request;
 use App\Infrastructure\Security\AccessKeyCache;
 use App\Domain\AccessKey\Enum\AccessKeyCapability;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
+use App\Domain\Instance\Port\InstanceSettingsRepository;
 
 /**
  * Recognizes an active access key in the `X-RVN-Api-Key` header and marks the request with its capabilities
@@ -18,7 +19,7 @@ use Symfony\Component\HttpKernel\Event\RequestEvent;
  *  origins in the `ALLOWED_ORIGINS` attribute, read by OriginListener.
  * A preflight request never carries the key: on a private API, its origin goes in `ALLOWED_ORIGINS` when
  *  an active key granting `private_api` declares it, so the browser may send the request carrying the key.
- * The private API key (`PRIVATE_API_KEY`) is left to OriginListener without any lookup: the front-end sends it
+ * The private API key (see PrivateApiSettings) is left to OriginListener without any lookup: the front-end sends it
  *  with every request. The other keys are read through AccessKeyCache. An unknown, expired or revoked key sets
  *  no attribute: OriginListener refuses it once the rate limiter has counted the request, so guessing keys
  *  stays limited.
@@ -31,13 +32,9 @@ final readonly class AccessKeyListener
     public const string ALLOWED_ORIGINS = '_access_key_origins';
     public const string API_KEY_HEADER = 'X-RVN-Api-Key';
 
-    /**
-     * @param string $privateApiKey The private API key, compared in constant time before any lookup.
-     */
     public function __construct(
-        private bool $isPrivateApi,
-        private string $privateApiKey,
-        private AccessKeyCache $accessKeyCache
+        private AccessKeyCache $accessKeyCache,
+        private InstanceSettingsRepository $settings
     ) {
     }
 
@@ -70,7 +67,7 @@ final readonly class AccessKeyListener
     private function allowDeclaredOrigin(Request $request): void
     {
         $headerOrigin = $request->headers->get('Origin') ?? '';
-        $isCheckedOrigin = $this->isPrivateApi && $headerOrigin !== '';
+        $isCheckedOrigin = $headerOrigin !== '' && $this->settings->get()->privateApi->enabled;
 
         if ($isCheckedOrigin && $this->accessKeyCache->isDeclaredOrigin($headerOrigin)) {
             $request->attributes->set(self::ALLOWED_ORIGINS, [$headerOrigin]);
@@ -85,7 +82,8 @@ final readonly class AccessKeyListener
     {
         $request = $event->getRequest();
         $headerApiKey = $request->headers->get(self::API_KEY_HEADER) ?? '';
-        $isPrivateApiKey = $this->privateApiKey !== '' && hash_equals($this->privateApiKey, $headerApiKey);
+        $privateApiKey = $headerApiKey === '' ? '' : $this->settings->get()->privateApi->key ?? '';
+        $isPrivateApiKey = $privateApiKey !== '' && hash_equals($privateApiKey, $headerApiKey);
 
         if ($event->isMainRequest() && $request->getMethod() === 'OPTIONS') {
             $this->allowDeclaredOrigin($request);

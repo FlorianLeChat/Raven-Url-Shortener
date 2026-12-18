@@ -45,9 +45,9 @@ sequenceDiagram
     participant Administrateur
 
     Utilisateur->>Raccourcisseur: Je colle jusqu'à dix adresses et je choisis les options (mot de passe, expiration, limite de visites...)
-    Raccourcisseur-->>Utilisateur: Mes liens courts, leurs QR codes et leurs clés d'API à enregistrer
+    Raccourcisseur-->>Utilisateur: Mes liens courts, leurs QR codes et leurs clés de gestion à enregistrer
 
-    Utilisateur->>Gestion: J'ouvre mon lien avec sa clé d'API
+    Utilisateur->>Gestion: J'ouvre mon lien avec sa clé de gestion
     Gestion-->>Utilisateur: Ses réglages, ses actions et ses statistiques de visite
     Utilisateur->>Gestion: Je le modifie, le désactive ou le supprime
 
@@ -85,9 +85,9 @@ sequenceDiagram
     participant Administrator
 
     User->>Shortener: I paste up to ten addresses and pick the options (password, expiration, visit limit...)
-    Shortener-->>User: My short links, their QR codes and their API keys to save
+    Shortener-->>User: My short links, their QR codes and their management keys to save
 
-    User->>Management: I open my link with its API key
+    User->>Management: I open my link with its management key
     Management-->>User: Its settings, its actions and its visit statistics
     User->>Management: I change it, disable it or delete it
 

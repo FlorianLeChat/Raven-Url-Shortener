@@ -12,7 +12,8 @@ import type {
     StatisticsDays,
     InstanceFeatures,
     InstanceStatistics,
-    TrustRequestSummary
+    TrustRequestSummary,
+    InstanceSettingsInput
 } from "./types.js";
 
 /**
@@ -192,14 +193,16 @@ export const getInstanceStatistics = ( key: string, days: StatisticsDays ): Prom
     send( `/statistics?days=${ days }`, key );
 
 /**
- * Opens or closes features of the instance through `PATCH /v1/instance`, reserved to the administrators.
+ * Changes features or settings of the instance through `PATCH /v1/instance`, reserved to the administrators.
  *
  * @param key Administrator API key.
- * @param features Features to change, the others keeping their state.
+ * @param changes Features or groups of settings to change, the others keeping their value.
  * @author Claude
  */
-export const updateInstance = ( key: string, features: Partial<InstanceFeatures> ): Promise<ManageResult<Instance>> =>
-    send( "/instance", key, "PATCH", features );
+export const updateInstance = (
+    key: string,
+    changes: Partial<InstanceFeatures & InstanceSettingsInput>
+): Promise<ManageResult<Instance>> => send( "/instance", key, "PATCH", changes );
 
 /**
  * Fields of a new access key, or the changes of an existing one: its capabilities, and an expiration date as a

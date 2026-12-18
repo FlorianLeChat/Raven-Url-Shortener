@@ -504,7 +504,7 @@ solid colour, never a gradient; at 30px and above it keeps the 3:1 of large text
   the redirection page, and the three screens of the management page ("Back to the nest.", "The whole flock.", "In
   hand.").
 - **Keyword Rose** (web-keyword-rose, web-keyword-rose-dark in dark mode): the thanks that open the results step
-  (a "Caw..." when no link was created), and the "Caw?!" of the error page and of a short link that cannot be
+  ("Almost." when only some links were created, a "Caw..." when none was), and the "Caw?!" of the error page and of a short link that cannot be
   followed.
 
 #### Neutral
@@ -536,7 +536,7 @@ one zinc step darker (zinc-700, zinc-800, zinc-900): fields sit on zinc-800 with
 alternative buttons on zinc-900. Hand-written markup never names `gray-*`, so only Flowbite follows it.
 
 **The State Colour Rule.** Red marks what the reader must fix, green what is ready or live, amber the secrets that
-will not be shown again, the API key about to lapse and the key the browser is about to keep. None of the three
+will not be shown again, the management key about to lapse and the key the browser is about to keep. None of the three
 appears for emphasis or decoration. Red also writes the button of an action that destroys something for good
 (deleting a link, revoking a key) as text on the neutral fill (`DANGER_BUTTON` of `config/buttons.ts`), never as a
 filled red button.
@@ -577,8 +577,8 @@ Status tones, used only inside the status pill, one per email, chosen by the out
   dark-body-text and dark-muted-label text.
 
 #### Named Rules
-**The One Link Rule.** An email carries exactly one link: the public site (FRONTEND_URL) in the footer, shown
-without its scheme. A reported URL is never a link; it is named by its slug in a code token.
+**The One Link Rule.** An email carries exactly one link: the public site (the address of the website the
+administrator sets) in the footer, shown without its scheme. A reported URL is never a link; it is named by its slug in a code token.
 
 **The Accessible Blue Rule.** Link text uses link-blue (#0058c2) in light mode and link-blue-dark in dark mode,
 never the site's #0072f5, which is under 4.5:1 on white.
@@ -604,7 +604,7 @@ values a reader copies or a machine parses. The scale is Tailwind's: 30, 16, 14 
   its first line a keyword.
 - **Section** (600, 24px, -0.025em, balanced wrap): the `<h2>` of the features section of the home page.
 - **Title** (600, 16px): card headings (the summary, the list of links).
-- **Option Title** (500, 16px): the `<h2>` of each option section.
+- **Option Title** (500, 16px): the `<h2>` of each option section (`<h3>` in the settings card).
 - **Body** (400, 16px, 1.5): leads (max 65ch) and the empty state of the address table.
 - **Small** (400, 14px): descriptions, column headers, counts, hints, alert text, summary rows.
 - **Label** (500, 14px): field labels, legends, button text, radio card titles, the brand name (600, 16px).
@@ -619,6 +619,10 @@ reader pastes stays in Geist (`font-sans` on the URL inputs): it is their text, 
 
 **The Two Faces Rule.** Geist and Geist Mono are the only families of the site, loaded as variable fonts from the
 bundle; no third-party font host.
+
+**The French Spacing Rule.** French copy, on the site and in the emails, puts a narrow no-break space (U+202F)
+before `;`, `?` and `!` and inside `« »`, and a no-break space (U+00A0) before `:`, so no sign starts a line on its own.
+A middle dot between two figures is held to the figure before it by a no-break space, in both languages.
 
 ### Emails
 
@@ -865,7 +869,8 @@ Controls are `flowbite-svelte` components imported by subpath, restyled through 
   field.
 - **Field errors:** a field turns red only once the reader typed in it (password, webhook and broker addresses,
   reminder email); an option just switched on is empty, not wrong, and the summary asks to fill in or fix the options
-  turned on. The password reveal button is a 32px square inside the field.
+  turned on. The password reveal button is a 32px square inside the field, which keeps 40px free at its end so the
+  text never runs under it.
 - **Reminder email:** the link management section, when on, holds one optional email field with its helper line;
   once filled, the summary reads "Yes, with reminders" and the results add a 14px muted line with a mail icon under
   the alert, saying one confirmation email is on its way to it.
@@ -904,7 +909,8 @@ A reading surface, not a card: sections of a 20px semibold `<h2>` over 16px para
 zinc-700 text (zinc-300 dark), and outside-marker lists, each held to 34rem (about 75 characters of Geist a line).
 The section sets the paragraph colour on its `<p>` children, since Flowbite `P` paints heading ink otherwise. The
 legal notice opens with one card (Flowbite `Card`) holding a `<dl>` of the publisher, contact and host, from
-`config/legal.ts`: muted label, medium value, hairline between rows, the contact as a primary mail link.
+`config/legal.ts`, held to the 34rem of the text below it: 14px muted label, 14px medium value, hairline between
+rows, the contact as a primary mail link.
 
 #### Home Page
 - **Before and after preview:** a top-level card in two halves split by a hairline, the picture of what the
@@ -998,7 +1004,11 @@ replaces the previous one; every screen but the first takes the focus on its tit
 - **Instance settings:** the "Settings" tab: a muted lead, then one top-level card of rows divided by hairlines, one
   per feature (link creation, webhooks, MQTT brokers): a 14px medium title, a 14px muted description up to 65ch and a
   Flowbite `Toggle` on the right, labelled by the title. A switch applies at once, a spinner beside it while it saves;
-  a refusal puts the switch back and says why at the foot of the card, in red with an error icon.
+  a refusal puts the switch back and says why at the foot of the card, in red with an error icon. 24px below, the
+  settings card holds the other settings (see Settings Card), its footer band ending on a status line ("Settings
+  saved." with a primary check) on the left and the primary "Save the settings", or its spinner, on the right; one
+  save sends every group, and the card then starts again from the answer of the API. A muted lead above that card
+  says its settings wait for the save, unlike the switches above it, which apply at once.
 - **Access keys:** the "Keys" tab: a muted lead, then one top-level card titled "Access keys" with a gray count
   badge and, on the right of its bar, an xs alternative "New key" button with a plus icon. The button opens a form
   under the bar, on the zinc-50 panel of the expanded result rows (zinc-950 at 60% dark) and closed by a hairline:
@@ -1019,7 +1029,7 @@ replaces the previous one; every screen but the first takes the focus on its tit
   medium label over a 12px muted line saying what it allows, then a native date field up to 320px for the
   expiration day, the chosen day, or "Never expires", spelled out under it in the language of the site.
 - **Link:** the title with the alternative "Back to the search" (administrator) or "Forget the key" (creator)
-  button on its right; the key alert from 7 days before the API key expires; the amber secrets alert holding a
+  button on its right; the key alert from 7 days before the management key expires; the amber secrets alert holding a
   secret row once a rotation issued a key; then three Flowbite underline tabs, as on the screen of the
   administrator, "Overview", "Settings" and "Statistics", the chosen one kept while another link opens. Overview:
   from 1024px a two-column grid (`minmax(0,1fr) 22rem`, 24px gap), the overview card on the left and the trust
@@ -1027,19 +1037,21 @@ replaces the previous one; every screen but the first takes the focus on its tit
   the statistics card across the whole width, loaded when its tab opens.
 - **Overview:** a top-level card whose bar holds the short link in mono medium primary with its prefix in muted zinc,
   wrapping between the two, the target in 14px muted text, never a link, the state badges and a copy button; then a
-  `<dl>` of facts (the UUID in mono small, the dates, the expiration of the API key, the visits in mono, the
-  password).
+  `<dl>` of facts (the UUID in mono small, the dates, the expiration of the management key, the visits in mono, the
+  password). Only the UUID may break anywhere; a date wraps between words, never at the colon of its time.
 - **State badges:** green "Active" or gray "Disabled", gray "Under review" for a reported link, primary "Trusted".
 - **Settings:** a top-level card, one form a row divided by hairlines: the label, the field (mono for the slug, the
-  date and the visit limit), an alternative "Save" button and, for an optional value that is set, "Remove"; the
+  date and the visit limit), an alternative "Save" button and, for an optional value that is set, "Remove", both
+  right-aligned in a 224px column from 640px so the fields of every row end on one edge; the
   helper line under it turns red with the refusal of the API or into "Saved." with a primary check. A disabled link
   locks every field and the card lead says why.
-  The reminder email row shows only for a link with an API key, its helper saying whether the address is confirmed.
+  The reminder email row shows only for a link with a management key, its helper saying whether the address is
+  confirmed.
 - **Actions:** a top-level card of rows (14px medium title, 14px muted description, an alternative button with its
   icon on the right). Replacing the slug or the UUID and deleting swap the button for "Cancel" and a confirmation
   button in place. Deleting stays an alternative button: red marks what the reader must fix, not a destructive action.
   Under the description, a status line that stays mounted says the outcome: the refusal of the API in red with an
-  error icon, or a success ("Done: the link now answers to k3x9qa.") in ink with a primary check icon.
+  error icon, or a success ("The link now answers to k3x9qa.") in ink with a primary check icon.
 - **Trust:** a top-level card: a shield line once the link is trusted, a gray "Pending" badge with the date and the
   reason quoted under a 1px start border while a request waits, otherwise the reason textarea with its counter and an
   alternative "Ask for trust" button with a shield icon.
@@ -1047,7 +1059,7 @@ replaces the previous one; every screen but the first takes the focus on its tit
 #### Statistics
 Hand-drawn SVG, no chart library. One series a chart, one axis, never two scales on one chart: the visits a day and
 the links created a day are two charts. Marks wear the primary ink, text wears the text inks, never the series colour.
-- **Statistics card:** a top-level card whose bar holds a 16px medium title, a 14px muted lead and, on its right, the
+- **Statistics card:** a top-level card whose bar holds a 16px semibold title, a 14px muted lead and, on its right, the
   period control (7 days, 30 days, 90 days, 12 months): a segmented control of radio buttons on a zinc-100 track,
   the chosen one on white with a zinc-200 ring. A new period keeps the previous figures at 60% opacity while it
   loads; the first load shows a gray spinner and "Loading the statistics...".
@@ -1071,9 +1083,11 @@ the links created a day are two charts. Marks wear the primary ink, text wears t
 
 #### Reminder Page
 The page of the confirmation email: the page title with an iris keyword, the lead in muted text, then the primary
-glowing "Confirm the address" button with a mail icon, disabled until the token is read from the address. A missing
-or refused token shows above it in red with an error icon; once confirmed, a line with a primary check icon and an
-alternative "Manage a link" button replace the button.
+glowing "Confirm the address" button with a mail icon, disabled until the token is read from the address. A refused
+token shows above it in red with an error icon; once confirmed, a line with a primary check icon and an alternative
+"Manage a link" button replace the button. An address without a token is a dead end, drawn as the error page: the
+rose "Caw...", "This page needs the link from the email", the reason, then the primary "Back to the home page" and
+the alternative "Manage a link" with a key icon.
 
 #### Page Title
 `PageTitle.svelte`: the one `<h1>` of a page, a Flowbite `Heading` at 30px. It may open with a keyword on its own
@@ -1081,7 +1095,7 @@ line, in a keyword colour, inside the same `<h1>` so the accessible name reads "
 
 #### Celebration
 Once a submission creates at least one link, confetti bursts from the top of the create button (`utils/celebrate.ts`,
-`canvas-confetti` with its default colours, 100 particles, 70° spread). When the links carry API keys or webhook
+`canvas-confetti` with its default colours, 100 particles, 70° spread). When the links carry management keys or webhook
 secrets, the burst waits for their first download and leaves from the download button, so the page celebrates once
 the links are safe, never over the warning. The library is imported on the first burst
 only, and draws nothing when the reader asks the system to reduce motion.
@@ -1103,26 +1117,32 @@ a 32px gray Flowbite spinner, 96px above and below, named "Checking the instance
 or an instance already set up, puts the dead-end notice of the error page in place of the steps: "Caw... The raven
 could not reach the API" with the glowing primary "Try again" and an alternative "Back to the home page", or "The nest
 is built. This instance is already set up" with how to replace a lost key and the usual ways out. It is walked through as the shortener is, under the same step header (the iris keyword
-"A new nest.", an ink title, its lead and the step indicator, here "1. Token", "2. Features", "3. Key"), one top-level
+"A new nest.", an ink title, its lead and the step indicator, here "1. Token", "2. Features", "3. Settings",
+"4. Key"), one top-level
 card a step.
 - **Token:** a card whose first band, closed by a hairline, holds a 14px muted line and the setup command in a zinc-50
-  mono 14px box (6px corners, 1px border) with its icon copy button; then the "Setup token" field in mono, its helper
+  mono 14px box (6px corners, 1px border) as tall as its icon copy button beside it; then the "Setup token" field in mono, its helper
   turning red with the refusal of the API; then a footer band with the glowing primary "Continue" and a forward
   arrow, disabled while the field is empty.
-- **Features:** the rows of the Settings tab of the administrator, with every switch on by default and nothing
-  saved until the footer band: the alternative "Back" on the left, the glowing primary "Set up the instance" with a
-  key icon, or its spinner, on the right (stacked, the primary first, under 640px).
+- **Features:** the rows of the Settings tab of the administrator, with every switch on by default, then a footer
+  band: the alternative "Back" on the left, the glowing primary "Continue" with a forward arrow on the right (stacked,
+  the primary first, under 640px).
+- **Settings:** the settings card at the defaults of a new instance, every group off and the address of the site
+  filled in, nothing saved until its footer band: "Back", then the glowing primary "Set up the instance" with a key
+  icon, or its spinner. A refused field turns red and the reader stays on this step; a wrong token brings them back
+  to the first step.
 - **Key:** the amber secrets alert ("Save this key now", the key shown once and how a lost key is replaced), then a
-  card: a 16px medium title with a key icon, the key in the zinc-50 mono box with an alternative xs copy button and an
-  alternative xs "Download (.txt)", then the checkbox "I saved the key somewhere safe..." and the glowing primary "Go
+  card: a 16px semibold title with a key icon, the key in the zinc-50 mono box with an alternative xs copy button and an
+  alternative xs "Download (.txt)" (both full width under 640px, the box above them), then the checkbox "I saved the key somewhere safe..." and the glowing primary "Go
   to the home page", disabled until it is ticked. Leaving by another link before that stays on the page and shows a
   14px red line beside the button, tied to it by `aria-describedby`. No dialog.
 
 #### Step Indicator
-A three-column ordered list (6px gaps): each step is a 6px capsule above a 12px label "1. Addresses". Done and
-current segments are primary-600, upcoming ones zinc-100 (zinc-800 dark). Done labels gain a 12px check, the
-current label is medium weight and carries `aria-current="step"`, upcoming labels are zinc-500. The shortener and
-the setup page each give their own three steps.
+A three-column ordered list, four columns on the setup page (6px gaps), 384px wide from 640px and never squeezed
+by a long lead, so it stays in place from one step to the next: each step is a 6px capsule above a 12px label
+"1. Addresses" on one line. Done and current segments are primary-600, upcoming ones zinc-100 (zinc-800 dark). Done
+labels gain a 12px check, the current label is medium weight and carries `aria-current="step"`, upcoming labels are
+zinc-500. The shortener gives its three steps, the setup page its four.
 
 #### Option Section
 A row of the options card (18px 20px, hairline between rows): the option title (16px medium, optional
@@ -1131,6 +1151,19 @@ description up to 65ch on the left, the switch on the right, labelled by the tit
 its rules open 16px below as a 14px muted paragraph, then its fields, in a 16px-gap grid, so the reader weighs
 each option by its line before the fine print. A dependent option (webhook, MQTT) is disabled and says why until the
 API option is on.
+
+#### Settings Card
+The settings of the instance, shared by the setup page and the Settings tab: one top-level card (12px corners, zinc-200
+border, white, zinc-900 dark) of rows under hairlines. The "Website" row and the "Link webhooks and brokers" row are
+plain (title, muted line, field); every other group is an option section with an `<h3>` title: "Anti-robot check",
+"Private API", "Rate limits", "Mail server", "Operator webhook", "Operator MQTT broker", "Analytics". Fields are
+Flowbite inputs, mono for machine values (addresses, hosts, ports, identifiers), with a 12px helper that turns
+red-700 with the refusal of the API. Host and port share a row (port 128px wide); other pairs split in two from 640px.
+A secret field (key, password, signing secret) is a password input with the reveal button: left empty it keeps the
+saved secret, its helper saying one is saved; an alternative "Remove" beside it clears it on save, and "Keep" takes
+that back. The allowed origins are a mono textarea, one origin a line. The MQTT quality of service is three radio cards;
+the events of the operator are the event checkboxes plus "Link reported" and "Trust requested". A refusal without a
+field shows above the footer, in red with an error icon.
 
 #### Advanced Disclosure
 The last row of the options card: a full-width Flowbite alternative button without border or radius (12px corners at
@@ -1142,23 +1175,23 @@ them is in use, so a reader who wants a plain link faces four options. With both
 #### Summary Key
 The key entry of the options summary, set out as the promo code of a checkout, between the options and the consent,
 under a hairline. Closed, it is one full-width Flowbite alternative button without border or radius, 12px 16px, a key
-icon and a 14px medium muted "Have a key?" on the left and a chevron on the right, `aria-expanded` on the form below;
-it opens by itself while the creation is closed. Open, the form (16px sides and bottom) sets a small password field in
-mono with its reveal button beside a small alternative "Apply" button with a spinner, then a 12px helper (red with
-the refusal). A recognized key replaces both with a `status` row: a muted key icon, a badge (purple "Administrator",
-green "Access key") and an xs alternative "Remove the key" button on the right, then a 12px muted line on what it
-lifts. The key stays in memory.
+icon and a 14px medium muted "Have an administrator or access key?" on the left and a chevron on the right,
+`aria-expanded` on the form below; it opens by itself while the creation is closed. Open, the form (16px sides and
+bottom) sets a password field in mono, "Paste your key", with its reveal button beside an alternative "Apply" button of
+the same height with a spinner, then a 12px helper (red with the refusal). A recognized key replaces both with a
+`status` row: a muted key icon, a badge (purple "Administrator", green "Access key") and an xs alternative "Remove the
+key" button on the right, then a 12px muted line on what it lifts. The key stays in memory.
 
 #### Closed Notice
-A Flowbite `Alert` in neutral zinc (zinc-50 fill, zinc-300 border, zinc-900 text; zinc-900, zinc-700 and zinc-100
-in dark mode), since amber is kept for secrets, under the title of the addresses step while the instance closes the
-creation: a lock icon, a bold "Link creation is paused" and one line saying an administrator key applied in the
-summary lifts it. It is a
-`status`, so it is read once without interrupting. The create button stays disabled, its line under it saying why.
+A Flowbite `Alert` in neutral zinc (zinc-50 fill, zinc-300 border, zinc-900 text; zinc-900, zinc-700 and zinc-100 in
+dark mode), since amber is kept for secrets, under the title of the addresses step while the instance closes the
+creation: a lock icon, a bold "Link creation is paused" and one line saying an administrator key, entered at the next
+step, lifts it. It is a `status`, so it is read once without interrupting. The create button stays disabled, its line
+under it saying why.
 
 #### Raven's Advice
 A Flowbite `Alert` 20px above the options card, in the primary tints, with a 2px-stroke shield icon, a bold title
-("The raven's advice", "A well-guarded nest. The raven approves." once every tip is followed) and a list of three
+("The raven's advice", "Your links are well protected." once every tip is followed) and a list of three
 good practices (password, an expiry date or a visit limit, link management), 6px apart. A followed tip opens with a
 14px check, a pending one with a 6px dot at 60% opacity; the state is also read out ("applied"). It is a `note`,
 not an `alert`, so it never interrupts a screen reader, and it stores nothing.
@@ -1168,7 +1201,7 @@ An `<aside>` card, 320px wide and sticky from 1024px: a title and count, a `<dl>
 (muted label, medium value, hairline between rows), or a 14px muted "No options yet: plain short links." line, the
 summary key, then the legal consent, the primary create button with its spinner
 and progress, a 12px centred line right under it saying what it waits for (options to fix in red-700, the consent,
-first or renewed, in muted zinc), tied to it by `aria-describedby`, the back button, and, only when the
+first or renewed, and a closed creation, in muted zinc), tied to it by `aria-describedby`, the back button, and, only when the
 anti-robot check is enabled, a 12px captcha note with a shield icon.
 
 #### Legal Consent
@@ -1186,7 +1219,7 @@ on {date}.", then "I have read and accept their new version...", so the accessib
   copy button, a share button and a 34px
   expand button.
   Expanded, a zinc-50 panel (zinc-950 at 60% dark; 8px corners, 14px padding, 1px border) holds a 112px QR code on a
-  white 6px tile with its download button, and the secret rows; for a link with an API key, an xs alternative
+  white 6px tile with its download button, and the secret rows; for a link with a management key, an xs alternative
   "Manage this link" button with a key icon, opening the management page in a new tab, beside a 12px muted line
   asking to paste the key there.
 - **Share menu:** the xs alternative "Share" button opens a Flowbite `Dropdown` (208px, zinc-800 in dark mode) under
@@ -1195,16 +1228,18 @@ on {date}.", then "I have read and accept their new version...", so the accessib
   then "Email" with a mail icon and, when the browser can share, "Other apps..." with a three-dot icon.
 - **Secret row:** muted label, the value in a white mono 12px box (6px corners, 1px border) that wraps anywhere
   rather than cutting the secret, and an icon copy button beside it at every width; under 640px the label sits above.
-- **Failed link:** the row tinted red-50 (red-950 at 30% dark), the address, a red message with an error icon, a
-  red "Failed" badge, and "Fix" and "Retry" xs buttons, the badge and buttons on one line under 768px; fixing turns
-  the address into an input in place. The line saying the other links are kept shows only when one was created.
+- **Failed link:** the row tinted red-50 (red-950 at 30% dark) in the columns of a created link: the address, a red
+  message with an error icon and, only when a link was created, a 12px muted line saying the others are kept; the
+  red "Failed" badge under the badges of the created links; "Fix" and "Retry" xs buttons on the right. Under 768px
+  the badge and buttons share one line. Fixing turns the address into an input in place. The last row of the card
+  follows its rounded corners.
 - **Address leading back to the shortener** (`418` from the API): the failed row, still red since the reader must
   fix it, with a 14px zinc-700 (zinc-300 dark) line of the raven above the red message, led by the 24px raven mark
   (6px corners) that tilts its head once, as on the error page, unless the reader asked to reduce motion; the badge
   reads "418 I'm a teapot" instead of "Failed". The message of the API stays plain beneath the joke.
 
 #### Secrets Alert
-A Flowbite `Alert` above the results card when API keys or webhook secrets were issued: amber-50 fill, amber-300
+A Flowbite `Alert` above the results card when management keys or webhook secrets were issued: amber-50 fill, amber-300
 border, amber-900 text, 8px corners, 16px padding, a warning icon, a bold title and the download button that saves
 the secrets as a text file. Until the file is saved, that button, "Download the keys (.txt)", is the glowing primary of
 the page and "Shorten more links" an alternative button; once saved, it shrinks to a light xs "Download again (.txt)"

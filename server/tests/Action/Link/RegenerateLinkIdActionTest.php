@@ -47,7 +47,7 @@ final class RegenerateLinkIdActionTest extends WebTestCase
         $this->client->request('POST', '/v1/link/test1/id/regenerate');
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
-        self::assertErrorBody('{"code":401,"message":"The API key is missing. Send it in the \"Authorization\" HTTP header."}', $this->client->getResponse()->getContent());
+        self::assertErrorBody('{"code":401,"message":"The key is missing. Send it in the \"Authorization\" HTTP header."}', $this->client->getResponse()->getContent());
     }
 
     public function testRegenerateIdWithSuccess(): void

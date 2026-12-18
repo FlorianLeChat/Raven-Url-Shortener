@@ -1,4 +1,4 @@
-import type { InstanceFeatures } from "#lib/api/types.js";
+import type { Instance, InstanceFeatures, AnalyticsSettings } from "#lib/api/types.js";
 import { getInstance, identifyKey, keyHeaders, type KeyIdentity } from "#lib/api/instance.js";
 
 /**
@@ -17,9 +17,9 @@ const OPEN_FEATURES: InstanceFeatures = { linkCreation: true, webhooks: true, mq
 const CAPTCHA_BYPASS = "captcha_bypass";
 
 /**
- * What the reader may do on this instance: whether it is set up, the features the administrator keeps open, and the
- * key applied in the summary of the shortener options, which the API recognized as the administrator API key or an
- * access key. The
+ * What the reader may do on this instance: whether it is set up, the features the administrator keeps open, the public
+ * settings the website follows (the version, the anti-robot check and the analytics), and the key applied in the
+ * summary of the shortener options, which the API recognized as the administrator API key or an access key. The
  * administrator goes through every closed feature and the anti-robot check; an access key only lifts what its
  * capabilities say. The key lives in this object alone, never in the storage of the browser nor in the address, so
  * reloading the page forgets it.
@@ -36,6 +36,15 @@ class Access
 
     /** Features of the instance, all open until the API says otherwise. */
     features = $state<InstanceFeatures>( { ...OPEN_FEATURES } );
+
+    /** Version of the API, empty until it answers. */
+    version = $state( "" );
+
+    /** Whether creating and reporting a link need the anti-robot check, off until the API says otherwise. */
+    captchaEnabled = $state( false );
+
+    /** Analytics the website loads, `null` until the API answers. */
+    analytics = $state<AnalyticsSettings | null>( null );
 
     /** Key the API recognized, empty without one. */
     key = $state( "" );
@@ -65,7 +74,7 @@ class Access
     #loading: Promise<void> | null = null;
 
     /**
-     * Reads whether the instance is set up and its features, once a visit: the layout and the shortener share the
+     * Reads whether the instance is set up, its features and its public settings, once a visit: every page shares the
      * same answer. Call it from `onMount` only; a failure keeps every feature open, leaves `initialized` unknown and
      * sets `unavailable` until the next attempt.
      */
@@ -93,19 +102,21 @@ class Access
             return;
         }
 
-        this.initialized = result.data.initialized;
-        this.features = result.data.features;
+        this.apply( result.data );
     }
 
     /**
-     * Records the setup the reader just made, so the pages stop sending them to the setup page.
+     * Keeps what an answer of the API says of the instance.
      *
-     * @param features Features chosen for the instance.
+     * @param instance Instance as the API answered it.
      */
-    markSetUp( features: InstanceFeatures )
+    apply( instance: Omit<Instance, "caller"> )
     {
-        this.initialized = true;
-        this.features = features;
+        this.initialized = instance.initialized;
+        this.version = instance.version;
+        this.features = instance.features;
+        this.captchaEnabled = instance.captcha.enabled;
+        this.analytics = instance.analytics;
     }
 
     /**
@@ -133,7 +144,7 @@ class Access
 
         this.key = key.trim();
         this.identity = result.identity;
-        this.features = result.instance.features;
+        this.apply( result.instance );
 
         return null;
     }

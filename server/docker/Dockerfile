@@ -78,10 +78,8 @@ RUN apk add --no-cache gettext
 
 COPY .env openapi.yaml ./
 
-RUN export $(grep -E \
-        '^(VERSION|RATE_LIMIT_ENABLED|RATE_LIMIT_READ_API|RATE_LIMIT_WRITE_API|RATE_LIMIT_WEBHOOK)=' \
-        .env | xargs) && \
-    envsubst '${VERSION} ${RATE_LIMIT_ENABLED} ${RATE_LIMIT_READ_API} ${RATE_LIMIT_WRITE_API} ${RATE_LIMIT_WEBHOOK}' \
+RUN export $(grep -E '^VERSION=' .env | xargs) && \
+    envsubst '${VERSION}' \
         < openapi.yaml > openapi.resolved.yaml && \
     rm .env && \
     npx --yes @redocly/cli@2.78.0 lint openapi.resolved.yaml && \

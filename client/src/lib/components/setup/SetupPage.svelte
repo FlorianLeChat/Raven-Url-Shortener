@@ -1,9 +1,10 @@
 <script lang="ts">
     /**
-     * Setup page of a new instance, walked through in three steps under the step header of the shortener: the setup
-     * token printed by the server, the features to open, then the administrator API key the API issues, shown this
-     * once. The token is only sent with the features, in one request: a wrong or expired token brings the operator
-     * back to the first step with the message of the API, any other refusal stays under the features.
+     * Setup page of a new instance, walked through in four steps under the step header of the shortener: the setup
+     * token printed by the server, the features to open, the other settings of the instance (the address of this site
+     * filled in), then the administrator API key the API issues, shown this once. The token is only sent with the
+     * features and the settings, in one request: a wrong or expired token brings the operator back to the first step
+     * with the message of the API, any other refusal stays on the settings.
      *
      * Nothing shows but a spinner until the API answers: an API that cannot be reached leaves nothing to set up, and
      * an instance already set up has nothing to do here, so in both cases a notice takes the place of the steps (see
@@ -25,18 +26,25 @@
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { access } from "#lib/state/access.svelte.js";
     import { beforeNavigate, goto } from "$app/navigation";
-    import type { InstanceFeatures } from "#lib/api/types.js";
+    import { readFieldErrors } from "#lib/utils/settings.js";
+    import SetupSettingsStep from "./SetupSettingsStep.svelte";
+    import { DEFAULT_SETTINGS } from "#lib/config/settings.js";
     import SetupFeaturesStep from "./SetupFeaturesStep.svelte";
     import StepHeader from "#lib/components/shortener/StepHeader.svelte";
+    import type { InstanceFeatures, InstanceSettingsInput } from "#lib/api/types.js";
 
-    type SetupStep = "token" | "features" | "key";
+    const TRAILING_SLASH = /\/$/;
+
+    type SetupStep = "token" | "features" | "settings" | "key";
 
     let step = $state<SetupStep>( "token" );
     let token = $state( "" );
     let features = $state<InstanceFeatures>( { linkCreation: true, webhooks: true, mqtt: true } );
+    let settings = $state<InstanceSettingsInput>( structuredClone( DEFAULT_SETTINGS ) );
     let saving = $state( false );
     let tokenError = $state<string | null>( null );
-    let featuresError = $state<string | null>( null );
+    let settingsError = $state<string | null>( null );
+    let settingsErrors = $state<Record<string, string>>( {} );
     let apiKey = $state( "" );
     let saved = $state( false );
     let blocked = $state( false );
@@ -46,6 +54,7 @@
     const titles: Record<SetupStep, { title: () => string; lead: () => string }> = {
         token: { title: m.setup_token_title, lead: m.setup_token_lead },
         features: { title: m.setup_features_title, lead: m.setup_features_lead },
+        settings: { title: m.setup_settings_title, lead: m.setup_settings_lead },
         key: { title: m.setup_key_heading, lead: m.setup_key_lead }
     };
 
@@ -54,6 +63,8 @@
 
     onMount( () =>
     {
+        settings.frontendUrl = new URL( resolve( "/" ), location.href ).href.replace( TRAILING_SLASH, "" );
+
         void access.load();
     } );
 
@@ -67,23 +78,24 @@
     } );
 
     /**
-     * Sends the token and the features, and shows the administrator API key the API issued.
+     * Sends the token, the features and the settings, and shows the administrator API key the API issued.
      *
      * @author Claude
      */
     const submit = async (): Promise<void> =>
     {
         saving = true;
-        featuresError = null;
+        settingsError = null;
+        settingsErrors = {};
 
-        const result = await setUpInstance( token.trim(), features );
+        const result = await setUpInstance( token.trim(), features, $state.snapshot( settings ) );
 
         saving = false;
 
         if ( result.ok )
         {
             apiKey = result.data.apiKey;
-            access.markSetUp( result.data.features );
+            access.apply( result.data );
             step = "key";
 
             return;
@@ -91,7 +103,7 @@
 
         if ( !( "status" in result ) )
         {
-            featuresError = m.common_error_network();
+            settingsError = m.common_error_network();
 
             return;
         }
@@ -104,7 +116,8 @@
             return;
         }
 
-        featuresError = result.error.message;
+        settingsError = result.error.message;
+        settingsErrors = readFieldErrors( result.error );
     };
 
     /**
@@ -149,11 +162,14 @@
             }}
         />
     {:else if step === "features"}
-        <SetupFeaturesStep
-            bind:features
+        <SetupFeaturesStep bind:features onback={() => ( step = "token" )} oncontinue={() => ( step = "settings" )} />
+    {:else if step === "settings"}
+        <SetupSettingsStep
+            bind:settings
             {saving}
-            error={featuresError}
-            onback={() => ( step = "token" )}
+            errors={settingsErrors}
+            error={settingsError}
+            onback={() => ( step = "features" )}
             onsubmit={submit}
         />
     {:else}

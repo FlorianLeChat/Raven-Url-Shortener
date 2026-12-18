@@ -1,5 +1,5 @@
-import { test, expect } from "./fixtures.js";
 import { API_URL } from "./environment.js";
+import { api, test, expect, instanceBody } from "./fixtures.js";
 
 /**
  * Smallest height WCAG 2.2 accepts for a pointer target, in CSS pixels.
@@ -17,6 +17,21 @@ const LEGAL_PAGES = [ "Legal notice", "Terms of use", "Privacy policy" ];
 
 test( "Presents the home page, its header and its footer, then leads to the shortener", async ( { page, isMobile } ) =>
 {
+    const trackers: string[] = [];
+    const analytics = {
+        enabled: true,
+        endpoint: "https://stats.raven.test/",
+        projectId: "site",
+        environment: "e2e",
+        respectDnt: true
+    };
+
+    await page.route( api( "/v1/instance" ), ( route ) => route.fulfill( { json: { ...instanceBody(), analytics } } ) );
+    await page.route( "https://stats.raven.test/**", async ( route ) =>
+    {
+        trackers.push( route.request().url() );
+        await route.fulfill( { contentType: "text/javascript", body: "" } );
+    } );
     await page.goto( "/", { waitUntil: "networkidle" } );
     await expect( page ).toHaveTitle( "Raven Url Shortener" );
     await expect( page.locator( "meta[property=\"og:title\"]" ) ).toHaveAttribute( "content", "Raven Url Shortener" );
@@ -31,6 +46,7 @@ test( "Presents the home page, its header and its footer, then leads to the shor
 
     await expect( footer.getByText( "All rights reserved." ) ).toBeVisible();
     await expect( footer.getByText( "Version 1.2.3." ) ).toBeVisible();
+    expect( trackers ).toEqual( [ "https://stats.raven.test/script.js" ] );
     await expect( footer.getByRole( "link", { name: "ALTCHA" } ) ).toHaveAttribute( "target", "_blank" );
     await expect( authorLink ).toHaveAttribute( "href", "https://www.florian-trayon.fr/" );
     await expect( authorLink ).toHaveAttribute( "rel", "external noopener noreferrer author" );
