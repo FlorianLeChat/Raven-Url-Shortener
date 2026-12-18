@@ -52,6 +52,10 @@ final class GetLinkActionTest extends WebTestCase
 
         $this->client->request('GET', '/v1/link/test5');
 
+        self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+
+        $this->client->request('GET', '/v1/link/test5', server: ['HTTP_Authorization' => 'Password password123']);
+
         self::assertResponseStatusCodeSame(Response::HTTP_GONE);
         self::assertErrorBody(
             '{"code":410,"message":"This short link has expired."}',
@@ -144,6 +148,27 @@ final class GetLinkActionTest extends WebTestCase
     private function getResponseOptions(): array
     {
         return json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR)['options'];
+    }
+
+    public function testGetLockedLinkDetails(): void
+    {
+        $this->client->request('GET', '/v1/link/test2');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        self::assertErrorBody(
+            '{"code":403,"message":"This short link was disabled by its owner or by an administrator."}',
+            $this->client->getResponse()->getContent()
+        );
+
+        $this->client->request('GET', '/v1/link/test3');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+
+        $this->client->request('GET', '/v1/link/test3', server: [
+            'HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY
+        ]);
+
+        self::assertResponseIsSuccessful();
     }
 
     public function testGetLinkDetailsWithInvalidUuid(): void

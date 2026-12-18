@@ -9,13 +9,12 @@ use App\Domain\Shared\Conflict;
 use App\Domain\Shared\RateLimited;
 use App\Domain\Shared\DomainException;
 use App\Domain\Shared\ValidationFailed;
+use App\Domain\Link\Exception\LinkGone;
 use App\Domain\Shared\InvalidCredential;
 use App\Domain\Shared\CredentialRequired;
 use App\Domain\Link\Exception\LinkLocked;
-use App\Domain\Link\Exception\LinkExpired;
 use App\Domain\Link\Exception\ApiKeyExpired;
 use Symfony\Component\HttpFoundation\Response;
-use App\Domain\Link\Exception\MaxVisitsReached;
 use App\Domain\Link\Exception\UnknownPatchField;
 use App\Domain\Link\Exception\LinkOptionMissing;
 use App\Domain\Link\Exception\SelfReferencingUrl;
@@ -23,6 +22,7 @@ use App\Domain\Link\Exception\UnexpectedPassword;
 use App\Domain\Instance\Exception\FeatureDisabled;
 use App\Domain\Link\Exception\InvalidReminderToken;
 use App\Domain\Report\Exception\MaximumReportsReached;
+use App\Domain\AccessKey\Exception\AccessKeyCacheStale;
 
 /**
  * Gives the HTTP status and headers of each domain exception, in one table: the domain never chooses them.
@@ -53,11 +53,11 @@ final class DomainExceptionMapper
         LinkLocked::class => Response::HTTP_FORBIDDEN,
         FeatureDisabled::class => Response::HTTP_FORBIDDEN,
         Conflict::class => Response::HTTP_CONFLICT,
-        LinkExpired::class => Response::HTTP_GONE,
-        MaxVisitsReached::class => Response::HTTP_GONE,
+        LinkGone::class => Response::HTTP_GONE,
         SelfReferencingUrl::class => Response::HTTP_I_AM_A_TEAPOT,
         RateLimited::class => Response::HTTP_TOO_MANY_REQUESTS,
-        MaximumReportsReached::class => Response::HTTP_TOO_MANY_REQUESTS
+        MaximumReportsReached::class => Response::HTTP_TOO_MANY_REQUESTS,
+        AccessKeyCacheStale::class => Response::HTTP_SERVICE_UNAVAILABLE
     ];
 
     /**

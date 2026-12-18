@@ -104,7 +104,7 @@ return static function (ContainerConfigurator $container): void {
         $services->set('limiter.' . $rateLimit->value, SettingsRateLimiterFactory::class)
             ->arg('$rateLimit', $rateLimit)
             ->arg('$storage', service('app.rate_limiter_storage'))
-            ->arg('$lockFactory', service('lock.default.factory'));
+            ->arg('$lockFactory', service('lock.rate_limiter.factory'));
     }
 
     $services->set(LinkDestinationGuard::class)
@@ -144,7 +144,7 @@ return static function (ContainerConfigurator $container): void {
         ->tag('kernel.event_listener');
 
     $services->set(OriginListener::class)
-        ->tag('kernel.event_listener', ['event' => 'kernel.request', 'method' => 'onKernelRequest', 'priority' => 24])
+        ->tag('kernel.event_listener', ['event' => 'kernel.request', 'method' => 'onKernelRequest', 'priority' => 12])
         ->tag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onKernelResponse']);
 
     $services->set(LinkPasswordGuard::class)
@@ -152,7 +152,7 @@ return static function (ContainerConfigurator $container): void {
         ->arg('$linkLimiter', service('limiter.link_password'));
 
     $services->set(AdminRouteListener::class)
-        ->tag('kernel.event_listener', ['event' => 'kernel.request', 'method' => 'onKernelRequest', 'priority' => 20]);
+        ->tag('kernel.event_listener', ['event' => 'kernel.request', 'method' => 'onKernelRequest', 'priority' => 10]);
 
     if ($container->env() === 'test') {
         $services->set(HttpClientResponseFactory::class)->public();

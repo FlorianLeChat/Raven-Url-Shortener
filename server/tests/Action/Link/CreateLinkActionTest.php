@@ -358,6 +358,10 @@ final class CreateLinkActionTest extends WebTestCase
                 'mqttUrl' => 'mqtts://broker.example.com',
                 'mqttTopic' => 'home/#'
             ]],
+            [
+                'The broker must listen on port 8883 or 443.',
+                ['mqttUrl' => 'mqtts://broker.example.com:1883'] + $managed
+            ],
             [$verificationError, ['mqttUrl' => 'mqtts://' . DnsRecordResolver::PRIVATE_HOST] + $managed],
             [$verificationError, ['mqttUrl' => 'mqtts://' . MqttClientSpy::UNREACHABLE_HOST] + $managed]
         ];
@@ -375,7 +379,7 @@ final class CreateLinkActionTest extends WebTestCase
         $this->client->request('POST', '/v1/link', server: self::JSON_HEADERS, content: json_encode([
             'url' => 'https://www.google.com/',
             'options' => [
-                'mqttUrl' => 'mqtts://new-broker.example.com:8884',
+                'mqttUrl' => 'mqtts://new-broker.example.com:443',
                 'mqttPassword' => 'secret'
             ] + $managed
         ], JSON_THROW_ON_ERROR));
@@ -385,7 +389,7 @@ final class CreateLinkActionTest extends WebTestCase
         $content = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
         $broker = $content['options']['mqtt'];
 
-        self::assertSame('mqtts://new-broker.example.com:8884', $broker['url']);
+        self::assertSame('mqtts://new-broker.example.com:443', $broker['url']);
         self::assertSame('home/raven', $broker['topic']);
         self::assertNull($broker['username']);
         self::assertCount(10, $broker['events']);

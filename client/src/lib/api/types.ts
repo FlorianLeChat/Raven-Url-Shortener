@@ -314,9 +314,17 @@ export type RateLimitSettings = {
  */
 export type InstanceAdminSettings = {
     frontendUrl: string;
+    mqttTlsPortsOnly: boolean;
     privateApi: { enabled: boolean; allowedOrigins: string[]; hasKey: boolean };
     rateLimits: RateLimitSettings;
-    smtp: { enabled: boolean; host: string; port: number; username: string; hasPassword: boolean };
+    smtp: {
+        enabled: boolean;
+        host: string;
+        port: number;
+        implicitTls: boolean;
+        username: string;
+        hasPassword: boolean;
+    };
     operatorWebhook: { enabled: boolean; url: string; events: OperatorEvent[]; hasSecret: boolean };
     operatorMqtt: {
         enabled: boolean;
@@ -341,10 +349,11 @@ export type InstanceAdminSettings = {
  */
 export type InstanceSettingsInput = {
     frontendUrl: string;
+    mqttTlsPortsOnly: boolean;
     captcha: { enabled: boolean };
     privateApi: { enabled: boolean; allowedOrigins: string[]; key: string | null };
     rateLimits: RateLimitSettings;
-    smtp: { enabled: boolean; host: string; port: number; username: string; password: string | null };
+    smtp: Omit<InstanceAdminSettings[ "smtp" ], "hasPassword"> & { password: string | null };
     operatorWebhook: { enabled: boolean; url: string; events: OperatorEvent[]; secret: string | null };
     operatorMqtt: Omit<InstanceAdminSettings[ "operatorMqtt" ], "hasPassword"> & { password: string | null };
     analytics: AnalyticsSettings;

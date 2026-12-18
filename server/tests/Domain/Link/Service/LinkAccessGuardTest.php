@@ -61,6 +61,13 @@ final class LinkAccessGuardTest extends TestCase
 
     public function testWrongApiKey(): void
     {
+        try {
+            $this->guard->checkManagement(new Caller(authorization: 'Basic ' . self::API_KEY), $this->link);
+            self::fail('A key sent under another scheme manages the link.');
+        } catch (InvalidApiKey) {
+            self::assertSame([false], $this->audit->outcomes);
+        }
+
         $this->expectException(InvalidApiKey::class);
 
         $this->guard->checkManagement(new Caller(authorization: 'Bearer ' . str_repeat('b', 43) . '='), $this->link);

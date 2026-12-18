@@ -56,12 +56,13 @@ final class ReportLinkActionTest extends WebTestCase
             'reason' => 'This is a test'
         ]);
 
-        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
 
-        $content = $this->client->getResponse()->getContent();
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $reports = $entityManager->getRepository(Report::class)->findBy(['email' => 'johndoe@domain.com']);
 
-        self::assertJson($content);
-        self::assertErrorBody('{"code":409,"message":"You have already reported this short link."}', $content);
+        self::assertCount(1, $reports);
+        self::assertSame([], self::getWebhookEvents(self::OPERATOR_WEBHOOK));
     }
 
     public function testReportTrustedLink(): void

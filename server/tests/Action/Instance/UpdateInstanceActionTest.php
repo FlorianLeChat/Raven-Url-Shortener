@@ -85,13 +85,19 @@ final class UpdateInstanceActionTest extends WebTestCase
 
     public function testUpdateInstance(): void
     {
-        $this->patchInstance(['linkCreation' => false, 'webhooks' => false, 'mqtt' => false]);
+        $this->patchInstance([
+            'linkCreation' => false,
+            'webhooks' => false,
+            'mqtt' => false,
+            'mqttTlsPortsOnly' => false
+        ]);
 
         self::assertResponseIsSuccessful();
 
         $body = json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
 
         self::assertSame(['linkCreation' => false, 'webhooks' => false, 'mqtt' => false], $body['features']);
+        self::assertFalse($body['settings']['mqttTlsPortsOnly']);
         self::assertTrue($body['caller']['admin']);
         self::assertNotNull($body['updatedAt']);
 
@@ -107,7 +113,7 @@ final class UpdateInstanceActionTest extends WebTestCase
         $this->createLink('https://' . HttpClientResponseFactory::UNREACHABLE_HOST, [
             'apiManagement' => true,
             'webhookUrl' => 'https://' . HttpClientResponseFactory::NO_ECHO_HOST . '/hook',
-            'mqttUrl' => 'mqtts://broker.example.com',
+            'mqttUrl' => 'mqtts://broker.example.com:1883',
             'mqttTopic' => 'home/raven'
         ], self::ADMIN_SERVER);
 
@@ -145,14 +151,16 @@ final class UpdateInstanceActionTest extends WebTestCase
     {
         $this->patchInstance([
             'rateLimits' => ['enabled' => true, 'readApi' => 0],
-            'operatorMqtt' => ['topicPrefix' => 'raven/#']
+            'operatorMqtt' => ['topicPrefix' => 'raven/#'],
+            'privateApi' => ['enabled' => true, 'key' => 'short-key']
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
-        self::assertStringContainsString(
-            'The topic prefix cannot hold the MQTT wildcards # and +.',
-            (string) $this->client->getResponse()->getContent()
-        );
+
+        $content = (string) $this->client->getResponse()->getContent();
+
+        self::assertStringContainsString('The topic prefix cannot hold the MQTT wildcards # and +.', $content);
+        self::assertStringContainsString('"privateApi.key"', $content);
 
         $this->patchInstance(['smtp' => ['enabled' => true, 'host' => 'smtp.example.com']]);
 
@@ -163,13 +171,14 @@ final class UpdateInstanceActionTest extends WebTestCase
             'privateApi' => [
                 'enabled' => false,
                 'allowedOrigins' => ['https://app.example.org', 'https://app.example.org'],
-                'key' => 'private-api-key'
+                'key' => 'private-api-key-of-at-least-32-characters'
             ],
             'rateLimits' => ['enabled' => false, 'readApi' => 120, 'writeApi' => 40, 'webhook' => 0],
             'smtp' => [
                 'enabled' => true,
                 'host' => 'smtp.example.com',
                 'port' => 465,
+                'implicitTls' => true,
                 'username' => 'raven@example.com',
                 'password' => 'smtp-password'
             ],
@@ -198,11 +207,25 @@ final class UpdateInstanceActionTest extends WebTestCase
         self::assertTrue($settings['privateApi']['hasKey']);
         self::assertSame(0, $settings['rateLimits']['webhook']);
         self::assertTrue($settings['smtp']['hasPassword']);
+        self::assertTrue($settings['smtp']['implicitTls']);
         self::assertSame(['link.deleted'], $settings['operatorWebhook']['events']);
         self::assertTrue($settings['operatorWebhook']['hasSecret']);
         self::assertTrue($settings['operatorMqtt']['hasPassword']);
         self::assertSame('https://analytics.example.org', $body['analytics']['endpoint']);
         self::assertStringNotContainsString('password', (string) $this->client->getResponse()->getContent());
+
+        $this->patchInstance(['smtp' => [
+            'enabled' => true,
+            'host' => 'smtp.attacker.example',
+            'port' => 465,
+            'username' => 'raven@example.com'
+        ]]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString(
+            'Type the password again: the server or the account changed.',
+            (string) $this->client->getResponse()->getContent()
+        );
 
         $this->patchInstance(['operatorWebhook' => ['enabled' => false, 'secret' => ''], 'smtp' => null]);
 

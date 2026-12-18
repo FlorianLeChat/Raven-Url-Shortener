@@ -68,7 +68,7 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
     await page.getByRole( "button", { name: "Create the 2 links" } ).click();
 
     await expect( page.getByRole( "heading", { level: 1, name: "Thank you! Your links are ready" } ) ).toBeFocused();
-    await expect( page.getByText( "All 2 links are ready, and the raven is on watch." ) ).toBeVisible();
+    await expect( page.getByText( "All 2 links are ready and the raven is on watch." ) ).toBeVisible();
     await expect( page ).toHaveURL( /\/shorten$/ );
     await expect( page.getByRole( "list", { name: "Steps" } ).getByRole( "listitem" ).nth( 2 ) )
         .toHaveAttribute( "aria-current", "step" );
@@ -236,9 +236,9 @@ test( "Lets the reader fix and retry the refused addresses, and says so when no 
     await expect( page.getByRole( "link", { name: "https://www.example.org/found" } ) ).toBeVisible();
     await expect( page.getByText( "/found-it" ) ).toBeVisible();
 
-    await expect( unreachable.getByText( "The server could not be reached. Check your connection and try again." ) ).toBeVisible();
+    await expect( unreachable.getByText( "The server could not be reached or did not answer properly. Check your connection, then try again in a moment." ) ).toBeVisible();
     await unreachable.getByRole( "button", { name: "Try again" } ).click();
-    await expect( page.getByText( "All 3 links are ready, and the raven is on watch." ) ).toBeVisible();
+    await expect( page.getByText( "All 3 links are ready and the raven is on watch." ) ).toBeVisible();
     await expect( page.getByRole( "heading", { level: 1, name: "Thank you! Your links are ready" } ) ).toBeVisible();
     await expect( page.getByText( "Failed" ) ).toBeHidden();
 

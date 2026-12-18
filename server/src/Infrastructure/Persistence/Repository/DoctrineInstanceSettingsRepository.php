@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Persistence\Repository;
 
+use Closure;
 use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Exception\ORMException;
 use Doctrine\Persistence\ManagerRegistry;
+use Doctrine\DBAL\Exception as DBALException;
 use App\Domain\Instance\Entity\InstanceSettings;
 use App\Domain\Instance\Port\InstanceSettingsRepository;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -45,11 +47,11 @@ final class DoctrineInstanceSettingsRepository extends ServiceEntityRepository i
     {
         $updated = $this->createQueryBuilder('settings')
             ->update()
-            ->set('settings.setupToken', 'NULL')
-            ->set('settings.setupTokenExpiresAt', 'NULL')
+            ->set('settings.setupToken.hash', 'NULL')
+            ->set('settings.setupToken.expiresAt', 'NULL')
             ->where('settings.id = :id')
-            ->andWhere('settings.setupToken = :tokenHash')
-            ->andWhere('settings.setupTokenExpiresAt > :now')
+            ->andWhere('settings.setupToken.hash = :tokenHash')
+            ->andWhere('settings.setupToken.expiresAt > :now')
             ->setParameter('id', InstanceSettings::ID)
             ->setParameter('tokenHash', $tokenHash)
             ->setParameter('now', $now, Types::DATETIMETZ_IMMUTABLE)
@@ -57,5 +59,13 @@ final class DoctrineInstanceSettingsRepository extends ServiceEntityRepository i
             ->execute();
 
         return $updated === 1;
+    }
+
+    /**
+     * @throws DBALException When the transaction cannot start or end; what the operation throws passes through.
+     */
+    public function transactional(Closure $operation): mixed
+    {
+        return $this->getEntityManager()->getConnection()->transactional(static fn (): mixed => $operation());
     }
 }

@@ -3,7 +3,7 @@
      * Trust of a managed link: a trusted link skips the warning page of its visitors. The creator of a link nobody
      * vouched for asks the administrator to trust it, with a reason of 10 to 500 characters; the panel then shows
      * the request until its review, and after a rejection lets the creator ask again. The API refuses a request on a
-     * disabled link, so the form stays locked meanwhile.
+     * disabled link, or on a reported one waiting for its review, so the form stays locked meanwhile.
      *
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
      *
@@ -17,6 +17,7 @@
     import Icon from "#lib/components/ui/Icon.svelte";
     import Helper from "flowbite-svelte/Helper.svelte";
     import Button from "flowbite-svelte/Button.svelte";
+    import { isLinkLocked } from "#lib/utils/manage.js";
     import Heading from "flowbite-svelte/Heading.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import type { ManagedLink } from "#lib/api/types.js";
@@ -36,6 +37,7 @@
 
     const latest = $derived( link.trustRequest );
     const isPending = $derived( latest?.status === "pending" );
+    const isLocked = $derived( isLinkLocked( link ) );
     const reasonLength = $derived( reason.trim().length );
     const isReasonValid = $derived( reasonLength >= TRUST_REASON_LENGTH.min && reasonLength <= TRUST_REASON_LENGTH.max );
 
@@ -122,7 +124,7 @@
                     rows={4}
                     maxlength={TRUST_REASON_LENGTH.max}
                     placeholder={m.manage_trust_reason_placeholder()}
-                    disabled={!link.enabled}
+                    disabled={isLocked}
                     bind:value={reason}
                     aria-invalid={error !== null}
                     aria-describedby="trust-reason-help"
@@ -137,7 +139,7 @@
                 </Helper>
             </div>
 
-            <Button class="gap-2 justify-self-end max-sm:justify-self-stretch" type="submit" color="alternative" disabled={!isReasonValid || sending || !link.enabled}>
+            <Button class="gap-2 justify-self-end max-sm:justify-self-stretch" type="submit" color="alternative" disabled={!isReasonValid || sending || isLocked}>
                 {#if sending}
                     <Spinner class="me-1" size="4" color="gray" />
                 {:else}

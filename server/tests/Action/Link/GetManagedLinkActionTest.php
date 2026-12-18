@@ -41,13 +41,6 @@ final class GetManagedLinkActionTest extends WebTestCase
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
-
-        $this->client->request('GET', '/v1/link/test3/manage', server: [
-            'HTTP_Authorization' => 'Bearer wJY8ad9DVlKD+Sn4/ZjBALwI+qcFebozUFZnb2EFfBI='
-        ]);
-
-        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
-        self::assertStringContainsString('was reported', (string) $this->client->getResponse()->getContent());
     }
 
     public function testGetManagedLinkWithSuccess(): void
@@ -62,6 +55,13 @@ final class GetManagedLinkActionTest extends WebTestCase
 
         self::assertSame('test2', $body['slug']);
         self::assertFalse($body['enabled']);
+
+        $this->client->request('GET', '/v1/link/test3/manage', server: [
+            'HTTP_Authorization' => 'Bearer wJY8ad9DVlKD+Sn4/ZjBALwI+qcFebozUFZnb2EFfBI='
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertTrue(json_decode($this->client->getResponse()->getContent(), true)['reported']);
 
         $this->client->request('GET', '/v1/link/test1/manage', server: [
             'HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='

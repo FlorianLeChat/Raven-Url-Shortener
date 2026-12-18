@@ -8,6 +8,7 @@ $passwordPolicy = [
     'policy' => 'sliding_window',
     'interval' => '15 minutes',
     'cache_pool' => 'cache.link_password_limiter',
+    'lock_factory' => 'lock.rate_limiter.factory',
 ];
 
 /**
@@ -27,13 +28,19 @@ $passwordPolicy = [
  * The limiters of the link passwords use `cache.link_password_limiter` instead, the database in production:
  *  they write only on a wrong password, and they keep counting while Valkey is down, so guesses never pass
  *  unlimited to bcrypt.
+ * Every limiter locks its window with the `rate_limiter` lock (see `config/packages/lock.php`).
  *
  * @see https://symfony.com/doc/current/rate_limiter.html
  */
 return App::config([
     'framework' => [
         'rate_limiter' => [
-            'delivery_time' => ['policy' => 'fixed_window', 'limit' => 10_000, 'interval' => '1 minute'],
+            'delivery_time' => [
+                'policy' => 'fixed_window',
+                'limit' => 10_000,
+                'interval' => '1 minute',
+                'lock_factory' => 'lock.rate_limiter.factory',
+            ],
             'link_password_client' => ['limit' => 10] + $passwordPolicy,
             'link_password' => ['limit' => 100] + $passwordPolicy,
         ],

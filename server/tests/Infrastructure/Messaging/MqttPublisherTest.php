@@ -18,6 +18,7 @@ use App\Infrastructure\Messaging\LinkEventMessage;
 use App\Infrastructure\Security\PublicHostChecker;
 use App\Infrastructure\Messaging\MqttClientFactory;
 use App\Domain\Instance\Entity\OperatorMqttSettings;
+use App\Tests\Mock\InMemoryInstanceSettingsRepository;
 
 /**
  * Tests of MqttPublisher with the MQTT clients and the DNS lookups of the test environment.
@@ -37,11 +38,15 @@ final class MqttPublisherTest extends TestCase
     }
 
     /**
-     * Creates the publisher with the MQTT clients of the factory.
+     * Creates the publisher with the MQTT clients of the factory and the settings of the instance, the defaults
+     *  when none are given.
      */
-    private function createPublisher(MqttClientSpyFactory $factory, LoggerInterface $logger): MqttPublisher
-    {
-        return new MqttPublisher($logger, $factory, new PublicHostChecker(new DnsRecordResolver()));
+    private function createPublisher(
+        MqttClientSpyFactory $factory,
+        LoggerInterface $logger,
+        InMemoryInstanceSettingsRepository $settings = new InMemoryInstanceSettingsRepository()
+    ): MqttPublisher {
+        return new MqttPublisher($logger, $factory, new PublicHostChecker(new DnsRecordResolver()), $settings);
     }
 
     /**
@@ -96,25 +101,32 @@ final class MqttPublisherTest extends TestCase
         $factory = new MqttClientSpyFactory();
         $logger = $this->createMock(LoggerInterface::class);
         $warnings = [];
-        $logger->expects($this->exactly(3))->method('warning')->willReturnCallback(
+        $logger->expects($this->exactly(4))->method('warning')->willReturnCallback(
             static function (string $message, array $context) use (&$warnings): void {
                 $warnings[] = [$message, $context['count'] ?? null];
             }
         );
 
-        $publisher = $this->createPublisher($factory, $logger);
+        $settings = new InMemoryInstanceSettingsRepository();
+        $publisher = $this->createPublisher($factory, $logger, $settings);
         $messages = [$this->createMessage()];
+        $otherPortTarget = $this->createLinkTarget('mqtts://broker.example.com:8884');
         $privateTarget = $this->createLinkTarget('mqtts://' . DnsRecordResolver::PRIVATE_HOST);
         $unreachableTarget = $this->createLinkTarget('mqtts://' . MqttClientSpy::UNREACHABLE_HOST);
 
-        self::assertTrue($publisher->publish($this->createLinkTarget('mqtts://broker.example.com:8884'), $messages));
+        self::assertFalse($publisher->publish($otherPortTarget, $messages));
+        self::assertSame('MQTT broker {host} refused: port {port} is not allowed.', $warnings[0][0]);
+
+        $settings->settings->mqttTlsPortsOnly = false;
+
+        self::assertTrue($publisher->publish($otherPortTarget, $messages));
         self::assertSame(8884, $factory->clients[0]->getPort());
         self::assertSame('home/raven/visited', $factory->clients[0]->published[0]['topic']);
         self::assertFalse($publisher->publish($privateTarget, $messages));
         self::assertFalse($publisher->publish($this->createLinkTarget('mqtts://10.0.0.1'), $messages));
         self::assertFalse($publisher->publish($unreachableTarget, $messages));
         self::assertCount(2, $factory->clients);
-        self::assertStringContainsString('Failed to publish', $warnings[2][0]);
-        self::assertSame(1, $warnings[2][1]);
+        self::assertStringContainsString('Failed to publish', $warnings[3][0]);
+        self::assertSame(1, $warnings[3][1]);
     }
 }

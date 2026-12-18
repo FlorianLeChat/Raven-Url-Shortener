@@ -9,7 +9,7 @@ import { api, test, expect, TARGET, LINK_ID, linkBody, serveTarget, fulfillError
  */
 const identifierOf = ( route: Route ): string => new URL( route.request().url() ).pathname.split( "/" ).pop() ?? "";
 
-test( "Follows a bare short link through the warning, reports it, then remembers the trust given to one link or to all", async ( { page } ) =>
+test( "Follows a bare short link through the warning, reports it, then remembers the trust given to one link or to all", async ( { page, baseURL } ) =>
 {
     const reports: unknown[] = [];
     const referrers: ( string | null )[] = [];
@@ -84,6 +84,15 @@ test( "Follows a bare short link through the warning, reports it, then remembers
         expect.not.objectContaining( { email: expect.anything() as unknown } )
     ] );
 
+    await page.setContent( `<iframe title="Framing site" src="${ baseURL ?? "" }/redirect/docs"></iframe>` );
+
+    const framed = page.getByTitle( "Framing site" ).contentFrame();
+
+    await expect( framed.getByRole( "alert" ) ).toContainText( "This page is shown inside another site." );
+    await expect( framed.getByRole( "link", { name: "Open in a new tab" } ) ).toHaveAttribute( "target", "_blank" );
+    await expect( framed.getByRole( "button", { name: "Continue to www.example.org" } ) ).toHaveCount( 0 );
+
+    await page.goto( "/redirect/docs" );
     await page.getByText( "Trust this link", { exact: true } ).click();
     await page.getByRole( "button", { name: "Continue to www.example.org" } ).click();
     await expect( page ).toHaveURL( TARGET );
@@ -162,10 +171,10 @@ test( "Explains on the page why a link cannot be followed, and tries again after
                 await fulfillError( route, 404, "The requested resource was not found." );
                 break;
             case "off":
-                await route.fulfill( { json: linkBody( { enabled: false } ) } );
+                await fulfillError( route, 403, "This short link was disabled by its owner or by an administrator." );
                 break;
             case "flagged":
-                await route.fulfill( { json: linkBody( { reported: true } ) } );
+                await fulfillError( route, 403, "This short link was reported and is waiting for an administrator to review it." );
                 break;
             case "old":
                 await fulfillError( route, 410, "This short link has expired." );
@@ -193,10 +202,11 @@ test( "Explains on the page why a link cannot be followed, and tries again after
     await expect( page.getByRole( "link", { name: "Back to the home page" } ) ).toBeVisible();
 
     await page.goto( "/redirect/off" );
-    await expect( page.getByRole( "heading", { name: "This link was disabled" } ) ).toBeVisible();
+    await expect( page.getByRole( "heading", { name: "This link is closed" } ) ).toBeVisible();
+    await expect( page.getByText( "This short link was disabled by its owner or by an administrator." ) ).toBeVisible();
 
     await page.goto( "/redirect/flagged" );
-    await expect( page.getByRole( "heading", { name: "This link is under review" } ) ).toBeVisible();
+    await expect( page.getByText( "This short link was reported and is waiting for an administrator" ) ).toBeVisible();
 
     await page.goto( "/redirect/old" );
     await expect( page.getByRole( "heading", { name: "This link is closed" } ) ).toBeVisible();

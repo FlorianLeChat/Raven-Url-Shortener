@@ -17,8 +17,8 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 /**
  * Transport of the mailer sending through the mail server of the settings of the instance (see SmtpSettings): each
  *  email opens an SMTP connection with the current settings, so a change of the administrator applies to the next
- *  email, in the API as in the `worker` service, without a restart. Port 465 uses implicit TLS, the others STARTTLS
- *  when the server offers it.
+ *  email, in the API as in the `worker` service, without a restart. The connection uses implicit TLS (`smtps`) when the
+ *  settings ask for it, STARTTLS otherwise, when the server offers it (see SmtpSettings::$implicitTls).
  * It keeps no connection between emails: a FrankenPHP worker or a Messenger worker reuses the service.
  *
  * @author Claude
@@ -50,7 +50,8 @@ final readonly class SettingsTransport implements TransportInterface
             throw new TransportException('SMTP is turned off in the settings of the instance.');
         }
 
-        $dsn = new Dsn('smtp', $smtp->host, $smtp->username, $smtp->password, $smtp->port);
+        $scheme = $smtp->implicitTls ? 'smtps' : 'smtp';
+        $dsn = new Dsn($scheme, $smtp->host, $smtp->username, $smtp->password, $smtp->port);
 
         return $this->smtpFactory->create($dsn)->send($message, $envelope);
     }

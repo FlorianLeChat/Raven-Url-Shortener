@@ -10,6 +10,7 @@ use Psr\Cache\CacheItemPoolInterface;
 use Psr\Cache\InvalidArgumentException;
 use App\Domain\AccessKey\Entity\AccessKey;
 use App\Domain\AccessKey\Enum\AccessKeyCapability;
+use App\Domain\AccessKey\Exception\AccessKeyCacheStale;
 use App\Domain\AccessKey\Port\AccessKeyCacheInvalidator;
 use App\Infrastructure\Persistence\Repository\DoctrineAccessKeyRepository;
 
@@ -131,13 +132,20 @@ final readonly class AccessKeyCache implements AccessKeyCacheInvalidator
      *  to the next request.
      * The cache refuses a key only when it holds a reserved character, which neither a hash nor a constant does:
      *  the PSR-6 exception stays here, turned into a LogicException, so the domain never learns there is a cache.
+     * A store that cannot be reached makes the pool answer false rather than throw: the entries may then survive,
+     *  and come back with the store, so the change is reported as not applied yet.
+     * @throws AccessKeyCacheStale When the pool could not drop the entries.
      */
     public function forget(AccessKey $accessKey): void
     {
         try {
-            $this->cache->deleteItems([$this->getCacheKey($accessKey->key), self::ORIGINS_KEY]);
+            $isDeleted = $this->cache->deleteItems([$this->getCacheKey($accessKey->key), self::ORIGINS_KEY]);
         } catch (InvalidArgumentException $exception) {
             throw new LogicException($exception->getMessage(), previous: $exception);
+        }
+
+        if (!$isDeleted) {
+            throw new AccessKeyCacheStale();
         }
     }
 }

@@ -13,7 +13,8 @@ use Symfony\Component\Uid\Uuid;
  * A secret is masked whole, at any depth, when its key names it (`password`, `secret`, `token`, `authorization`,
  *  `apiKey`, `key`, `captcha`, `cookie`...) and it holds a text or a list: a flag such as `passwordProtected`
  *  stays readable. An email address is partially masked (see PersonalDataMasker).
- *  The query string of a URL is replaced by `?***`, since webhook and target URLs may carry a token there.
+ *  A URL is reduced to its scheme, host and port, followed by `/***` when it had more: webhook, target and broker
+ *  URLs may carry a token in their path or query, and credentials in their userinfo, which is dropped.
  * A text is flattened on one line and cut at 4,000 characters, so a record stays one line of the log file.
  *  Binary values, such as the UUIDs Doctrine binds, are written as text: a UUID in its RFC 4122 form,
  *  anything else in hexadecimal.
@@ -38,9 +39,10 @@ final class LogSanitizer
         '/password|passwd|secret|token|authorization|api[-_]?key|captcha|cookie|^key$/i';
 
     /**
-     * The query string of a URL, after a scheme and a host.
+     * A URL: its scheme, its userinfo, its host and port, then its path, query and fragment.
      */
-    private const string URL_QUERY_PATTERN = '/\b([a-z][a-z0-9+.\-]*:\/\/[^\s?#"\'<>]+)\?[^\s#"\'<>]*/i';
+    private const string URL_PATTERN =
+        '/\b([a-z][a-z0-9+.\-]*:\/\/)(?:[^\s\/?#@"\'<>]*@)?([^\s\/?#"\'<>]+)([\/?#][^\s"\'<>]*)?/i';
 
     /**
      * Any run of white space, line breaks included.
@@ -92,8 +94,9 @@ final class LogSanitizer
     }
 
     /**
-     * Sanitizes a free text: binary turned to text, email addresses masked, URL query strings hidden,
-     *  white space flattened, length cut.
+     * Sanitizes a free text: binary turned to text, URLs reduced to their host, email addresses masked,
+     *  white space flattened, length cut. URLs come first, so the userinfo of a URL is not taken for an email
+     *  address.
      */
     public static function text(string $text): string
     {
@@ -101,8 +104,8 @@ final class LogSanitizer
             return strlen($text) === 16 ? Uuid::fromBinary($text)->toRfc4122() : '0x' . bin2hex($text);
         }
 
+        $text = (string) preg_replace_callback(self::URL_PATTERN, self::reduceUrl(...), $text);
         $text = PersonalDataMasker::maskText($text);
-        $text = (string) preg_replace(self::URL_QUERY_PATTERN, '$1?' . self::MASK, $text);
         $text = trim((string) preg_replace(self::WHITESPACE_PATTERN, ' ', $text));
 
         if (mb_strlen($text) > self::MAX_LENGTH) {
@@ -110,6 +113,22 @@ final class LogSanitizer
         }
 
         return $text;
+    }
+
+    /**
+     * Rewrites a URL matched by URL_PATTERN as its scheme and host, followed by the mask when it had a path,
+     *  a query or a fragment beyond a bare `/`.
+     *
+     * @param array<int, string> $matches
+     *
+     * @author Claude
+     */
+    private static function reduceUrl(array $matches): string
+    {
+        $origin = $matches[1] . $matches[2];
+        $rest = $matches[3] ?? '';
+
+        return $rest === '' || $rest === '/' ? $origin . $rest : $origin . '/' . self::MASK;
     }
 
     /**

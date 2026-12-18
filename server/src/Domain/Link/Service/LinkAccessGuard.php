@@ -19,7 +19,8 @@ use App\Domain\Link\Exception\ApiKeyRequired;
 /**
  * Decides whether a caller may manage a link (update, delete, test its destinations): the caller presents
  *  the API key of the link, still valid, and the link is neither disabled nor locked by a pending report.
- *  Reading a link for its management and switching it on or off accept a disabled link (see checkOwnership()).
+ *  Reading a link for its management accepts a disabled or reported link (see checkReading()), and switching it
+ *  on or off a disabled one (see checkOwnership()).
  *  An expired key only rotates itself, during its grace period (see checkRotation() and
  *  LinkApiKey::GRACE_PERIOD_DAYS).
  */
@@ -89,12 +90,14 @@ final readonly class LinkAccessGuard
     }
 
     /**
+     * Refuses a link nobody but the administrator may read or manage: disabled, or reported and waiting for its
+     *  review. A visit calls it too (see GetLinkDetailsService), so the API enforces moderation, not only its client.
      * @throws LinkDisabled When the link has been disabled.
      * @throws LinkReported When a report of the link still waits for an administrator.
      *
      * @author Claude
      */
-    private static function checkState(Link $link): void
+    public static function checkState(Link $link): void
     {
         if (!$link->enabled) {
             throw new LinkDisabled();
@@ -133,8 +136,21 @@ final readonly class LinkAccessGuard
     }
 
     /**
-     * Checks the API key and the pending reports, but accepts a disabled link, so its owner can read it
-     *  and enable it again (see ManageLinkService).
+     * Checks the API key alone, so its owner reads a disabled link, and a reported one while it waits for its review:
+     *  a report, which anyone can file, then blocks the changes of the link but never hides it from its owner
+     *  (see ManageLinkService::getLink() and StatisticsService::getLinkStatistics()).
+     * @throws ApiKeyRequired|InvalidApiKey|ApiKeyExpired
+     *
+     * @author Claude
+     */
+    public function checkReading(Caller $caller, Link $link): void
+    {
+        $this->checkApiKey($caller, $link);
+    }
+
+    /**
+     * Checks the API key and the pending reports, but accepts a disabled link, so its owner can enable it again
+     *  (see ManageLinkService::setEnabled()).
      * @throws ApiKeyRequired|InvalidApiKey|ApiKeyExpired
      * @throws LinkReported When a report of the link still waits for an administrator.
      */

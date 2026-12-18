@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Instance\Port;
 
+use Closure;
 use DateTimeImmutable;
 use App\Domain\Instance\Entity\InstanceSettings;
 
@@ -38,4 +39,15 @@ interface InstanceSettingsRepository
      * @author Claude
      */
     public function consumeSetupToken(string $tokenHash, DateTimeImmutable $now): bool;
+
+    /**
+     * Runs the operation in a single transaction: every write it makes is kept, or none when it throws.
+     *
+     * @template T
+     * @param Closure(): T $operation
+     * @return T What the operation returns.
+     *
+     * @author Claude
+     */
+    public function transactional(Closure $operation): mixed;
 }

@@ -12,11 +12,17 @@
      *
      * Every payload passes through a hook named by `data-before-send`, which Umami looks up on `window`: it puts
      * the route pattern in place of the identifier of a redirection page, in the page address and in the referrer, so
-     * the statistics never hold the slug or the UUID of a link, a password protected one included.
+     * the statistics never hold the slug or the UUID of a link, a password protected one included. A referrer from
+     * another site keeps its origin only.
+     *
+     * The management and setup pages never carry the tracker, since they hold access keys and the administrator key:
+     * the links leading there reload the document (`data-sveltekit-reload`), so a tracker started on another page
+     * stops running before them.
      *
      * @author Claude
      */
     import { onMount } from "svelte";
+    import { page } from "$app/state";
     import { isHttpUrl } from "#lib/utils/url.js";
     import { access } from "#lib/state/access.svelte.js";
 
@@ -24,23 +30,48 @@
     const REDIRECT_IDENTIFIER = /\/redirect\/[^/?#]+/;
     const REDIRECT_PATTERN = "/redirect/[identifier]";
     const TRAILING_SLASH = /\/$/;
+    const PRIVATE_ROUTES = [ "/manage", "/setup" ];
 
     let optedOut = $state<boolean | null>( null );
 
     const analytics = $derived( access.analytics );
     const hasEndpoint = $derived( analytics !== null && isHttpUrl( analytics.endpoint ) );
     const honoursOptOut = $derived( analytics?.respectDnt === true && optedOut === true );
-    const canTrack = $derived( analytics?.enabled === true && hasEndpoint && optedOut !== null && !honoursOptOut );
+    const isPrivatePage = $derived( PRIVATE_ROUTES.includes( page.route.id ?? "" ) );
+    const canTrack = $derived(
+        analytics?.enabled === true && hasEndpoint && optedOut !== null && !honoursOptOut && !isPrivatePage
+    );
 
     /**
-     * Hides the identifier of a redirection page in the addresses of a payload about to leave for Umami.
+     * Reduces an address of another site to its origin, since its path and query may name the visitor or what they
+     * read, and hides the identifier of a redirection page in an address of this site.
+     *
+     * @param address Address read from a payload.
+     * @returns The masked address, or the address unchanged when it cannot be parsed.
+     * @author Claude
+     */
+    const maskAddress = ( address: string ): string =>
+    {
+        if ( !URL.canParse( address ) )
+        {
+            return address.replace( REDIRECT_IDENTIFIER, REDIRECT_PATTERN );
+        }
+
+        const url = new URL( address );
+        const isOtherSite = url.origin !== window.location.origin;
+
+        return isOtherSite ? `${ url.origin }/` : address.replace( REDIRECT_IDENTIFIER, REDIRECT_PATTERN );
+    };
+
+    /**
+     * Masks the addresses of a payload about to leave for Umami (see maskAddress()).
      *
      * @param _type Kind of payload (`event`, `identify`, `performance` or `error`), masked the same way.
      * @param payload Payload built by the tracker.
-     * @returns The payload with its `url` and `referrer` stripped of the identifier.
+     * @returns The payload with its `url` and `referrer` masked.
      * @author Claude
      */
-    const hideLinkIdentifier = ( _type: string, payload: Record<string, unknown> ): Record<string, unknown> =>
+    const maskPayload = ( _type: string, payload: Record<string, unknown> ): Record<string, unknown> =>
     {
         const masked = { ...payload };
 
@@ -50,7 +81,7 @@
 
             if ( typeof address === "string" )
             {
-                masked[ field ] = address.replace( REDIRECT_IDENTIFIER, REDIRECT_PATTERN );
+                masked[ field ] = maskAddress( address );
             }
         }
 
@@ -75,7 +106,7 @@
 
     onMount( () =>
     {
-        Object.assign( window, { [ BEFORE_SEND_HOOK ]: hideLinkIdentifier } );
+        Object.assign( window, { [ BEFORE_SEND_HOOK ]: maskPayload } );
 
         optedOut = readOptOut();
     } );

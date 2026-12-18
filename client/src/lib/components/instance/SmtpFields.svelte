@@ -1,13 +1,14 @@
 <script lang="ts">
     /**
-     * Fields of the mail server: its host and port, the account that sends the emails and receives the summaries and
-     * the alerts of the administrator, and its password.
+     * Fields of the mail server: its host and port, whether it expects implicit TLS rather than STARTTLS, the account
+     * that sends the emails and receives the summaries and the alerts of the administrator, and its password.
      *
      * @author Claude
      */
     import * as m from "#lib/locales/messages.js";
     import SecretInput from "./SecretInput.svelte";
     import SettingInput from "./SettingInput.svelte";
+    import Checkbox from "flowbite-svelte/Checkbox.svelte";
     import { findFieldError } from "#lib/utils/settings.js";
     import type { InstanceSettingsInput } from "#lib/api/types.js";
 
@@ -45,6 +46,10 @@
         {disabled}
     />
 </div>
+
+<Checkbox classes={{ div: "font-normal" }} bind:checked={value.implicitTls} {disabled}>
+    {m.settings_smtp_implicit_tls()}
+</Checkbox>
 
 <div class="grid gap-4 sm:grid-cols-2">
     <SettingInput

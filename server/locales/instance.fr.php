@@ -8,6 +8,7 @@ return [
         . 'Réessayez plus tard.',
     'mqtt_disabled' => 'L\'administrateur a désactivé les serveurs MQTT sur cette instance : retirez l\'option '
         . '« mqttUrl ».',
+    'password_required_again' => 'Saisissez à nouveau le mot de passe : le serveur ou le compte a changé.',
     'webhooks_disabled' => 'L\'administrateur a désactivé les webhooks sur cette instance : retirez l\'option '
         . '« webhookUrl ».'
 ];

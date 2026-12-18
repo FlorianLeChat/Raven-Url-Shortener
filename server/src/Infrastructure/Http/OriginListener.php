@@ -7,7 +7,6 @@ namespace App\Infrastructure\Http;
 use Psr\Log\LoggerInterface;
 use App\Responder\DomainExceptionMapper;
 use App\Infrastructure\Logging\Credential;
-use App\Infrastructure\Logging\LogSanitizer;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use App\Domain\Instance\Entity\PrivateApiSettings;
@@ -31,8 +30,8 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  *  (see AdminApiKeyListener).
  * The private API, its origins and its key are settings of the instance (see PrivateApiSettings), read at each
  *  request so a change of the administrator applies at once.
- * The checks run on `kernel.request`, after the routing, and the headers on `kernel.response`
- *  (see `config/services.php`).
+ * The checks run on `kernel.request`, after the routing and after the locale is read from `Accept-Language`, so
+ *  their refusals are translated, and the headers on `kernel.response` (see `config/services.php`).
  *
  * @author Florian Trayon
  */
@@ -42,6 +41,15 @@ final readonly class OriginListener
     public const string LINK_API_KEY = 'link_api_key';
     public const string LINK_PASSWORD = 'link_password';
     public const string ADMIN_API_KEY = 'admin_api_key';
+
+    /**
+     * Seconds a browser may reuse the answer of a preflight request, such as the one of each debounced slug check.
+     *  It only spares the preflight: the actual response still carries its own `Access-Control-Allow-Origin`, so an
+     *  origin the administrator removes is refused at once.
+     *
+     * @author Claude
+     */
+    private const int PREFLIGHT_MAX_AGE = 3600;
 
     public function __construct(
         private LoggerInterface $logger,
@@ -106,7 +114,7 @@ final readonly class OriginListener
 
         if (!$isValidOrigin) {
             $this->logger->warning('HTTP request from unauthorized origin: {origin}', [
-                'origin' => LogSanitizer::text($headerOrigin)
+                'origin' => $headerOrigin
             ]);
 
             throw new AccessDeniedHttpException($this->translator->trans('invalid_origin', domain: 'http'));
@@ -176,6 +184,7 @@ final readonly class OriginListener
         $response->headers->set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
         $response->headers->set('Access-Control-Allow-Headers', $allowedHeaders);
         $response->headers->set('Access-Control-Expose-Headers', DomainExceptionMapper::ROTATION_DEADLINE_HEADER);
+        $response->headers->set('Access-Control-Max-Age', (string) self::PREFLIGHT_MAX_AGE);
     }
 
     /**

@@ -52,8 +52,15 @@ final class LogSanitizerTest extends TestCase
         $text = "Reported by jane@domain.com\n  on https://example.com/hook?token=abc#top";
 
         self::assertSame(
-            'Reported by j***@domain.com on https://example.com/hook?***#top',
+            'Reported by j***@domain.com on https://example.com/***',
             LogSanitizer::text($text)
+        );
+        self::assertSame(
+            'Max duration was reached for "https://hooks.slack.com/***", broker mqtts://broker.example.com:8883',
+            LogSanitizer::text(
+                'Max duration was reached for "https://hooks.slack.com/services/T0/B0/secret", '
+                . 'broker mqtts://user:pass@broker.example.com:8883'
+            )
         );
         self::assertSame($uuid->toRfc4122(), LogSanitizer::text($uuid->toBinary()));
         self::assertSame('0xff00', LogSanitizer::text("\xff\x00"));
@@ -63,7 +70,7 @@ final class LogSanitizerTest extends TestCase
     public function testBody(): void
     {
         self::assertSame(
-            '{"url":"https://example.com/?***","options":{"password":"***"}}',
+            '{"url":"https://example.com/***","options":{"password":"***"}}',
             LogSanitizer::body('{"url": "https://example.com/?a=1", "options": {"password": "secret"}}')
         );
         self::assertSame('plain text', LogSanitizer::body("plain\ntext"));

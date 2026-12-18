@@ -10,7 +10,6 @@ use Monolog\Level;
 use Monolog\Logger;
 use Doctrine\DBAL\Driver\Result;
 use Symfony\Component\Stopwatch\Stopwatch;
-use App\Infrastructure\Logging\LogSanitizer;
 
 /**
  * Writes the SQL log of the API: each statement at `debug` with its flattened SQL, its sanitized parameters,
@@ -73,7 +72,7 @@ final readonly class QueryLog
     }
 
     /**
-     * Sanitized parameters of the statement, the positional ones named after their column when known.
+     * Parameters of the statement, the positional ones named after their column when known.
      *
      * @param array<int|string, mixed> $params
      * @return array<int|string, mixed>
@@ -89,7 +88,7 @@ final readonly class QueryLog
             $named[$isFree ? $column : $position] = $value;
         }
 
-        return (array) LogSanitizer::value($named);
+        return $named;
     }
 
     /**
@@ -109,9 +108,9 @@ final readonly class QueryLog
             $result = $operation();
         } catch (Throwable $exception) {
             $this->logger->error('SQL statement failed', [
-                'sql' => LogSanitizer::text($sql),
+                'sql' => $sql,
                 'params' => self::describeParams($sql, $params),
-                'error' => LogSanitizer::text($exception->getMessage()),
+                'error' => $exception->getMessage(),
                 'duration_ms' => $timer->getDuration()
             ]);
 
@@ -120,7 +119,7 @@ final readonly class QueryLog
 
         if ($this->logger->isHandling(Level::Debug)) {
             $this->logger->debug('SQL statement', [
-                'sql' => LogSanitizer::text($sql),
+                'sql' => $sql,
                 'params' => self::describeParams($sql, $params),
                 'duration_ms' => $timer->getDuration(),
                 'rows' => $result instanceof Result ? $result->rowCount() : $result

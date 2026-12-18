@@ -2,11 +2,11 @@
     /**
      * Card of the settings of the instance, shared by the setup page and the Settings tab of the administrator: the
      * address of the website, then one row a group (the anti-robot check, the private API, the rate limits of the API,
-     * the limit of the destinations of the links, the mail server, the webhook and the MQTT broker of the operator, the
-     * analytics), each with its switch and its fields once on. It edits the settings it is bound to and saves nothing:
-     * the parent sends them from the footer it renders, which needs no hairline: every row closes on one. A refusal of
-     * the API turns the field it names red; any other shows above the footer. Its frame is hand-written: the Flowbite
-     * card always renders a `<div>`, and this one is a labelled `<section>`.
+     * the limit of the destinations of the links and the ports of their brokers, the mail server, the webhook and the
+     * MQTT broker of the operator, the analytics), each with its switch and its fields once on. It edits the settings it
+     * is bound to and saves nothing: the parent sends them from the footer it renders, which needs no hairline: every
+     * row closes on one. A refusal of the API turns the field it names red; any other shows above the footer. Its frame
+     * is hand-written: the Flowbite card always renders a `<div>`, and this one is a labelled `<section>`.
      *
      * @author Claude
      */
@@ -16,14 +16,16 @@
     import * as m from "#lib/locales/messages.js";
     import SettingInput from "./SettingInput.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
+    import Helper from "flowbite-svelte/Helper.svelte";
     import Heading from "flowbite-svelte/Heading.svelte";
     import AnalyticsFields from "./AnalyticsFields.svelte";
     import RateLimitFields from "./RateLimitFields.svelte";
+    import Checkbox from "flowbite-svelte/Checkbox.svelte";
     import PrivateApiFields from "./PrivateApiFields.svelte";
-    import { RATE_LIMIT_MAX } from "#lib/config/settings.js";
     import OperatorMqttFields from "./OperatorMqttFields.svelte";
     import type { InstanceSettingsInput } from "#lib/api/types.js";
     import OperatorWebhookFields from "./OperatorWebhookFields.svelte";
+    import { RATE_LIMIT_MAX, HELPER_TONE } from "#lib/config/settings.js";
     import OptionSection from "#lib/components/options/OptionSection.svelte";
     import { findFieldError, type SettingsSecrets } from "#lib/utils/settings.js";
 
@@ -44,6 +46,7 @@
     } = $props();
 
     const titleId = $props.id();
+    const portsHelpId = `${ titleId }-ports`;
 </script>
 
 {#snippet plainRow( title: string, description: string, content: Snippet )}
@@ -83,6 +86,21 @@
             error={findFieldError( errors, "rateLimits.webhook" )}
             {disabled}
         />
+    </div>
+
+    <div>
+        <Checkbox
+            classes={{ div: "font-normal" }}
+            bind:checked={settings.mqttTlsPortsOnly}
+            aria-describedby={portsHelpId}
+            {disabled}
+        >
+            {m.settings_destinations_tls_ports()}
+        </Checkbox>
+
+        <Helper class={[ "mt-1.5", HELPER_TONE.help ]} id={portsHelpId}>
+            {m.settings_destinations_tls_ports_help()}
+        </Helper>
     </div>
 {/snippet}
 

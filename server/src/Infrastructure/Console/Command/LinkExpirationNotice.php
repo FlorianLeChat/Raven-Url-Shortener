@@ -18,6 +18,7 @@ use App\Infrastructure\Messaging\LinkEventNotifier;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
+use App\Infrastructure\Persistence\Repository\LinkKeysJoin;
 use App\Infrastructure\Persistence\Repository\DoctrineLinkRepository;
 
 /**
@@ -50,7 +51,7 @@ final class LinkExpirationNotice extends Command
      */
     private function getLinksExpiringBetween(DateTimeImmutable $from, DateTimeImmutable $until): array
     {
-        $query = $this->repository->createQueryBuilder('link');
+        $query = LinkKeysJoin::apply($this->repository->createQueryBuilder('link'), 'link');
         $query->where($query->expr()->gt('link.expiresAt', ':from'))
             ->andWhere($query->expr()->lte('link.expiresAt', ':until'))
             ->setParameter('from', $from, Types::DATETIMETZ_IMMUTABLE)

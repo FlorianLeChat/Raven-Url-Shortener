@@ -7,7 +7,6 @@ namespace App\Infrastructure\Http;
 use Psr\Log\LoggerInterface;
 use App\Domain\Link\Port\UrlChecker;
 use Symfony\Component\Stopwatch\Stopwatch;
-use App\Infrastructure\Logging\LogSanitizer;
 use App\Domain\Link\Exception\UnreachableUrl;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -25,11 +24,11 @@ use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 final readonly class HttpUrlChecker implements UrlChecker
 {
     /**
-     * Options of the request: 5 seconds without data, 10 seconds at most in all.
+     * Options of the request: 3 seconds without data, 5 seconds at most in all.
      */
     private const array REQUEST_OPTIONS = [
-        'timeout' => 5,
-        'max_duration' => 10,
+        'timeout' => 3,
+        'max_duration' => 5,
         'max_redirects' => 1
     ];
 
@@ -99,7 +98,7 @@ final readonly class HttpUrlChecker implements UrlChecker
         } catch (ExceptionInterface $exception) {
             $this->logger->warning('URL check of {host} failed: {message}', [
                 'host' => $host,
-                'message' => LogSanitizer::text(str_replace($url, $host, $exception->getMessage())),
+                'message' => str_replace($url, $host, $exception->getMessage()),
                 'duration_ms' => $timer->getDuration()
             ]);
 

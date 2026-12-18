@@ -18,6 +18,7 @@ use App\Infrastructure\Logging\RequestLogSubscriber;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
+use App\Infrastructure\Logging\ContextSanitizerProcessor;
 use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
 
 /**
@@ -107,7 +108,9 @@ final class RequestLogSubscriberTest extends WebTestCase
     public function testEventsOutsideRequestLog(): void
     {
         $kernel = $this->createStub(HttpKernelInterface::class);
-        $subscriber = new RequestLogSubscriber(new Logger('app', [$this->handler]));
+        $subscriber = new RequestLogSubscriber(
+            new Logger('app', [$this->handler], [new ContextSanitizerProcessor()])
+        );
         $subRequest = new RequestEvent($kernel, new Request(), HttpKernelInterface::SUB_REQUEST);
         $exception = new RuntimeException('Failed for jane@domain.com');
         $request = Request::create('/v1/link/test1');

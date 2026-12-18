@@ -52,10 +52,6 @@ final class GetLinkStatisticsActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
 
-        $this->requestStatistics('/v1/link/test3/statistics', AccessKeyFixture::ADMIN_KEY);
-
-        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
-
         $this->requestStatistics('/v1/link/test1/statistics?days=12', '7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28=');
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);

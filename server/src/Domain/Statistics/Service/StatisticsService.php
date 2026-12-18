@@ -7,7 +7,6 @@ namespace App\Domain\Statistics\Service;
 use App\Domain\Shared\Caller;
 use App\Domain\Link\Entity\Link;
 use App\Domain\Shared\ValidationFailed;
-use App\Domain\Link\Exception\LinkReported;
 use App\Domain\Link\Exception\ApiKeyExpired;
 use App\Domain\Link\Exception\InvalidApiKey;
 use App\Domain\Link\Service\LinkAccessGuard;
@@ -83,15 +82,15 @@ final readonly class StatisticsService
     }
 
     /**
-     * Answers the visits of the link over the last days once the API key of its creator is checked, a disabled link
-     *  included, as the management page reads it (see ManageLinkService::getLink()). An administrator reads any link.
+     * Answers the visits of the link over the last days once the API key of its creator is checked, a disabled or
+     *  reported link included, as the management page reads it (see ManageLinkService::getLink()). An administrator
+     *  reads any link.
      * @throws ValidationFailed When the number of days is not a length of Period.
      * @throws ApiKeyRequired|InvalidApiKey|ApiKeyExpired
-     * @throws LinkReported When a report of the link still waits for an administrator.
      */
     public function getLinkStatistics(Caller $caller, Link $link, int $days): VisitSummary
     {
-        $this->accessGuard->checkOwnership($caller, $link);
+        $this->accessGuard->checkReading($caller, $link);
 
         return $this->summarize(new Period($days), $link);
     }

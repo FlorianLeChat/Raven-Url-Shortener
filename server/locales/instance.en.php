@@ -8,6 +8,7 @@ return [
         . 'Try again later.',
     'mqtt_disabled' => 'The administrator has turned off the MQTT brokers on this instance: remove the "mqttUrl" '
         . 'option.',
+    'password_required_again' => 'Type the password again: the server or the account changed.',
     'webhooks_disabled' => 'The administrator has turned off the webhooks on this instance: remove the "webhookUrl" '
         . 'option.'
 ];

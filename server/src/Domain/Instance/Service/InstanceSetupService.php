@@ -8,12 +8,14 @@ use DateTimeImmutable;
 use Random\RandomException;
 use App\Domain\Shared\SecretKey;
 use App\Domain\Shared\ValidationFailed;
+use App\Domain\Instance\Entity\SetupToken;
 use App\Domain\Instance\Entity\InstanceSettings;
 use App\Domain\Instance\ValueObject\InstanceSetup;
 use App\Domain\AccessKey\Port\AccessKeyRepository;
 use App\Domain\AccessKey\Service\AccessKeyService;
 use App\Domain\AccessKey\Enum\AccessKeyCapability;
 use App\Domain\Instance\Exception\InvalidSetupToken;
+use App\Domain\AccessKey\Exception\AccessKeyCacheStale;
 use App\Domain\Instance\Port\InstanceSettingsRepository;
 use App\Domain\Instance\ValueObject\InstanceSettingsUpdate;
 use App\Domain\Instance\Exception\InstanceAlreadyInitialized;
@@ -90,8 +92,8 @@ final readonly class InstanceSetupService
         $settings = $this->getSettingsToSetUp();
         $token = SecretKey::generate();
 
-        $settings->setupToken = SecretKey::hash($token);
-        $settings->setupTokenExpiresAt = new DateTimeImmutable(sprintf('+%d minutes', self::SETUP_TOKEN_MINUTES));
+        $settings->setupToken->hash = SecretKey::hash($token);
+        $settings->setupToken->expiresAt = new DateTimeImmutable(sprintf('+%d minutes', self::SETUP_TOKEN_MINUTES));
 
         $this->repository->save($settings);
 
@@ -100,17 +102,32 @@ final readonly class InstanceSetupService
 
     /**
      * Sets the instance up with the setup token: it applies the settings chosen (see InstanceSettings::apply()) and
-     *  creates the first administrator API key.
+     *  creates the first administrator API key, in a single transaction. A failure on the way, after the key is saved
+     *  included, then leaves the instance as it was, its token still valid, rather than set up with a key nobody
+     *  received.
      *
      * @return InstanceSetup The settings and the administrator API key, holding its clear value.
      * @throws InstanceAlreadyInitialized When the instance is already set up.
      * @throws InvalidSetupToken When the token is wrong, expired or was never issued.
-     * @throws ValidationFailed Never: the administrator key breaks no constraint of AccessKey.
+     * @throws ValidationFailed When a setting breaks a constraint; never for the administrator key.
+     * @throws AccessKeyCacheStale When the cache could not drop the origins it held: nothing is set up.
      * @throws RandomException
      *
      * @author Claude
      */
     public function setUp(string $token, InstanceSettingsUpdate $update): InstanceSetup
+    {
+        return $this->repository->transactional(fn (): InstanceSetup => $this->setUpInTransaction($token, $update));
+    }
+
+    /**
+     * Runs the setup, inside the transaction setUp() opens.
+     *
+     * @throws InstanceAlreadyInitialized|InvalidSetupToken|ValidationFailed|AccessKeyCacheStale|RandomException
+     *
+     * @author Claude
+     */
+    private function setUpInTransaction(string $token, InstanceSettingsUpdate $update): InstanceSetup
     {
         $settings = $this->getSettingsToSetUp();
         $now = new DateTimeImmutable();
@@ -127,8 +144,7 @@ final readonly class InstanceSetupService
         );
 
         $settings->apply($update);
-        $settings->setupToken = null;
-        $settings->setupTokenExpiresAt = null;
+        $settings->setupToken = new SetupToken();
         $settings->updatedAt = $now;
 
         $this->repository->save($settings);

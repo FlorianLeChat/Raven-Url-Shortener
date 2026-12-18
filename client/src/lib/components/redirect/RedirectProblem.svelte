@@ -4,15 +4,16 @@
      *
      * @author Claude
      */
-    export type ProblemKind = "not_found" | "disabled" | "reported" | "closed" | "unsafe" | "network" | "failed";
+    export type ProblemKind = "not_found" | "closed" | "unsafe" | "network" | "failed";
 </script>
 
 <script lang="ts">
     /**
      * Dead end of a short link that cannot be followed, said on the page itself rather than in a toast on another
      * one: the visitor reads why where they landed, with the identifier they followed, and the ways out. A missing
-     * link names that identifier in mono. A closed link (expired, or out of visits) and a failure of the API show the
-     * message of the API, already translated; a server that could not be reached offers to try again.
+     * link names that identifier in mono. A closed link (expired, out of visits, disabled or under review) and a
+     * failure of the API show the message of the API, already translated; a server that could not be reached offers
+     * to try again.
      *
      * @author Claude
      */
@@ -30,8 +31,6 @@
 
     const titles: Record<ProblemKind, () => string> = {
         not_found: m.redirect_not_found_title,
-        disabled: m.redirect_disabled_title,
-        reported: m.redirect_reported_title,
         closed: m.redirect_closed_title,
         unsafe: m.redirect_unsafe_title,
         network: m.redirect_network_title,
@@ -39,8 +38,6 @@
     };
 
     const fixedMessages: Partial<Record<ProblemKind, () => string>> = {
-        disabled: m.redirect_disabled_message,
-        reported: m.redirect_reported_message,
         unsafe: m.redirect_unsafe_message,
         network: m.redirect_network_message
     };

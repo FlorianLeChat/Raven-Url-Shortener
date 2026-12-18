@@ -83,5 +83,16 @@ final class GetInstanceActionTest extends WebTestCase
         self::assertFalse($admin['settings']['privateApi']['hasKey']);
         self::assertFalse($admin['settings']['smtp']['hasPassword']);
         self::assertStringNotContainsString(InstanceSettingsFixture::OPERATOR_SECRET, (string) json_encode($admin));
+
+        $this->client->request('GET', '/v1/instance', server: [
+            'HTTP_Authorization' => 'Bearer wrong_key',
+            'HTTP_ACCEPT_LANGUAGE' => 'fr-FR,fr;q=0.9'
+        ]);
+
+        self::assertResponseStatusCodeSame(400);
+        self::assertSame(
+            'Cette route ne lit pas l\'en-tête HTTP « Authorization ». Retirez-le.',
+            json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR)['message']
+        );
     }
 }

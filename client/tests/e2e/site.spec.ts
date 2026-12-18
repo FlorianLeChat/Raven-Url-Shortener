@@ -39,7 +39,7 @@ test( "Presents the home page, its header and its footer, then leads to the shor
     await expect( page.getByRole( "link", { name: "Skip to content" } ) ).toHaveAttribute( "href", "#content" );
     await expect( page.getByRole( "heading", { level: 1, name: "Short links watched by a raven, without a single cookie" } ) )
         .toBeVisible();
-    await expect( page.getByRole( "heading", { name: "What the raven does for you" } ) ).toBeVisible();
+    await expect( page.getByRole( "heading", { name: "Here's what the raven can do for you" } ) ).toBeVisible();
 
     const footer = page.getByRole( "contentinfo" );
     const authorLink = footer.getByRole( "link", { name: "Florian Trayon" } );
@@ -47,6 +47,18 @@ test( "Presents the home page, its header and its footer, then leads to the shor
     await expect( footer.getByText( "All rights reserved." ) ).toBeVisible();
     await expect( footer.getByText( "Version 1.2.3." ) ).toBeVisible();
     expect( trackers ).toEqual( [ "https://stats.raven.test/script.js" ] );
+
+    const masked = await page.evaluate( () =>
+    {
+        const hook = ( window as unknown as Record<string, ( type: string, payload: object ) => object> ).ravenAnalyticsBeforeSend;
+
+        return hook( "event", {
+            url: `${ location.origin }/redirect/docs`,
+            referrer: "https://www.linkedin.com/feed/update/1?trk=jane"
+        } );
+    } );
+
+    expect( masked ).toEqual( { url: `${ new URL( page.url() ).origin }/redirect/[identifier]`, referrer: "https://www.linkedin.com/" } );
     await expect( footer.getByRole( "link", { name: "ALTCHA" } ) ).toHaveAttribute( "target", "_blank" );
     await expect( authorLink ).toHaveAttribute( "href", "https://www.florian-trayon.fr/" );
     await expect( authorLink ).toHaveAttribute( "rel", "external noopener noreferrer author" );
@@ -77,6 +89,14 @@ test( "Presents the home page, its header and its footer, then leads to the shor
     if ( !isMobile )
     {
         await expect( navigation.getByRole( "link", { name: "Shorten links" } ) ).toHaveAttribute( "aria-current", "page" );
+
+        const documentLoad = page.waitForEvent( "load" );
+
+        await navigation.getByRole( "link", { name: "Manage a link" } ).click();
+        await documentLoad;
+        await expect( page ).toHaveURL( /\/manage$/ );
+        await page.waitForLoadState( "networkidle" );
+        expect( trackers ).toEqual( [ "https://stats.raven.test/script.js" ] );
     }
 } );
 

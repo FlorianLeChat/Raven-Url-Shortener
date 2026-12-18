@@ -15,6 +15,20 @@ use App\Domain\AccessKey\Enum\AccessKeyCapability;
 final readonly class Caller
 {
     /**
+     * Scheme of an API key in the `Authorization` header.
+     *
+     * @author Claude
+     */
+    public const string BEARER_SCHEME = 'Bearer ';
+
+    /**
+     * Scheme of the password of a link in the `Authorization` header.
+     *
+     * @author Claude
+     */
+    private const string PASSWORD_SCHEME = 'Password ';
+
+    /**
      * @param list<string> $capabilities Values of the AccessKeyCapability cases the access key of the caller grants.
      * @param string $authorization Credential presented for the resource, with its scheme: `Bearer <key>`
      *  or `Password <password>`, empty when none is.
@@ -45,19 +59,35 @@ final readonly class Caller
     }
 
     /**
-     * API key presented as `Bearer <key>`.
+     * Reads the credential of an `Authorization` value sent with the scheme, which only its start may name: a
+     *  credential holding the name of a scheme stays whole, and another scheme gives an empty credential, which
+     *  matches nothing.
+     *
+     * @author Claude
      */
-    public function getApiKey(): string
+    public static function readCredential(string $authorization, string $scheme): string
     {
-        return str_replace('Bearer ', '', $this->authorization);
+        return str_starts_with($authorization, $scheme) ? substr($authorization, strlen($scheme)) : '';
     }
 
     /**
-     * Password presented as `Password <password>`.
+     * API key presented as `Bearer <key>`, empty under another scheme.
+     *
+     * @author Claude
+     */
+    public function getApiKey(): string
+    {
+        return self::readCredential($this->authorization, self::BEARER_SCHEME);
+    }
+
+    /**
+     * Password presented as `Password <password>`, empty under another scheme.
+     *
+     * @author Claude
      */
     public function getPassword(): string
     {
-        return str_replace('Password ', '', $this->authorization);
+        return self::readCredential($this->authorization, self::PASSWORD_SCHEME);
     }
 
     /**
@@ -65,6 +95,6 @@ final readonly class Caller
      */
     public function presentsPassword(): bool
     {
-        return str_starts_with($this->authorization, 'Password ');
+        return str_starts_with($this->authorization, self::PASSWORD_SCHEME);
     }
 }

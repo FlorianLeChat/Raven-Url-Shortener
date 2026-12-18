@@ -89,7 +89,7 @@ final class LinkEventNotifierTest extends KernelTestCase
         return new LinkEventNotifier(
             new Deployment('test', '1.4.0'),
             $logger,
-            new MqttPublisher($logger, new MqttClientSpyFactory(), $hostChecker),
+            new MqttPublisher($logger, new MqttClientSpyFactory(), $hostChecker, self::getInstanceSettings()),
             new WebhookSender($logger, $httpClient, $httpClient),
             new LinkDestinationGuard($limiter, $limiter, $failureCounter, self::getInstanceSettings()),
             $bus
