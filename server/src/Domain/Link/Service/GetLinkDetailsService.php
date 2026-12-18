@@ -159,8 +159,11 @@ final readonly class GetLinkDetailsService
 
     /**
      * Records the visit, then answers the link with its previous visit date.
-     * An expired link is refused before the password check: it stays unreachable
-     *  until the scheduled cleanup deletes it.
+     * An expired link, by its date or its visits, stays unreachable until the scheduled cleanup deletes it. It is
+     *  refused after the password check, so only a caller who knows the password of a protected link learns that
+     *  it expired.
+     * A disabled link, or a reported one waiting for its review, is refused to everyone but the administrator, also
+     *  before the password check: a refused password then never stands for a link closed meanwhile.
      * The visit limit counts the visits that pass the password check, but not those of an administrator,
      *  which send no event either.
      *  When the creator chose `delete`, the visit taking the last one still gets the link, deleted right after.
@@ -173,16 +176,20 @@ final readonly class GetLinkDetailsService
      */
     public function getLinkDetails(Caller $caller, Link $link, Visitor $visitor): Link
     {
-        $this->checkExpiration($link);
-
         $isPasswordProtected = !empty($link->password);
         $isAdmin = $caller->isAdmin;
+
+        if (!$isAdmin) {
+            LinkAccessGuard::checkState($link);
+        }
 
         if ($isPasswordProtected && !$isAdmin) {
             $this->checkPassword($caller, $link);
         } elseif (!$isPasswordProtected) {
             $this->checkNoPassword($caller);
         }
+
+        $this->checkExpiration($link);
 
         $isCountedVisit = $link->maxVisits !== null && !$isAdmin;
 

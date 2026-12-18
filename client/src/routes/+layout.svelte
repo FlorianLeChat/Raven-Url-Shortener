@@ -10,7 +10,7 @@
      * `app.css`; reaching the page already open moves nothing, so it is left alone. Leaving an error page swaps at
      * once: WebKit closes the tab when a view transition starts from one. A redirect swaps at once too (see
      * redirectTo()). Every page reads the instance once mounted (see `access`): its version, its anti-robot check and
-     * the analytics the administrator turned on, which load on every page.
+     * the analytics the administrator turned on, which load on every page but the management and setup ones.
      * An instance not set up yet sends its main pages to its setup page (see SetupGuard).
      *
      * The first stop of the keyboard is a link to the main content of the page, the `content` element of every

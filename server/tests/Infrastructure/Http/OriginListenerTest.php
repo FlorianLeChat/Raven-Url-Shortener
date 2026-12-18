@@ -123,6 +123,7 @@ final class OriginListenerTest extends TestCase
             $response->headers->get('Access-Control-Allow-Headers')
         );
         self::assertSame('X-RVN-Api-Key-Rotation-Deadline', $response->headers->get('Access-Control-Expose-Headers'));
+        self::assertSame('3600', $response->headers->get('Access-Control-Max-Age'));
     }
 
     public function testPreflightRequest(): void

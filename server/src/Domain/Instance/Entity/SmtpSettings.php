@@ -31,6 +31,15 @@ final class SmtpSettings
     #[Assert\Range(min: 1, max: 65535)]
     public int $port = 587;
 
+    /**
+     * Whether the connection is encrypted from its first byte (implicit TLS, usually on port 465) rather than upgraded
+     *  with STARTTLS when the server offers it. Symfony Mailer opens port 465 in TLS either way.
+     *
+     * @author Claude
+     */
+    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
+    public bool $implicitTls = false;
+
     #[ORM\Column(type: Types::STRING, length: 255, options: ['default' => ''])]
     #[Assert\Length(max: 255)]
     #[Assert\Email]

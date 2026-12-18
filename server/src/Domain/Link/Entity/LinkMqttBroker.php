@@ -9,6 +9,7 @@ use Doctrine\DBAL\Types\Types;
 use Symfony\Component\Uid\Uuid;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Types\UuidType;
+use App\Infrastructure\Validator\AllowedBrokerPort;
 use Symfony\Component\Validator\Constraints as Assert;
 use App\Infrastructure\Persistence\Type\EncryptedStringType;
 
@@ -38,8 +39,14 @@ class LinkMqttBroker
     #[ORM\Column(type: UuidType::NAME, unique: true)]
     public private(set) Uuid $id;
 
+    /**
+     * Address of the broker, on a port the settings of the instance allow (see InstanceSettings::$mqttTlsPortsOnly).
+     *
+     * @author Claude
+     */
     #[ORM\Column(type: Types::STRING, length: 2048)]
     #[Assert\Url(protocols: ['mqtts'], requireTld: true)]
+    #[AllowedBrokerPort]
     #[Assert\Length(max: 2048)]
     #[Assert\NotBlank(normalizer: 'trim')]
     public string $url;

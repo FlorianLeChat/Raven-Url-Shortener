@@ -38,7 +38,7 @@ test( "Validates the options, sums them up, asks the consent again after a chang
     await expect( summary.getByText( "2 links, same options for all." ) ).toBeVisible();
     await expect( tips ).toHaveAccessibleName( "The raven's advice" );
     await expect( tips.getByRole( "listitem" ) ).toHaveCount( 3 );
-    await expect( summary.getByText( "No options yet: plain short links." ) ).toBeVisible();
+    await expect( summary.getByText( "No options yet." ) ).toBeVisible();
     await expect( createButton ).toHaveAccessibleDescription( "Accept the legal documents to create links." );
     await expect( page.getByRole( "list", { name: "Legal documents" } ).getByRole( "link" ) ).toHaveCount( 3 );
     await expect( createButton ).toBeDisabled();
@@ -91,7 +91,7 @@ test( "Validates the options, sums them up, asks the consent again after a chang
     await page.getByRole( "radio", { name: "Delete the link" } ).check();
     await expect( summary.getByText( "250 visits, then deleted" ) ).toBeVisible();
 
-    await expect( summary.getByRole( "button", { name: "Have an administrator or access key?" } ) ).toHaveAttribute( "aria-expanded", "false" );
+    await expect( summary.getByRole( "button", { name: "Have a key?" } ) ).toHaveAttribute( "aria-expanded", "false" );
 
     const advanced = page.getByRole( "button", { name: "Webhook and MQTT broker Advanced" } );
     const webhook = page.getByRole( "checkbox", { name: "Webhook" } );
@@ -141,7 +141,7 @@ test( "Validates the options, sums them up, asks the consent again after a chang
     await expect( summary.getByText( "All events" ) ).toBeVisible();
 
     await createButton.click();
-    await expect( page.getByText( "All 2 links are ready, and the raven is on watch." ) ).toBeVisible();
+    await expect( page.getByText( "All 2 links are ready and the raven is on watch." ) ).toBeVisible();
     await expect( page.getByText( /A confirmation email is on its way to owner@example\.org for these links\./ ) ).toBeVisible();
     expect( requests.map( ( request ) => request.url ) ).toEqual( [ "https://www.example.org/guide", "https://docs.example.org/" ] );
 
@@ -242,7 +242,7 @@ test( "Pauses the creation on a closed instance until an administrator key is ap
     await expect( createButton ).toBeDisabled();
     await expect( createButton ).toHaveAccessibleDescription( "Only an administrator key can create links for now." );
     await expect( advanced ).toHaveCount( 0 );
-    await expect( page.getByRole( "button", { name: "Have an administrator or access key?" } ) ).toHaveAttribute( "aria-expanded", "true" );
+    await expect( page.getByRole( "button", { name: "Have a key?" } ) ).toHaveAttribute( "aria-expanded", "true" );
     await expect( keyField ).toBeVisible();
 
     await keyField.fill( "not-a-key" );

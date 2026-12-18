@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Mock;
 
+use Closure;
 use DateTimeImmutable;
 use App\Domain\Instance\Entity\InstanceSettings;
 use App\Domain\Instance\Port\InstanceSettingsRepository;
@@ -36,5 +37,10 @@ final class InMemoryInstanceSettingsRepository implements InstanceSettingsReposi
     public function consumeSetupToken(string $tokenHash, DateTimeImmutable $now): bool
     {
         return false;
+    }
+
+    public function transactional(Closure $operation): mixed
+    {
+        return $operation();
     }
 }

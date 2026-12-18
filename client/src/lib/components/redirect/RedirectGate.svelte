@@ -5,8 +5,9 @@
      * page in the history so the back button does not bounce here. Any other link shows the warning; a protected link
      * asks for its password first; a link that cannot be followed says why on this page.
      *
-     * A disabled link and a reported one, waiting for its review, are refused here: the API still describes them so a
-     * visitor learns why the link stops. A destination that is not `http:` or `https:` is never followed nor linked.
+     * A disabled link and a reported one, waiting for its review, are refused by the API (`403` before any password),
+     * which says why in its message: the page shows them closed. A destination that is not `http:` or `https:` is
+     * never followed nor linked.
      *
      * @author Claude
      */
@@ -47,20 +48,6 @@
      */
     const showLink = ( link: Link ): void =>
     {
-        if ( !link.enabled )
-        {
-            screen = { name: "problem", kind: "disabled", message: "" };
-
-            return;
-        }
-
-        if ( link.reported )
-        {
-            screen = { name: "problem", kind: "reported", message: "" };
-
-            return;
-        }
-
         if ( !isHttpUrl( link.url ) )
         {
             screen = { name: "problem", kind: "unsafe", message: "" };
@@ -116,7 +103,7 @@
             return;
         }
 
-        const kinds: Record<number, ProblemKind> = { 404: "not_found", 410: "closed" };
+        const kinds: Record<number, ProblemKind> = { 403: "closed", 404: "not_found", 410: "closed" };
 
         screen = { name: "problem", kind: kinds[ status ] ?? "failed", message: error.message };
     };

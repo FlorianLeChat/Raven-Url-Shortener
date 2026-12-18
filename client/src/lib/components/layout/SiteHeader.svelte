@@ -10,6 +10,7 @@
      * It is named for view transitions, so a navigation changes the page under it while it stays still.
      * Below `lg` the controls are touch targets of 44px; under 368px the name would push them out of the bar, so it
      * is hidden visually and the raven mark alone leads home, still named for assistive technologies.
+     * The links to the management page reload the document, so no analytics tracker runs there (see AnalyticsScripts).
      *
      * @author Claude
      */
@@ -62,7 +63,12 @@
                 {m.header_shorten()}
             </a>
 
-            <a class={navLink} href={managePath} aria-current={isManagePage ? "page" : undefined}>
+            <a
+                class={navLink}
+                href={managePath}
+                data-sveltekit-reload
+                aria-current={isManagePage ? "page" : undefined}
+            >
                 {m.header_manage()}
             </a>
 
@@ -98,6 +104,7 @@
                             <DropdownItem
                                 class={menuItem}
                                 href={managePath}
+                                data-sveltekit-reload
                                 aria-current={isManagePage ? "page" : undefined}
                                 onclick={closeMenu}
                             >

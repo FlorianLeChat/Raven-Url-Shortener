@@ -38,6 +38,7 @@ test( "Confirms a reminder address with the token of its email, and says why the
 
     await page.goto( `/reminder#${ TOKEN }`, { waitUntil: "networkidle" } );
     await page.reload( { waitUntil: "networkidle" } );
+    await expect( page ).toHaveURL( /\/reminder$/ );
     await confirm.click();
     await expect( page.getByText( "This confirmation link is invalid or has expired. Set the reminder email again to receive a new one." ) ).toBeVisible();
 

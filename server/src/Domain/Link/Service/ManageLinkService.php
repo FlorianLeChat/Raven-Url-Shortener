@@ -20,7 +20,8 @@ use App\Domain\Link\Exception\LinkDisabledAfterReview;
 
 /**
  * Reads a link for its management and lets its owner switch it off and on, through its API key.
- *  Unlike the other management operations, both accept a disabled link (see LinkAccessGuard::checkOwnership()).
+ *  Unlike the other management operations, both accept a disabled link, and the reading a reported one too
+ *  (see LinkAccessGuard::checkReading() and LinkAccessGuard::checkOwnership()).
  *
  * @author Claude
  */
@@ -38,14 +39,14 @@ final readonly class ManageLinkService
     /**
      * Answers the link and its latest trust request once its API key is checked, without counting a visit nor
      *  sending `link.visited`: the owner reads their link, nobody visits it.
+     * A link waiting for the review of a report is answered too, with `reported`.
      * @throws ApiKeyRequired|InvalidApiKey
-     * @throws LinkReported When a report of the link still waits for an administrator.
      *
      * @author Claude
      */
     public function getLink(Caller $caller, Link $link): ManagedLink
     {
-        $this->accessGuard->checkOwnership($caller, $link);
+        $this->accessGuard->checkReading($caller, $link);
 
         return new ManagedLink($link, $this->trustRequests->findLatest($link));
     }

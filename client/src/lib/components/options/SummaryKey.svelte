@@ -105,7 +105,7 @@
 
                     <Input
                         id={inputId}
-                        class="pe-10 font-mono"
+                        class="pe-10 font-mono placeholder:font-sans"
                         type={shown ? "text" : "password"}
                         color={error ? "red" : "default"}
                         bind:value={draft}

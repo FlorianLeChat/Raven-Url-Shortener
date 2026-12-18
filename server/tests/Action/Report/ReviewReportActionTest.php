@@ -64,6 +64,17 @@ final class ReviewReportActionTest extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         self::assertErrorBody('{"code":403,"message":"This key is not valid. Check it and try again."}', $content);
 
+        $this->client->request('PATCH', '/v1/report/0196cb20-1c4a-7d3e-9f21-5a8b7c6d4e3f', server: [
+            'HTTP_AUTHORIZATION' => 'Bearer wrong_key',
+            'HTTP_ACCEPT_LANGUAGE' => 'fr-FR,fr;q=0.9'
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        self::assertSame(
+            'Cette clé n\'est pas valide. Vérifiez-la et réessayez.',
+            json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR)['message']
+        );
+
         $this->client->request('PATCH', '/v1/report/0196cb20-1c4a-7d3e-9f21-5a8b7c6d4e3f', ['status' => 'accepted']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);

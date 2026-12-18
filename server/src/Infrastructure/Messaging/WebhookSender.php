@@ -6,7 +6,6 @@ namespace App\Infrastructure\Messaging;
 
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Stopwatch\Stopwatch;
-use App\Infrastructure\Logging\LogSanitizer;
 use App\Domain\Link\ValueObject\WebhookPing;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -149,7 +148,7 @@ final readonly class WebhookSender
             $response->cancel();
         } catch (ExceptionInterface $exception) {
             $this->logger->warning('Webhook {host} unreachable for {event}: {message}', $context + [
-                'message' => LogSanitizer::text($exception->getMessage()),
+                'message' => $exception->getMessage(),
                 'duration_ms' => $timer->getDuration()
             ]);
 

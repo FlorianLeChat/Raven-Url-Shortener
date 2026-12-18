@@ -10,16 +10,18 @@ import type { OperatorEvent, InstanceSettingsInput } from "#lib/api/types.js";
 export const ACCESS_KEY_COMMAND = "php bin/console app:access-key";
 
 /**
- * Settings of a new instance, the defaults of the API: every group off, the secrets unset.
+ * Settings of a new instance, the defaults of the API: every group off, the secrets unset, the brokers of the links
+ * restricted to the TLS ports.
  *
  * @author Claude
  */
 export const DEFAULT_SETTINGS: InstanceSettingsInput = {
     frontendUrl: "",
+    mqttTlsPortsOnly: true,
     captcha: { enabled: false },
     privateApi: { enabled: false, allowedOrigins: [], key: null },
     rateLimits: { enabled: false, readApi: 60, writeApi: 30, webhook: 60 },
-    smtp: { enabled: false, host: "", port: 587, username: "", password: null },
+    smtp: { enabled: false, host: "", port: 587, implicitTls: false, username: "", password: null },
     operatorWebhook: { enabled: false, url: "", events: [], secret: null },
     operatorMqtt: {
         enabled: false,

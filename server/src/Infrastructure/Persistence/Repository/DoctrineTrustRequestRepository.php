@@ -38,15 +38,19 @@ final class DoctrineTrustRequestRepository extends ServiceEntityRepository imple
     }
 
     /**
-     * Loads the link of each request in the same query, since the list describes it.
+     * Loads the link of each request in the same query, since the list describes it, with its API key, webhook and
+     *  broker: Doctrine cannot load the inverse side of a one-to-one lazily, and would query them for each link.
      *
      * @author Claude
      */
     public function findByStatus(?TrustRequestStatus $status): array
     {
         $query = $this->createQueryBuilder('request')
-            ->addSelect('link')
+            ->addSelect('link', 'apiKey', 'webhook', 'broker')
             ->join('request.link', 'link')
+            ->leftJoin('link.apiKey', 'apiKey')
+            ->leftJoin('apiKey.webhook', 'webhook')
+            ->leftJoin('apiKey.mqttBroker', 'broker')
             ->orderBy('request.createdAt', 'ASC');
 
         if ($status !== null) {

@@ -6,13 +6,19 @@
      * the button the visitor picks whether to see this page again, for this link or for every link, in this browser.
      * Beside it, a button opens the report form under the card, and closes it.
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
+     * Inside a frame of another site, the trust choice and the buttons give way to a notice that opens the page on its
+     * own: a framing page could otherwise lure the visitor into trusting every link. The check runs once mounted,
+     * since the prerendered page cannot know where it is shown, and GitLab Pages cannot send `frame-ancestors`.
      *
      * @author Claude
      */
+    import { onMount } from "svelte";
+    import { page } from "$app/state";
     import P from "flowbite-svelte/P.svelte";
     import ReportForm from "./ReportForm.svelte";
     import type { Link } from "#lib/api/types.js";
     import * as m from "#lib/locales/messages.js";
+    import Alert from "flowbite-svelte/Alert.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import { formatApiDate } from "#lib/utils/format.js";
@@ -41,6 +47,7 @@
 
     let trust = $state<TrustChoice>( "once" );
     let isReporting = $state( false );
+    let isFramed = $state( false );
 
     /**
      * Remembers the choice about the next visits, then follows the link. The page stays in the history, so the back
@@ -56,6 +63,11 @@
         rememberTrust( trust, link.id );
         location.assign( destination.href );
     };
+
+    onMount( () =>
+    {
+        isFramed = window.top !== window.self;
+    } );
 </script>
 
 <PageTitle keyword={m.redirect_keyword()} tone="iris" title={m.redirect_title()} />
@@ -86,42 +98,63 @@
         {/each}
     </dl>
 
-    <form class="grid gap-4 border-t border-zinc-200 p-4 dark:border-zinc-800" onsubmit={proceed}>
-        <fieldset>
-            <legend class="mb-2 text-sm font-medium">{m.redirect_trust_legend()}</legend>
-
-            <div class="grid gap-2.5 sm:grid-cols-3">
-                {#each trustChoices as choice ( choice.value )}
-                    <RadioCard
-                        name="trust"
-                        value={choice.value}
-                        title={choice.title()}
-                        help={choice.help()}
-                        bind:group={trust}
-                    />
-                {/each}
-            </div>
-        </fieldset>
-
-        <div class="flex flex-wrap items-center justify-between gap-3 max-sm:flex-col-reverse max-sm:items-stretch">
-            <Button
-                class="gap-2"
-                type="button"
-                color="alternative"
-                onclick={() => ( isReporting = !isReporting )}
-                aria-expanded={isReporting}
-                aria-controls={isReporting ? "report" : undefined}
+    {#if isFramed}
+        <div class="border-t border-zinc-200 p-4 dark:border-zinc-800">
+            <Alert
+                class="flex items-start gap-3 border border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+                role="alert"
             >
-                <Icon name="flag" />
-                {m.report_title()}
-            </Button>
+                {#snippet icon()}
+                    <Icon name="alert" class="mt-0.5 size-4.5" />
+                {/snippet}
 
-            <Button class={`gap-2 ${ GLOW_BUTTON }`} type="submit" color="primary" shadow>
-                {m.redirect_continue( { host: destination.hostname } )}
-                <Icon name="forward" />
-            </Button>
+                <div class="grid flex-1 justify-items-start gap-3">
+                    <P class="text-sm text-inherit dark:text-inherit">{m.redirect_framed_message()}</P>
+
+                    <Button href={page.url.href} target="_blank" rel="noopener noreferrer" color="alternative" size="sm">
+                        {m.redirect_framed_open()}
+                    </Button>
+                </div>
+            </Alert>
         </div>
-    </form>
+    {:else}
+        <form class="grid gap-4 border-t border-zinc-200 p-4 dark:border-zinc-800" onsubmit={proceed}>
+            <fieldset>
+                <legend class="mb-2 text-sm font-medium">{m.redirect_trust_legend()}</legend>
+
+                <div class="grid gap-2.5 sm:grid-cols-3">
+                    {#each trustChoices as choice ( choice.value )}
+                        <RadioCard
+                            name="trust"
+                            value={choice.value}
+                            title={choice.title()}
+                            help={choice.help()}
+                            bind:group={trust}
+                        />
+                    {/each}
+                </div>
+            </fieldset>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 max-sm:flex-col-reverse max-sm:items-stretch">
+                <Button
+                    class="gap-2"
+                    type="button"
+                    color="alternative"
+                    onclick={() => ( isReporting = !isReporting )}
+                    aria-expanded={isReporting}
+                    aria-controls={isReporting ? "report" : undefined}
+                >
+                    <Icon name="flag" />
+                    {m.report_title()}
+                </Button>
+
+                <Button class={`gap-2 ${ GLOW_BUTTON }`} type="submit" color="primary" shadow>
+                    {m.redirect_continue( { host: destination.hostname } )}
+                    <Icon name="forward" />
+                </Button>
+            </div>
+        </form>
+    {/if}
 </section>
 
 {#if isReporting}

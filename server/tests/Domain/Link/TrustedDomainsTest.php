@@ -46,6 +46,14 @@ final class TrustedDomainsTest extends TestCase
         'https://www.untrusted-instagram.com/p/1234567890/'
     ];
 
+    private const array REDIRECTIONS = [
+        'https://www.google.com/url?q=https://evil.example',
+        'https://www.google.com/url/?q=evil.example',
+        'https://www.facebook.com/l.php?u=https%3A%2F%2Fevil.example',
+        'https://www.youtube.com/redirect?q=https%253A%252F%252Fevil.example',
+        'https://www.linkedin.com/share#//evil.example'
+    ];
+
     public function testTrustedMainDomains(): void
     {
         foreach (self::TRUSTED_MAIN_DOMAINS as $url) {
@@ -76,6 +84,10 @@ final class TrustedDomainsTest extends TestCase
     {
         foreach (self::UNTRUSTED_DOMAINS as $url) {
             self::assertFalse(TrustedDomains::isTrusted($url), "The untrusted domain \"$url\" should not be trusted.");
+        }
+
+        foreach (self::REDIRECTIONS as $url) {
+            self::assertFalse(TrustedDomains::isTrusted($url), "The redirection \"$url\" should not be trusted.");
         }
     }
 }

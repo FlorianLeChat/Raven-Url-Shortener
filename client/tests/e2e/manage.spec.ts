@@ -259,7 +259,7 @@ test( "Lets the creator sign in with the management key, change and rotate the l
     ] );
 } );
 
-test( "Offers the creator of a key expired within its grace period to replace it, then opens the link with the new key", async ( { page } ) =>
+test( "Offers the creator of a key expired within its grace period to replace it, then opens the link under review with the new key", async ( { page } ) =>
 {
     const keys: string[] = [];
 
@@ -277,7 +277,7 @@ test( "Offers the creator of a key expired within its grace period to replace it
     await page.route( api( `/v1/link/${ LINK_ID }/manage` ), async ( route ) =>
     {
         keys.push( `GET ${ keyOf( route ) }` );
-        await route.fulfill( { json: linkBody( { trustRequest: null, options: { apiKeyExpiresAt: apiDate( 90 ) } } ) } );
+        await route.fulfill( { json: linkBody( { trustRequest: null, reported: true, options: { apiKeyExpiresAt: apiDate( 90 ) } } ) } );
     } );
 
     await page.goto( "/manage", { waitUntil: "networkidle" } );
@@ -293,6 +293,11 @@ test( "Offers the creator of a key expired within its grace period to replace it
     await expect( page ).toHaveURL( /\/manage\?link=docs$/ );
     await expect( page.getByText( /^The management key expires on / ) ).toHaveCount( 0 );
     expect( keys ).toEqual( [ `POST ${ OWNER_KEY }`, `GET ${ NEW_KEY }` ] );
+
+    await expect( page.getByText( "Under review" ) ).toBeVisible();
+    await page.getByRole( "tab", { name: "Settings" } ).click();
+    await expect( page.getByText( "The link is under review after a report: it accepts no change" ) ).toBeVisible();
+    await expect( page.getByRole( "button", { name: "Disable", exact: true } ) ).toBeDisabled();
 } );
 
 test( "Lets the administrator search every link, open one and come back to the results, with the browser history too", async ( { page } ) =>
@@ -318,7 +323,7 @@ test( "Lets the administrator search every link, open one and come back to the r
 
     await page.goto( "/manage", { waitUntil: "networkidle" } );
     await page.getByText( "I run this instance" ).click();
-    await expect( page.getByText( "Sent only to the API, never kept in this browser." ) ).toBeVisible();
+    await expect( page.getByText( "Sent only to the API. It is never kept in this browser." ) ).toBeVisible();
     await expect( page.getByLabel( "Short link" ) ).toHaveCount( 0 );
     await page.getByRole( "textbox", { name: "Administrator key" } ).fill( ADMIN_KEY );
     await page.getByRole( "button", { name: "Open the links" } ).click();
@@ -416,7 +421,7 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
         const isSettings = body !== null && "frontendUrl" in body;
 
         calls.push( isSettings
-            ? `PATCH settings ${ JSON.stringify( body.smtp ) }`
+            ? `PATCH settings ${ JSON.stringify( body.smtp ) } ${ JSON.stringify( body.mqttTlsPortsOnly ) }`
             : `${ route.request().method() } instance ${ JSON.stringify( body ) }` );
 
         if ( body?.mqtt === false )
@@ -484,8 +489,14 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
 
     await mailServer.press( "Space" );
     await page.getByRole( "textbox", { name: "SMTP host" } ).fill( "smtp.example.com" );
+    await page.getByRole( "checkbox", { name: "Use implicit TLS (usually on port 465) instead of STARTTLS" } ).check();
     await page.getByRole( "textbox", { name: "Username" } ).fill( "raven@example.com" );
     await page.getByLabel( "Password", { exact: true } ).fill( "smtp-password" );
+
+    const tlsPorts = page.getByRole( "checkbox", { name: "Accept link brokers on ports 8883 and 443 only" } );
+
+    await expect( tlsPorts ).toBeChecked();
+    await tlsPorts.uncheck();
     await page.getByRole( "button", { name: "Save the settings" } ).click();
     await expect( page.getByText( "Settings saved." ) ).toBeVisible();
     await expect( mailServer ).not.toBeChecked();
@@ -572,7 +583,7 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
         "GET instance null",
         "PATCH instance {\"webhooks\":false}",
         "PATCH instance {\"mqtt\":false}",
-        "PATCH settings {\"enabled\":true,\"host\":\"smtp.example.com\",\"port\":587,\"username\":\"raven@example.com\",\"password\":\"smtp-password\"}",
+        "PATCH settings {\"enabled\":true,\"host\":\"smtp.example.com\",\"port\":587,\"implicitTls\":true,\"username\":\"raven@example.com\",\"password\":\"smtp-password\"} false",
         `list keys ${ ADMIN_KEY }`,
         "create key {\"name\":\"Partner\",\"capabilities\":[\"trusted_links\"],\"expiresAt\":\"\"}",
         "PATCH key {\"capabilities\":[\"captcha_bypass\",\"rate_limit_bypass\"],\"expiresAt\":\"\"}",

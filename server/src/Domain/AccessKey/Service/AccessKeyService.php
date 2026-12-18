@@ -12,6 +12,7 @@ use App\Domain\AccessKey\Entity\AccessKey;
 use App\Domain\AccessKey\Port\AccessKeyRepository;
 use App\Domain\AccessKey\Factory\AccessKeyFactory;
 use App\Domain\AccessKey\Exception\AccessKeyInUse;
+use App\Domain\AccessKey\Exception\AccessKeyCacheStale;
 use App\Domain\AccessKey\Port\AccessKeyCacheInvalidator;
 use App\Domain\AccessKey\Exception\AccessKeyAlreadyRevoked;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -38,6 +39,7 @@ final readonly class AccessKeyService
      * @param list<string> $allowedOrigins
      * @param string $expiration Any date understood by PHP, empty when the key never expires.
      * @throws ValidationFailed When a value breaks a constraint of AccessKey, or the date cannot be parsed.
+     * @throws AccessKeyCacheStale When the key is saved but the cache could not drop the origins it held.
      * @throws RandomException
      */
     public function createAccessKey(
@@ -99,6 +101,7 @@ final readonly class AccessKeyService
      * @param string $presentedKey Clear key the request sends, empty for the console.
      * @throws AccessKeyAlreadyRevoked When the key has already been revoked.
      * @throws AccessKeyInUse When the key is the one the request sends.
+     * @throws AccessKeyCacheStale When the revocation is saved but the cache may still hold the key as active.
      */
     public function revokeAccessKey(AccessKey $accessKey, string $presentedKey = ''): AccessKey
     {
@@ -121,6 +124,7 @@ final readonly class AccessKeyService
      *  null to keep the expiration date of the key.
      * @throws AccessKeyAlreadyRevoked When the key has already been revoked.
      * @throws ValidationFailed When the expiration date breaks a constraint of AccessKey or cannot be parsed.
+     * @throws AccessKeyCacheStale When the new key is saved but the cache may still hold the former one as active.
      * @throws RandomException
      */
     public function rotateAccessKey(AccessKey $accessKey, ?string $expiration): AccessKey
@@ -155,6 +159,7 @@ final readonly class AccessKeyService
      * @throws AccessKeyAlreadyRevoked When the key has already been revoked.
      * @throws AccessKeyInUse When the key is the one the request sends.
      * @throws ValidationFailed When a value breaks a constraint of AccessKey, or the date cannot be parsed.
+     * @throws AccessKeyCacheStale When the change is saved but the cache may still hold the former state of the key.
      */
     public function updateAccessKey(
         AccessKey $accessKey,

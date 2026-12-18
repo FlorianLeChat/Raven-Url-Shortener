@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Infrastructure\Logging;
 
 use Monolog\Level;
+use RuntimeException;
 use DateTimeImmutable;
 use Monolog\LogRecord;
 use PHPUnit\Framework\TestCase;
@@ -16,9 +17,11 @@ use App\Infrastructure\Logging\RequestIdProcessor;
 use App\Infrastructure\Logging\CredentialProcessor;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use App\Infrastructure\Logging\ContextSanitizerProcessor;
 
 /**
- * Tests of the log processors outside a request: in a console command, and before any credential is checked.
+ * Tests of the log processors outside a request: in a console command, before any credential is checked, and the
+ *  sanitizing of the context.
  */
 final class LogProcessorTest extends TestCase
 {
@@ -71,5 +74,23 @@ final class LogProcessorTest extends TestCase
             [KernelEvents::REQUEST => ['start', 8192], KernelEvents::TERMINATE => ['reset', -8192]],
             LoggedRequest::getSubscribedEvents()
         );
+    }
+
+    public function testContextSanitizer(): void
+    {
+        $exception = new RuntimeException('Failed');
+        $record = self::createRecord()->with(context: [
+            'email' => 'jane@domain.com',
+            'token' => 'secret',
+            'url' => 'https://hooks.example.com/T0/secret',
+            'exception' => $exception
+        ]);
+
+        self::assertSame([
+            'email' => 'j***@domain.com',
+            'token' => '***',
+            'url' => 'https://hooks.example.com/***',
+            'exception' => $exception
+        ], new ContextSanitizerProcessor()($record)->context);
     }
 }

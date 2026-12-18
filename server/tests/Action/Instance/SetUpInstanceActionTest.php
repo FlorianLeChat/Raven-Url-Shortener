@@ -10,6 +10,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use App\Domain\AccessKey\Entity\AccessKey;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\HttpFoundation\Response;
+use App\Domain\Instance\Entity\InstanceSettings;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -116,6 +117,28 @@ final class SetUpInstanceActionTest extends WebTestCase
         $this->setUpInstance(['token' => 'wrong-token']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+
+        $entityManager = $this->client->getContainer()->get(EntityManagerInterface::class);
+        $settings = $entityManager->find(InstanceSettings::class, InstanceSettings::ID);
+        $settings->smtp->host = 'smtp.example.com';
+        $settings->smtp->password = 'smtp-password';
+        $entityManager->flush();
+
+        $this->setUpInstance([
+            'token' => $matches[1],
+            'smtp' => [
+                'enabled' => true,
+                'host' => 'smtp.other.example',
+                'port' => 465,
+                'username' => 'raven@example.com'
+            ]
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+
+        $this->client->request('GET', '/v1/instance');
+
+        self::assertStringContainsString('"initialized":false', (string) $this->client->getResponse()->getContent());
 
         $setup = $this->setUpInstance([
             'token' => $matches[1],

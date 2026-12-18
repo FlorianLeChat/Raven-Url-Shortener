@@ -29,6 +29,8 @@ class InstanceSettingsUpdate
 
     public ?bool $mqtt = null;
 
+    public ?bool $mqttTlsPortsOnly = null;
+
     #[Assert\Length(max: 2048)]
     #[Assert\Url(requireTld: false)]
     public ?string $frontendUrl = null;

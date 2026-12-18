@@ -75,8 +75,8 @@ final readonly class RequestLogSubscriber implements EventSubscriberInterface
 
         return [
             'method' => $request->getMethod(),
-            'path' => LogSanitizer::text($request->getPathInfo()),
-            'query' => LogSanitizer::value($request->query->all()),
+            'path' => $request->getPathInfo(),
+            'query' => $request->query->all(),
             'ip' => $ipAddress !== null ? IpUtils::anonymize($ipAddress) : null
         ];
     }
@@ -123,8 +123,8 @@ final readonly class RequestLogSubscriber implements EventSubscriberInterface
         }
 
         $this->logger->debug('→ {method} {path}', self::describe($request) + [
-            'user_agent' => LogSanitizer::text($request->headers->get('User-Agent') ?? ''),
-            'headers' => LogSanitizer::value($request->headers->all()),
+            'user_agent' => $request->headers->get('User-Agent') ?? '',
+            'headers' => $request->headers->all(),
             'body' => LogSanitizer::body($request->getContent())
         ]);
     }
@@ -147,7 +147,7 @@ final readonly class RequestLogSubscriber implements EventSubscriberInterface
 
         $this->logger->log($isClientError ? Level::Warning : Level::Error, '✗ {method} {path}: {exception}', [
             'exception' => $exception::class,
-            'message' => LogSanitizer::text($exception->getMessage()),
+            'message' => $exception->getMessage(),
             'file' => $exception->getFile(),
             'line' => $exception->getLine(),
             'duration_ms' => self::getDuration($request)

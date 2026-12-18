@@ -61,6 +61,12 @@ final class SettingsTransportTest extends TestCase
         self::assertSame(465, $dsns[0]->getPort());
         self::assertSame('raven@example.com', $dsns[0]->getUser());
         self::assertSame('smtp-password', $dsns[0]->getPassword());
+        self::assertSame('smtp', $dsns[0]->getScheme());
+
+        $settings->settings->smtp->implicitTls = true;
+        $transport->send($email);
+
+        self::assertSame('smtps', $dsns[1]->getScheme());
 
         $this->expectException(UnsupportedSchemeException::class);
 

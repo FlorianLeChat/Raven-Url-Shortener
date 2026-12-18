@@ -39,17 +39,13 @@ final class DoctrineLinkRepository extends ServiceEntityRepository implements Li
     }
 
     /**
-     * Loads the API key, the webhook and the MQTT broker in the same query: the API key is the inverse side
-     *  of its relation, which Doctrine would load with a query of its own, and every visit reads the destinations.
+     * Loads the API key, the webhook and the MQTT broker in the same query (see LinkKeysJoin):
+     *  every visit reads the destinations.
      */
     public function findOneByIdentifier(string $identifier): ?Link
     {
         $isId = preg_match(self::UUID_PATTERN, $identifier) === 1;
-        $query = $this->createQueryBuilder('link')
-            ->addSelect('apiKey', 'webhook', 'broker')
-            ->leftJoin('link.apiKey', 'apiKey')
-            ->leftJoin('apiKey.webhook', 'webhook')
-            ->leftJoin('apiKey.mqttBroker', 'broker');
+        $query = LinkKeysJoin::apply($this->createQueryBuilder('link'), 'link');
 
         if ($isId) {
             $query->where('link.id = :id')->setParameter('id', Uuid::fromString($identifier), UuidType::NAME);
@@ -73,7 +69,7 @@ final class DoctrineLinkRepository extends ServiceEntityRepository implements Li
     public function findByHost(string $host): array
     {
         /** @var Link[] $candidates */
-        $candidates = $this->createQueryBuilder('link')
+        $candidates = LinkKeysJoin::apply($this->createQueryBuilder('link'), 'link')
             ->where('LOWER(link.url) LIKE :host')
             ->setParameter('host', '%' . $host . '%')
             ->orderBy('link.createdAt', 'ASC')

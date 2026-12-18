@@ -6,6 +6,9 @@
      * page, so a mail client previewing the link confirms nothing. The API answers a refused token in its own words.
      * An address without a token is a dead end, drawn as the error page with the ways out, rather than a page asking to
      * confirm an address it does not hold.
+     * Once read, the token leaves the address bar and the history, so a shared screen or a later visitor of the browser
+     * never finds it there; the page keeps it in memory until it is closed.
+     * The links to the management page reload the document, so no analytics tracker runs there (see AnalyticsScripts).
      *
      * @author Claude
      */
@@ -13,6 +16,7 @@
     import { resolve } from "$app/paths";
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
+    import { replaceState } from "$app/navigation";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
@@ -71,6 +75,11 @@
 
         token = TOKEN_PATTERN.test( fragment ) ? fragment : null;
         isRead = true;
+
+        if ( fragment !== "" )
+        {
+            replaceState( resolve( "/reminder" ), {} );
+        }
     } );
 </script>
 
@@ -79,7 +88,7 @@
         {m.error_home()}
     </Button>
 
-    <Button class="gap-2" color="alternative" size="lg" href={resolve( "/manage" )}>
+    <Button class="gap-2" color="alternative" size="lg" href={resolve( "/manage" )} data-sveltekit-reload>
         <Icon name="key" />
         {m.reminder_manage()}
     </Button>
@@ -100,7 +109,7 @@
             {m.reminder_confirmed()}
         </P>
 
-        <Button class="mt-6 gap-2" color="alternative" href={resolve( "/manage" )}>
+        <Button class="mt-6 gap-2" color="alternative" href={resolve( "/manage" )} data-sveltekit-reload>
             <Icon name="key" />
             {m.reminder_manage()}
         </Button>

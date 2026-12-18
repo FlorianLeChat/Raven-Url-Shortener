@@ -84,6 +84,8 @@ info:
         neither the private API key nor an active access key, whether the API is private or public. Any endpoint can
         answer with this `403`.
         A private API also answers `403` to a browser origin it does not allow.
+        Every response to a browser carries the CORS headers, with `Access-Control-Max-Age: 3600`: a browser sends
+        at most one preflight `OPTIONS` request an hour to each endpoint.
 
         An endpoint answers `400` to an `Authorization` header it does not read, unless the header holds the
         administrator API key. Reading a link that has no password rejects a password the same way.
@@ -217,7 +219,8 @@ info:
         `options.mqttPassword` and `options.mqttEvents`. Each event is published on `<topic>/<event>`, such as
         `home/raven/visited`, with the same JSON body, quality of service 1 and no retained message.
         The connection always uses TLS and checks the broker's certificate. The broker's host must resolve
-        to public addresses only. Before the broker is saved, with a new URL, topic or credential, the API
+        to public addresses only, and its port must be 8883 or 443 unless the administrator turned off
+        `mqttTlsPortsOnly`. Before the broker is saved, with a new URL, topic or credential, the API
         publishes `link.ping` on it. The broker must accept the connection and acknowledge the event within
         3 seconds, or the request fails with `MQTT_VERIFICATION_ERROR` on the `mqttUrl` field.
         The broker has the same limits and failure rule as the webhook, counted separately.
@@ -275,7 +278,7 @@ info:
 
         `app:link-recheck` checks the target URL of every enabled link again, the same way link creation does,
         and lists the links whose target no longer answers. It changes nothing, since a target may be down
-        for only a few hours. Each check can take up to 10 seconds, so run it by hand at a quiet time.
+        for only a few hours. Each check can take up to 5 seconds, so run it by hand at a quiet time.
 
         ## Reports
 
@@ -870,13 +873,14 @@ paths:
                 Get the details of a short link by its UUID or custom slug. Call it before you redirect
                 a visitor to the target URL.
 
-                - An expired link, or a link out of visits, returns `410`, even with the right password.
+                - An expired link, or a link out of visits, returns `410` once the password check passes: a caller
+                  without the password of a protected link gets `401` or `403` instead.
                 - A password-protected link requires the `Authorization: Password <password>` header.
                   Each link accepts 10 wrong passwords per 15 minutes from a client (its IPv4 address or IPv6
                   /64 prefix), and 100 in total, whatever the API rate limit. Beyond that, it returns `429`
                   with a `Retry-After` header, even for the right password.
-                - A disabled or reported link is still returned: check `enabled` and `reported`
-                  before you redirect.
+                - A disabled link, or a reported link waiting for its review, returns `403` before any
+                  password check, and records no visit. Only an administrator still reads it.
 
                 The request records the visit, at most once a day, or on every counted visit for a link with
                 a visit limit. The `visitedAt` field of the response holds the date of the previous visit.
@@ -997,7 +1001,8 @@ paths:
                                     HTTP header.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '403':
-                    description: 'Wrong link password, or private API key or origin rejected'
+                    description: >-
+                        Wrong link password, link disabled or under review, or private API key or origin rejected
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
@@ -1013,6 +1018,20 @@ paths:
                                     value:
                                         code: 403
                                         message: 'Wrong password for this short link. Check it and try again.'
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                                disabledLink:
+                                    summary: 'Link disabled'
+                                    value:
+                                        code: 403
+                                        message: 'This short link was disabled by its owner or by an administrator.'
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                                reportedLink:
+                                    summary: 'Link waiting for the review of a report'
+                                    value:
+                                        code: 403
+                                        message: >-
+                                            This short link was reported and is waiting for an administrator to
+                                            review it. It cannot be reached until then.
                                         requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                                 invalidPrivateApiKey:
                                     summary: 'Private API key or access key rejected'
@@ -1695,8 +1714,8 @@ paths:
                 request is in `trustRequest`. Unlike `GET /v1/link/{identifier}`, this request counts no visit,
                 asks for no password and sends no event.
 
-                A disabled link is returned, so its owner can enable it again. A reported link is rejected
-                until an administrator reviews its report.
+                A disabled link is returned, so its owner can enable it again. A reported link is returned too,
+                with `reported` set: its owner reads it while it waits for the review, but cannot change it.
             security:
                 -   ApiKeyAuth: []
                 -   AdminApiKeyAuth: []
@@ -1785,7 +1804,7 @@ paths:
                 and device families, per UTC day, and the referrer's host. Each day is kept for a year.
 
                 Like `GET /v1/link/{identifier}/manage`, the request requires the link's API key, returns
-                a disabled link and rejects a reported one until an administrator reviews its report.
+                a disabled or reported link.
             security:
                 -   ApiKeyAuth: []
                 -   AdminApiKeyAuth: []
@@ -2062,8 +2081,9 @@ paths:
 
                 - A trusted link can be reported like any other, since a trusted domain can still host a harmful page.
                 - A link accepts at most 3 pending reports (`429`, without rate limit headers).
-                - An email address can report the same link only once (`409`), even after the review. Its domain
-                  must be able to receive mail.
+                - An email address can report the same link only once, even after the review: a second report
+                  from it gets the same `201` but is neither saved nor sent, so the answer never tells whether an
+                  address already reported the link. Its domain must be able to receive mail.
                 - A reporter who leaves an email address receives the outcome of the review, in the language
                   of this request's `Accept-Language` header (`en` or `fr`).
                 - When the CAPTCHA is enabled, the `captcha` field must also hold a solved challenge.
@@ -2157,21 +2177,6 @@ paths:
                     $ref: '#/components/responses/PrivateApiForbidden'
                 '404':
                     $ref: '#/components/responses/LinkNotFound'
-                '409':
-                    description: 'Report already exists'
-                    headers:
-                        X-RVN-Request-Id:
-                            $ref: '#/components/headers/X-RVN-Request-Id'
-                        Content-Language:
-                            $ref: '#/components/headers/Content-Language'
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                            example:
-                                code: 409
-                                message: 'You have already reported this short link.'
-                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '413':
                     $ref: '#/components/responses/PayloadTooLarge'
                 '415':
@@ -2941,6 +2946,8 @@ paths:
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
                     $ref: '#/components/responses/InternalServerError'
+                '503':
+                    $ref: '#/components/responses/AccessKeyCacheStale'
         get:
             tags:
                 - Access key
@@ -3116,6 +3123,8 @@ paths:
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
                     $ref: '#/components/responses/InternalServerError'
+                '503':
+                    $ref: '#/components/responses/AccessKeyCacheStale'
         delete:
             tags:
                 - Access key
@@ -3181,6 +3190,8 @@ paths:
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
                     $ref: '#/components/responses/InternalServerError'
+                '503':
+                    $ref: '#/components/responses/AccessKeyCacheStale'
     /v1/instance:
         get:
             tags:
@@ -3262,6 +3273,10 @@ paths:
                 - `webhooks: false`: a request setting `options.webhookUrl`, or testing a webhook, answers `403`.
                   The existing webhooks of the links receive no event until the webhooks open again.
                 - `mqtt: false`: the same for `options.mqttUrl` and the MQTT brokers of the links.
+                - `mqttTlsPortsOnly: false`: the MQTT brokers of the links may listen on any port, not only 8883 and
+                  443. On by default: the API resolves the host of a broker again at each connection, so another
+                  port lets a changed DNS answer point it at a service of the private network. While it is on, a
+                  broker saved on another port receives no event.
                 - `frontendUrl`: address of the website, used for the links in the emails.
                 - `captcha`: turns the CAPTCHA on or off. The server draws the key signing the challenges the first
                   time it is turned on; a body cannot set it.
@@ -3270,7 +3285,8 @@ paths:
                 - `rateLimits`: the requests per minute of each address, and the events per minute of the webhook
                   and the MQTT broker of each link (`0` for no limit).
                 - `smtp`: the mail server. The account in `username` sends the emails and receives the summaries and
-                  the alerts of the administrator.
+                  the alerts of the administrator. `implicitTls` opens the connection in TLS (usually port 465);
+                  otherwise the API upgrades it with STARTTLS when the server offers it.
                 - `operatorWebhook` and `operatorMqtt`: the destinations of the operator, which receive the events
                   of every link (all of them when `events` is empty), whatever `webhooks` and `mqtt` say.
                 - `analytics`: the Umami analytics the website loads, never for a visitor who sends Do Not Track
@@ -3329,6 +3345,7 @@ paths:
                                     capabilities: []
                                 settings:
                                     frontendUrl: 'https://url.example.org'
+                                    mqttTlsPortsOnly: true
                                     privateApi:
                                         enabled: false
                                         allowedOrigins: []
@@ -3342,6 +3359,7 @@ paths:
                                         enabled: true
                                         host: 'smtp.example.com'
                                         port: 465
+                                        implicitTls: true
                                         username: 'raven@example.com'
                                         hasPassword: true
                                     operatorWebhook:
@@ -3486,6 +3504,7 @@ paths:
                                     timezone: Europe/Paris
                                 settings:
                                     frontendUrl: 'https://url.example.org'
+                                    mqttTlsPortsOnly: true
                                     privateApi:
                                         enabled: false
                                         allowedOrigins: []
@@ -3499,6 +3518,7 @@ paths:
                                         enabled: false
                                         host: ''
                                         port: 587
+                                        implicitTls: false
                                         username: ''
                                         hasPassword: false
                                     operatorWebhook:
@@ -4383,6 +4403,25 @@ components:
                         code: 500
                         message: 'The server failed to handle your request. Try again later.'
                         requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+        AccessKeyCacheStale:
+            description: >-
+                Change saved, but the cache of the access keys could not drop the former state of the key: it may
+                still apply for up to an hour
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Error'
+                    example:
+                        code: 503
+                        message: >-
+                            The change is saved, but the cache of the keys could not be cleared: the former state of
+                            this key may still apply for up to an hour.
+                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         CaptchaUnavailable:
             description: 'CAPTCHA check unavailable: the database that stores solved challenges cannot be reached'
             headers:
@@ -4624,6 +4663,8 @@ components:
             pattern: '^mqtts://'
             description: >-
                 URL of the MQTT broker over TLS, with a top-level domain and an optional port (8883 by default).
+                While the instance restricts the brokers to the TLS ports (`mqttTlsPortsOnly`), any port but 8883
+                and 443 returns `400`.
             example: 'mqtts://mqtt.example.org:8883'
         LinkMqttTopic:
             type: string
@@ -5237,6 +5278,7 @@ components:
             title: 'Settings of the instance only the administrator reads, without their secrets'
             required:
                 - frontendUrl
+                - mqttTlsPortsOnly
                 - privateApi
                 - rateLimits
                 - smtp
@@ -5246,6 +5288,9 @@ components:
                 frontendUrl:
                     type: string
                     title: 'Address of the website, empty for none'
+                mqttTlsPortsOnly:
+                    type: boolean
+                    title: 'Whether the MQTT brokers of the links must listen on port 8883 or 443'
                 privateApi:
                     type: object
                     required:
@@ -5270,6 +5315,7 @@ components:
                         - enabled
                         - host
                         - port
+                        - implicitTls
                         - username
                         - hasPassword
                     properties:
@@ -5279,6 +5325,9 @@ components:
                             type: string
                         port:
                             type: integer
+                        implicitTls:
+                            type: boolean
+                            title: 'Whether the connection uses implicit TLS rather than STARTTLS'
                         username:
                             type: string
                         hasPassword:
@@ -5393,7 +5442,9 @@ components:
             description: |
                 Each setting left out, or `null`, keeps its value. A group sent replaces the whole group, its fields
                 left out taking their default, except its secret (`key`, `password`, `secret`): left out or `null`, it
-                keeps the current one, and an empty string removes it.
+                keeps the current one, and an empty string removes it. The stored password of `smtp` or `operatorMqtt`
+                is kept only while its `host`, `port` and `username` stay the same: a change of any of them without the
+                password returns `400` on `smtp.password` or `operatorMqtt.password`.
             properties:
                 linkCreation:
                     type: boolean
@@ -5407,6 +5458,12 @@ components:
                     type: boolean
                     nullable: true
                     description: 'Opens or closes the MQTT brokers of the links.'
+                mqttTlsPortsOnly:
+                    type: boolean
+                    nullable: true
+                    description: >-
+                        Restricts the MQTT brokers of the links to ports 8883 and 443 (`true`, the default), or lets
+                        them use any port (`false`).
                 frontendUrl:
                     type: string
                     nullable: true
@@ -5438,7 +5495,9 @@ components:
                             type: string
                             nullable: true
                             maxLength: 255
-                            description: 'Private API key the requests send in `X-RVN-Api-Key`.'
+                            description: >-
+                                Private API key the requests send in `X-RVN-Api-Key`: 32 characters or more, or an
+                                empty string to remove it.
                 rateLimits:
                     type: object
                     allOf:
@@ -5460,6 +5519,12 @@ components:
                             minimum: 1
                             maximum: 65535
                             default: 587
+                        implicitTls:
+                            type: boolean
+                            default: false
+                            description: >-
+                                Opens the connection in TLS from the start, as port 465 expects. Off, the API upgrades
+                                the connection with STARTTLS when the server offers it.
                         username:
                             type: string
                             format: email

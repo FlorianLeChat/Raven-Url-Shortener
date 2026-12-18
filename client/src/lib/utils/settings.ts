@@ -27,10 +27,18 @@ export const toSettingsInput = ( instance: Instance, settings: InstanceAdminSett
 
     return {
         frontendUrl: settings.frontendUrl,
+        mqttTlsPortsOnly: settings.mqttTlsPortsOnly,
         captcha: { ...instance.captcha },
         privateApi: { enabled: privateApi.enabled, allowedOrigins: [ ...privateApi.allowedOrigins ], key: null },
         rateLimits: { ...settings.rateLimits },
-        smtp: { enabled: smtp.enabled, host: smtp.host, port: smtp.port, username: smtp.username, password: null },
+        smtp: {
+            enabled: smtp.enabled,
+            host: smtp.host,
+            port: smtp.port,
+            implicitTls: smtp.implicitTls,
+            username: smtp.username,
+            password: null
+        },
         operatorWebhook: { enabled: webhook.enabled, url: webhook.url, events: [ ...webhook.events ], secret: null },
         operatorMqtt: {
             enabled: mqtt.enabled,

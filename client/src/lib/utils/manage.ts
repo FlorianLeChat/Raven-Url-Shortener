@@ -1,6 +1,6 @@
 import { recordManage } from "./history.js";
-import type { ManagedLink } from "#lib/api/types.js";
 import { manager } from "#lib/state/manager.svelte.js";
+import type { Link, ManagedLink } from "#lib/api/types.js";
 import { getManagedLink, type ManageResult } from "#lib/api/manage.js";
 
 /**
@@ -24,3 +24,13 @@ export const openAsAdmin = async ( id: string ): Promise<ManageResult<ManagedLin
 
     return result;
 };
+
+/**
+ * Tells whether the API refuses every change of the link: disabled, or reported and waiting for its review. A disabled
+ * link still accepts its enabling, a reported one nothing until the review.
+ *
+ * @param link Link opened on the management page.
+ * @returns Whether its settings and actions stay locked.
+ * @author Claude
+ */
+export const isLinkLocked = ( link: Link ): boolean => !link.enabled || link.reported;

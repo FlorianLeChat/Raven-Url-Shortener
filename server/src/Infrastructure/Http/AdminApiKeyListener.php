@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Http;
 
+use App\Domain\Shared\Caller;
 use Psr\Cache\InvalidArgumentException;
 use App\Infrastructure\Security\AccessKeyCache;
 use App\Domain\AccessKey\Enum\AccessKeyCapability;
@@ -33,7 +34,8 @@ final readonly class AdminApiKeyListener
     public function onKernelRequest(RequestEvent $event): void
     {
         $request = $event->getRequest();
-        $headerApiKey = str_replace('Bearer ', '', $request->headers->get('Authorization') ?? '');
+        $authorization = $request->headers->get('Authorization') ?? '';
+        $headerApiKey = Caller::readCredential($authorization, Caller::BEARER_SCHEME);
         $accessKey = $headerApiKey !== '' ? $this->accessKeyCache->findActive($headerApiKey) : null;
         $capabilities = $accessKey->capabilities ?? [];
 

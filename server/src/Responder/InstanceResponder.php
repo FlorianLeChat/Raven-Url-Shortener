@@ -80,6 +80,7 @@ final readonly class InstanceResponder
 
         return [
             'frontendUrl' => $settings->frontendUrl,
+            'mqttTlsPortsOnly' => $settings->mqttTlsPortsOnly,
             'privateApi' => [
                 'enabled' => $settings->privateApi->enabled,
                 'allowedOrigins' => $settings->privateApi->allowedOrigins,
@@ -95,6 +96,7 @@ final readonly class InstanceResponder
                 'enabled' => $smtp->enabled,
                 'host' => $smtp->host,
                 'port' => $smtp->port,
+                'implicitTls' => $smtp->implicitTls,
                 'username' => $smtp->username,
                 'hasPassword' => $smtp->password !== null
             ],

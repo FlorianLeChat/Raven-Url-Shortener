@@ -40,11 +40,13 @@ final class PrivateApiSettings
 
     /**
      * Key the allowed origins send, null to check the origin only, since a browser cannot keep a key secret.
-     *  In a request body, null or a missing field keeps the current key and an empty string removes it.
+     *  In a request body, null or a missing field keeps the current key and an empty string removes it. A key set
+     *  holds 32 characters or more, as the API compares it with what any caller sends and a short one is guessed.
      *
      * @author Claude
      */
     #[ORM\Column(type: EncryptedStringType::NAME, nullable: true)]
     #[Assert\Length(max: 255)]
+    #[Assert\When(expression: 'value !== ""', constraints: [new Assert\Length(min: 32)])]
     public ?string $key = null;
 }

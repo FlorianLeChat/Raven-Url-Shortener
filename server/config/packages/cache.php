@@ -8,7 +8,8 @@ namespace Symfony\Component\DependencyInjection\Loader\Configurator;
  * The Redis adapter of the chain connects through `default_redis_provider`. The shared pool falls back on
  *  the database when Valkey is down; the state of the rate limiters lives in Valkey only, written at each
  *  request (see `config/packages/rate_limiter.php`). The limiters of the link passwords keep their state
- *  in the database alone, which outlives a Valkey outage.
+ *  in the database alone, which outlives a Valkey outage. The database keeps expired items until `cache:pool:prune`
+ *  deletes them, every day (see RavenScheduleProvider).
  * The credentials of the DSN are encoded, so a username or a password may hold `@`, `:` or `/`.
  *
  * @see https://symfony.com/doc/current/cache.html

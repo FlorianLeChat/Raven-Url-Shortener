@@ -64,7 +64,8 @@ final readonly class ReviewReportService
 
     /**
      * Accepts or rejects a pending report. An accepted report disables its link; a rejected one releases it
-     *  once no other report is pending, and `trusted` then prevents any further report.
+     *  once no other report is pending, and `trusted` then makes it skip the warning page. Visitors can still report
+     *  a trusted link, since its page may change after the review.
      * The reporter who left an email address receives the outcome from the worker, queued once the response is sent
      *  or once the console command ends (see ReportOutcomeNotifier). The link sends `link.report_reviewed`
      *  with the decision, and `link.trusted` when the review made it trusted.
