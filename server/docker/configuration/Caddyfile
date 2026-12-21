@@ -3,7 +3,8 @@
     auto_https off
 
     frankenphp {
-        num_threads 4
+        num_threads 1
+        max_threads 5
     }
 
     servers {

@@ -156,7 +156,7 @@ services:
             - ALL
         env_file: .env
         environment:
-            TZ: ${TZ}
+            GOMEMLIMIT: 230MiB
         depends_on:
             cache:
                 condition: service_healthy
