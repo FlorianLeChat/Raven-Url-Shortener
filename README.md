@@ -1,4 +1,4 @@
-# 🔗 Raven Url Shortener
+# 🐦‍⬛ Raven Url Shortener
 
 ![logo](.gitlab/images/logo.png)
 

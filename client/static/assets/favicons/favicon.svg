@@ -1,18 +1,51 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
   <style>
-    .tile { fill: #ffffff; }
-    .mid { fill: #1447e6; }
-    .bright { fill: #4b5563; }
+    .dark { display: none; }
 
     @media (prefers-color-scheme: dark) {
-      .tile { fill: #0e1016; }
-      .mid { fill: #6b7bff; }
-      .bright { fill: #c7cbd6; }
+      .light { display: none; }
+      .dark { display: inline; }
     }
   </style>
-  <rect width="32" height="32" rx="7" class="tile"/>
-  <rect x="5.2" y="15.8" width="14" height="8" rx="4" class="bright" transform="rotate(-45 12.2 19.8)"/>
-  <rect x="7.7" y="18.3" width="9" height="3" rx="1.5" class="tile" transform="rotate(-45 12.2 19.8)"/>
-  <rect x="12.8" y="8.2" width="14" height="8" rx="4" class="mid" transform="rotate(-45 19.8 12.2)"/>
-  <rect x="15.3" y="10.7" width="9" height="3" rx="1.5" class="tile" transform="rotate(-45 19.8 12.2)"/>
+  <defs><clipPath id="tile"><rect width="128" height="128" rx="28"/></clipPath></defs>
+  <defs><linearGradient id="bg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#dbe4ff"/><stop offset="1" stop-color="#e9ecef"/></linearGradient></defs>
+  <g clip-path="url(#tile)">
+  <rect class="light" width="128" height="128" fill="url(#bg)"/>
+  <rect class="dark" width="128" height="128" fill="#0e1016"/>
+  <g stroke="#ffffff" stroke-width="13" stroke-linejoin="round" stroke-linecap="round" fill="#ffffff">
+    <path d="M22 114 L28 96 L16 92 L28 82 L16 72 L32 66 L24 54 L40 52 L36 40 L52 42 L54 28 L66 36 Q76 28 88 32 L96 40 L94 58 L88 68 L98 80 L86 81 L93 94 L81 93 L86 114 Z"/>
+    <path d="M88 50 L104 50 Q109 54 109 61 L88 58 Z"/>
+    <path d="M73 80 L89 80 A8 8 0 0 1 89 96 L73 96 A8 8 0 0 1 73 80 Z M73 86 L89 86 A2 2 0 0 1 89 90 L73 90 A2 2 0 0 1 73 86 Z" fill-rule="evenodd" transform="rotate(-45 92 88)"/>
+    <path d="M95 80 L111 80 A8 8 0 0 1 111 96 L95 96 A8 8 0 0 1 95 80 Z M95 86 L111 86 A2 2 0 0 1 111 90 L95 90 A2 2 0 0 1 95 86 Z" fill-rule="evenodd" transform="rotate(-45 92 88)"/>
+    <path d="M86 57 L109 60 Q105 67 92 71 Z"/>
+    <path d="M82 35 Q102 30 115 42 Q121 50 117 59 Q112 51 100 50 L86 53 Z"/>
+  </g>
+  <g stroke="#0e1016" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" paint-order="stroke">
+    <path d="M22 114 L28 96 L16 92 L28 82 L16 72 L32 66 L24 54 L40 52 L36 40 L52 42 L54 28 L66 36 Q76 28 88 32 L96 40 L94 58 L88 68 L98 80 L86 81 L93 94 L81 93 L86 114 Z" fill="#2b2d42"/>
+    <path d="M88 50 L104 50 Q109 54 109 61 L88 58 Z" fill="#a61e4d"/>
+    <path d="M73 80 L89 80 A8 8 0 0 1 89 96 L73 96 A8 8 0 0 1 73 80 Z M73 86 L89 86 A2 2 0 0 1 89 90 L73 90 A2 2 0 0 1 73 86 Z" fill-rule="evenodd" fill="#4dabf7" transform="rotate(-45 92 88)"/>
+    <path d="M95 80 L111 80 A8 8 0 0 1 111 96 L95 96 A8 8 0 0 1 95 80 Z M95 86 L111 86 A2 2 0 0 1 111 90 L95 90 A2 2 0 0 1 95 86 Z" fill-rule="evenodd" fill="#f1f3f5" transform="rotate(-45 92 88)"/>
+    <path d="M86 57 L109 60 Q105 67 92 71 Z" fill="#4c4f73"/>
+    <path d="M82 35 Q102 30 115 42 Q121 50 117 59 Q112 51 100 50 L86 53 Z" fill="#6c7089"/>
+  </g>
+  <g>
+    <path d="M40 58 Q52 40 76 34" stroke="#4c4f73" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <path d="M30 74 L40 68" stroke="#4c4f73" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <path d="M88 38 Q102 35 112 43" stroke="#9aa0b8" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <rect x="86" y="90" width="8" height="6" fill="#4dabf7" transform="rotate(-45 92 88)"/>
+    <rect x="70" y="82" width="14" height="2.5" rx="1.25" fill="#a5d8ff" transform="rotate(-45 92 88)"/>
+    <rect x="98" y="82" width="14" height="2.5" rx="1.25" fill="#ffffff" transform="rotate(-45 92 88)"/>
+    <path d="M59 51 L86 42 Q83 57 67 58 Z" fill="#b197fc"/>
+    <ellipse cx="75" cy="50.5" rx="2" ry="5.2" fill="#0e1016" transform="rotate(-18 75 50.5)"/>
+    <circle cx="68" cy="52.5" r="1.6" fill="#ffffff"/>
+    <path d="M50 40 L92 27 L91 34 L54 48 Z" fill="#0e1016"/>
+    <path d="M40 72 L40 86 L48 94 L48 104" stroke="#9775fa" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <path d="M54 66 L54 78 L62 86" stroke="#9775fa" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <path d="M67 66 L67 76" stroke="#9775fa" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <circle cx="48" cy="104" r="3.5" fill="#d0bfff"/>
+    <circle cx="62" cy="86" r="3.5" fill="#d0bfff"/>
+    <circle cx="67" cy="76" r="3.5" fill="#d0bfff"/>
+    <circle cx="40" cy="72" r="3" fill="#d0bfff"/>
+  </g>
+  </g>
 </svg>
