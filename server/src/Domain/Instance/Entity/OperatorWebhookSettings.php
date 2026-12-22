@@ -7,6 +7,7 @@ namespace App\Domain\Instance\Entity;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use App\Domain\Link\Enum\LinkEvent;
+use App\Domain\Link\Enum\WebhookFormat;
 use Symfony\Component\Validator\Constraints as Assert;
 use App\Infrastructure\Persistence\Type\EncryptedStringType;
 
@@ -29,8 +30,17 @@ final class OperatorWebhookSettings
     public string $url = '';
 
     /**
-     * Secret signing the requests in the `X-RVN-Signature` header, null to send them unsigned. In a request body,
-     *  null or a missing field keeps the current secret and an empty string removes it.
+     * Body the endpoint expects: the event of Raven, or a message of the service it belongs to.
+     *
+     * @author Claude
+     */
+    #[ORM\Column(type: Types::STRING, length: 16, enumType: WebhookFormat::class, options: ['default' => 'generic'])]
+    public WebhookFormat $format = WebhookFormat::Generic;
+
+    /**
+     * Secret signing the requests in the `X-RVN-Signature` header, null to send them unsigned. Only the
+     *  generic format is signed. In a request body, null or a missing field keeps the current secret and an empty
+     *  string removes it.
      *
      * @author Claude
      */

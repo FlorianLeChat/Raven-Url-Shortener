@@ -16,6 +16,13 @@ export type LinkEvent =
     | "link.report_reviewed";
 
 /**
+ * What a webhook receives: the JSON body of the event (`generic`), or a message in the format of a service.
+ *
+ * @author Claude
+ */
+export type WebhookFormat = "generic" | "discord" | "slack" | "teams" | "mattermost" | "ntfy";
+
+/**
  * What happens to a link once its visit limit is reached.
  *
  * @author Claude
@@ -51,6 +58,7 @@ export type LinkOptionsInput = {
     apiManagement?: boolean;
     reminderEmail?: string;
     webhookEvents?: LinkEvent[];
+    webhookFormat?: WebhookFormat;
     maxVisitsAction?: MaxVisitsAction;
 };
 
@@ -100,7 +108,13 @@ export type Link = {
         maxVisits: number | null;
         passwordProtected: boolean;
         maxVisitsAction: MaxVisitsAction;
-        webhook: { url: string; secret: string | null; enabled: boolean; events: LinkEvent[] } | null;
+        webhook: {
+            url: string;
+            format: WebhookFormat;
+            secret: string | null;
+            enabled: boolean;
+            events: LinkEvent[];
+        } | null;
         mqtt: { url: string; topic: string; enabled: boolean; events: LinkEvent[] } | null;
         reminder: { email: string; confirmed: boolean } | null;
     };
@@ -371,7 +385,13 @@ export type InstanceAdminSettings = {
         username: string;
         hasPassword: boolean;
     };
-    operatorWebhook: { enabled: boolean; url: string; events: OperatorEvent[]; hasSecret: boolean };
+    operatorWebhook: {
+        enabled: boolean;
+        url: string;
+        format: WebhookFormat;
+        events: OperatorEvent[];
+        hasSecret: boolean;
+    };
     operatorMqtt: {
         enabled: boolean;
         host: string;
@@ -401,7 +421,7 @@ export type InstanceSettingsInput = {
     privateApi: { enabled: boolean; allowedOrigins: string[]; key: string | null };
     rateLimits: RateLimitSettings;
     smtp: Omit<InstanceAdminSettings[ "smtp" ], "hasPassword"> & { password: string | null };
-    operatorWebhook: { enabled: boolean; url: string; events: OperatorEvent[]; secret: string | null };
+    operatorWebhook: Omit<InstanceAdminSettings[ "operatorWebhook" ], "hasSecret"> & { secret: string | null };
     operatorMqtt: Omit<InstanceAdminSettings[ "operatorMqtt" ], "hasPassword"> & { password: string | null };
     analytics: AnalyticsSettings;
 };

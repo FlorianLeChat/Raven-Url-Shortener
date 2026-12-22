@@ -1251,6 +1251,10 @@ its rules open 16px below as a 14px muted paragraph, then its fields, in a 16px-
 each option by its line before the fine print. A dependent option (webhook, MQTT) is disabled and says why until the
 API option is on, and while the links join a key the reader already has.
 
+The webhook section, like the operator webhook of the settings, starts with a "Service" Flowbite `Select` (192px) beside
+the mono address field, stacked below 640px. The example in the field and its 12px helper follow the service, and so does
+the muted paragraph above: the signature for "My own endpoint", the messages for a service.
+
 #### Key Choice
 `KeyFields.svelte`, inside the link management section: a "Which management key?" fieldset of radio cards stacked 10px
 apart, "One new key for all" (selected), "One new key per link" (only with several addresses) and "A key I already
@@ -1275,8 +1279,8 @@ fields in red, then try again." Host and port share a row (port 128px wide); oth
 A secret field (key, password, signing secret) is a password input with the reveal button: left empty it keeps the
 saved secret, its helper saying one is saved; an alternative "Remove" beside it clears it on save, and "Keep" takes
 that back. The allowed origins are a mono textarea, one origin a line. The MQTT quality of service is three radio cards;
-the events of the operator are the event checkboxes plus "Link reported" and "Trust requested". Above the card, an index
-lists the groups as 14px primary links, 16px apart, each bringing its group to the top and focusing its title. A port that
+the signing secret shows only while the operator webhook goes to "My own endpoint"; the events of the operator are the
+event checkboxes plus "Link reported" and "Trust requested". Above the card, an index lists the groups as 14px primary links, 16px apart, each bringing its group to the top and focusing its title. A port that
 rarely goes with the encryption chosen says so in its helper. On the Settings tab, the mail server ends with an address and
 an alternative "Send the test" button with a mail icon, disabled until the settings are saved, its helper telling the
 outcome. A refusal without a

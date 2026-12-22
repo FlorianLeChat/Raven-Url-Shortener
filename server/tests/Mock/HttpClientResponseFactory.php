@@ -24,6 +24,12 @@ final class HttpClientResponseFactory
 
     public const string LARGE_ANSWER_HOST = 'large-answer.example.com';
 
+    public const string NTFY_HOST = 'ntfy.example.com';
+
+    public const string MATTERMOST_HOST = 'mattermost.example.com';
+
+    public const string DISCORD_HOST = 'discord.com';
+
     /**
      * @var array<int, array{method: string, url: string, options: array<string, mixed>}> Requests received,
      *  so the tests can read the webhook requests.
@@ -47,7 +53,8 @@ final class HttpClientResponseFactory
      * Answers the scenario picked by the host of the URL: a transport error, a 404 status,
      *  a 403 status with a firewall page, a 404 status whose challenge keywords lie past the 64 KiB
      *  read by the check, a 200 status ignoring the challenge of a webhook verification or burying it
-     *  in a long body, or a 200 status for any other host, echoing the challenge of a verification.
+     *  in a long body, the answer of ntfy, Mattermost or Discord to a message they accept, or a 200 status for any other host,
+     *  echoing the challenge of a verification.
      *
      * @param array<string, mixed> $options
      */
@@ -65,6 +72,14 @@ final class HttpClientResponseFactory
             ),
             self::NO_ECHO_HOST => new MockResponse('OK'),
             self::LARGE_ANSWER_HOST => new MockResponse([str_repeat('a', 512), (string) self::getChallenge($options)]),
+            self::NTFY_HOST => new MockResponse((string) json_encode([
+                'id' => 'xE73Iyuabi',
+                'event' => 'message',
+                'topic' => 'raven',
+                'message' => $options['body'] ?? ''
+            ])),
+            self::MATTERMOST_HOST => new MockResponse('ok'),
+            self::DISCORD_HOST => new MockResponse(info: ['http_code' => 204]),
             default => new MockResponse(self::getChallenge($options) ?? 'OK')
         };
     }

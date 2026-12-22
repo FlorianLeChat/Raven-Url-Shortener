@@ -20,6 +20,8 @@ $passwordPolicy = [
  *  endpoints a link creator points their webhook at (see LinkEventNotifier).
  *  The limiter of the delivery time runs always as well: its tokens are milliseconds, the time the worker spent
  *  delivering to each destination of a link (see LinkDestinationGuard).
+ *  The limiter of the Discord webhooks runs always too, at the pace Discord accepts messages (see
+ *  LinkDestinationGuard).
  *  The limiters of the link passwords run always too: they count the wrong passwords sent to each link,
  *  by each client and in all (see LinkPasswordGuard).
  * The default pool, `cache.rate_limiter`, stores them in the application cache, and in Valkey alone
@@ -38,6 +40,12 @@ return App::config([
             'delivery_time' => [
                 'policy' => 'fixed_window',
                 'limit' => 10_000,
+                'interval' => '1 minute',
+                'lock_factory' => 'lock.rate_limiter.factory',
+            ],
+            'discord_webhook' => [
+                'policy' => 'sliding_window',
+                'limit' => 30,
                 'interval' => '1 minute',
                 'lock_factory' => 'lock.rate_limiter.factory',
             ],

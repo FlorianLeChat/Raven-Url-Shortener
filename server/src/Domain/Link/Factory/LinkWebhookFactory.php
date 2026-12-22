@@ -10,6 +10,7 @@ use App\Domain\Link\Entity\Link;
 use App\Domain\Shared\SecretKey;
 use App\Domain\Link\Enum\LinkEvent;
 use App\Domain\Link\Entity\LinkWebhook;
+use App\Domain\Link\Enum\WebhookFormat;
 use App\Domain\Link\ValueObject\LinkOptions;
 
 /**
@@ -19,66 +20,79 @@ use App\Domain\Link\ValueObject\LinkOptions;
 final class LinkWebhookFactory
 {
     /**
-     * Creates the webhook of the link with a new secret, disclosed in the response of this request only.
+     * Points the webhook at an endpoint, which must then prove it accepts the events (see DestinationCheck). A generic
+     *  endpoint gets a new secret, disclosed in the response of this request only: the former endpoint must not be able
+     *  to sign requests for the new one. The services check no signature, so their webhooks hold no secret.
      *
-     * @param LinkEvent[] $events
+     * @throws RandomException
+     *
+     * @author Claude
+     */
+    private static function point(LinkWebhook $webhook, string $url, WebhookFormat $format): void
+    {
+        $isSigned = $format === WebhookFormat::Generic;
+
+        $webhook->url = $url;
+        $webhook->format = $format;
+        $webhook->secret = $isSigned ? SecretKey::generate() : '';
+        $webhook->isSecretNew = $isSigned;
+        $webhook->needsVerification = true;
+    }
+
+    /**
+     * Creates the webhook of the link, of the generic format and for every event unless the options say otherwise.
+     *
      * @throws RandomException
      */
-    public static function create(string $url, array $events): LinkWebhook
+    private static function create(string $url, LinkOptions $options): LinkWebhook
     {
         $webhook = new LinkWebhook();
-        $webhook->url = trim($url);
-        $webhook->events = LinkEvent::toValues($events);
-        $webhook->secret = SecretKey::generate();
-        $webhook->isSecretNew = true;
+        $webhook->events = LinkEvent::toValues($options->webhookEvents ?? []);
+        self::point($webhook, trim($url), $options->webhookFormat ?? WebhookFormat::Generic);
 
         return $webhook;
     }
 
     /**
-     * Updates the webhook and enables it again. A new URL gets a new secret: the former endpoint must not
-     *  be able to sign requests for the new one.
+     * Updates the webhook and enables it again. The options left out keep their current value.
      *
-     * @param string|null $url New URL, null to keep the current one.
-     * @param LinkEvent[]|null $events New events, null to keep the current ones.
      * @throws RandomException
      */
-    public static function update(LinkWebhook $webhook, ?string $url, ?array $events): LinkWebhook
+    private static function update(LinkWebhook $webhook, LinkOptions $options): void
     {
-        $url = $url !== null ? trim($url) : $webhook->url;
+        $url = $options->webhookUrl !== null ? trim($options->webhookUrl) : $webhook->url;
+        $format = $options->webhookFormat ?? $webhook->format;
 
-        if ($url !== $webhook->url) {
-            $webhook->url = $url;
-            $webhook->secret = SecretKey::generate();
-            $webhook->isSecretNew = true;
+        if ($url !== $webhook->url || $format !== $webhook->format) {
+            self::point($webhook, $url, $format);
         }
 
-        if ($events !== null) {
-            $webhook->events = LinkEvent::toValues($events);
+        if ($options->webhookEvents !== null) {
+            $webhook->events = LinkEvent::toValues($options->webhookEvents);
         }
 
         $webhook->failures = 0;
         $webhook->updatedAt = new DateTimeImmutable();
-
-        return $webhook;
     }
 
     /**
      * Creates, updates or deletes the webhook of the link from its options, before the link is validated:
      *  the webhook URL is checked with the link. A link without API key has no webhook (see LinkOptions).
      * An empty URL deletes the webhook; options left out keep it as it is.
+     *
+     * @param string $locale Language of the caller, which the messages of the services take.
      * @throws RandomException
      */
-    public static function apply(Link $link, LinkOptions $options): void
+    public static function apply(Link $link, LinkOptions $options, string $locale): void
     {
         $apiKey = $link->apiKey;
+        $isChanged = $options->webhookUrl !== null
+            || $options->webhookEvents !== null
+            || $options->webhookFormat !== null;
 
-        if ($apiKey === null) {
+        if ($apiKey === null || !$isChanged) {
             return;
         }
-
-        $webhook = $apiKey->webhook;
-        $isChanged = $options->webhookUrl !== null || $options->webhookEvents !== null;
 
         if ($options->webhookUrl === '') {
             $apiKey->webhook = null;
@@ -86,10 +100,14 @@ final class LinkWebhookFactory
             return;
         }
 
-        if ($webhook === null && $options->webhookUrl !== null) {
-            $apiKey->webhook = self::create($options->webhookUrl, $options->webhookEvents ?? []);
-        } elseif ($webhook !== null && $isChanged) {
-            self::update($webhook, $options->webhookUrl, $options->webhookEvents);
+        if ($apiKey->webhook !== null) {
+            self::update($apiKey->webhook, $options);
+        } elseif ($options->webhookUrl !== null) {
+            $apiKey->webhook = self::create($options->webhookUrl, $options);
+        }
+
+        if ($apiKey->webhook !== null) {
+            $apiKey->webhook->locale = $locale;
         }
     }
 }

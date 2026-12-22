@@ -76,7 +76,9 @@ final class LinkEventNotifier implements LinkEventPublisher, DestinationVerifier
      */
     private function dispatchToWebhook(Uuid $webhookId, WebhookTarget $target, LinkEventMessage $message): void
     {
-        if (!$this->guard->tryConsume($webhookId)) {
+        try {
+            $this->guard->consumeWebhook($webhookId, $target);
+        } catch (DestinationRateLimited) {
             $this->logger->warning('Webhook {host} rate limited: {event} is dropped.', [
                 'host' => $target->getHost(),
                 'event' => $message->event->value
@@ -116,7 +118,8 @@ final class LinkEventNotifier implements LinkEventPublisher, DestinationVerifier
      * Sends `link.ping` to a new webhook of the link at once, with a random challenge in `data.challenge`,
      *  and tells whether the endpoint answered with it (see WebhookSender::verify()). The verification is
      *  not limited and not counted against the webhook: the creation of links is limited already.
-     *  The challenge is a UUID v4, 122 random bits.
+     *  The challenge is a UUID v4, 122 random bits, that a webhook of a service only answers with when the service
+     *  can (see WebhookSender::isVerified()).
      */
     public function verify(Link $link, LinkWebhook $webhook): bool
     {
@@ -145,10 +148,11 @@ final class LinkEventNotifier implements LinkEventPublisher, DestinationVerifier
      */
     public function ping(Link $link, LinkWebhook $webhook): WebhookPing
     {
-        $this->guard->consume($webhook->id);
+        $target = WebhookTarget::fromWebhook($webhook);
+        $this->guard->consumeWebhook($webhook->id, $target);
 
         $message = $this->createMessage(LinkEvent::Ping, $link);
-        $ping = new WebhookPing($this->webhookSender->send(WebhookTarget::fromWebhook($webhook), $message));
+        $ping = new WebhookPing($this->webhookSender->send($target, $message));
 
         if ($ping->delivered) {
             $this->guard->recordOutcome(LinkWebhook::class, $webhook->id, $webhook->failures, true);

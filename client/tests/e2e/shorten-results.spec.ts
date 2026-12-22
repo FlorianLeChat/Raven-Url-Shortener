@@ -71,7 +71,7 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
                 apiKey: API_KEY,
                 maxVisits: 100,
                 passwordProtected: true,
-                webhook: { url: "https://hooks.example.org/", secret: WEBHOOK_SECRET, enabled: true, events: [] }
+                webhook: { url: "https://hooks.example.org/", format: "generic", secret: WEBHOOK_SECRET, enabled: true, events: [] }
             } } )
             : linkBody( { url, slug: "report" } );
 

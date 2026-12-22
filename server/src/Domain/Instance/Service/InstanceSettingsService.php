@@ -100,9 +100,9 @@ final readonly class InstanceSettingsService
     }
 
     /**
-     * Refuses options giving a link a webhook or an MQTT broker address while that destination is closed, except
-     *  to the administrator. Options removing a destination, or leaving its address out, are always accepted: an owner
-     *  can still drop a destination that receives nothing.
+     * Refuses options giving a link a webhook, a webhook format or an MQTT broker address while that destination is
+     *  closed, except to the administrator. Options removing a destination, or leaving its address out, are always
+     *  accepted: an owner can still drop a destination that receives nothing.
      *
      * @throws WebhooksDisabled|MqttDisabled
      *
@@ -110,7 +110,8 @@ final readonly class InstanceSettingsService
      */
     public function ensureDestinations(Caller $caller, LinkOptions $options): void
     {
-        $isSettingWebhook = $options->webhookUrl !== null && $options->webhookUrl !== '';
+        $hasWebhookOption = $options->webhookUrl !== null || $options->webhookFormat !== null;
+        $isSettingWebhook = $hasWebhookOption && $options->webhookUrl !== '';
         $isSettingBroker = $options->mqtt->url !== null && $options->mqtt->url !== '';
 
         if ($isSettingWebhook) {

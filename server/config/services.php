@@ -109,7 +109,8 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set(LinkDestinationGuard::class)
         ->arg('$linkWebhookLimiter', service('limiter.' . RateLimit::LinkWebhook->value))
-        ->arg('$deliveryTimeLimiter', service('limiter.delivery_time'));
+        ->arg('$deliveryTimeLimiter', service('limiter.delivery_time'))
+        ->arg('$discordLimiter', service('limiter.discord_webhook'));
 
     $services->set(EncryptedMessageSerializer::class)
         ->bind('string $encryptionKey', '%app.encryption_key%');

@@ -97,6 +97,7 @@ final class LinkNormalizer
     {
         return [
             'url' => $webhook->url,
+            'format' => $webhook->format->value,
             'events' => $webhook->events,
             'enabled' => $webhook->isEnabled(),
             'secret' => $webhook->isSecretNew ? $webhook->secret : null

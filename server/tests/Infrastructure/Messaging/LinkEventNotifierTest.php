@@ -24,7 +24,10 @@ use App\Infrastructure\Messaging\LinkEventNotifier;
 use App\Infrastructure\Messaging\PublishLinkEvents;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
+use App\Infrastructure\Messaging\WebhookNoticeWriter;
 use App\Infrastructure\Messaging\LinkDestinationGuard;
+use Symfony\Contracts\Translation\TranslatorInterface;
+use App\Infrastructure\Messaging\WebhookPayloadFactory;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use App\Domain\Instance\Port\InstanceSettingsRepository;
 use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
@@ -76,6 +79,10 @@ final class LinkEventNotifierTest extends KernelTestCase
             new InMemoryStorage()
         );
 
+        /** @var TranslatorInterface $translator */
+        $translator = self::getContainer()->get(TranslatorInterface::class);
+        $payloadFactory = new WebhookPayloadFactory(new WebhookNoticeWriter($translator, self::getInstanceSettings()));
+
         /** @var LinkEventFailureCounter $failureCounter */
         $failureCounter = self::getContainer()->get(LinkEventFailureCounter::class);
 
@@ -90,8 +97,8 @@ final class LinkEventNotifierTest extends KernelTestCase
             new Deployment('test', '1.4.0'),
             $logger,
             new MqttPublisher($logger, new MqttClientSpyFactory(), $hostChecker, self::getInstanceSettings()),
-            new WebhookSender($logger, $httpClient, $httpClient),
-            new LinkDestinationGuard($limiter, $limiter, $failureCounter, self::getInstanceSettings()),
+            new WebhookSender($logger, $httpClient, $httpClient, $payloadFactory),
+            new LinkDestinationGuard($limiter, $limiter, $limiter, $failureCounter, self::getInstanceSettings()),
             $bus
         );
     }

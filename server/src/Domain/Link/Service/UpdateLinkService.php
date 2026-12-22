@@ -55,8 +55,8 @@ final readonly class UpdateLinkService
 
     /**
      * Reads the fields an update can change, named as in the serialized link: `url`, `options.maxVisits`...
-     *  The webhook is compared without its secret, which only a new URL changes, and the broker without its
-     *  password. The password of the link is left to the caller: its hash differs at each update,
+     *  The webhook is compared without its secret, which only a new URL or format changes, and the broker without
+     *  its password. The password of the link is left to the caller: its hash differs at each update,
      *  so only the request tells whether it changed.
      *
      * @return array<string, mixed>
@@ -75,7 +75,7 @@ final readonly class UpdateLinkService
             'options.maxVisitsAction' => $link->maxVisitsAction,
             'options.apiManagement' => $link->apiKey !== null,
             'options.reminder' => $link->apiKey?->reminderEmail,
-            'options.webhook' => $webhook !== null ? ['url' => $webhook->url, 'events' => $webhook->events] : null,
+            'options.webhook' => $webhook !== null ? [$webhook->url, $webhook->format, $webhook->events] : null,
             'options.mqtt' => $broker !== null
                 ? [$broker->url, $broker->topic, $broker->username, $broker->events]
                 : null
@@ -203,7 +203,7 @@ final readonly class UpdateLinkService
 
         $this->factory->update($link, $url, $slug, $options);
         self::applyAccessKeyTrust($caller, $link);
-        LinkWebhookFactory::apply($link, $options);
+        LinkWebhookFactory::apply($link, $options, $caller->locale);
         LinkMqttBrokerFactory::apply($link, $options->mqtt);
         $reminderToken = $this->reminderEmail->apply($link, $options->reminderEmail, $caller->locale);
 

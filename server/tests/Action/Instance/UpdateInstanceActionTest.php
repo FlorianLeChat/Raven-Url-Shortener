@@ -191,6 +191,7 @@ final class UpdateInstanceActionTest extends WebTestCase
             'operatorWebhook' => [
                 'enabled' => true,
                 'url' => 'https://operator.example.com/hook',
+                'format' => 'slack',
                 'events' => ['link.deleted']
             ],
             'operatorMqtt' => ['enabled' => false, 'host' => 'broker.example.com', 'password' => 'mqtt-password'],
@@ -214,6 +215,7 @@ final class UpdateInstanceActionTest extends WebTestCase
         self::assertSame(0, $settings['rateLimits']['webhook']);
         self::assertTrue($settings['smtp']['hasPassword']);
         self::assertTrue($settings['smtp']['implicitTls']);
+        self::assertSame('slack', $settings['operatorWebhook']['format']);
         self::assertSame(['link.deleted'], $settings['operatorWebhook']['events']);
         self::assertTrue($settings['operatorWebhook']['hasSecret']);
         self::assertTrue($settings['operatorMqtt']['hasPassword']);
@@ -230,6 +232,14 @@ final class UpdateInstanceActionTest extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
         self::assertStringContainsString(
             'Type the password again: the server or the account changed.',
+            (string) $this->client->getResponse()->getContent()
+        );
+
+        $this->patchInstance(['operatorWebhook' => ['enabled' => true, 'format' => 'telegram']]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString(
+            'operatorWebhook.format',
             (string) $this->client->getResponse()->getContent()
         );
 

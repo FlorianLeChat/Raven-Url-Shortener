@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Messaging;
 
 use Symfony\Component\Uid\Uuid;
+use App\Domain\Link\Enum\WebhookFormat;
 use App\Domain\Instance\Entity\InstanceSettings;
 use App\Domain\Link\Exception\DestinationRateLimited;
 use App\Domain\Instance\Port\InstanceSettingsRepository;
@@ -18,6 +19,9 @@ use Symfony\Component\RateLimiter\Exception\RateLimitExceededException;
  *  the limits of the API are on or not: the limit protects the endpoint, which may belong to someone else than the
  *  link creator. A failure counts against the destination, disabled after `MAX_FAILURES` failures in a row (see
  *  LinkEventSubscription).
+ * A Discord webhook also receives at most 30 events a minute, whatever the administrator allows: Discord refuses
+ *  the messages past about that pace, and these refusals would disable a webhook that works. The links pointing at
+ *  the same Discord webhook share that limit.
  * Each destination also gets 10 seconds of delivery a minute, retries included: an endpoint that answers slowly
  *  without failing would otherwise hold a worker for up to 3 seconds on each of its events, and a few of them
  *  would delay the deliveries of every link. The last delivery of the minute may overrun the budget by its timeout.
@@ -29,6 +33,7 @@ final readonly class LinkDestinationGuard
     public function __construct(
         private RateLimiterFactoryInterface $linkWebhookLimiter,
         private RateLimiterFactoryInterface $deliveryTimeLimiter,
+        private RateLimiterFactoryInterface $discordLimiter,
         private LinkEventFailureCounter $failureCounter,
         private InstanceSettingsRepository $instanceSettings
     ) {
@@ -46,17 +51,46 @@ final readonly class LinkDestinationGuard
     }
 
     /**
+     * Consumes an event of a limiter.
+     *
+     * @throws DestinationRateLimited When the limiter has no event left in the minute.
+     *
+     * @author Claude
+     */
+    private static function consumeLimiter(RateLimiterFactoryInterface $limiter, string $key): void
+    {
+        try {
+            $limiter->create($key)->consume()->ensureAccepted();
+        } catch (RateLimitExceededException $exception) {
+            throw new DestinationRateLimited($exception->getRetryAfter()->getTimestamp() - time());
+        }
+    }
+
+    /**
      * Consumes an event of the limit of the destination.
      * @throws DestinationRateLimited When the destination has used its events of the minute.
      */
     public function consume(Uuid $destinationId): void
     {
         if ($this->instanceSettings->get()->rateLimits->webhook > 0) {
-            try {
-                $this->linkWebhookLimiter->create($destinationId->toRfc4122())->consume()->ensureAccepted();
-            } catch (RateLimitExceededException $exception) {
-                throw new DestinationRateLimited($exception->getRetryAfter()->getTimestamp() - time());
-            }
+            self::consumeLimiter($this->linkWebhookLimiter, $destinationId->toRfc4122());
+        }
+    }
+
+    /**
+     * Consumes an event of the limit of the webhook of a link, then of the limit of Discord when it belongs to it. The
+     *  key of the latter is the address without its query, hashed since it holds the token of the webhook.
+     *
+     * @throws DestinationRateLimited When the webhook has used its events of the minute.
+     *
+     * @author Claude
+     */
+    public function consumeWebhook(Uuid $webhookId, WebhookTarget $target): void
+    {
+        $this->consume($webhookId);
+
+        if ($target->format === WebhookFormat::Discord) {
+            self::consumeLimiter($this->discordLimiter, hash('sha256', explode('?', $target->url, 2)[0]));
         }
     }
 

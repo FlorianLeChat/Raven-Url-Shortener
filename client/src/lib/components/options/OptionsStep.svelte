@@ -146,7 +146,9 @@
                             bind:checked={options.webhookEnabled}
                             title={m.options_webhook_title()}
                             description={describeKeyOption( m.options_webhook_description() )}
-                            details={m.options_webhook_details()}
+                            details={options.webhookFormat === "generic"
+                                ? m.options_webhook_details()
+                                : m.options_webhook_service_details()}
                             disabled={!options.hasNewKey}
                         >
                             <WebhookFields />

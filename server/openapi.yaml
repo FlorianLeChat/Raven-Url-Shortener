@@ -171,8 +171,8 @@ info:
         and none goes to a destination disabled or unsubscribed in the meantime. A link's destination
         counts one failure when the last attempt fails.
 
-        A webhook receives a `POST` request with the JSON body below. The link has the same shape as in the API
-        responses, without its API key, that key's expiration date, its webhook and its MQTT broker. Nothing describes
+        A webhook of the `generic` format, the default one, receives a `POST` request with the JSON body
+        below. The link has the same shape as in the API responses, without its API key, that key's expiration date, its webhook and its MQTT broker. Nothing describes
         the visitor. The API key events give the dates in `data`, never the key. They are sent once per key:
         `link` is its oldest link, and `data.slugs` lists the slugs of all its links. `environment`
         names the deployment that sent the event (`production`, `test` or `development`), and `version`
@@ -202,15 +202,33 @@ info:
             .update(`${timestamp}.${rawBody}`).digest("hex");
         ```
 
+        `options.webhookFormat` makes a webhook send a readable message to a service instead, and
+        `operatorWebhook.format` does the same for the operator. The message gives the event, the short link, its target address, its visits and
+        the details of the event. It is in the language of the request that set the webhook (`Accept-Language`), and in
+        English for the operator. It has none of the headers above and no signature.
+
+        | Format | Address of the webhook | Accepted when the service answers |
+        | --- | --- | --- |
+        | `discord` | `https://discord.com/api/webhooks/<id>/<token>` | a 2xx status |
+        | `slack` | `https://hooks.slack.com/services/...` | a 2xx status |
+        | `teams` | the address of a Workflows webhook, on `logic.azure.com` or `api.powerplatform.com` | a 2xx status |
+        | `mattermost` | `https://<server>/hooks/<key>` | a 2xx status and `ok` |
+        | `ntfy` | `https://<server>/<topic>`, with `?auth=` for a protected topic | a 2xx status and the published message |
+
+        A link's webhook must have an address of its service (`WEBHOOK_FORMAT_ERROR` otherwise). The operator's webhook
+        is not checked.
+
         A link's webhook must use HTTPS and cannot point to a private network address. It has 3 seconds
         to answer with a 2xx status, and redirections are not followed. It receives at most the number of
         requests per minute the administrator sets (`settings.rateLimits.webhook`, 0 meaning no limit) and
-        10 seconds of delivery per minute, retries included. Events beyond that are dropped, so an endpoint should
+        10 seconds of delivery per minute, retries included. A `discord` webhook also receives at most 30 messages per
+        minute, shared by the links that use the same address. Events beyond that are dropped, so an endpoint should
         answer at once and do its work afterwards. After 5 failed requests in a row, it stops receiving events until
         its owner updates it or a test request succeeds.
 
-        Before a link's webhook is saved, for a new link or a new URL, the API sends it `link.ping` with
-        a random `data.challenge`. The endpoint must answer within 3 seconds with a 2xx status and the challenge
+        Before a link's webhook is saved, for a new link, a new URL or a new format, the API sends it `link.ping`. A
+        service must accept the message as the table above says. A `generic` webhook receives a random
+        `data.challenge`: the endpoint must answer within 3 seconds with a 2xx status and the challenge
         as its whole body (surrounding spaces are ignored). This proves it accepts the events, so a link cannot send
         them to someone else's address. Otherwise the request fails with `WEBHOOK_VERIFICATION_ERROR` on the
         `webhookUrl` field, and the link is not saved.
@@ -731,9 +749,8 @@ paths:
 
                 When `options.apiManagement` is `true`, the response contains the `options.apiKey` that manages the
                 link. **It is returned only in this response**: store it to update or delete the link later.
-                The same goes for `options.webhook.secret`, which signs the events sent to `options.webhookUrl`.
-                That URL must first answer a verification request with its challenge (see the Webhooks and MQTT
-                section).
+                The same goes for `options.webhook.secret`, which signs the events sent to a `generic` webhook.
+                `options.webhookUrl` must first pass a verification request (see the Webhooks and MQTT section).
 
                 To put the link on a management key you already hold, send that key in the `Authorization` header.
                 `GET /v1/api-key` checks it beforehand. No new key is issued: `options.apiKey` is `null`, `options.apiManagement` is ignored, and the link
@@ -826,6 +843,15 @@ paths:
                                         webhookEvents:
                                             - link.visited
                                             - link.deleted
+                            discord:
+                                summary: 'With messages in a Discord channel'
+                                value:
+                                    url: 'https://www.example.org/a/very/long/path'
+                                    slug: my-link
+                                    options:
+                                        apiManagement: true
+                                        webhookUrl: 'https://discord.com/api/webhooks/1234567890/aBcDeFgH'
+                                        webhookFormat: discord
             responses:
                 '201':
                     description: 'Link created'
@@ -887,6 +913,7 @@ paths:
                                                 timezone: Europe/Paris
                                             webhook:
                                                 url: 'https://hooks.example.org/raven'
+                                                format: generic
                                                 events:
                                                     - link.visited
                                                     - link.deleted
@@ -1182,8 +1209,9 @@ paths:
                 Setting `options.apiManagement` to `false` takes the link off its API key, deleted with its webhook and
                 its MQTT broker when it manages no other link:
                 **the link can then never be updated or deleted again**. The webhook, MQTT broker and reminder address
-                are those of the key: changing them changes them for all its links. A new `options.webhookUrl` returns a new
-                `options.webhook.secret`, only in this response. An empty one deletes the webhook, and an empty
+                are those of the key: changing them changes them for all its links. A new `options.webhookUrl` or
+                `options.webhookFormat` is verified first, and returns a new `options.webhook.secret` for the `generic` format,
+                only in this response. An empty `options.webhookUrl` deletes the webhook, and an empty
                 `options.mqttUrl` deletes the broker. Updating a destination enables it again.
 
                 The update sends `link.updated` with the fields that changed, and `link.trusted` when the link
@@ -1547,6 +1575,7 @@ paths:
                                         statusCode: 200
                                         webhook:
                                             url: 'https://hooks.example.org/raven'
+                                            format: generic
                                             events:
                                                 - link.visited
                                                 - link.deleted
@@ -1559,6 +1588,7 @@ paths:
                                         statusCode: null
                                         webhook:
                                             url: 'https://hooks.example.org/raven'
+                                            format: generic
                                             events:
                                                 - link.visited
                                                 - link.deleted
@@ -3930,7 +3960,8 @@ paths:
                   the alerts of the administrator. `implicitTls` opens the connection in TLS (usually port 465);
                   otherwise the API upgrades it with STARTTLS when the server offers it.
                 - `operatorWebhook` and `operatorMqtt`: the destinations of the operator, which receive the events
-                  of every link (all of them when `events` is empty), whatever `webhooks` and `mqtt` say.
+                  of every link (all of them when `events` is empty), whatever `webhooks` and `mqtt` say. The `format`
+                  of the webhook goes back to `generic` when `operatorWebhook` leaves it out.
                 - `analytics`: the Umami analytics the website loads, never for a visitor who sends Do Not Track
                   or Global Privacy Control when `respectDnt` is on.
 
@@ -4008,6 +4039,7 @@ paths:
                                     operatorWebhook:
                                         enabled: true
                                         url: 'https://operator.example.com/webhook'
+                                        format: generic
                                         events: []
                                         hasSecret: true
                                     operatorMqtt:
@@ -4168,6 +4200,7 @@ paths:
                                     operatorWebhook:
                                         enabled: false
                                         url: ''
+                                        format: generic
                                         events: []
                                         hasSecret: false
                                     operatorMqtt:
@@ -5475,12 +5508,15 @@ components:
             description: 'Webhook of a link (see the Webhooks and MQTT section).'
             required:
                 - url
+                - format
                 - events
                 - enabled
                 - secret
             properties:
                 url:
                     $ref: '#/components/schemas/LinkWebhookUrl'
+                format:
+                    $ref: '#/components/schemas/WebhookFormat'
                 events:
                     $ref: '#/components/schemas/LinkWebhookEvents'
                 enabled:
@@ -5494,8 +5530,21 @@ components:
                     nullable: true
                     title: 'Secret that signs the requests, returned only by the request that generated it'
                     description: >-
-                        32 random bytes encoded in base64, generated with the webhook and again for each new URL.
-                        Always `null` in other responses.
+                        32 random bytes encoded in base64, generated with the webhook and again for each new URL or
+                        format. Always `null` in other responses, and for any format but `generic`.
+        WebhookFormat:
+            type: string
+            enum:
+                - generic
+                - discord
+                - slack
+                - teams
+                - mattermost
+                - ntfy
+            default: generic
+            description: >-
+                What the webhook receives: the signed JSON body of the event (`generic`), or a message in the format of a
+                service (see the Webhooks and MQTT section).
         LinkWebhookUrl:
             type: string
             format: uri
@@ -5621,11 +5670,26 @@ components:
                                 - ''
                     description: >-
                         URL of the webhook that receives the link's events. It requires `apiManagement`
-                        (`API_MANAGEMENT_REQUIRED_ERROR` otherwise). A new URL generates a new secret,
-                        returned only in that response, once the endpoint has answered the verification `link.ping`
-                        with its challenge (`WEBHOOK_VERIFICATION_ERROR` otherwise, see the Webhooks and MQTT section).
+                        (`API_MANAGEMENT_REQUIRED_ERROR` otherwise). It must be an address of the service in
+                        `webhookFormat` (`WEBHOOK_FORMAT_ERROR` otherwise) and pass the verification `link.ping`
+                        (`WEBHOOK_VERIFICATION_ERROR` otherwise, see the Webhooks and MQTT section). For the `generic`
+                        format, a new URL generates a new secret, returned only in that response.
                         An empty string deletes the webhook. All errors for this option are reported under the
                         `webhookUrl` field.
+                webhookFormat:
+                    type: string
+                    enum:
+                        - ''
+                        - generic
+                        - discord
+                        - slack
+                        - teams
+                        - mattermost
+                        - ntfy
+                    description: >-
+                        What the webhook receives (see the Webhooks and MQTT section). When left out, a new webhook is
+                        `generic` and an existing one keeps its format. An empty string means `generic`. A new format is
+                        verified like a new URL.
                 webhookEvents:
                     $ref: '#/components/schemas/LinkWebhookEvents'
                 mqttUrl:
@@ -6194,6 +6258,7 @@ components:
                     required:
                         - enabled
                         - url
+                        - format
                         - events
                         - hasSecret
                     properties:
@@ -6201,6 +6266,8 @@ components:
                             type: boolean
                         url:
                             type: string
+                        format:
+                            $ref: '#/components/schemas/WebhookFormat'
                         events:
                             $ref: '#/components/schemas/InstanceOperatorEvents'
                         hasSecret:
@@ -6410,11 +6477,14 @@ components:
                             maxLength: 2048
                             format: uri
                             description: 'Required when `enabled` is `true`.'
+                        format:
+                            $ref: '#/components/schemas/WebhookFormat'
                         secret:
                             type: string
                             nullable: true
                             maxLength: 255
-                            description: 'Secret signing the requests (see the Webhooks and MQTT section).'
+                            description: >-
+                                Secret signing the requests of the `generic` format (see the Webhooks and MQTT section).
                         events:
                             $ref: '#/components/schemas/InstanceOperatorEvents'
                 operatorMqtt:
@@ -6652,7 +6722,8 @@ components:
                         `INVALID_TYPE_ERROR` (a JSON value whose type does not match its schema, or an object
                         expected), `UNDELIVERABLE_ERROR`, `NO_SUCH_CHOICE_ERROR`, `TOO_FEW_ERROR`, `TOO_MANY_ERROR`,
                         `CAPTCHA_MISSING_ERROR`, `CAPTCHA_INVALID_ERROR`, `API_MANAGEMENT_REQUIRED_ERROR`,
-                        `WEBHOOK_VERIFICATION_ERROR`, `MQTT_VERIFICATION_ERROR` or `INVALID_PERIOD_ERROR`.
+                        `WEBHOOK_FORMAT_ERROR`, `WEBHOOK_VERIFICATION_ERROR`, `MQTT_VERIFICATION_ERROR` or
+                        `INVALID_PERIOD_ERROR`.
                 value:
                     description: 'Rejected value.'
                 message:

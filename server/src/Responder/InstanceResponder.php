@@ -104,6 +104,7 @@ final readonly class InstanceResponder
             'operatorWebhook' => [
                 'enabled' => $webhook->enabled,
                 'url' => $webhook->url,
+                'format' => $webhook->format->value,
                 'events' => $webhook->events,
                 'hasSecret' => $webhook->secret !== null
             ],

@@ -137,7 +137,15 @@ test( "Validates the options, sums them up, asks the consent again after a chang
     await webhookUrl.fill( "http://hooks.example.org" );
     await expect( webhookUrl ).toHaveAttribute( "aria-invalid", "true" );
     await expect( page.getByText( "The address must start with https://" ) ).toBeVisible();
+    const service = page.getByRole( "combobox", { name: "Service" } );
+
     await webhookUrl.fill( "https://hooks.example.org/raven" );
+    await expect( page.getByText( "Every request is signed with a secret shown only once." ) ).toBeVisible();
+    await service.selectOption( "Discord" );
+    await expect( page.getByText( "This is not the address of a Discord webhook." ) ).toBeVisible();
+    await expect( page.getByText( "Every request is signed with a secret shown only once." ) ).toBeHidden();
+    await webhookUrl.fill( "https://discord.com/api/webhooks/123/abc" );
+    await expect( webhookUrl ).toHaveAttribute( "aria-invalid", "false" );
     await expect( webhookEvents.getByRole( "radio", { name: "All events" } ) ).toBeChecked();
     await webhookEvents.getByRole( "radio", { name: "Choose the events" } ).check();
 
@@ -193,7 +201,8 @@ test( "Validates the options, sums them up, asks the consent again after a chang
         maxVisitsAction: "delete",
         apiManagement: true,
         reminderEmail: "owner@example.org",
-        webhookUrl: "https://hooks.example.org/raven",
+        webhookUrl: "https://discord.com/api/webhooks/123/abc",
+        webhookFormat: "discord",
         webhookEvents: [ "link.visited", "link.deleted" ],
         mqttUrl: "mqtts://broker.example.org:8883",
         mqttTopic: "raven/links",
