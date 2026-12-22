@@ -1,6 +1,16 @@
 import type { ManageEntry } from "#lib/utils/history.js";
 import { remembered } from "#lib/state/remembered.svelte.js";
-import type { Link, LinkPage, AccessKey, LinkField, ManagedLink, InstanceSettingsInput } from "#lib/api/types.js";
+import type {
+    Link,
+    LinkPage,
+    AccessKey,
+    LinkField,
+    LinkReport,
+    ManagedLink,
+    TrustRequest,
+    LinkStateFilter,
+    InstanceSettingsInput
+} from "#lib/api/types.js";
 
 /**
  * Who opens the management page: the creator of a link, with its API key, or the administrator of the instance,
@@ -11,11 +21,12 @@ import type { Link, LinkPage, AccessKey, LinkField, ManagedLink, InstanceSetting
 export type ManagerRole = "owner" | "admin";
 
 /**
- * Tab of the administrator's screen: the search of the links, the statistics of the instance, its features or its keys.
+ * Tab of the administrator's screen: the search of the links, the reports and trust requests to review, the statistics of
+ * the instance, its settings or its keys.
  *
  * @author Claude
  */
-export type AdminTab = "links" | "instance" | "settings" | "keys";
+export type AdminTab = "links" | "reviews" | "instance" | "settings" | "keys";
 
 /**
  * Tab of a managed link: its overview and trust, its settings and actions, the links of its key, or its statistics.
@@ -57,6 +68,15 @@ class Manager
 
     /** Last search of the administrator, kept while they open a link and come back. */
     query = $state( "" );
+
+    /** State the last search is narrowed to, empty for every link. */
+    stateFilter = $state<LinkStateFilter>( "" );
+
+    /** Reports and trust requests waiting for a review, or `null` until they are read. */
+    reviews = $state<{ reports: LinkReport[]; trustRequests: TrustRequest[] } | null>( null );
+
+    /** Number of the latest change of the queue: the answer to a reading started before it is out of date. */
+    reviewsRevision = 0;
 
     /** Tab the administrator chose last, kept while they open a link and come back. */
     adminTab = $state<AdminTab>( "links" );
@@ -109,7 +129,7 @@ class Manager
      */
     get searchEntry(): ManageEntry
     {
-        return { query: this.query, page: this.results?.page ?? 1, link: false };
+        return { query: this.query, state: this.stateFilter, page: this.results?.page ?? 1, link: false };
     }
 
     /**
@@ -356,7 +376,7 @@ class Manager
     }
 
     /**
-     * Shows a link of the search as the API answered it after a quick action of its row.
+     * Shows a link of the search as the API answered it after an action of its row, of a selection or of a review.
      *
      * @param link Link the API answered.
      * @author Claude
@@ -369,6 +389,33 @@ class Manager
         }
 
         this.deletedSlug = null;
+    }
+
+    /**
+     * Takes a report or a trust request out of the queue once it is reviewed, and shows its link in the search as the
+     * review left it, as do the other rows of the queue about it.
+     *
+     * @param id UUID of the report or of the request.
+     * @param link Link the API answered.
+     * @author Claude
+     */
+    closeReview( id: string, link: Link )
+    {
+        const refresh = <T extends TrustRequest>( items: T[] ): T[] => items
+            .filter( ( item ) => item.id !== id )
+            .map( ( item ) => ( item.link.id === link.id ? { ...item, link } : item ) );
+
+        this.reviewsRevision++;
+
+        if ( this.reviews )
+        {
+            this.reviews = {
+                reports: refresh( this.reviews.reports ),
+                trustRequests: refresh( this.reviews.trustRequests )
+            };
+        }
+
+        this.updateResult( link );
     }
 
     /**
@@ -386,9 +433,20 @@ class Manager
             this.results.total -= 1;
         }
 
-        remembered.forget( link.id );
-        this.#dropDrafts( link.id );
+        this.forgetLink( link.id );
         this.deletedSlug = link.slug;
+    }
+
+    /**
+     * Forgets what this device and the page keep of a deleted link: its remembered key and what was typed in its settings.
+     *
+     * @param linkId UUID of the link.
+     * @author Claude
+     */
+    forgetLink( linkId: string )
+    {
+        remembered.forget( linkId );
+        this.#dropDrafts( linkId );
     }
 
     /**
@@ -401,6 +459,9 @@ class Manager
         this.role = null;
         this.key = "";
         this.query = "";
+        this.stateFilter = "";
+        this.reviews = null;
+        this.reviewsRevision++;
         this.results = null;
         this.adminTab = "links";
         this.linkTab = "overview";

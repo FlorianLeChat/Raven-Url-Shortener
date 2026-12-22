@@ -40,8 +40,15 @@
     let createError = $state<string | null>( null );
     let nameField = $state<HTMLInputElement | undefined>( undefined );
 
-    onMount( async () =>
+    /**
+     * Reads the access keys, or says why it could not.
+     *
+     * @author Claude
+     */
+    const load = async (): Promise<void> =>
     {
+        loadError = null;
+
         const result = await listAccessKeys( manager.key );
 
         if ( result.ok )
@@ -52,6 +59,11 @@
         }
 
         loadError = result.error === "network" ? m.common_error_network() : result.error.message;
+    };
+
+    onMount( () =>
+    {
+        void load();
     } );
 
     /**
@@ -121,7 +133,7 @@
     };
 </script>
 
-<P class="max-w-prose text-zinc-600 dark:text-zinc-400">{m.keys_lead()}</P>
+<P class="max-w-reading text-zinc-600 dark:text-zinc-400">{m.keys_lead()}</P>
 
 <section
     class="mt-4 rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
@@ -192,10 +204,17 @@
             {/each}
         </ul>
     {:else if loadError}
-        <P class="flex items-start gap-1.5 px-4 py-4 text-sm text-red-700 dark:text-red-400" role="alert">
-            <Icon name="error" class="mt-0.5 size-3.5 shrink-0" />
-            {loadError}
-        </P>
+        <div class="grid justify-items-start gap-3 px-4 py-4">
+            <P class="flex items-start gap-1.5 text-sm text-red-700 dark:text-red-400" role="alert">
+                <Icon name="error" class="mt-0.5 size-3.5 shrink-0" />
+                {loadError}
+            </P>
+
+            <Button class="gap-2" size="sm" color="alternative" onclick={load}>
+                <Icon name="refresh" class="size-3.5" />
+                {m.common_retry()}
+            </Button>
+        </div>
     {:else}
         <P class="flex items-center gap-2 px-4 py-6 text-zinc-600 dark:text-zinc-400">
             <Spinner size="4" color="gray" />

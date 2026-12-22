@@ -12,10 +12,18 @@
      * A screen that replaces another one after an action of the visitor (a password, a new attempt) takes the focus on
      * its title, since the button they pressed is gone.
      *
+     * A link may name another server than the one of this site, which then answers for it. Whoever runs that server
+     * decides what it says, so its trust opens nothing at once, nor does the choice a visitor made for the links of
+     * this site, and its messages are replaced by the ones of the page.
+     *
+     * An address ending in `#report`, where the report page sends a visitor for a link held elsewhere, shows the warning
+     * with its report form open, even for a trusted link: following it at once would leave no way to report it.
+     *
      * The tab of the browser is named after the screen, so a dead end or a password never reads "Before you go".
      *
      * @author Claude
      */
+    import { page } from "$app/state";
     import { tick, onMount } from "svelte";
     import A from "flowbite-svelte/A.svelte";
     import P from "flowbite-svelte/P.svelte";
@@ -24,8 +32,11 @@
     import type { Link } from "#lib/api/types.js";
     import PasswordPrompt from "./PasswordPrompt.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
+    import { REPORT_FRAGMENT } from "#lib/utils/links.js";
+    import { serverName } from "#lib/utils/api-server.js";
     import RedirectWarning from "./RedirectWarning.svelte";
     import { isTrustedByVisitor } from "#lib/utils/trust.js";
+    import { server } from "#lib/state/api-server.svelte.js";
     import PageHead from "#lib/components/layout/PageHead.svelte";
     import { isHttpUrl, readReferrerHost } from "#lib/utils/url.js";
     import RedirectProblem, { PROBLEM_TITLES, type ProblemKind } from "./RedirectProblem.svelte";
@@ -47,6 +58,9 @@
     let screen = $state<Screen>( { name: "loading" } );
     let view = $state<HTMLElement>();
 
+    const linkServer = $derived( server.ofLink( page.url ) );
+    const otherServer = $derived( linkServer === null || server.isSiteServer( linkServer ) ? null : serverName( linkServer ) );
+
     const title = $derived.by( () =>
     {
         if ( screen.name === "problem" )
@@ -56,6 +70,13 @@
 
         return screen.name === "password" ? m.redirect_password_title() : m.redirect_page_title();
     } );
+
+    /**
+     * Whether the visitor came to report the link rather than to follow it.
+     *
+     * @author Claude
+     */
+    const isReporting = (): boolean => page.url.hash === REPORT_FRAGMENT;
 
     /**
      * Picks the screen of a link the API described: refused, followed at once, or shown with the warning.
@@ -72,7 +93,9 @@
             return;
         }
 
-        if ( link.trusted || isTrustedByVisitor( link.id ) )
+        const isTrusted = link.trusted || isTrustedByVisitor( link.id );
+
+        if ( otherServer === null && isTrusted && !isReporting() )
         {
             const url = new URL( link.url );
 
@@ -94,6 +117,13 @@
      */
     const visit = async ( password?: string ): Promise<void> =>
     {
+        if ( linkServer === null )
+        {
+            screen = { name: "problem", kind: "server", message: "" };
+
+            return;
+        }
+
         const result = await getLink( identifier, readReferrerHost(), password );
 
         if ( result.ok )
@@ -115,7 +145,9 @@
 
         if ( status === 401 || isPasswordRefused )
         {
-            screen = { name: "password", error: isPasswordRefused ? error.message : null, checking: false };
+            const refusal = otherServer === null ? error.message : m.redirect_server_password();
+
+            screen = { name: "password", error: isPasswordRefused ? refusal : null, checking: false };
 
             return;
         }
@@ -195,10 +227,10 @@
             </A>
         </P>
     {:else if screen.name === "password"}
-        <PasswordPrompt error={screen.error} checking={screen.checking} onunlock={unlock} />
+        <PasswordPrompt error={screen.error} checking={screen.checking} serverName={otherServer} onunlock={unlock} />
     {:else if screen.name === "warning"}
-        <RedirectWarning link={screen.link} />
+        <RedirectWarning link={screen.link} serverName={otherServer} reporting={isReporting()} />
     {:else}
-        <RedirectProblem kind={screen.kind} {identifier} message={screen.message} onretry={retry} />
+        <RedirectProblem kind={screen.kind} {identifier} message={screen.message} serverName={otherServer} onretry={retry} />
     {/if}
 </div>

@@ -1,5 +1,5 @@
-import { PUBLIC_API_URL } from "$app/env/public";
 import { getLocale } from "#lib/locales/runtime.js";
+import { server } from "#lib/state/api-server.svelte.js";
 import type { Link, ApiError, LinkInput } from "./types.js";
 
 /**
@@ -52,7 +52,7 @@ export const getLink = async (
 
     try
     {
-        const response = await fetch( `${ PUBLIC_API_URL }/v1/link/${ encodeURIComponent( identifier ) }${ query }`, {
+        const response = await fetch( `${ server.apiUrl }/v1/link/${ encodeURIComponent( identifier ) }${ query }`, {
             cache: "no-store",
             headers
         } );
@@ -82,7 +82,7 @@ export const isSlugAvailable = async ( slug: string ): Promise<boolean | null> =
 {
     try
     {
-        const response = await fetch( `${ PUBLIC_API_URL }/v1/slug`, {
+        const response = await fetch( `${ server.apiUrl }/v1/slug`, {
             body: JSON.stringify( { slug } ),
             method: "POST",
             headers: { "Content-Type": "application/json", "Accept-Language": getLocale() }
@@ -114,7 +114,7 @@ export const createLink = async ( input: LinkInput, headers: Record<string, stri
 {
     try
     {
-        const response = await fetch( `${ PUBLIC_API_URL }/v1/link`, {
+        const response = await fetch( `${ server.apiUrl }/v1/link`, {
             body: JSON.stringify( input ),
             method: "POST",
             headers: { ...headers, "Content-Type": "application/json", "Accept-Language": getLocale() }

@@ -14,13 +14,20 @@ export const LEGAL_DOCUMENTS = [
 ];
 
 /**
+ * Section of the privacy policy listing the links the visitor trusts, where the footer leads.
+ *
+ * @author Claude
+ */
+export const TRUSTED_LINKS_ID = "trusted-links";
+
+/**
  * Day the legal documents in force were last changed, as an ISO date. The legal pages print it, and the consent
  * stored in the browser holds it: changing any of the three documents means moving this date, so every reader
  * accepts the new text before creating links again.
  *
  * @author Claude
  */
-export const LEGAL_VERSION = "2026-12-22";
+export const LEGAL_VERSION = "2026-12-23";
 
 /**
  * Developer of Raven Url Shortener and their website, credited in the footer as on the Next.js site.

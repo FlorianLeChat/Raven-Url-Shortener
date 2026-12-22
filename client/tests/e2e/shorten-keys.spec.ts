@@ -82,6 +82,10 @@ test( "Puts every link on one new key, which the first created link gets, then s
 
     await expect( page.getByText( "Your management key is shown only once." ) ).toBeVisible();
     await expect( page.getByRole( "button", { name: "Download the key (.txt)" } ) ).toBeVisible();
+    await expect( page.getByRole( "button", { name: "Copy the key" } ) ).toBeVisible();
+    await page.getByRole( "button", { name: "I saved it" } ).click();
+    await expect( page.getByText( "You saved it. It expires in three months." ) ).toBeVisible();
+    await expect( page.getByRole( "button", { name: "Download again (.txt)" } ) ).toBeVisible();
 
     await page.getByRole( "button", { name: "Try again" } ).click();
     await expect( page.getByRole( "heading", { level: 1, name: /Your links are ready/ } ) ).toBeVisible();
@@ -109,7 +113,7 @@ test( "Starts another new key when the instance caps the shared one", async ( { 
     await page.getByRole( "checkbox", { name: "I have read and accept the legal notice" } ).check();
     await page.getByRole( "button", { name: "Create the 2 links" } ).click();
 
-    await expect( page.getByText( "All 2 links are ready and the raven is on watch." ) ).toBeVisible();
+    await expect( page.getByText( "Both links are ready and the raven is on watch." ) ).toBeVisible();
     await expect( page.getByText( "One management key opens all these links." ) ).toHaveCount( 0 );
     expect( creations.map( ( creation ) => creation.key ) ).toEqual( [ undefined, NEW_KEYS[ 0 ], undefined ] );
 } );

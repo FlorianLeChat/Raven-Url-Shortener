@@ -1,19 +1,19 @@
-import { PUBLIC_API_URL } from "$app/env/public";
 import { getLocale } from "#lib/locales/runtime.js";
 import type { ApiError, ReportInput } from "./types.js";
+import { server } from "#lib/state/api-server.svelte.js";
 
 /**
- * Outcome of a report: sent, refused with the error body of the API, or `network` when no answer came back.
+ * Outcome of a report: sent, refused with the status and the error body of the API, or `network` when no answer came back.
  *
  * @author Claude
  */
-type ReportLinkResult = { ok: true } | { ok: false; error: ApiError } | { ok: false; error: "network" };
+type ReportLinkResult = { ok: true } | { ok: false; status: number; error: ApiError } | { ok: false; error: "network" };
 
 /**
  * Reports a link through `POST /v1/link/{identifier}/report`. The API translates its error messages from the
  * `Accept-Language` header, and writes the outcome of the review to the reporter in that language.
  *
- * @param id UUID of the reported link.
+ * @param id UUID or slug of the reported link.
  * @param input Reason, optional email address and CAPTCHA solution of the report.
  * @returns Whether the report was filed, or the reason of the failure.
  * @author Claude
@@ -22,7 +22,7 @@ export const reportLink = async ( id: string, input: ReportInput ): Promise<Repo
 {
     try
     {
-        const response = await fetch( `${ PUBLIC_API_URL }/v1/link/${ encodeURIComponent( id ) }/report`, {
+        const response = await fetch( `${ server.apiUrl }/v1/link/${ encodeURIComponent( id ) }/report`, {
             body: JSON.stringify( input ),
             method: "POST",
             headers: { "Content-Type": "application/json", "Accept-Language": getLocale() }
@@ -33,7 +33,7 @@ export const reportLink = async ( id: string, input: ReportInput ): Promise<Repo
             return { ok: true };
         }
 
-        return { ok: false, error: ( await response.json() ) as ApiError };
+        return { ok: false, status: response.status, error: ( await response.json() ) as ApiError };
     }
     catch
     {

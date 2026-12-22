@@ -60,6 +60,14 @@ return [
     'summary.footer' => 'You receive this daily summary because this address is the SMTP account of the API.',
     'summary.status' => 'Pending',
     'summary.subject' => '{1} 1 report to review|]1,Inf[ %count% reports to review',
+    'test_email.body' => 'The mail server saved in the settings of the instance accepted this email. '
+        . 'Raven Url Shortener can send its emails through it.',
+    'test_email.field.sent' => 'Sent on',
+    'test_email.footer' => 'You receive this email because the administrator of the instance sent a test to this '
+        . 'address.',
+    'test_email.heading' => 'The mail server works',
+    'test_email.status' => 'Test received',
+    'test_email.subject' => 'Test of the mail server',
     'trust_summary.field.api' => 'Administrator API',
     'trust_summary.field.list' => 'List the trust requests',
     'trust_summary.field.review' => 'Review a trust request',

@@ -62,7 +62,7 @@
     {/snippet}
 
     <div class="grid flex-1 justify-items-start gap-3">
-        <p>
+        <p class="max-w-reading">
             <strong class="block font-semibold">{title}</strong>
             {text}
         </p>

@@ -1,0 +1,25 @@
+{#
+ # Test email the administrator sends to try the mail server of the instance. Variable: `sent_on`, the date and time
+ #  already formatted in the locale.
+ #}
+{% extends 'emails/layout.html.twig' %}
+
+{% block tone %}success{% endblock %}
+
+{% block status %}{{ 'test_email.status'|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block heading %}{{ 'test_email.heading'|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block facts %}
+    {% include 'emails/_fact.html.twig' with {
+        label: 'test_email.field.sent'|trans({}, 'emails', locale), value: sent_on
+    } only %}
+{% endblock %}
+
+{% block content %}
+    <p class="body" style="margin: 20px 0 0; color: #3f3f46; font-size: 16px; line-height: 1.6;">
+        {{ 'test_email.body'|trans({}, 'emails', locale) }}
+    </p>
+{% endblock %}
+
+{% block footer %}{{ 'test_email.footer'|trans({}, 'emails', locale) }}{% endblock %}

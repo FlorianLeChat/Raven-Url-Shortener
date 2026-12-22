@@ -2,8 +2,7 @@
     /**
      * Fields of the expiration option: quick durations and the date, in the reader's time zone.
      *
-     * The presets are a segmented control, which Flowbite lacks, so they are hand-written buttons. The browser draws
-     * the date field in its own language and format, which no attribute changes, so the chosen date is also spelled
+     * The browser draws the date field in its own language and format, which no attribute changes, so the chosen date is also spelled
      * out under the field in the language of the site, and the field is described by it.
      *
      * @author Claude
@@ -15,28 +14,14 @@
     import Helper from "flowbite-svelte/Helper.svelte";
     import { formatLocalDateTime } from "#lib/utils/format.js";
     import { shortener } from "#lib/state/shortener.svelte.js";
-    import { EXPIRATION_PRESETS } from "#lib/config/shortener.js";
+    import DurationPresets from "#lib/components/ui/DurationPresets.svelte";
 
     const options = $derived( shortener.options );
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const reading = $derived( options.expiresAt === "" ? null : formatLocalDateTime( options.expiresAt, "full" ) );
 </script>
 
-<div
-        class="inline-flex flex-wrap gap-0.5 justify-self-start rounded-lg bg-zinc-100 p-1 max-sm:grid max-sm:grid-cols-3 dark:bg-zinc-800"
-        role="group"
-        aria-label={m.options_expiration_presets()}
->
-    {#each EXPIRATION_PRESETS as preset ( preset.days )}
-        <button
-            class="rounded-md px-3 py-2.5 text-sm font-medium sm:py-1.5 text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
-            type="button"
-            onclick={() => options.setExpirationIn( preset.days )}
-        >
-            {preset.label()}
-        </button>
-    {/each}
-</div>
+<DurationPresets onpick={( days ) => options.setExpirationIn( days )} />
 
 <div>
     <Label class="mb-1.5" for="expires-at">{m.options_expiration_label()}</Label>

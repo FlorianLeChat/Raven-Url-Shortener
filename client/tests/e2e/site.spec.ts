@@ -59,7 +59,7 @@ test( "Presents the home page, its header and its footer, then leads to the shor
     } );
 
     expect( masked ).toEqual( { url: `${ new URL( page.url() ).origin }/redirect/[identifier]`, referrer: "https://www.linkedin.com/" } );
-    await expect( footer.getByRole( "link", { name: "ALTCHA" } ) ).toHaveAttribute( "target", "_blank" );
+    await expect( footer.getByRole( "link", { name: "ALTCHA" } ) ).toHaveCount( 0 );
     await expect( authorLink ).toHaveAttribute( "href", "https://www.florian-trayon.fr/" );
     await expect( authorLink ).toHaveAttribute( "rel", "external noopener noreferrer author" );
 
@@ -85,6 +85,7 @@ test( "Presents the home page, its header and its footer, then leads to the shor
     await expect( page ).toHaveURL( /\/shorten$/ );
     await expect( page ).toHaveTitle( "Shorten links · Raven Url Shortener" );
     await expect( page.getByRole( "heading", { level: 1, name: "Shorten links" } ) ).toBeVisible();
+    await expect( footer.getByRole( "link", { name: "ALTCHA" } ) ).toHaveAttribute( "target", "_blank" );
 
     if ( !isMobile )
     {
@@ -104,7 +105,7 @@ test( "Opens each legal document from the footer, under a header that stays in v
 {
     await page.goto( "/", { waitUntil: "networkidle" } );
 
-    const legalLinks = page.getByRole( "navigation", { name: "Legal links" } );
+    const legalLinks = page.getByRole( "navigation", { name: "Reports and legal links" } );
 
     for ( const title of LEGAL_PAGES )
     {

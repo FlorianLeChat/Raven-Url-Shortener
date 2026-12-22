@@ -1,3 +1,4 @@
+import { server } from "./api-server.svelte.js";
 import type { Instance, InstanceFeatures, AnalyticsSettings } from "#lib/api/types.js";
 import { getInstance, identifyKey, keyHeaders, type KeyIdentity } from "#lib/api/instance.js";
 
@@ -43,7 +44,7 @@ class Access
     /** Whether creating and reporting a link need the anti-robot check, off until the API says otherwise. */
     captchaEnabled = $state( false );
 
-    /** Analytics the website loads, `null` until the API answers. */
+    /** Analytics the website loads, `null` until the API answers, and for any server but the one of the site. */
     analytics = $state<AnalyticsSettings | null>( null );
 
     /** Key the API recognized, empty without one. */
@@ -106,7 +107,9 @@ class Access
     }
 
     /**
-     * Keeps what an answer of the API says of the instance.
+     * Keeps what an answer of the API says of the instance. The analytics of another server are dropped: they name a
+     * script to load, which would run on this site with the management keys it remembers within reach, and anyone can
+     * write a short link that names a server of their own.
      *
      * @param instance Instance as the API answered it.
      */
@@ -116,7 +119,7 @@ class Access
         this.version = instance.version;
         this.features = instance.features;
         this.captchaEnabled = instance.captcha.enabled;
-        this.analytics = instance.analytics;
+        this.analytics = server.isOwn ? instance.analytics : null;
     }
 
     /**

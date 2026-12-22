@@ -1,13 +1,15 @@
 <script lang="ts">
     /**
      * Fields of the mail server: its host and port, whether it expects implicit TLS rather than STARTTLS, the account
-     * that sends the emails and receives the summaries and the alerts of the administrator, and its password.
+     * that sends the emails and receives the summaries and the alerts of the administrator, and its password. A port that
+     * rarely goes with the encryption chosen says so under its field.
      *
      * @author Claude
      */
     import * as m from "#lib/locales/messages.js";
     import SecretInput from "./SecretInput.svelte";
     import SettingInput from "./SettingInput.svelte";
+    import { TLS_PORTS } from "#lib/config/settings.js";
     import Checkbox from "flowbite-svelte/Checkbox.svelte";
     import { findFieldError } from "#lib/utils/settings.js";
     import type { InstanceSettingsInput } from "#lib/api/types.js";
@@ -23,6 +25,18 @@
         hasPassword: boolean;
         disabled?: boolean;
     } = $props();
+
+    const portHint = $derived.by( () =>
+    {
+        const isTlsPort = Number( value.port ) === TLS_PORTS.smtp;
+
+        if ( value.implicitTls === isTlsPort )
+        {
+            return undefined;
+        }
+
+        return isTlsPort ? m.settings_port_mail() : m.settings_port_implicit();
+    } );
 </script>
 
 <div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_8rem]">
@@ -41,6 +55,7 @@
         bind:value={value.port}
         min={1}
         max={65535}
+        help={portHint}
         mono
         error={findFieldError( errors, "smtp.port" )}
         {disabled}

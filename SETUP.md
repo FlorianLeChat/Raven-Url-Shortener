@@ -53,6 +53,15 @@
   - `php bin/console messenger:consume scheduler_raven` pour la [suppression automatique des liens raccourcis expirés](server/src/Infrastructure/Console/Command/OutdatedShortcutCleanup.php), la [collecte périodique des signalements utilisateurs](server/src/Infrastructure/Console/Command/UserReportSummary.php), la [rotation des clés API expirées](server/src/Infrastructure/Console/Command/LinkApiKeysRotation.php), la [purge des signalements examinés](server/src/Infrastructure/Console/Command/ReportCleanup.php), la [suppression des messages en échec](server/src/Infrastructure/Console/Command/FailedMessageCleanup.php) et l'[envoi des événements d'expiration des liens](server/src/Infrastructure/Console/Command/LinkExpirationNotice.php) (ce processus doit rester actif en permanence) ;
   - `php bin/console messenger:consume async --sleep=0`, dans un ou plusieurs processus, pour la [livraison des événements des liens](server/src/Infrastructure/Messaging/LinkEventDeliveryHandler.php) (crochets Web, MQTT) et des [courriels d'examen des signalements](server/src/Infrastructure/Mailer/ReportReviewMailer.php) que l'API met en file d'attente.
 
+#### Utiliser le site officiel avec votre API
+
+Vous pouvez n'héberger que l'API et garder le site officiel comme interface :
+
+- Servir l'API en `https://` avec un certificat valide ;
+- Ouvrir la page `/server` du site, saisir l'adresse de l'API, puis installer l'instance si elle est neuve ;
+- Dans les réglages de l'instance, garder l'adresse du site officiel comme site Internet, pour que les liens des courriels s'y ouvrent ;
+- Si l'API est privée, ajouter l'origine du site officiel aux origines autorisées et ne définir aucune clé d'API privée : le site ne peut pas l'envoyer.
+
 > [!CAUTION]
 > Le déploiement en environnement de production (**avec ou sans Docker**) **nécessite des connaissances approfondies pour déployer, optimiser et sécuriser correctement votre installation** afin d'éviter toute conséquence indésirable. ⚠️
 
@@ -110,6 +119,15 @@
 - *(Optional)* Run the commands:
   - `php bin/console messenger:consume scheduler_raven` for [automatic deletion of expired shortcut links](server/src/Infrastructure/Console/Command/OutdatedShortcutCleanup.php), [periodic collection of user reports](server/src/Infrastructure/Console/Command/UserReportSummary.php), [rotation of expired API keys](server/src/Infrastructure/Console/Command/LinkApiKeysRotation.php), [purge of the reviewed reports](server/src/Infrastructure/Console/Command/ReportCleanup.php), [deletion of the failed messages](server/src/Infrastructure/Console/Command/FailedMessageCleanup.php) and [expiration events of the links](server/src/Infrastructure/Console/Command/LinkExpirationNotice.php) (this process must keep running) ;
   - `php bin/console messenger:consume async --sleep=0`, in one or more processes, for the [delivery of the link events](server/src/Infrastructure/Messaging/LinkEventDeliveryHandler.php) (webhooks, MQTT) and of the [report review emails](server/src/Infrastructure/Mailer/ReportReviewMailer.php) the API queues.
+
+#### Using the official website with your API
+
+You can host the API alone and keep the official website as its interface:
+
+- Serve the API over `https://` with a valid certificate ;
+- Open the `/server` page of the website, type the address of the API, then set the instance up if it is new ;
+- In the settings of the instance, keep the address of the official website as the website, so the links of the emails open there ;
+- If the API is private, add the origin of the official website to the allowed origins and set no private API key: the website cannot send it.
 
 > [!CAUTION]
 > Deploying in a production environment (**with or without Docker**) **requires advanced knowledge to properly deploy, optimize, and secure your installation** in order to avoid any unwanted consequences. ⚠️

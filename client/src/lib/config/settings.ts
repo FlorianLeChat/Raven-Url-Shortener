@@ -53,6 +53,31 @@ export const OPERATOR_EVENTS: { value: OperatorEvent; label: () => string }[] = 
 ];
 
 /**
+ * Groups of the settings of the instance, in the order of the form, each with the identifier of its title.
+ *
+ * @author Claude
+ */
+export const SETTINGS_GROUPS = [
+    { id: "settings-website", title: m.settings_website },
+    { id: "settings-captcha", title: m.settings_captcha },
+    { id: "settings-private-api", title: m.settings_private_api },
+    { id: "settings-rate-limits", title: m.settings_rate_limits },
+    { id: "settings-destinations", title: m.settings_destinations },
+    { id: "settings-keys", title: m.settings_keys },
+    { id: "settings-smtp", title: m.settings_smtp },
+    { id: "settings-webhook", title: m.settings_webhook },
+    { id: "settings-mqtt", title: m.settings_mqtt },
+    { id: "settings-analytics", title: m.settings_analytics }
+];
+
+/**
+ * Ports a server expects an encrypted connection on from the first byte: SMTP with implicit TLS, and MQTT.
+ *
+ * @author Claude
+ */
+export const TLS_PORTS = { smtp: 465, mqtt: 8883 };
+
+/**
  * Largest number of requests or events a minute the API accepts for a rate limit.
  *
  * @author Claude
@@ -72,3 +97,10 @@ export const KEY_LINKS_MAX = 10_000;
  * @author Claude
  */
 export const HELPER_TONE = { error: "text-red-700 dark:text-red-400", help: "text-zinc-600 dark:text-zinc-400" };
+
+/**
+ * Setup guide of the API, on the public mirror of the repository.
+ *
+ * @author Claude
+ */
+export const SETUP_GUIDE_URL = "https://github.com/FlorianLeChat/Raven-Url-Shortener/blob/master/SETUP.md";

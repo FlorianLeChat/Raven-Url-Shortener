@@ -3,7 +3,8 @@ import { isLinkIdentifier } from "../../params.js";
 const MAX_URL_LENGTH = 2048;
 const SCHEME_PATTERN = /^https?:\/\//i;
 const BARE_HOST_PATTERN = /^[^\s/:?#@]+\.[^\s/:?#@.]+(?::\d+)?(?:[/?#]\S*)?$/;
-const LINE_BREAK = /\r?\n/;
+const BLANKS = /\s+/;
+const ANY_SCHEME_PATTERN = /^[a-z][a-z\d+.-]*:/i;
 const HTTP_PROTOCOLS = [ "http:", "https:" ];
 
 /**
@@ -11,7 +12,7 @@ const HTTP_PROTOCOLS = [ "http:", "https:" ];
  *
  * @author Claude
  */
-export type AddressProblem = "empty" | "scheme" | "invalid" | "slug";
+export type AddressProblem = "empty" | "domain" | "scheme" | "invalid" | "slug";
 
 /**
  * Tells whether a value is an absolute `http:` or `https:` address, the only ones allowed in an `href`.
@@ -71,7 +72,7 @@ export const findAddressProblem = ( url: string, slug: string ): AddressProblem 
 
     if ( !hasScheme )
     {
-        return "scheme";
+        return ANY_SCHEME_PATTERN.test( address ) ? "scheme" : "domain";
     }
 
     if ( !isHttpUrl( address ) || address.length > MAX_URL_LENGTH )
@@ -104,13 +105,14 @@ export const completeScheme = ( value: string ): string =>
 };
 
 /**
- * Splits pasted text into one address per non-empty line, each with its scheme.
+ * Splits pasted text into its addresses, each with its scheme: one per line, or apart from the next one by a space,
+ * which no address holds.
  *
  * @param text Text pasted or typed in the address field.
  * @author Claude
  */
 export const splitAddresses = ( text: string ): string[] =>
-    text.split( LINE_BREAK ).map( completeScheme ).filter( ( line ) => line !== "" );
+    text.split( BLANKS ).map( completeScheme ).filter( ( line ) => line !== "" );
 
 /**
  * Returns the host name of an address for compact displays, or the address itself when it cannot be parsed.

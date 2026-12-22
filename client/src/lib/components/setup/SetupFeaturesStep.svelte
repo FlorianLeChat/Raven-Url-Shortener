@@ -9,8 +9,8 @@
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import Icon from "#lib/components/ui/Icon.svelte";
-    import Toggle from "flowbite-svelte/Toggle.svelte";
     import Button from "flowbite-svelte/Button.svelte";
+    import Toggle from "flowbite-svelte/Toggle.svelte";
     import { FEATURES } from "#lib/config/features.js";
     import Heading from "flowbite-svelte/Heading.svelte";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
@@ -42,7 +42,7 @@
                 <div class="flex-1">
                     <Heading class="font-medium text-base text-inherit dark:text-inherit" tag="h3">{feature.title()}</Heading>
 
-                    <P class="mt-0.5 max-w-prose text-sm text-zinc-600 dark:text-zinc-400" id={descriptionId}>
+                    <P class="mt-0.5 max-w-reading text-sm text-zinc-600 dark:text-zinc-400" id={descriptionId}>
                         {feature.description()}
                     </P>
                 </div>

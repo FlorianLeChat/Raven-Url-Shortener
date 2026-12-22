@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Mailer;
 
-use Symfony\Component\Mime\RawMessage;
 use Symfony\Component\Mailer\Envelope;
+use Symfony\Component\Mime\RawMessage;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\Dsn;
 use App\Domain\Instance\Port\InstanceSettingsRepository;
-use Symfony\Component\Mailer\Transport\TransportInterface;
 use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
+use Symfony\Component\Mailer\Transport\TransportInterface;
+use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
 use Symfony\Component\Mailer\Transport\TransportFactoryInterface;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
@@ -20,11 +22,20 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
  *  email, in the API as in the `worker` service, without a restart. The connection uses implicit TLS (`smtps`) when the
  *  settings ask for it, STARTTLS otherwise, when the server offers it (see SmtpSettings::$implicitTls).
  * It keeps no connection between emails: a FrankenPHP worker or a Messenger worker reuses the service.
+ * A silent mail server is given up after TIMEOUT: the administrator waits for the test email during the request
+ *  (see SettingsTestMailer).
  *
  * @author Claude
  */
 final readonly class SettingsTransport implements TransportInterface
 {
+    /**
+     * Seconds the connection, then each answer of the mail server, may take. PHP waits for 60 by default.
+     *
+     * @author Claude
+     */
+    public const int TIMEOUT = 15;
+
     /**
      * @param TransportFactoryInterface $smtpFactory Factory of the SMTP transports of the mailer
      *  (`mailer.transport_factory.smtp`).
@@ -53,7 +64,14 @@ final readonly class SettingsTransport implements TransportInterface
         $scheme = $smtp->implicitTls ? 'smtps' : 'smtp';
         $dsn = new Dsn($scheme, $smtp->host, $smtp->username, $smtp->password, $smtp->port);
 
-        return $this->smtpFactory->create($dsn)->send($message, $envelope);
+        $transport = $this->smtpFactory->create($dsn);
+        $stream = $transport instanceof SmtpTransport ? $transport->getStream() : null;
+
+        if ($stream instanceof SocketStream) {
+            $stream->setTimeout(self::TIMEOUT);
+        }
+
+        return $transport->send($message, $envelope);
     }
 
     /**

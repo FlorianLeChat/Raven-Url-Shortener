@@ -158,4 +158,14 @@ final readonly class InstanceResponder
 
         return new JsonResponse($body, Response::HTTP_CREATED);
     }
+
+    /**
+     * Answers a check that passed, of the setup token or of the mail server, with an empty 204 response.
+     *
+     * @author Claude
+     */
+    public function done(): Response
+    {
+        return new Response(status: Response::HTTP_NO_CONTENT);
+    }
 }

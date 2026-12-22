@@ -6,8 +6,8 @@
      *
      * @author Claude
      */
-    import type { Link } from "#lib/api/types.js";
     import * as m from "#lib/locales/messages.js";
+    import type { Link } from "#lib/api/types.js";
     import { recordManage } from "#lib/utils/history.js";
     import { manager } from "#lib/state/manager.svelte.js";
     import KeyRotationAlert from "./KeyRotationAlert.svelte";
@@ -26,7 +26,7 @@
     {
         manager.open( "owner", key, null );
         manager.update( link );
-        await recordManage( { query: "", page: 1, link: true }, link.slug, true );
+        await recordManage( { query: "", state: "", page: 1, link: true }, link.slug, true );
 
         const result = await getManagedLink( link.id, manager.key );
 

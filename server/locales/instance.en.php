@@ -6,6 +6,10 @@ return [
         . 'app:setup-token".',
     'link_creation_disabled' => 'The administrator has turned off the creation of short links on this instance. '
         . 'Try again later.',
+    'mail_server_failed' => 'The mail server did not accept the email. Check its host, its port, the encryption and '
+        . 'the account credentials.',
+    'mail_server_not_configured' => 'No mail server is turned on for this instance. Save the mail server settings '
+        . 'first, then send the test again.',
     'mqtt_disabled' => 'The administrator has turned off the MQTT brokers on this instance: remove the "mqttUrl" '
         . 'option.',
     'password_required_again' => 'Type the password again: the server or the account changed.',

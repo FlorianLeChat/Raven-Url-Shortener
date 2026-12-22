@@ -32,4 +32,4 @@
 
 <PageTitle id={titleId} {title} {keyword} tone="iris" focusable />
 
-<P class="mt-2 max-w-prose text-zinc-600 dark:text-zinc-400">{lead}</P>
+<P class="mt-2 max-w-reading text-zinc-600 dark:text-zinc-400">{lead}</P>

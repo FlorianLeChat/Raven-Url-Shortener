@@ -6,25 +6,26 @@
      * which sends an empty value. A date typed in the reader's time zone is sent as an ISO date, as the shortener does.
      * The field shows the saved value until the reader types another one, which stays while they go to another tab or
      * save another field, and leaving the page then asks first. "Save" waits for a value that differs from the saved
-     * one; a typed password is cleared once saved. Removing the password opens the link to anyone, so it asks once more
-     * in place. Removing a value takes its button away, so the focus goes to the field. A number field binds a number,
+     * one; a typed password is cleared once saved. Removing the password opens the link to anyone, and a new slug breaks
+     * every short link already shared, so both ask once more in place. Removing a value takes its button away, so the focus goes to the field. A number field binds a number,
      * or nothing once emptied, so the typed value is read as text before it is checked or sent. From 640px its buttons
      * sit in a column of one fixed width, wide enough for both of them in French, so the fields of every row of the
-     * card end on the same edge.
+     * card end on the same edge. `shortcuts` adds quick values under the field, such as the durations of an expiration
+     * date, which only fill it: the reader still saves.
      *
      * @author Claude
      */
-    import { tick } from "svelte";
     import P from "flowbite-svelte/P.svelte";
+    import { tick, type Snippet } from "svelte";
     import * as m from "#lib/locales/messages.js";
     import { patchLink } from "#lib/api/manage.js";
     import Input from "flowbite-svelte/Input.svelte";
     import Label from "flowbite-svelte/Label.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
+    import ConfirmButton from "./ConfirmButton.svelte";
     import Helper from "flowbite-svelte/Helper.svelte";
     import type { LinkField } from "#lib/api/types.js";
-    import ConfirmButton from "./ConfirmButton.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { manager } from "#lib/state/manager.svelte.js";
     import { focusAfterUpdate } from "#lib/utils/browser.js";
@@ -36,16 +37,22 @@
         help,
         initial = "",
         type = "text",
+        min,
+        max,
         isSet = false,
-        disabled = false
+        disabled = false,
+        shortcuts
     }: {
         field: LinkField;
         label: string;
         help: string;
         initial?: string;
         type?: "url" | "text" | "email" | "password" | "datetime-local" | "number";
+        min?: string | number;
+        max?: string | number;
         isSet?: boolean;
         disabled?: boolean;
+        shortcuts?: Snippet<[ ( next: string ) => void ]>;
     } = $props();
 
     const fieldId = $props.id();
@@ -57,7 +64,7 @@
 
     const value = $derived( manager.draftOf( field ) ?? initial );
 
-    let isConfirming = $state( false );
+    let confirming = $state<"removal" | "slug" | null>( null );
     let question = $state<HTMLElement | null>( null );
     let shown = $state( false );
     let saving = $state( false );
@@ -91,7 +98,7 @@
 
         saving = false;
 
-        isConfirming = false;
+        confirming = null;
 
         if ( result.ok )
         {
@@ -99,7 +106,7 @@
             manager.update( result.data );
             saved = true;
 
-            if ( next === "" )
+            if ( next === "" || field === "slug" )
             {
                 await focusAfterUpdate( fieldId );
             }
@@ -121,8 +128,24 @@
     const write = ( next: string | number | null | undefined ): void =>
     {
         manager.draftLink( field, next ?? "", initial );
+        confirming = null;
         saved = false;
         error = null;
+    };
+
+    /**
+     * Asks once more, and moves the focus to the question.
+     *
+     * @param change Change to confirm.
+     * @author Claude
+     */
+    const ask = async ( change: "removal" | "slug" ): Promise<void> =>
+    {
+        saved = false;
+        error = null;
+        confirming = change;
+        await tick();
+        question?.focus();
     };
 
     /**
@@ -139,39 +162,42 @@
             return;
         }
 
-        isConfirming = true;
-        await tick();
-        question?.focus();
+        await ask( "removal" );
     };
 
     /**
-     * Removes the password once the reader confirmed it. A refusal gives the focus back to the button that asked.
+     * Removes the password or saves the slug once the reader confirmed it. A refusal gives the focus back to where the
+     * change came from.
      *
      * @author Claude
      */
-    const confirmRemoval = async (): Promise<void> =>
+    const confirm = async (): Promise<void> =>
     {
-        await save( "" );
+        const isSlug = confirming === "slug";
+
+        await save( isSlug ? typed : "" );
 
         if ( error )
         {
-            await focusAfterUpdate( removeId );
+            await focusAfterUpdate( isSlug ? fieldId : removeId );
         }
     };
 
     /**
-     * Closes the question and gives the focus back to the button that asked it.
+     * Closes the question and gives the focus back to where it came from.
      *
      * @author Claude
      */
-    const cancelRemoval = (): void =>
+    const cancel = (): void =>
     {
-        isConfirming = false;
-        void focusAfterUpdate( removeId );
+        const origin = confirming === "slug" ? fieldId : removeId;
+
+        confirming = null;
+        void focusAfterUpdate( origin );
     };
 
     /**
-     * Saves the typed value.
+     * Saves the typed value, or asks once more first when it is a slug.
      *
      * @param event Submission of the form.
      * @author Claude
@@ -182,7 +208,7 @@
 
         if ( canSave )
         {
-            void save( typed );
+            void ( field === "slug" ? ask( "slug" ) : save( typed ) );
         }
     };
 </script>
@@ -196,6 +222,8 @@
             class={[ isMachine ? "font-mono" : "font-sans", field === "password" && "pe-10" ]}
             type={field === "password" && shown ? "text" : type}
             color={error ? "red" : "default"}
+            {min}
+            {max}
             {disabled}
             bind:value={() => value, write}
             autocomplete="off"
@@ -211,13 +239,13 @@
     </div>
 
     <div class="flex gap-2 max-sm:order-last sm:justify-end">
-        {#if isRemovable && isSet && !isConfirming}
+        {#if isRemovable && isSet && confirming === null}
             <Button id={removeId} color="alternative" disabled={disabled || saving} onclick={remove}>
                 {m.manage_setting_remove()}
             </Button>
         {/if}
 
-        <Button class="gap-2" type="submit" color="alternative" disabled={disabled || saving || !canSave}>
+        <Button class="gap-2" type="submit" color="alternative" disabled={disabled || saving || !canSave || confirming === "slug"}>
             {#if saving}
                 <Spinner class="me-1" size="4" color="gray" />
             {/if}
@@ -226,7 +254,13 @@
         </Button>
     </div>
 
-    <Helper class={[ "sm:col-span-2", error && "text-red-700 dark:text-red-400" ]} id={`${ fieldId }-help`} aria-live="polite">
+    {#if shortcuts}
+        <div class="sm:col-span-2">
+            {@render shortcuts( write )}
+        </div>
+    {/if}
+
+    <Helper class={[ "max-w-reading sm:col-span-2", error && "text-red-700 dark:text-red-400" ]} id={`${ fieldId }-help`} aria-live="polite">
         {#if error}
             {error}
         {:else if saved}
@@ -239,7 +273,8 @@
         {/if}
     </Helper>
 
-    {#if isConfirming}
+    {#if confirming !== null}
+        {@const isSlug = confirming === "slug"}
         <div
             class="order-last mt-1.5 flex flex-wrap items-center gap-2 sm:col-span-2"
             role="group"
@@ -249,8 +284,10 @@
             bind:this={question}
         >
             <P class="w-full text-sm text-zinc-600 dark:text-zinc-400">
-                <strong class="font-medium text-zinc-950 dark:text-zinc-50" id={questionId}>{m.manage_setting_password_remove_question()}</strong>
-                <span id={questionHelpId}>{m.manage_setting_password_remove_help()}</span>
+                <strong class="font-medium text-zinc-950 dark:text-zinc-50" id={questionId}>
+                    {isSlug ? m.manage_action_slug_question( { slug: initial } ) : m.manage_setting_password_remove_question()}
+                </strong>
+                <span id={questionHelpId}>{isSlug ? m.manage_setting_slug_help() : m.manage_setting_password_remove_help()}</span>
             </P>
 
             <Button
@@ -258,17 +295,17 @@
                 size="xs"
                 color="alternative"
                 disabled={saving}
-                onclick={cancelRemoval}
+                onclick={cancel}
             >
                 {m.common_cancel()}
             </Button>
 
             <ConfirmButton
-                label={m.manage_setting_password_remove_confirm()}
-                icon="trash"
-                destructive
+                label={isSlug ? m.manage_action_slug_confirm() : m.manage_setting_password_remove_confirm()}
+                icon={isSlug ? "refresh" : "trash"}
+                destructive={!isSlug}
                 running={saving}
-                onclick={() => void confirmRemoval()}
+                onclick={() => void confirm()}
             />
         </div>
     {/if}

@@ -2,13 +2,15 @@
     /**
      * One created link: the short link and its target, the rules it follows, its copy and share buttons, and a details
      * panel with its QR code, its API key and its webhook secret. The panel of the first link starts open so the
-     * secrets shown only once are in view. Both links open in a new tab, so following one never closes the page holding
+     * secrets shown only once are in view. A link held by a server the reader hosts ends on the name of that server,
+     * muted like the prefix. Both links open in a new tab, so following one never closes the page holding
      * those secrets. The short link prefix depends on the host serving the site, so it is read once mounted. Both links
      * are 24px tall, the smallest target WCAG 2.2 allows, since one sits right under the other. The expand button is
      * 34px square, the height of the xs text buttons beside it. A link sharing a new API key shows it like the first
      * one, though only the answer creating that one carried it. A link with an API key offers its management page in a
      * new tab, the slug filled in from the address: the key never goes into an address, so the reader pastes it there,
-     * and the results stay open behind. A link that joined a key the reader holds offers the same page, without showing
+     * and the results stay open behind. Once this device remembers the link, when the reader ticks it below the key,
+     * that page opens it at once. A link that joined a key the reader holds offers the same page, without showing
      * that key.
      *
      * @author Claude
@@ -25,9 +27,12 @@
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import { NEUTRAL_BADGE } from "#lib/config/badges.js";
+    import { remembered } from "#lib/state/remembered.svelte.js";
     import CopyButton from "#lib/components/ui/CopyButton.svelte";
-    import { shortUrl, shortUrlPrefix } from "#lib/utils/links.js";
+    import NewTabMark from "#lib/components/ui/NewTabMark.svelte";
+    import RememberKey from "#lib/components/ui/RememberKey.svelte";
     import { formatApiDate, formatNumber } from "#lib/utils/format.js";
+    import { shortUrl, shortUrlPrefix, shortUrlSuffix } from "#lib/utils/links.js";
 
     let {
         id,
@@ -39,12 +44,33 @@
 
     let expanded = $derived( open );
     let prefix = $state( "/redirect/" );
+    let suffix = $state( "" );
 
     const url = $derived( shortUrl( link.slug ) );
     const detailsId = $props.id();
     const options = $derived( link.options );
     const isSafeTarget = $derived( isHttpUrl( link.url ) );
     const manageUrl = $derived( resolve( `/manage?link=${ encodeURIComponent( link.slug ) }` ) );
+
+    const isRemembered = $derived( remembered.has( link.id ) );
+
+    /**
+     * Has this device remember the link and its key, or forget them.
+     *
+     * @param remembers Whether the reader ticked the box.
+     * @author Claude
+     */
+    const remember = ( remembers: boolean ): void =>
+    {
+        if ( remembers && apiKey )
+        {
+            remembered.remember( link, apiKey );
+        }
+        else
+        {
+            remembered.forget( link.id );
+        }
+    };
 
     const facts = $derived( [
         options.passwordProtected ? m.common_password() : null,
@@ -57,6 +83,7 @@
     onMount( () =>
     {
         prefix = shortUrlPrefix();
+        suffix = shortUrlSuffix();
     } );
 </script>
 
@@ -65,12 +92,12 @@
         <div class="min-w-0">
             <a
                 {id}
-                class="inline-block py-0.5 font-mono font-medium wrap-anywhere text-primary-700 hover:underline dark:text-primary-400"
+                class="inline-block py-0.5 font-mono max-sm:py-2 font-medium wrap-anywhere text-primary-700 hover:underline dark:text-primary-400"
                 href={url}
                 target="_blank"
                 rel="external noopener noreferrer"
             >
-                <span class="text-zinc-600 dark:text-zinc-400">{prefix}</span>{link.slug}
+                <span class="text-zinc-600 dark:text-zinc-400">{prefix}</span>{link.slug}<span class="text-zinc-600 dark:text-zinc-400">{suffix}</span>
             </a>
 
             {#if isSafeTarget}
@@ -98,7 +125,7 @@
         </div>
 
         <div class="flex gap-1.5 md:justify-end">
-            <CopyButton text={url} label={m.common_copy()} />
+            <CopyButton text={url} label={m.common_copy()} name={m.common_named_action( { action: m.common_copy(), name: link.slug } )} />
 
             <ShareMenu {url} slug={link.slug} />
 
@@ -136,6 +163,10 @@
                     </dl>
                 {/if}
 
+                {#if apiKey}
+                    <RememberKey bind:checked={() => isRemembered, remember} />
+                {/if}
+
                 {#if apiKey || joined}
                     <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
                         <Button
@@ -149,9 +180,10 @@
                         >
                             <Icon name="key" class="size-3.5" />
                             {m.results_manage()}
+                            <NewTabMark />
                         </Button>
 
-                        <span class="text-xs text-zinc-600 dark:text-zinc-400">{m.results_manage_help()}</span>
+                        <span class="text-xs text-zinc-600 dark:text-zinc-400">{isRemembered ? m.results_manage_help_remembered() : m.results_manage_help()}</span>
                     </div>
                 {/if}
             </div>

@@ -145,7 +145,7 @@ test( "Lets the creator sign in with the management key, change and rotate the l
 
     const rememberedLinks = page.getByRole( "region", { name: "Remembered on this device" } );
 
-    await page.getByRole( "button", { name: "Forget the key" } ).click();
+    await page.getByRole( "button", { name: "Sign out" } ).click();
     await rememberedLinks.getByRole( "button", { name: "Open docs" } ).click();
     await expect( page.getByRole( "heading", { level: 1, name: "Under the wing. Manage this link" } ) ).toBeFocused();
     await expect( page.getByRole( "heading", { level: 2, name: /\/redirect\/docs$/ } ) ).toBeVisible();
@@ -173,6 +173,8 @@ test( "Lets the creator sign in with the management key, change and rotate the l
     await chart.press( "ArrowLeft" );
     await chart.press( "ArrowLeft" );
     await expect( chart ).toHaveAttribute( "aria-valuetext", / 5 visits$/ );
+    await chart.hover( { position: { x: 50, y: 50 } } );
+    await expect( chart ).toHaveAttribute( "aria-valuetext", / 0 visits$/ );
 
     await statistics.getByText( "7 days" ).click();
     await expect( chart ).toHaveAttribute( "aria-valuemax", "6" );
@@ -195,8 +197,16 @@ test( "Lets the creator sign in with the management key, change and rotate the l
 
     const slug = page.getByRole( "textbox", { name: "Slug" } );
 
+    const slugQuestion = page.getByRole( "group", { name: "Replace the slug docs?" } );
+
     await slug.fill( "taken" );
     await slug.press( "Enter" );
+    await expect( slugQuestion ).toBeFocused();
+    await slugQuestion.getByRole( "button", { name: "Cancel" } ).click();
+    await expect( slug ).toBeFocused();
+    await slug.press( "Enter" );
+    await slugQuestion.getByRole( "button", { name: "Replace it for good" } ).click();
+    await expect( slug ).toBeFocused();
     await expect( slug ).toHaveAttribute( "aria-invalid", "true" );
     await expect( page.getByText( "This slug is already taken." ) ).toBeVisible();
 
@@ -214,7 +224,7 @@ test( "Lets the creator sign in with the management key, change and rotate the l
     await page.getByRole( "tab", { name: "Overview" } ).press( "ArrowRight" );
     await expect( page.getByRole( "tab", { name: "Settings" } ) ).toBeFocused();
     await expect( slug ).toHaveValue( "taken" );
-    await page.getByRole( "button", { name: "Forget the key" } ).click();
+    await page.getByRole( "button", { name: "Sign out" } ).click();
     await expect( page.getByRole( "dialog", { name: "Leave without saving?" } ) ).toBeVisible();
     await page.getByRole( "button", { name: "Stay on this page" } ).click();
 
@@ -232,6 +242,8 @@ test( "Lets the creator sign in with the management key, change and rotate the l
         { field: "maxVisits", value: "250" }
     ] );
 
+    await page.getByRole( "button", { name: "Replace the key" } ).click();
+    await expect( page.getByRole( "group", { name: "Replace the key of docs? The old one stops working at once." } ) ).toBeFocused();
     await page.getByRole( "button", { name: "Replace the key" } ).click();
     await expect( page.getByText( "The new management key is shown only once." ) ).toBeVisible();
     await expect( page.getByText( NEW_KEY ) ).toBeVisible();
@@ -355,8 +367,9 @@ test( "Lets the administrator search every link, open one and come back to the r
 
     await page.goto( "/manage", { waitUntil: "networkidle" } );
     await page.getByText( "I run this instance" ).click();
-    await expect( page.getByText( "Sent only to the API. It is never kept in this browser." ) ).toBeVisible();
+    await expect( page.getByText( "Sent only to the server. It is never kept in this browser." ) ).toBeVisible();
     await expect( page.getByLabel( "Short link" ) ).toHaveCount( 0 );
+    await expect( page.getByRole( "button", { name: "Open the links" } ) ).toHaveAccessibleDescription( "Enter the administrator key to open the links." );
     await page.getByRole( "textbox", { name: "Administrator key" } ).fill( ADMIN_KEY );
     await page.getByRole( "button", { name: "Open the links" } ).click();
     await expect( page.getByRole( "heading", { level: 1, name: "The whole flock. Run the instance" } ) ).toBeFocused();
@@ -410,7 +423,7 @@ test( "Lets the administrator search every link, open one and come back to the r
 
     await instanceTab.click();
     await expect( instance.getByText( "Reports: 1 · Trust: 2" ) ).toBeVisible();
-    await expect( instance.getByText( "php bin/console app:trust-request list" ) ).toBeVisible();
+    await expect( instance.getByText( "Review them" ) ).toBeVisible();
     await expect( instance.getByRole( "slider", { name: "Links created a day" } ) ).toHaveAttribute( "aria-valuetext", / 0 links$/ );
     await instance.getByRole( "button", { name: "Manage docs" } ).click();
     await expect( managed ).toBeVisible();
@@ -421,7 +434,7 @@ test( "Lets the administrator search every link, open one and come back to the r
     expect( searches ).toHaveLength( 4 );
     expect( statisticsRequests ).toContain( `/v1/statistics?days=30 ${ ADMIN_KEY }` );
 
-    await page.getByRole( "button", { name: "Forget the key" } ).click();
+    await page.getByRole( "button", { name: "Sign out" } ).click();
     await expect( page.getByRole( "button", { name: "Open the link" } ) ).toBeVisible();
     await expect( page ).toHaveURL( /\/manage$/ );
 
@@ -552,6 +565,8 @@ test( "Lets the creator attach links to one key, open and detach them, and keeps
     const keyField = form.getByLabel( "Current management key of that link" );
     const submit = form.getByRole( "button", { name: "Attach the link" } );
 
+    await expect( submit ).toHaveAccessibleDescription( "Give the short link and its current key to attach it." );
+
     for ( const [ name, key, message ] of [
         [ "not a link", guestKey, "This is not a short link, a slug or a UUID." ],
         [ "unknown", guestKey, "This short link does not exist." ],
@@ -613,6 +628,8 @@ test( "Lets the creator attach links to one key, open and detach them, and keeps
         const dialog = page.getByRole( "dialog", { name: "Leave without your keys?" } );
 
         await expect( dialog.getByRole( "button", { name: "Download and continue" } ) ).toBeFocused();
+        expect( await dialog.evaluate( ( element ) => getComputedStyle( element, "::backdrop" ).backgroundColor ) )
+            .toBe( "rgba(0, 0, 0, 0.6)" );
         await dialog.getByRole( "button", { name: "Stay on this page" } ).click();
         await expect( dialog ).toBeHidden();
     }
@@ -790,6 +807,7 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
     } );
 
     await page.getByRole( "tab", { name: "Keys" } ).click();
+    await expect( page.getByRole( "tab", { name: "Keys" } ) ).toBeInViewport( { ratio: 1 } );
     await expect( page.getByText( "In use" ) ).toBeVisible();
     await expect( page.getByRole( "button", { name: "Change the key of Administrator" } ) ).toHaveCount( 0 );
     await expect( page.getByRole( "button", { name: "Revoke the key of Administrator" } ) ).toHaveCount( 0 );

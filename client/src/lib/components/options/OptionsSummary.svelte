@@ -4,7 +4,8 @@
      * the links. It stays in view while the options scroll on wide screens. Between the options and the consent, the
      * key entry takes an administrator API key or an access key, as a checkout takes a promo code (see `SummaryKey`).
      * The button waits for the acceptance of the legal documents, asked just above it so the reader agrees at the
-     * moment they create the links. What the button waits for, options to fix or the consent, given for the first time
+     * moment they create the links. An option turned on and not filled in is listed as "To complete", and a button under
+     * the reason leads to its field, unfolding the advanced options when it is one of them. What the button waits for, options to fix or the consent, given for the first time
      * or again after the documents changed, sits right under it and describes it, so a screen reader hears why it is
      * disabled. The note on the anti-robot check shows only when the check is enabled and the key applied in the
      * summary does not lift it, as the ALTCHA line of the footer does. Links created without their management can never
@@ -28,6 +29,7 @@
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import { access } from "#lib/state/access.svelte.js";
     import { consent } from "#lib/state/consent.svelte.js";
+    import { focusAfterUpdate } from "#lib/utils/browser.js";
     import { shortener } from "#lib/state/shortener.svelte.js";
     import LegalConsent from "#lib/components/legal/LegalConsent.svelte";
     import { recordResults, backToAddresses } from "#lib/utils/history.js";
@@ -57,22 +59,57 @@
     const canCreate = $derived( access.canCreate && shortener.canSubmit && consent.accepted && !shortener.submitting );
     const showsCaptcha = $derived( access.captchaEnabled && !access.skipsCaptcha );
 
-    const hasExpiration = $derived( options.expirationEnabled && options.expiresAt !== "" );
-    const expiration = $derived( hasExpiration ? formatLocalDateTime( options.expiresAt ) : null );
-
-    const visitLimit = $derived.by( () =>
+    /**
+     * Value of an option in the summary: nothing while it is off, and what is left to do while its fields hold a
+     * problem.
+     *
+     * @param isOn Whether the option is turned on.
+     * @param problem Problem of its fields.
+     * @param describe Describes the option once it is filled in.
+     */
+    const describeOption = ( isOn: boolean, problem: string | null, describe: () => string ): string | null =>
     {
-        if ( !options.maxVisitsEnabled )
+        if ( !isOn )
         {
             return null;
         }
 
+        return problem === null ? describe() : m.summary_to_complete();
+    };
+
+    const problems = $derived( [
+        { label: m.common_password(), field: options.passwordProblem === "mismatch" ? "password-confirmation" : "password", problem: options.passwordProblem },
+        { label: m.options_expiration_title(), field: "expires-at", problem: options.expirationProblem },
+        { label: m.common_visit_limit(), field: "max-visits", problem: options.maxVisitsProblem },
+        { label: m.manage_setting_reminder(), field: "reminder-email", problem: options.reminderProblem },
+        { label: m.options_webhook_title(), field: "webhook-url", problem: options.webhookProblem },
+        { label: m.options_mqtt_title(), field: options.mqttProblem === "topic" ? "mqtt-topic" : "mqtt-url", problem: options.mqttProblem }
+    ].filter( ( { problem } ) => problem !== null ) );
+
+    /**
+     * Brings the reader to the field an option waits for, unfolding the advanced options when it is one of theirs.
+     *
+     * @param field Identifier of the field.
+     * @author Claude
+     */
+    const goToField = ( field: string ): void =>
+    {
+        if ( options.webhookProblem !== null || options.mqttProblem !== null )
+        {
+            options.showsAdvanced = true;
+        }
+
+        void focusAfterUpdate( field );
+    };
+
+    const describeVisitLimit = (): string =>
+    {
         const count = formatNumber( options.maxVisits );
 
         return options.maxVisitsAction === "expire"
             ? m.summary_max_visits_expire( { count } )
             : m.summary_max_visits_delete( { count } );
-    } );
+    };
 
     const apiManagement = $derived( options.reminderActive ? m.summary_api_reminder() : m.common_yes() );
 
@@ -97,17 +134,26 @@
     } );
 
     const rows = $derived( [
-        { label: m.common_password(), value: options.hasPassword ? m.common_yes() : null },
-        { label: m.options_expiration_title(), value: expiration },
-        { label: m.common_visit_limit(), value: visitLimit },
-        { label: m.options_api_title(), value: options.apiManagement ? apiManagement : null },
+        { label: m.common_password(), value: describeOption( options.passwordEnabled, options.passwordProblem, m.common_yes ) },
+        {
+            label: m.options_expiration_title(),
+            value: describeOption( options.expirationEnabled, options.expirationProblem, () => formatLocalDateTime( options.expiresAt ) )
+        },
+        { label: m.common_visit_limit(), value: describeOption( options.maxVisitsEnabled, options.maxVisitsProblem, describeVisitLimit ) },
+        { label: m.options_api_title(), value: describeOption( options.apiManagement, options.reminderProblem, () => apiManagement ) },
         { label: m.results_api_key(), value: managementKey },
-        { label: m.options_webhook_title(), value: options.webhookActive ? describeEvents( options.webhookEvents.length ) : null },
-        { label: m.options_mqtt_title(), value: options.mqttActive ? describeEvents( options.mqttEvents.length ) : null }
+        {
+            label: m.options_webhook_title(),
+            value: describeOption( options.webhookActive, options.webhookProblem, () => describeEvents( options.webhookEvents.length ) )
+        },
+        {
+            label: m.options_mqtt_title(),
+            value: describeOption( options.mqttActive, options.mqttProblem, () => describeEvents( options.mqttEvents.length ) )
+        }
     ].filter( ( row ) => row.value !== null ) );
 
     /**
-     * Creates the links and, when at least one was created, throws confetti from the button that was pressed. Links
+     * Creates the links and, when every one was created, throws confetti from the button that was pressed. Links
      * carrying secrets shown once wait for their download instead, which the results celebrate. The button leaves the
      * page with the step, so its box is read before the submission.
      *
@@ -121,9 +167,7 @@
         await shortener.submit();
         recordResults();
 
-        const hasCreated = shortener.results.some( ( result ) => result.link !== null );
-
-        if ( hasCreated && !shortener.hasUnsavedSecrets )
+        if ( shortener.hasCreatedAll && !shortener.hasUnsavedSecrets )
         {
             await celebrate( origin );
         }
@@ -229,14 +273,22 @@
             {blocker ?? ""}
         </P>
 
+        {#if access.canCreate && problems.length > 0}
+            <div class="mb-1 flex flex-wrap justify-center gap-1.5" role="group" aria-label={m.summary_problems()}>
+                {#each problems as { label, field } ( field )}
+                    <Button size="xs" color="alternative" onclick={() => goToField( field )}>{label}</Button>
+                {/each}
+            </div>
+        {/if}
+
         <Button class="gap-2" color="alternative" disabled={shortener.submitting} onclick={backToAddresses}>
             <Icon name="back" />
             {m.summary_back()}
         </Button>
 
         {#if showsCaptcha}
-            <P class="flex items-center justify-center gap-1.5 text-center text-xs text-zinc-600 dark:text-zinc-400">
-                <Icon name="shield" class="size-3.5" />
+            <P class="flex items-start justify-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+                <Icon name="shield" class="mt-px size-3.5 shrink-0" />
                 {m.common_captcha()}
             </P>
         {/if}

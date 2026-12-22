@@ -2,7 +2,8 @@
     /**
      * First step: the addresses to shorten. An address is added with the field at the top. A paste adds one row per
      * line at once, as does a valid address pasted in the empty field, and an address still typed in the field joins
-     * the list when the reader continues, so nothing they wrote is lost. The empty row is offered only under a list,
+     * the list when the reader continues, so nothing they wrote is lost. The addresses beyond the limit stay in that
+     * field, which waits for a free row or for the next submission. Removing an address, or all of them, can be undone. The empty row is offered only under a list,
      * since the field above already plays its part before. The short link prefix depends on the host serving the site,
      * so it is read once mounted. Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one
      * is a labelled `<section>`.
@@ -17,6 +18,7 @@
     import * as m from "#lib/locales/messages.js";
     import ClosedNotice from "./ClosedNotice.svelte";
     import Input from "flowbite-svelte/Input.svelte";
+    import Label from "flowbite-svelte/Label.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import { isSingular } from "#lib/utils/format.js";
     import Button from "flowbite-svelte/Button.svelte";
@@ -25,8 +27,8 @@
     import { MAX_ADDRESSES } from "#lib/config/shortener.js";
     import { focusAfterUpdate } from "#lib/utils/browser.js";
     import { continueToOptions } from "#lib/utils/history.js";
-    import { completeScheme, findAddressProblem } from "#lib/utils/url.js";
     import { shortener } from "#lib/state/shortener.svelte.js";
+    import { completeScheme, findAddressProblem } from "#lib/utils/url.js";
 
     const stepId = $props.id();
     const undoId = `${ stepId }-undo`;
@@ -34,11 +36,10 @@
     const pasteId = `${ stepId }-paste`;
 
     let list = $state<HTMLElement | null>( null );
-    let draft = $state( "" );
     let prefix = $state( "/redirect/" );
     let skipped = $state( 0 );
 
-    const hasDraft = $derived( draft.trim() !== "" );
+    const hasDraft = $derived( shortener.draft.trim() !== "" );
     const isFull = $derived( shortener.remaining === 0 );
     const hasTypedAddress = $derived( shortener.rows.some( ( row ) => row.url.trim() !== "" ) );
     const showProblemCount = $derived( shortener.invalidRows.length > 0 && ( shortener.attempted || hasTypedAddress ) );
@@ -61,7 +62,6 @@
     const addDraft = ( text: string ) =>
     {
         skipped = shortener.addAddresses( text );
-        draft = "";
     };
 
     /**
@@ -99,7 +99,7 @@
     };
 
     /**
-     * Brings the list back, and moves the focus to the button that empties it.
+     * Brings back what was removed, and moves the focus to the button that empties the list.
      *
      * @author Claude
      */
@@ -110,15 +110,21 @@
     };
 
     /**
-     * Adds the address left in the field, then goes to the options, or moves the focus to the first field to fix.
+     * Adds the address left in the field, then goes to the options, or moves the focus to the first field to fix. When
+     * the list has just run out of room, the step stays, so the reader learns that some addresses wait in the field.
      *
      * @author Claude
      */
     const next = async (): Promise<void> =>
     {
-        if ( hasDraft )
+        if ( hasDraft && !isFull )
         {
-            addDraft( draft );
+            addDraft( shortener.draft );
+
+            if ( skipped > 0 )
+            {
+                return;
+            }
         }
 
         continueToOptions();
@@ -131,7 +137,7 @@
         if ( event.key === "Enter" )
         {
             event.preventDefault();
-            addDraft( draft );
+            addDraft( shortener.draft );
         }
     };
 
@@ -140,7 +146,7 @@
         const text = event.clipboardData?.getData( "text" ) ?? "";
         const isAddress = findAddressProblem( completeScheme( text ), "" ) === null;
 
-        if ( text.includes( "\n" ) || ( isAddress && !hasDraft ) )
+        if ( text.trim().includes( "\n" ) || ( isAddress && !hasDraft ) )
         {
             event.preventDefault();
             addDraft( text );
@@ -162,23 +168,28 @@
     class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
     aria-label={m.addresses_region()}
 >
-    <div class="flex gap-2 border-b border-zinc-200 p-4 dark:border-zinc-800">
-        <Input
-            id={pasteId}
-            class="font-sans"
-            type="url"
-            bind:value={draft}
-            disabled={isFull}
-            {onkeydown}
-            {onpaste}
-            placeholder={m.addresses_paste_placeholder()}
-            aria-label={m.addresses_paste_label()}
-        />
+    <div class="border-b border-zinc-200 p-4 dark:border-zinc-800">
+        <Label class="mb-1.5" for={pasteId}>{m.addresses_paste_label()}</Label>
 
-        <Button class="shrink-0 gap-2" color="alternative" disabled={isFull} onclick={() => addDraft( draft )}>
-            {m.addresses_add()}
-            <Kbd class="hidden px-1.5 py-0.5 text-xs sm:inline" aria-hidden="true">{m.addresses_add_key()}</Kbd>
-        </Button>
+        <div class="flex gap-2">
+            <Input
+                id={pasteId}
+                class="font-sans"
+                inputmode="url"
+                autocapitalize="none"
+                autocomplete="off"
+                spellcheck={false}
+                bind:value={shortener.draft}
+                {onkeydown}
+                {onpaste}
+                placeholder={m.addresses_paste_placeholder()}
+            />
+
+            <Button class="shrink-0 gap-2" color="alternative" disabled={isFull} onclick={() => addDraft( shortener.draft )}>
+                {m.addresses_add()}
+                <Kbd class="hidden px-1.5 py-0.5 text-xs sm:inline" aria-hidden="true">{m.addresses_add_key()}</Kbd>
+            </Button>
+        </div>
     </div>
 
     {#if shortener.rows.length > 0}
@@ -214,8 +225,8 @@
             </Button>
         {/if}
 
-        <span class="ms-auto flex flex-wrap justify-end gap-x-3">
-            <span role="status">{countLabel}</span>
+        <span class="ms-auto flex flex-wrap justify-end gap-x-3" role="status">
+            <span>{countLabel}</span>
 
             {#if showProblemCount}
                 <span class="text-red-700 dark:text-red-400">{problemLabel}</span>
@@ -244,9 +255,11 @@
     <div class="flex shrink-0 flex-wrap items-center justify-end gap-2 max-sm:flex-col-reverse max-sm:items-stretch">
         {#if shortener.rows.length > 0}
             <Button id={clearId} color="alternative" onclick={clear}>{m.addresses_clear()}</Button>
-        {:else if shortener.clearedRows.length > 0}
+        {/if}
+
+        {#if shortener.removedRows.length > 0}
             <P class="flex items-center gap-2 text-sm text-zinc-600 max-sm:justify-between dark:text-zinc-400" role="status">
-                {m.addresses_cleared()}
+                {isSingular( shortener.removedRows.length ) ? m.addresses_removed() : m.addresses_cleared()}
                 <Button
                     id={undoId}
                     class="min-h-11 sm:min-h-0"

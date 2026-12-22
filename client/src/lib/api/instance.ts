@@ -1,5 +1,5 @@
-import { PUBLIC_API_URL } from "$app/env/public";
 import { getLocale } from "#lib/locales/runtime.js";
+import { server } from "#lib/state/api-server.svelte.js";
 import type { Instance, ApiError, InstanceSetup, InstanceFeatures, InstanceSettingsInput } from "./types.js";
 
 /**
@@ -53,7 +53,7 @@ export const getInstance = async ( headers: Record<string, string> = {} ): Promi
 {
     try
     {
-        const response = await fetch( `${ PUBLIC_API_URL }/v1/instance`, {
+        const response = await fetch( `${ server.apiUrl }/v1/instance`, {
             cache: "no-store",
             headers: { ...headers, "Accept-Language": getLocale() }
         } );
@@ -68,6 +68,77 @@ export const getInstance = async ( headers: Record<string, string> = {} ): Promi
     catch
     {
         return { ok: false, error: "network" };
+    }
+};
+
+/**
+ * Longest a server the reader wants to use may take to answer, in milliseconds.
+ *
+ * @author Claude
+ */
+const CHECK_TIMEOUT = 10_000;
+
+/**
+ * Why a server cannot be used: no answer the browser may read (a wrong address, a server that is down, or a private
+ * API that does not allow this site), a private API that wants its key with every request, or an answer that is not
+ * the one of a Raven API.
+ *
+ * @author Claude
+ */
+export type ServerProblem = "unreachable" | "private" | "unknown";
+
+/**
+ * Whether an answer has the shape of an instance, so an address of anything else than a Raven API is refused.
+ *
+ * @param value Body of the answer.
+ * @author Claude
+ */
+const isInstance = ( value: unknown ): boolean =>
+{
+    const instance = value as Partial<Record<keyof Instance, unknown>> | null;
+
+    return typeof instance === "object" && instance !== null
+        && typeof instance.initialized === "boolean" && typeof instance.version === "string"
+        && typeof instance.features === "object" && typeof instance.captcha === "object";
+};
+
+/**
+ * Checks that an address answers as a Raven API this site can use, through `GET /v1/instance`, before the reader
+ * switches to it.
+ *
+ * @param address Address of the server.
+ * @returns `null` when the server can be used, or the reason why not.
+ * @author Claude
+ */
+export const checkServer = async ( address: string ): Promise<ServerProblem | null> =>
+{
+    let response: Response;
+
+    try
+    {
+        response = await fetch( `${ address }/v1/instance`, {
+            cache: "no-store",
+            signal: AbortSignal.timeout( CHECK_TIMEOUT ),
+            headers: { "Accept-Language": getLocale() }
+        } );
+    }
+    catch
+    {
+        return "unreachable";
+    }
+
+    if ( response.status === 403 )
+    {
+        return "private";
+    }
+
+    try
+    {
+        return response.ok && isInstance( await response.json() ) ? null : "unknown";
+    }
+    catch
+    {
+        return "unknown";
     }
 };
 
@@ -128,7 +199,7 @@ export const setUpInstance = async (
 {
     try
     {
-        const response = await fetch( `${ PUBLIC_API_URL }/v1/instance/setup`, {
+        const response = await fetch( `${ server.apiUrl }/v1/instance/setup`, {
             body: JSON.stringify( { token, ...features, ...settings } ),
             cache: "no-store",
             method: "POST",
@@ -145,5 +216,31 @@ export const setUpInstance = async (
     catch
     {
         return { ok: false, error: "network" };
+    }
+};
+
+/**
+ * Checks a setup token through `POST /v1/instance/setup-token`, which leaves it valid for the setup.
+ *
+ * @param token Setup token the operator typed.
+ * @returns `null` when the token is valid, the message of the API when it refuses it, or `network` without an answer.
+ * @author Claude
+ */
+export const checkSetupToken = async ( token: string ): Promise<ApiError | "network" | null> =>
+{
+    try
+    {
+        const response = await fetch( `${ server.apiUrl }/v1/instance/setup-token`, {
+            body: JSON.stringify( { token } ),
+            cache: "no-store",
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Accept-Language": getLocale() }
+        } );
+
+        return response.ok ? null : ( await response.json() ) as ApiError;
+    }
+    catch
+    {
+        return "network";
     }
 };

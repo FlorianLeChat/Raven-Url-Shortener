@@ -15,6 +15,7 @@
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import Dropdown from "flowbite-svelte/Dropdown.svelte";
     import { DANGER_BUTTON } from "#lib/config/buttons.js";
+    import NewTabMark from "#lib/components/ui/NewTabMark.svelte";
     import DropdownItem from "flowbite-svelte/DropdownItem.svelte";
     import DropdownGroup from "flowbite-svelte/DropdownGroup.svelte";
 
@@ -95,6 +96,7 @@
                 >
                     <Icon name="forward" class="size-4" />
                     {m.manage_row_open_target()}
+                    <NewTabMark />
                 </DropdownItem>
             {/if}
 

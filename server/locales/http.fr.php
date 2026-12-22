@@ -6,8 +6,9 @@ return [
         . 'valide.',
     'invalid_origin' => 'Accès refusé : les requêtes venant de cette origine ne sont pas autorisées.',
     'not_found' => 'La ressource demandée est introuvable.',
-    'too_many_requests' => 'Trop de requêtes depuis votre adresse IP. Les en-têtes de la réponse indiquent quand '
-        . 'réessayer.',
+    'too_many_requests_minutes' => 'Trop de requêtes depuis votre réseau. Réessayez dans %count% minutes.',
+    'too_many_requests_seconds' => '{1} Trop de requêtes depuis votre réseau. Réessayez dans 1 seconde.'
+        . '|]1,Inf[ Trop de requêtes depuis votre réseau. Réessayez dans %count% secondes.',
     'unexpected_authorization' => 'Cette route ne lit pas l\'en-tête HTTP « Authorization ». Retirez-le.',
     'unsupported_media_type' => 'Envoyez le corps de la requête avec l\'en-tête HTTP '
         . '« Content-Type: application/json ».'

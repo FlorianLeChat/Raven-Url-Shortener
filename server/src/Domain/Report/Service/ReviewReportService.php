@@ -4,20 +4,19 @@ declare(strict_types=1);
 
 namespace App\Domain\Report\Service;
 
-use App\Domain\Shared\Message;
 use App\Domain\Link\Enum\LinkEvent;
 use App\Domain\Report\Entity\Report;
 use App\Domain\Shared\ValidationFailed;
 use App\Domain\Link\Port\LinkRepository;
 use App\Domain\Report\Enum\ReportStatus;
 use App\Domain\Link\Port\LinkEventPublisher;
-use App\Domain\Report\Port\ReportRepository;
 use App\Domain\Report\Factory\ReportFactory;
+use App\Domain\Report\Port\ReportRepository;
 use App\Domain\Report\Port\ReportOutcomeNotifier;
 use App\Domain\Report\Exception\ReportAlreadyReviewed;
 
 /**
- * Closes a report with the decision of an administrator, then tells the reporter the outcome.
+ * Lists the reports, and closes them with the decision of an administrator, then tells the reporter the outcome.
  * Reserved to the administrators (see AdminRouteListener).
  */
 final readonly class ReviewReportService
@@ -36,6 +35,33 @@ final readonly class ReviewReportService
     }
 
     /**
+     * Reads a status filter: an empty value lists every report.
+     * @throws ValidationFailed When `status` names no status.
+     *
+     * @author Claude
+     */
+    public static function parseStatus(string $value): ?ReportStatus
+    {
+        if ($value === '') {
+            return null;
+        }
+
+        return ReportStatus::tryFrom($value) ?? throw ValidationFailed::invalidChoice('status', $value);
+    }
+
+    /**
+     * Lists the reports of the status, every report when none is given, the oldest first.
+     *
+     * @return Report[]
+     *
+     * @author Claude
+     */
+    public function listReports(?ReportStatus $status): array
+    {
+        return $this->reportRepository->findByStatus($status);
+    }
+
+    /**
      * @throws ReportAlreadyReviewed When an administrator has already reviewed the report.
      */
     private function checkPending(Report $report): void
@@ -46,7 +72,7 @@ final readonly class ReviewReportService
     }
 
     /**
-     * Reads the decision. The message reuses the translation of the Symfony `Choice` constraint.
+     * Reads the decision.
      * @throws ValidationFailed When `status` is neither `accepted` nor `rejected`.
      */
     private function getReviewStatus(string $value): ReportStatus
@@ -54,9 +80,7 @@ final readonly class ReviewReportService
         $status = ReportStatus::tryFrom($value);
 
         if (!in_array($status, self::REVIEW_STATUSES, true)) {
-            $message = new Message('The value you selected is not a valid choice.', domain: 'validators');
-
-            throw ValidationFailed::single('status', 'NO_SUCH_CHOICE_ERROR', $value, $message);
+            throw ValidationFailed::invalidChoice('status', $value);
         }
 
         return $status;

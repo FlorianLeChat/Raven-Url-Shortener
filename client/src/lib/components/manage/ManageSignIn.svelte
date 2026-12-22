@@ -8,7 +8,10 @@
      * within its grace period is offered to replace it (see ExpiredKeyNotice) instead of the words of the API, which
      * name the rotation endpoint for API clients. A creator may ask this device to remember the link and its key,
      * after a warning that anyone using the device could then manage the link; the remembered links show above the
-     * form and open in one click. The administrator API key is never remembered. Its frame is hand-written: the
+     * form and open in one click; one the address names, as the results of the shortener do, opens at once. With any
+     * other link named there, the key is all that is left to type, so its field takes the focus. A short link that names another server is refused before its key leaves the browser.
+     * The administrator API key is never remembered. While the button is disabled, what is missing is told to screen
+     * readers only: the labelled fields already show it. Its frame is hand-written: the
      * Flowbite card always renders a `<div>`, and this one is a `<form>`.
      *
      * @author Claude
@@ -26,14 +29,15 @@
     import Helper from "flowbite-svelte/Helper.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
-    import { readIdentifier } from "#lib/utils/links.js";
     import { isLinkIdentifier } from "../../../params.js";
-    import Checkbox from "flowbite-svelte/Checkbox.svelte";
+    import { serverName } from "#lib/utils/api-server.js";
     import RememberedLinks from "./RememberedLinks.svelte";
     import ExpiredKeyNotice from "./ExpiredKeyNotice.svelte";
     import RadioCard from "#lib/components/ui/RadioCard.svelte";
+    import RememberKey from "#lib/components/ui/RememberKey.svelte";
     import { addressedLink, recordManage } from "#lib/utils/history.js";
     import PasswordReveal from "#lib/components/ui/PasswordReveal.svelte";
+    import { readIdentifier, readOtherServer } from "#lib/utils/links.js";
     import { manager, type ManagerRole } from "#lib/state/manager.svelte.js";
     import { remembered, type RememberedLink } from "#lib/state/remembered.svelte.js";
     import { searchLinks, getManagedLink, type ManageResult } from "#lib/api/manage.js";
@@ -58,6 +62,7 @@
     const lead = $derived( isOwner ? m.manage_lead() : m.manage_lead_admin() );
     const keyHelp = $derived( isOwner ? m.manage_key_help() : m.manage_admin_key_help() );
     const canSend = $derived( key.trim() !== "" && ( !isOwner || link.trim() !== "" ) && !checking );
+    const needsInput = $derived( !canSend && !checking );
 
     /**
      * Shows a refusal of the API: a missing link under the link field, anything else under the key field.
@@ -92,7 +97,7 @@
         if ( result?.ok )
         {
             manager.link = result.data;
-            await recordManage( { query: "", page: 1, link: true }, result.data.slug );
+            await recordManage( { query: "", state: "", page: 1, link: true }, result.data.slug );
         }
     };
 
@@ -118,7 +123,7 @@
             }
 
             manager.open( "owner", typedKey, result.data );
-            await recordManage( { query: "", page: 1, link: true }, result.data.slug, true );
+            await recordManage( { query: "", state: "", page: 1, link: true }, result.data.slug, true );
         }
         else if ( result.error !== "network" && result.rotationDeadline !== null )
         {
@@ -173,6 +178,15 @@
             return;
         }
 
+        const otherServer = isOwner ? readOtherServer( link ) : null;
+
+        if ( otherServer !== null )
+        {
+            errors = { link: m.manage_link_other_server( { server: serverName( otherServer ) } ) };
+
+            return;
+        }
+
         checking = true;
         errors = {};
         expired = null;
@@ -184,7 +198,7 @@
             return;
         }
 
-        const result = await searchLinks( typedKey, "", 1 );
+        const result = await searchLinks( typedKey, "", "", 1 );
 
         checking = false;
 
@@ -192,7 +206,7 @@
         {
             manager.open( "admin", typedKey, null );
             manager.results = result.data;
-            await recordManage( { query: "", page: 1, link: false }, null, true );
+            await recordManage( { query: "", state: "", page: 1, link: false }, null, true );
             await openAddressedLink( typedKey );
         }
         else
@@ -209,6 +223,17 @@
 
         addressedIdentifier = named !== null && isLinkIdentifier( named ) ? named : null;
         link = addressedIdentifier ?? "";
+
+        const known = remembered.links.find( ( entry ) => entry.slug === addressedIdentifier || entry.id === addressedIdentifier );
+
+        if ( known )
+        {
+            void openRemembered( known );
+        }
+        else if ( addressedIdentifier !== null )
+        {
+            document.getElementById( "manage-key" )?.focus();
+        }
     } );
 </script>
 
@@ -252,7 +277,8 @@
                 color={errors.link ? "red" : "default"}
                 placeholder={m.manage_link_placeholder()}
                 bind:value={link}
-                autocomplete="off"
+                autocomplete="username"
+                autocapitalize="none"
                 spellcheck="false"
                 aria-invalid={errors.link !== undefined}
                 aria-describedby="manage-link-help"
@@ -273,7 +299,7 @@
             type={shown ? "text" : "password"}
             color={errors.key ? "red" : "default"}
             bind:value={key}
-            autocomplete="off"
+            autocomplete="current-password"
             spellcheck="false"
             aria-invalid={errors.key !== undefined}
             aria-describedby="manage-key-help"
@@ -289,25 +315,10 @@
     </div>
 
     {#if isOwner}
-        <div class="grid gap-2">
-            <Checkbox
-                class="mt-0.5 shrink-0"
-                classes={{ div: "items-start font-normal text-zinc-950 dark:text-zinc-50" }}
-                bind:checked={rememberIt}
-            >
-                {m.manage_remember_label()}
-            </Checkbox>
-
-            {#if rememberIt}
-                <P class="flex items-start gap-1.5 ps-6 text-sm text-amber-900 dark:text-amber-200">
-                    <Icon name="alert" class="mt-0.5 size-3.5 shrink-0" />
-                    {m.manage_remember_warning()}
-                </P>
-            {/if}
-        </div>
+        <RememberKey bind:checked={rememberIt} />
     {/if}
 
-    <Button class={`gap-2 justify-self-end max-sm:justify-self-stretch ${ GLOW_BUTTON }`} type="submit" color="primary" shadow disabled={!canSend}>
+    <Button class={`gap-2 justify-self-end max-sm:justify-self-stretch ${ GLOW_BUTTON }`} type="submit" color="primary" shadow disabled={!canSend} aria-describedby={needsInput ? "manage-missing" : undefined}>
         {#if checking}
             <Spinner class="me-1" size="4" color="gray" />
         {:else}
@@ -316,7 +327,15 @@
 
         {isOwner ? m.manage_submit_owner() : m.manage_submit_admin()}
     </Button>
+
+    <P class="sr-only" id="manage-missing" role="status">
+        {#if needsInput}{isOwner ? m.manage_missing_owner() : m.manage_missing_admin()}{/if}
+    </P>
 </form>
+
+{#if isOwner}
+    <P class="mt-4 max-w-reading text-sm text-zinc-600 dark:text-zinc-400">{m.manage_key_lost()}</P>
+{/if}
 
 {#if expired && isOwner}
     <div class="mt-6 max-w-xl">

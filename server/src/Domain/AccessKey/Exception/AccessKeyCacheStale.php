@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\AccessKey\Exception;
 
-use App\Domain\Shared\DomainException;
+use App\Domain\Shared\DependencyFailed;
 
 /**
  * Failure to drop what a cache holds about an access key after its change was saved: the former state of the key,
@@ -12,7 +12,7 @@ use App\Domain\Shared\DomainException;
  *
  * @author Claude
  */
-final class AccessKeyCacheStale extends DomainException
+final class AccessKeyCacheStale extends DependencyFailed
 {
     public function __construct()
     {

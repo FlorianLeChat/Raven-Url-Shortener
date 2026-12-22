@@ -1,6 +1,6 @@
 import type { ApiError } from "./types.js";
-import { PUBLIC_API_URL } from "$app/env/public";
 import { getLocale } from "#lib/locales/runtime.js";
+import { server } from "#lib/state/api-server.svelte.js";
 
 /**
  * Outcome of a confirmation: done, refused with the error body of the API, or `network` when no answer came back.
@@ -21,7 +21,7 @@ export const confirmReminder = async ( token: string ): Promise<ConfirmReminderR
 {
     try
     {
-        const response = await fetch( `${ PUBLIC_API_URL }/v1/reminder-email/confirm`, {
+        const response = await fetch( `${ server.apiUrl }/v1/reminder-email/confirm`, {
             body: JSON.stringify( { token } ),
             method: "POST",
             headers: { "Content-Type": "application/json", "Accept-Language": getLocale() }

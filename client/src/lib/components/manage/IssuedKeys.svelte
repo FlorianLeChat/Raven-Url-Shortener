@@ -11,9 +11,10 @@
     import * as m from "#lib/locales/messages.js";
     import Alert from "flowbite-svelte/Alert.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
-    import Button from "flowbite-svelte/Button.svelte";
     import { ISSUED_KEYS_ID } from "#lib/config/manage.js";
+    import { saveIssuedKeys } from "#lib/utils/secrets.js";
     import SecretRow from "#lib/components/results/SecretRow.svelte";
+    import SecretActions from "#lib/components/ui/SecretActions.svelte";
     import { manager, type IssuedKey } from "#lib/state/manager.svelte.js";
 
     const isAdmin = $derived( manager.role === "admin" );
@@ -41,7 +42,7 @@
         {/snippet}
 
         <div class="grid flex-1 gap-3">
-            <p>
+            <p class="max-w-reading">
                 <strong class="block font-semibold">{title}</strong>
                 {text}
             </p>
@@ -58,9 +59,12 @@
                 {/each}
             </dl>
 
-            <Button class="min-h-11 justify-self-start sm:min-h-0" size="xs" color="alternative" onclick={() => dismiss( kind )}>
-                {issuedKeys.length === 1 ? m.keys_created_dismiss() : m.manage_issued_dismiss()}
-            </Button>
+            <SecretActions
+                downloadLabel={issuedKeys.length === 1 ? m.results_secret_download() : m.results_secrets_download()}
+                savedLabel={issuedKeys.length === 1 ? m.common_saved_it() : m.common_saved_them()}
+                ondownload={() => saveIssuedKeys( kind )}
+                onsaved={() => dismiss( kind )}
+            />
         </div>
     </Alert>
 {/snippet}

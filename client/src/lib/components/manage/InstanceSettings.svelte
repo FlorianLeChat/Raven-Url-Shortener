@@ -2,8 +2,9 @@
     /**
      * Settings tab of the administrator: one switch per feature of the instance, the creation of links, the webhooks
      * and the MQTT brokers, then the other settings of the instance (see `AdminSettings`). A switch saves its feature
-     * at once; a refusal of the API puts it back and says why under the list. The instance is read once the tab opens,
-     * with the administrator API key, so the switches and the fields never show a state the API did not give. A saved
+     * at once and says so under its own line; a refusal of the API puts it back and says why in the same place. The
+     * instance is read once the tab opens, with the administrator API key, so the switches and the fields never show a
+     * state the API did not give; when it cannot be read, a button tries again. A saved
      * switch also changes what the shortener offers for the rest of the visit.
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a labelled `<section>`.
      *
@@ -14,6 +15,7 @@
     import * as m from "#lib/locales/messages.js";
     import Icon from "#lib/components/ui/Icon.svelte";
     import AdminSettings from "./AdminSettings.svelte";
+    import Button from "flowbite-svelte/Button.svelte";
     import Toggle from "flowbite-svelte/Toggle.svelte";
     import { FEATURES } from "#lib/config/features.js";
     import { updateInstance } from "#lib/api/manage.js";
@@ -29,10 +31,18 @@
     let features = $state<InstanceFeatures | null>( null );
     let instance = $state.raw<Instance | null>( null );
     let saving = $state<keyof InstanceFeatures | null>( null );
-    let error = $state<string | null>( null );
+    let isUnreachable = $state( false );
+    let outcome = $state<{ key: keyof InstanceFeatures; error: string | null } | null>( null );
 
-    onMount( async () =>
+    /**
+     * Reads the instance with the administrator API key.
+     *
+     * @author Claude
+     */
+    const load = async (): Promise<void> =>
     {
+        isUnreachable = false;
+
         const result = await getInstance( keyHeaders( { kind: "admin" }, manager.key ) );
 
         if ( result.ok )
@@ -43,8 +53,13 @@
         }
         else
         {
-            error = m.common_error_network();
+            isUnreachable = true;
         }
+    };
+
+    onMount( () =>
+    {
+        void load();
     } );
 
     /**
@@ -70,7 +85,7 @@
         }
 
         saving = key;
-        error = null;
+        outcome = null;
 
         const result = await updateInstance( manager.key, { [ key ]: enabled } );
 
@@ -79,16 +94,17 @@
         if ( result.ok )
         {
             features = result.data.features;
+            outcome = { key, error: null };
         }
         else
         {
             features = { ...features, [ key ]: !enabled };
-            error = result.error === "network" ? m.common_error_network() : result.error.message;
+            outcome = { key, error: result.error === "network" ? m.common_error_network() : result.error.message };
         }
     };
 </script>
 
-<P class="max-w-prose text-zinc-600 dark:text-zinc-400">{m.manage_instance_lead()}</P>
+<P class="max-w-reading text-zinc-600 dark:text-zinc-400">{m.manage_instance_lead()}</P>
 
 <section
     class="mt-4 rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
@@ -104,9 +120,23 @@
                     <div class="flex-1">
                         <Heading class="font-medium text-base text-inherit dark:text-inherit" tag="h3">{feature.title()}</Heading>
 
-                        <P class="mt-0.5 max-w-prose text-sm text-zinc-600 dark:text-zinc-400" id={descriptionId}>
+                        <P class="mt-0.5 max-w-reading text-sm text-zinc-600 dark:text-zinc-400" id={descriptionId}>
                             {feature.description()}
                         </P>
+
+                        <div role="status">
+                            {#if outcome?.key === feature.key && outcome.error}
+                                <P class="mt-1.5 flex items-start gap-1.5 text-sm text-red-700 dark:text-red-400">
+                                    <Icon name="error" class="mt-0.5 size-3.5 shrink-0" />
+                                    {outcome.error}
+                                </P>
+                            {:else if outcome?.key === feature.key}
+                                <P class="mt-1.5 flex items-start gap-1.5 text-sm text-zinc-950 dark:text-zinc-50">
+                                    <Icon name="check" class="mt-0.5 size-3.5 shrink-0 text-primary-700 dark:text-primary-400" />
+                                    {m.manage_setting_saved()}
+                                </P>
+                            {/if}
+                        </div>
                     </div>
 
                     {#if saving === feature.key}
@@ -125,21 +155,24 @@
                 </li>
             {/each}
         </ul>
-    {:else if !error}
+    {:else if isUnreachable}
+        <div class="grid justify-items-start gap-3 px-5 py-4.5">
+            <P class="flex items-start gap-1.5 text-sm text-red-700 dark:text-red-400" role="alert">
+                <Icon name="error" class="mt-0.5 size-3.5 shrink-0" />
+                {m.common_error_network()}
+            </P>
+
+            <Button class="gap-2" size="sm" color="alternative" onclick={load}>
+                <Icon name="refresh" class="size-3.5" />
+                {m.common_retry()}
+            </Button>
+        </div>
+    {:else}
         <P class="flex items-center gap-2 px-5 py-6 text-zinc-600 dark:text-zinc-400">
             <Spinner size="4" color="gray" />
             {m.manage_settings_loading()}
         </P>
     {/if}
-
-    <div role="status">
-        {#if error}
-            <P class="flex items-start gap-1.5 border-t border-zinc-200 px-5 py-3 text-sm text-red-700 dark:border-zinc-800 dark:text-red-400">
-                <Icon name="error" class="mt-0.5 size-3.5 shrink-0" />
-                {error}
-            </P>
-        {/if}
-    </div>
 </section>
 
 {#if instance?.settings}

@@ -1,8 +1,8 @@
 import { shortUrl } from "./links.js";
 import { downloadFile } from "./browser.js";
 import * as m from "#lib/locales/messages.js";
-import { manager } from "#lib/state/manager.svelte.js";
 import { shortener } from "#lib/state/shortener.svelte.js";
+import { manager, type IssuedKey } from "#lib/state/manager.svelte.js";
 
 /**
  * Name of the text file holding the created links and their secrets.
@@ -44,13 +44,16 @@ export const saveSecrets = (): void =>
  * Saves the keys the management page issued during the session in a text file, each under the short link it manages, or
  * after its holder for an access key.
  *
+ * @param kind How the keys to save were issued, every kind by default.
  * @author Claude
  */
-export const saveIssuedKeys = (): void =>
+export const saveIssuedKeys = ( kind?: IssuedKey[ "kind" ] ): void =>
 {
-    const blocks = manager.issuedKeys.map( ( { kind, name, key } ) =>
+    const issuedKeys = manager.issuedKeys.filter( ( issued ) => kind === undefined || issued.kind === kind );
+
+    const blocks = issuedKeys.map( ( { kind: origin, name, key } ) =>
     {
-        const heading = kind === "access"
+        const heading = origin === "access"
             ? m.keys_created_title( { name } )
             : `${ shortUrl( name ) }\n${ m.results_api_key() }`;
 

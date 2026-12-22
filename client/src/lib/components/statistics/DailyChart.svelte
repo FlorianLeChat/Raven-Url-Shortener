@@ -128,13 +128,18 @@
     };
 
     /**
-     * Picks the day under the pointer.
+     * Picks the day under the pointer. A page that scrolls under a mouse at rest sends a move of no distance in
+     * Safari: it is ignored, so it never replaces the day picked with the keyboard.
      *
      * @param event Move of the pointer over the chart.
      * @author Claude
      */
     const follow = ( event: PointerEvent ): void =>
     {
+        const isMouseAtRest = event.pointerType === "mouse" && event.movementX === 0 && event.movementY === 0;
+
+        if ( isMouseAtRest ) return;
+
         const bounds = ( event.currentTarget as HTMLElement ).getBoundingClientRect();
         const index = Math.floor( ( event.clientX - bounds.left - MARGIN.left ) / slot );
 

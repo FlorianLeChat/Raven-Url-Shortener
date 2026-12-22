@@ -8,11 +8,14 @@
      * parent reads once, unless the administrator left changes unsaved on this tab: those come back with it. The line
      * saying the settings are saved goes with the next change. A lead above it says these settings wait for the save,
      * unlike the switches of the features above, which apply at once. The footer stays at the bottom of the screen
-     * while the form scrolls, since the form is several screens long, and says when changes wait to be saved.
+     * while the form scrolls, since the form is several screens long, and says when changes wait to be saved: both its
+     * buttons wait for one, and "Discard the changes" goes back to the saved settings. The mail server can be tested from
+     * its group (see TestEmail).
      *
      * @author Claude
      */
     import P from "flowbite-svelte/P.svelte";
+    import TestEmail from "./TestEmail.svelte";
     import * as m from "#lib/locales/messages.js";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
@@ -51,6 +54,22 @@
     {
         start( readSettings() );
     }
+
+    /**
+     * Drops the changes and shows the saved settings again.
+     *
+     * @author Claude
+     */
+    const discard = (): void =>
+    {
+        if ( manager.settingsDraft !== null )
+        {
+            start( JSON.parse( manager.settingsDraft.saved ) as InstanceSettingsInput );
+        }
+
+        errors = {};
+        error = null;
+    };
 
     /**
      * Sends every group of settings, then starts the form again from the answer.
@@ -92,10 +111,17 @@
     };
 </script>
 
-<P class="mb-4 max-w-prose text-zinc-600 dark:text-zinc-400">{m.manage_settings_save_lead()}</P>
+<P class="mb-4 max-w-reading text-zinc-600 dark:text-zinc-400">{m.manage_settings_save_lead()}</P>
 
 {#if manager.settingsDraft}
     <SettingsForm bind:settings={manager.settingsDraft.input} {secrets} {errors} {error} disabled={saving}>
+        {#snippet mailTest()}
+            <TestEmail
+                account={manager.settingsDraft?.input.smtp.username ?? ""}
+                disabled={saving || manager.hasSettingsChanges}
+            />
+        {/snippet}
+
         {#snippet footer()}
             <div
                 class={[
@@ -116,7 +142,11 @@
                     {/if}
                 </P>
 
-                <Button class="gap-2" color="primary" disabled={saving} onclick={save}>
+                {#if manager.hasSettingsChanges}
+                    <Button color="alternative" disabled={saving} onclick={discard}>{m.settings_discard()}</Button>
+                {/if}
+
+                <Button class="gap-2" color="primary" disabled={saving || !manager.hasSettingsChanges} onclick={save}>
                     {#if saving}
                         <Spinner class="me-1" size="4" color="gray" />
                     {/if}

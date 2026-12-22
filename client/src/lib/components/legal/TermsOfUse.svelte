@@ -1,7 +1,7 @@
 <script lang="ts">
     /**
      * Text of the terms of use: the service, what is forbidden, moderation, link management and lifetime,
-     * liability and the applicable law, with the city whose courts settle a dispute.
+     * the servers other people host, liability and the applicable law, with the city whose courts settle a dispute.
      *
      * @author Claude
      */
@@ -47,6 +47,10 @@
 
 <LegalSection title={m.terms_lifetime_title()}>
     <P class="leading-7">{m.terms_lifetime_text()}</P>
+</LegalSection>
+
+<LegalSection title={m.terms_server_title()}>
+    <P class="leading-7">{m.terms_server_text()}</P>
 </LegalSection>
 
 <LegalSection title={m.terms_liability_title()}>

@@ -3,7 +3,7 @@
      * Card of statistics read from the API: a title, a lead and the choice of the period, then what the API answered.
      * It asks again whenever the period or the request changes, and ignores an answer that arrives after a newer
      * request. While a new period loads, the figures of the previous one stay, dimmed and marked busy, rather than
-     * jumping back to a spinner.
+     * jumping back to a spinner. After a failure a button asks again, since the period picker alone would not.
      *
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
      *
@@ -14,8 +14,9 @@
     import { untrack, type Snippet } from "svelte";
     import PeriodPicker from "./PeriodPicker.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
-    import Spinner from "flowbite-svelte/Spinner.svelte";
+    import Button from "flowbite-svelte/Button.svelte";
     import Heading from "flowbite-svelte/Heading.svelte";
+    import Spinner from "flowbite-svelte/Spinner.svelte";
     import type { ManageResult } from "#lib/api/manage.js";
     import type { StatisticsDays } from "#lib/api/types.js";
     import { DEFAULT_STATISTICS_DAYS } from "#lib/config/statistics.js";
@@ -90,7 +91,7 @@
         <div class="min-w-0">
             <Heading class="font-semibold text-zinc-950 dark:text-zinc-50 text-base" tag="h2" id={titleId}>{title}</Heading>
 
-            <P class="mt-1 max-w-prose text-sm text-zinc-600 dark:text-zinc-400">{lead}</P>
+            <P class="mt-1 max-w-reading text-sm text-zinc-600 dark:text-zinc-400">{lead}</P>
         </div>
 
         <PeriodPicker bind:days />
@@ -98,10 +99,17 @@
 
     <div class="grid gap-8 p-4" aria-busy={loading}>
         {#if error}
-            <P class="flex items-start gap-1.5 text-sm text-red-700 dark:text-red-400" role="alert">
-                <Icon name="error" class="mt-0.5 size-3.5" />
-                {error}
-            </P>
+            <div class="grid justify-items-start gap-3">
+                <P class="flex items-start gap-1.5 text-sm text-red-700 dark:text-red-400" role="alert">
+                    <Icon name="error" class="mt-0.5 size-3.5" />
+                    {error}
+                </P>
+
+                <Button class="gap-2" size="sm" color="alternative" disabled={loading} onclick={() => void load( days, read )}>
+                    <Icon name="refresh" class="size-3.5" />
+                    {m.common_retry()}
+                </Button>
+            </div>
         {/if}
 
         {#if data === null}

@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Action\Link;
 
+use DateTimeImmutable;
 use App\Tests\TestHelperTrait;
+use App\Domain\Link\Entity\Link;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -98,5 +101,56 @@ final class SearchLinksActionTest extends WebTestCase
 
         self::assertSame([], $body['items']);
         self::assertGreaterThan(0, $body['total']);
+    }
+
+    /**
+     * Slugs of the links the search keeps, once the total is checked against them.
+     *
+     * @param array<string, string|int> $parameters
+     * @return string[]
+     *
+     * @author Claude
+     */
+    private function searchSlugs(array $parameters): array
+    {
+        $body = $this->search($parameters);
+        $slugs = array_column($body['items'], 'slug');
+
+        self::assertSame(count($slugs), $body['total']);
+
+        sort($slugs);
+
+        return $slugs;
+    }
+
+    public function testSearchLinksByState(): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $repository = $entityManager->getRepository(Link::class);
+
+        $repository->findOneBy(['slug' => 'test1'])->expiresAt = new DateTimeImmutable('-1 minute');
+        $repository->findOneBy(['slug' => 'test2'])->expiresAt = new DateTimeImmutable('+1 day');
+        $repository->findOneBy(['slug' => 'test4'])->maxVisits = 3;
+        $repository->findOneBy(['slug' => 'test4'])->visits = 3;
+        $repository->findOneBy(['slug' => 'test5'])->maxVisits = 3;
+        $entityManager->flush();
+
+        self::assertSame(['test3'], $this->searchSlugs(['state' => 'reported']));
+        self::assertSame(['test2'], $this->searchSlugs(['state' => 'disabled']));
+        self::assertSame(['test4'], $this->searchSlugs(['state' => 'trusted']));
+        self::assertSame(['test5'], $this->searchSlugs(['state' => 'protected']));
+        self::assertSame(['test1', 'test4'], $this->searchSlugs(['state' => 'expired']));
+        self::assertSame(['test4'], $this->searchSlugs(['state' => 'expired', 'query' => 'TEST4']));
+        self::assertSame(['test3'], $this->searchSlugs(['state' => 'reported', 'query' => 'youtube']));
+
+        $body = $this->search(['state' => 'expired', 'page' => 2]);
+
+        self::assertSame([], $body['items']);
+        self::assertSame(2, $body['total']);
+
+        $body = $this->search(['state' => 'unknown']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertSame('NO_SUCH_CHOICE_ERROR', $body['errors']['state'][0]['code']);
     }
 }

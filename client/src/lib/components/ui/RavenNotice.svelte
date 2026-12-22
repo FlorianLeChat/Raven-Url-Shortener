@@ -27,7 +27,7 @@
     <div>
         <PageTitle class="text-4xl sm:text-5xl" {keyword} tone="rose" {title} focusable />
 
-        <P class="mt-4 max-w-prose text-lg text-zinc-600 dark:text-zinc-400">
+        <P class="mt-4 max-w-reading text-lg text-zinc-600 dark:text-zinc-400">
             {@render children()}
         </P>
 

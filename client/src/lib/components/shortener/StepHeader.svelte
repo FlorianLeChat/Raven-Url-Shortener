@@ -47,7 +47,7 @@
     <div>
         <PageTitle id={titleId} {title} {keyword} {tone} focusable />
 
-        <P class="mt-1.5 max-w-prose text-zinc-600 dark:text-zinc-400">{lead}</P>
+        <P class="mt-1.5 max-w-reading text-zinc-600 dark:text-zinc-400">{lead}</P>
     </div>
 
     <StepIndicator current={step} {steps} />

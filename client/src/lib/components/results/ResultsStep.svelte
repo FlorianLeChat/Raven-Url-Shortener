@@ -1,44 +1,47 @@
 <script lang="ts">
     /**
      * Third step: the outcome of every address. The API keys and webhook secrets are only returned once, so a warning
-     * offers to save them in a text file before the reader leaves. Until that file is saved, the download is the
-     * glowing main button of the page, inside the warning, and "Shorten more links" a secondary one; leaving the
-     * results through the page asks once more in the leave dialog. When one management key is all there is to save, the
-     * warning and the dialog speak of that key alone. The confetti waits for the download, so the page
-     * celebrates once the links are safe rather than over the warning. When the links carry a reminder address, a line
-     * says one confirmation email is on its way to it. Another says when the links share one new key, or joined the
-     * one the reader holds, which is not shown again. When only some addresses were created, the header says "Almost."
-     * instead of its thanks; when none was, it says so, and the failed rows stop promising that the other links were
-     * kept, and the badge beside the heading counts the created links out of the addresses sent. From 768px the list
-     * holds the three columns its rows share as a subgrid, so the badges of a failed row line up under those of the
-     * created links whatever the width of their buttons. Its frame is hand-written: the Flowbite card always renders a
+     * asks to save them before the reader leaves (see SecretsAlert). Until then, its download is the glowing main
+     * button of the page and "Shorten more links" a secondary one; leaving the results asks once more in the leave
+     * dialog. When the links carry a reminder address, a line says one confirmation email is on its way to it. Another
+     * says when the links share one new key, or joined the one the reader holds, which is not shown again. When only
+     * some addresses were created, the header says "Almost." instead of its thanks; when none was, it says so, the
+     * failed rows stop promising that the other links were kept, and the badge beside the heading counts the created
+     * links out of the addresses sent. From two failures, one button sends them all again. The line at the bottom says
+     * what the reader can still do with their links: only a management key opens them, and without one nobody but the
+     * administrator can. From 768px the list holds the three columns its rows share as a subgrid, so the badges of a
+     * failed row line up under those of the created links whatever the width of their buttons. Its frame is hand-written: the Flowbite card always renders a
      * `<div>`, and this one is a labelled `<section>`.
      *
      * @author Claude
      */
+    import { onMount } from "svelte";
     import P from "flowbite-svelte/P.svelte";
     import FailedLink from "./FailedLink.svelte";
     import * as m from "#lib/locales/messages.js";
     import CreatedLink from "./CreatedLink.svelte";
     import { shortUrl } from "#lib/utils/links.js";
-    import Alert from "flowbite-svelte/Alert.svelte";
     import Badge from "flowbite-svelte/Badge.svelte";
+    import SecretsAlert from "./SecretsAlert.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import { isSingular } from "#lib/utils/format.js";
     import Button from "flowbite-svelte/Button.svelte";
     import { startAgain } from "#lib/utils/history.js";
-    import { celebrate } from "#lib/utils/celebrate.js";
     import { saveSecrets } from "#lib/utils/secrets.js";
     import Heading from "flowbite-svelte/Heading.svelte";
+    import Spinner from "flowbite-svelte/Spinner.svelte";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import { NEUTRAL_BADGE } from "#lib/config/badges.js";
+    import { findAddressProblem } from "#lib/utils/url.js";
     import { focusAfterUpdate } from "#lib/utils/browser.js";
     import { shortener } from "#lib/state/shortener.svelte.js";
+    import { remembered } from "#lib/state/remembered.svelte.js";
     import CopyButton from "#lib/components/ui/CopyButton.svelte";
     import LeaveDialog from "#lib/components/ui/LeaveDialog.svelte";
     import StepHeader from "#lib/components/shortener/StepHeader.svelte";
 
     const created = $derived( shortener.results.flatMap( ( result ) => ( result.link ? [ result.link ] : [] ) ) );
+    const failed = $derived( shortener.results.filter( ( result ) => result.link === null ) );
     const total = $derived( shortener.results.length );
     const hasSecrets = $derived( shortener.linksWithSecrets.length > 0 );
     const reminderEmail = $derived( shortener.options.reminderActive
@@ -49,22 +52,6 @@
     const hasOneNewKey = $derived( new Set( newKeys ).size === 1 );
     const sharesNewKey = $derived( hasOneNewKey && newKeys.length > 1 );
     const hasOneSecret = $derived( hasOneNewKey && !created.some( ( link ) => link.options.webhook?.secret ) );
-
-    const secretTexts = $derived( hasOneSecret
-        ? {
-            title: m.results_secret_title(),
-            text: m.results_secret_text(),
-            saved: m.results_secret_saved(),
-            leave: m.results_leave_text_one(),
-            download: m.results_secret_download()
-        }
-        : {
-            title: m.results_secrets_title(),
-            text: m.results_secrets_text(),
-            saved: m.results_secrets_saved(),
-            leave: m.results_leave_text(),
-            download: m.results_secrets_download()
-        } );
 
     const keyNote = $derived.by( () =>
     {
@@ -81,7 +68,9 @@
     const firstCreated = $derived( shortener.results.findIndex( ( result ) => result.link !== null ) );
 
     const hasNone = $derived( created.length === 0 );
+    const hasKeys = $derived( newKeys.length > 0 || joined.length > 0 );
     const isPartial = $derived( !hasNone && created.length < total );
+    const canRetryAll = $derived( failed.length > 1 && failed.every( ( { row } ) => findAddressProblem( row.url, row.slug ) === null ) );
     const badge = $derived( created.length === total ? String( total ) : `${ created.length } / ${ total }` );
     const againIsMain = $derived( !shortener.hasUnsavedSecrets && !hasNone );
 
@@ -110,11 +99,35 @@
         return isPartial ? m.results_keyword_partial() : m.results_keyword();
     } );
 
+    /**
+     * Picks the wording of a sentence about every link: two of them read as "both".
+     *
+     * @param count Number of links.
+     * @param one Wording for a single link.
+     * @param two Wording for two links.
+     * @param other Wording for more, which gives their number.
+     * @author Claude
+     */
+    const pickCount = (
+        count: number,
+        one: () => string,
+        two: () => string,
+        other: ( inputs: { count: number } ) => string
+    ): string =>
+    {
+        if ( isSingular( count ) )
+        {
+            return one();
+        }
+
+        return count === 2 ? two() : other( { count } );
+    };
+
     const lead = $derived.by( () =>
     {
         if ( hasNone )
         {
-            return isSingular( total ) ? m.results_lead_none_one() : m.results_lead_none_other( { count: total } );
+            return pickCount( total, m.results_lead_none_one, m.results_lead_none_two, m.results_lead_none_other );
         }
 
         if ( isPartial )
@@ -124,7 +137,7 @@
             return isSingular( created.length ) ? m.results_lead_partial_one( counts ) : m.results_lead_partial_other( counts );
         }
 
-        return isSingular( total ) ? m.results_lead_all_one() : m.results_lead_all_other( { count: total } );
+        return pickCount( total, m.results_lead_all_one, m.results_lead_all_two, m.results_lead_all_other );
     } );
 
     /**
@@ -152,27 +165,36 @@
     };
 
     /**
-     * Downloads the secrets and, the first time they are saved, throws the confetti from the button.
+     * Sends every refused address again, one after the other. The focus goes to the first link created that way, or stays
+     * on the button when none was.
      *
-     * @param event Click on the download button.
      * @author Claude
      */
-    const download = ( event: MouseEvent ): void =>
+    const retryAll = async (): Promise<void> =>
     {
-        const isFirstSave = shortener.hasUnsavedSecrets;
-        const origin = ( event.currentTarget as HTMLElement ).getBoundingClientRect();
+        const indexes = failed.map( ( result ) => shortener.results.indexOf( result ) );
 
-        saveSecrets();
-
-        if ( isFirstSave )
+        for ( const index of indexes )
         {
-            void celebrate( origin );
+            await shortener.retry( index );
+        }
+
+        const fixed = indexes.map( ( index ) => shortener.results[ index ] ).find( ( result ) => result.link !== null );
+
+        if ( fixed )
+        {
+            await focusAfterUpdate( rowId( fixed.row.id ) );
         }
     };
+
+    onMount( () =>
+    {
+        remembered.sync();
+    } );
 </script>
 
 <LeaveDialog
-    text={secretTexts.leave}
+    text={hasOneSecret ? m.results_leave_text_one() : m.results_leave_text()}
     hasUnsaved={shortener.hasUnsavedSecrets}
     ondownload={saveSecrets}
     bind:pending={shortener.pendingLeave}
@@ -186,29 +208,7 @@
 />
 
 {#if hasSecrets}
-    <Alert class="mb-5 flex items-start gap-3 border *:last:flex-1 border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-        {#snippet icon()}
-            <Icon name="alert" class="mt-0.5 size-4.5" />
-        {/snippet}
-
-        <div class="flex flex-1 flex-col items-start gap-3 sm:flex-row sm:items-center">
-            <P class="text-sm text-inherit sm:flex-1 dark:text-inherit">
-                <strong class="block font-semibold">{secretTexts.title}</strong>
-                {shortener.hasUnsavedSecrets ? secretTexts.text : secretTexts.saved}
-            </P>
-
-            <Button
-                class={shortener.hasUnsavedSecrets ? `shrink-0 gap-2 max-sm:w-full ${ GLOW_BUTTON }` : "min-h-11 shrink-0 gap-1.5 sm:min-h-0"}
-                size={shortener.hasUnsavedSecrets ? "md" : "xs"}
-                color={shortener.hasUnsavedSecrets ? "primary" : "light"}
-                shadow={shortener.hasUnsavedSecrets}
-                onclick={download}
-            >
-                <Icon name="download" class={shortener.hasUnsavedSecrets ? "size-4" : "size-3.5"} />
-                {shortener.hasUnsavedSecrets ? secretTexts.download : m.results_secrets_again()}
-            </Button>
-        </div>
-    </Alert>
+    <SecretsAlert onlyKey={hasOneSecret ? newKeys[ 0 ] : null} />
 {/if}
 
 {#if keyNote}
@@ -235,11 +235,23 @@
             <Badge class={NEUTRAL_BADGE} color="gray" rounded>{badge}</Badge>
         </Heading>
 
-        {#if created.length > 1}
-            <span class="ms-auto">
+        <span class="ms-auto flex flex-wrap justify-end gap-1.5">
+            {#if failed.length > 1}
+                <Button class="min-h-11 gap-1.5 sm:min-h-0" size="xs" color="alternative" disabled={shortener.submitting || !canRetryAll} onclick={retryAll}>
+                    {#if shortener.submitting}
+                        <Spinner size="4" color="gray" />
+                    {:else}
+                        <Icon name="refresh" class="size-3.5" />
+                    {/if}
+
+                    {m.results_retry_all()}
+                </Button>
+            {/if}
+
+            {#if created.length > 1}
                 <CopyButton text={allLinks} label={m.results_copy_all()} />
-            </span>
-        {/if}
+            {/if}
+        </span>
     </div>
 
     <ul class="md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] md:gap-x-3">
@@ -256,6 +268,7 @@
                 <FailedLink
                     bind:result={shortener.results[ index ]}
                     busy={shortener.submitting}
+                    sending={shortener.retrying === index}
                     othersKept={!hasNone}
                     onretry={() => void retry( index )}
                 />
@@ -266,13 +279,14 @@
 
 <div class="mt-6 flex flex-wrap items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch">
     {#if !hasNone}
-        <P class="text-sm text-zinc-600 dark:text-zinc-400">{m.results_no_account()}</P>
+        <P class="max-w-reading text-sm text-zinc-600 dark:text-zinc-400">{hasKeys ? m.results_no_account() : m.results_no_key()}</P>
     {/if}
 
     <Button
         class={`ml-auto gap-2 max-sm:ml-0 ${ againIsMain ? GLOW_BUTTON : "" }`}
         color={againIsMain ? "primary" : "alternative"}
         shadow={againIsMain}
+        disabled={shortener.submitting}
         onclick={() => shortener.requestLeave( startAgain )}
     >
         <Icon name="add" />

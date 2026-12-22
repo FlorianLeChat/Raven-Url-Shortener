@@ -1,5 +1,5 @@
-import { PUBLIC_API_URL } from "$app/env/public";
 import type { CaptchaChallenge } from "./types.js";
+import { server } from "#lib/state/api-server.svelte.js";
 
 /**
  * Gets an ALTCHA challenge from the API and solves its proof of work in Web Workers. The solver is
@@ -19,7 +19,7 @@ export const solveCaptcha = async ( enabled: boolean ): Promise<string | null | 
 
     try
     {
-        const response = await fetch( `${ PUBLIC_API_URL }/v1/captcha`, { cache: "no-store" } );
+        const response = await fetch( `${ server.apiUrl }/v1/captcha`, { cache: "no-store" } );
 
         if ( !response.ok )
         {

@@ -11,8 +11,8 @@ test( "Switches the language in place, keeps the chosen theme and language after
 {
     await page.emulateMedia( { colorScheme: "light" } );
     await page.goto( "/shorten", { waitUntil: "networkidle" } );
-    await page.getByLabel( "Address to shorten" ).fill( "https://www.example.org/guide" );
-    await page.getByLabel( "Address to shorten" ).press( "Enter" );
+    await page.getByLabel( "One or more addresses" ).fill( "https://www.example.org/guide" );
+    await page.getByLabel( "One or more addresses" ).press( "Enter" );
 
     const html = page.locator( "html" );
 

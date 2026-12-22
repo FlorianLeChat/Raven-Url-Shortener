@@ -9,7 +9,7 @@ import { api, test, expect, TARGET, LINK_ID, linkBody, serveTarget, fulfillError
  */
 const identifierOf = ( route: Route ): string => new URL( route.request().url() ).pathname.split( "/" ).pop() ?? "";
 
-test( "Follows a bare short link through the warning, reports it, then remembers the trust given to one link or to all", async ( { page, baseURL } ) =>
+test( "Follows a bare short link through the warning, reports it, then remembers the trust given to one link or to all until the visitor forgets it", async ( { page, baseURL, isMobile } ) =>
 {
     const reports: unknown[] = [];
     const referrers: ( string | null )[] = [];
@@ -55,6 +55,15 @@ test( "Follows a bare short link through the warning, reports it, then remembers
     await expect( destination.getByText( TARGET ) ).toBeVisible();
     await expect( destination.getByText( "Updated" ) ).toHaveCount( 0 );
     await expect( destination.getByText( "6 Dec 2026, 10:00" ) ).toBeVisible();
+
+    const trustToggle = page.getByRole( "button", { name: "Skip this page next time?" } );
+
+    if ( isMobile )
+    {
+        await expect( page.getByRole( "radio", { name: "Ask me again" } ) ).toBeHidden();
+        await trustToggle.click();
+    }
+
     await expect( page.getByRole( "radio", { name: "Ask me again" } ) ).toBeChecked();
     await expect( page.getByRole( "button", { name: "Continue to www.example.org" } ) ).toBeInViewport( { ratio: 1 } );
 
@@ -96,6 +105,12 @@ test( "Follows a bare short link through the warning, reports it, then remembers
     await expect( framed.getByRole( "button", { name: "Continue to www.example.org" } ) ).toHaveCount( 0 );
 
     await page.goto( "/redirect/docs" );
+
+    if ( isMobile )
+    {
+        await trustToggle.click();
+    }
+
     await page.getByText( "Trust this link", { exact: true } ).click();
     await page.getByRole( "button", { name: "Continue to www.example.org" } ).click();
     await expect( page ).toHaveURL( TARGET );
@@ -107,12 +122,29 @@ test( "Follows a bare short link through the warning, reports it, then remembers
 
     await page.goto( "/redirect/1" );
     await expect( page.getByRole( "heading", { name: "Hold on. Check where this link leads" } ) ).toBeVisible();
+
+    if ( isMobile )
+    {
+        await trustToggle.click();
+    }
+
     await page.getByText( "Trust every link", { exact: true } ).click();
     await page.getByRole( "button", { name: "Continue to www.example.org" } ).click();
     await expect( page ).toHaveURL( TARGET );
 
     await page.goto( "/redirect/2" );
     await expect( page ).toHaveURL( TARGET );
+
+    await page.goto( "/", { waitUntil: "networkidle" } );
+    await page.getByRole( "contentinfo" ).getByRole( "link", { name: "Links you trust" } ).click();
+    await expect( page.getByRole( "heading", { level: 2, name: "Links you trust" } ) ).toBeInViewport();
+    await expect( page.getByText( "These short links open without the warning page, in this browser." ) ).toBeVisible();
+    await page.getByRole( "button", { name: "Forget: every short link" } ).click();
+    await page.getByRole( "button", { name: "Forget: docs" } ).click();
+    await expect( page.getByText( "You trust no link in this browser: the warning page shows before each one." ) ).toBeFocused();
+
+    await page.goto( "/redirect/docs" );
+    await expect( page.getByRole( "heading", { name: "Hold on. Check where this link leads" } ) ).toBeVisible();
 } );
 
 test( "Asks the password of a protected link and shows the refusals of the API", async ( { page } ) =>
@@ -209,6 +241,7 @@ test( "Explains on the page why a link cannot be followed, and tries again after
     await page.goto( "/redirect/off" );
     await expect( page.getByRole( "heading", { name: "This link is closed" } ) ).toBeVisible();
     await expect( page.getByText( "This short link was disabled by its owner or by an administrator." ) ).toBeVisible();
+    await expect( page.getByText( "Ask the person who sent it to you for a new link." ) ).toBeVisible();
 
     await page.goto( "/redirect/flagged" );
     await expect( page.getByText( "This short link was reported and is waiting for an administrator" ) ).toBeVisible();
@@ -231,4 +264,62 @@ test( "Explains on the page why a link cannot be followed, and tries again after
     isServerDown = false;
     await page.getByRole( "button", { name: "Try again" } ).click();
     await expect( page ).toHaveURL( TARGET );
+} );
+
+test( "Reports a link by its name from the report page, without opening it, and sends one of another server to its own page", async ( { page, baseURL } ) =>
+{
+    const reports: string[] = [];
+
+    await serveCaptcha( page );
+    await page.route( api( "/v1/link/*/report" ), async ( route ) =>
+    {
+        const identifier = new URL( route.request().url() ).pathname.split( "/" ).at( -2 ) ?? "";
+
+        reports.push( identifier );
+
+        if ( identifier === "unknown" )
+        {
+            await fulfillError( route, 404, "This short link does not exist." );
+
+            return;
+        }
+
+        await route.fulfill( { status: 201, json: {} } );
+    } );
+
+    await page.goto( "/", { waitUntil: "networkidle" } );
+    await page.getByRole( "contentinfo" ).getByRole( "link", { name: "Report a link" } ).click();
+    await expect( page.getByRole( "heading", { level: 1, name: "Sound the alarm. Report a link" } ) ).toBeVisible();
+
+    const field = page.getByRole( "textbox", { name: "Short link to report" } );
+    const send = page.getByRole( "button", { name: "Send the report" } );
+
+    await expect( send ).toHaveAccessibleDescription( "Give the short link to send the report." );
+    await field.fill( "https://www.example.org/some/page" );
+    await expect( send ).toHaveAccessibleDescription( "Write at least 10 characters about the problem to send the report." );
+    await page.getByLabel( "What is wrong with this link?" ).fill( "The page copies the login form of my bank." );
+    await page.getByLabel( "Your email address (optional)" ).fill( "jane@example.org" );
+    await expect( send ).toHaveAccessibleDescription( "Tick the box about your email address to send the report, or empty that field." );
+    await page.getByLabel( "Your email address (optional)" ).fill( "" );
+    await expect( send ).not.toHaveAccessibleDescription( /./ );
+    await send.click();
+    await expect( page.getByText( "This is not a short link of this site." ) ).toBeVisible();
+    await expect( field ).toBeFocused();
+
+    await field.fill( `${ baseURL ?? "" }/redirect/docs?api=http://api.other.test` );
+    await send.click();
+    await expect( page.getByText( "This is not a short link of this site." ) ).toBeVisible();
+
+    await field.fill( `${ baseURL ?? "" }/redirect/docs?api=api.other.test` );
+    await expect( page.getByText( "This link is kept on api.other.test, whose administrator reads its reports." ) ).toBeVisible();
+    await expect( page.getByRole( "link", { name: "Report it there" } ) ).toHaveAttribute( "href", /\/redirect\/docs\?api=api\.other\.test#report$/ );
+
+    await field.fill( "unknown" );
+    await send.click();
+    await expect( page.getByText( "This short link does not exist." ) ).toBeVisible();
+
+    await field.fill( `${ baseURL ?? "" }/redirect/docs` );
+    await send.click();
+    await expect( page.getByRole( "status" ).filter( { hasText: "Report sent." } ) ).toBeVisible();
+    expect( reports ).toEqual( [ "unknown", "docs" ] );
 } );

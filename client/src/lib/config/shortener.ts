@@ -1,5 +1,6 @@
 import * as m from "#lib/locales/messages.js";
 import type { LinkEvent } from "#lib/api/types.js";
+import type { RowProblem } from "#lib/state/shortener.svelte.js";
 
 /**
  * Most addresses one submission accepts. The API takes one link per request, so the limit keeps a
@@ -60,3 +61,17 @@ export const LINK_EVENTS: { value: LinkEvent; label: () => string }[] = [
  * @author Claude
  */
 export const REMINDER_EMAIL_MAX_LENGTH = 100;
+
+/**
+ * What to fix for each problem of an address or of its slug, under the row of the first step and under a failed link.
+ *
+ * @author Claude
+ */
+export const ADDRESS_PROBLEMS: Record<RowProblem, () => string> = {
+    empty: m.addresses_problem_empty,
+    domain: m.addresses_problem_domain,
+    scheme: m.addresses_problem_scheme,
+    invalid: m.addresses_problem_invalid,
+    slug: m.addresses_problem_slug,
+    taken: m.addresses_problem_taken
+};

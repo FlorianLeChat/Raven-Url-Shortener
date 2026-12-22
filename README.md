@@ -41,6 +41,7 @@ sequenceDiagram
     actor Utilisateur
     participant Raccourcisseur
     participant Gestion as Gestion d'un lien
+    participant Serveur as Choix du serveur
     participant Redirection as Page de redirection
     participant Administrateur
 
@@ -54,11 +55,16 @@ sequenceDiagram
     Utilisateur->>Gestion: Je rattache un autre lien à la même clé, ou je l'en détache
     Gestion-->>Utilisateur: Tous mes liens gérés avec une seule clé, ou une nouvelle clé pour le lien détaché
 
+    Utilisateur->>Serveur: Je connecte le site à l'API que j'héberge, si j'en ai une
+    Serveur-->>Utilisateur: Mes prochains liens et leurs clés restent sur mon serveur
+
     Utilisateur->>Redirection: J'ouvre un lien court
     Redirection-->>Utilisateur: Le mot de passe si le lien en a un, puis la destination
 
-    Utilisateur->>Redirection: Je signale un lien abusif
-    Redirection->>Administrateur: Le signalement attend sa revue
+    Utilisateur->>Redirection: Je signale un lien abusif, sans même avoir à l'ouvrir
+    Redirection->>Administrateur: Le signalement attend ma revue
+    Administrateur->>Gestion: Je garde le lien ou je le désactive
+    Gestion-->>Utilisateur: L'issue de mon signalement, si j'ai laissé mon adresse
 ```
 
 > [!TIP]
@@ -84,6 +90,7 @@ sequenceDiagram
     actor User
     participant Shortener
     participant Management as Link management
+    participant Server as Server choice
     participant Redirection as Redirection page
     participant Administrator
 
@@ -97,11 +104,16 @@ sequenceDiagram
     User->>Management: I attach another link to the same key, or I detach it
     Management-->>User: All my links managed with a single key, or a new key for the detached link
 
+    User->>Server: I connect the site to the API I host, if I have one
+    Server-->>User: My next links and their keys stay on my server
+
     User->>Redirection: I open a short link
     Redirection-->>User: The password if the link has one, then the destination
 
-    User->>Redirection: I report an abusive link
-    Redirection->>Administrator: The report waits for its review
+    User->>Redirection: I report an abusive link, without even having to open it
+    Redirection->>Administrator: The report waits for my review
+    Administrator->>Management: I keep the link or I disable it
+    Management-->>User: The outcome of my report, if I left my address
 ```
 
 > [!TIP]
