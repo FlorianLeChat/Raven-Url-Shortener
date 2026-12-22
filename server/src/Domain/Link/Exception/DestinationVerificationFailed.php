@@ -6,6 +6,8 @@ namespace App\Domain\Link\Exception;
 
 use App\Domain\Shared\Message;
 use App\Domain\Shared\Violation;
+use App\Domain\Link\Entity\LinkWebhook;
+use App\Domain\Link\Enum\WebhookFormat;
 use App\Domain\Shared\ValidationFailed;
 
 /**
@@ -14,18 +16,23 @@ use App\Domain\Shared\ValidationFailed;
 final class DestinationVerificationFailed extends ValidationFailed
 {
     /**
-     * @param string|null $webhookUrl URL of the webhook that failed, null when it passed or was not checked.
+     * @param LinkWebhook|null $webhook Webhook that failed, null when it passed or was not checked.
      * @param string|null $mqttUrl URL of the MQTT broker that failed, null when it passed or was not checked.
      */
-    public function __construct(?string $webhookUrl, ?string $mqttUrl)
+    public function __construct(?LinkWebhook $webhook, ?string $mqttUrl)
     {
         $violations = [];
 
-        if ($webhookUrl !== null) {
+        if ($webhook !== null) {
+            $isGeneric = $webhook->format === WebhookFormat::Generic;
             $violations['webhookUrl'] = [new Violation(
                 'WEBHOOK_VERIFICATION_ERROR',
-                $webhookUrl,
-                new Message('verification_failed', domain: 'webhook')
+                $webhook->url,
+                new Message(
+                    $isGeneric ? 'verification_failed' : 'service_verification_failed',
+                    ['%service%' => $webhook->format->label()],
+                    'webhook'
+                )
             )];
         }
 

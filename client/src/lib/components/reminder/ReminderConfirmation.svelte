@@ -16,10 +16,10 @@
      */
     import { resolve } from "$app/paths";
     import { tick, onMount } from "svelte";
+    import { goto } from "$app/navigation";
     import A from "flowbite-svelte/A.svelte";
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
-    import { replaceState } from "$app/navigation";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
@@ -96,7 +96,7 @@
 
         if ( fragment !== "" )
         {
-            replaceState( resolve( "/reminder" ), {} );
+            void goto( resolve( "/reminder" ), { state: {}, shallow: true, replace: true } );
         }
     } );
 </script>

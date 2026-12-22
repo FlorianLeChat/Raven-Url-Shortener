@@ -60,7 +60,11 @@ final readonly class LinkEventDeliveryHandler
             $operatorWebhook = $this->settings->get()->operatorWebhook;
 
             return $operatorWebhook->isActive()
-                ? new WebhookTarget($operatorWebhook->url, (string) $operatorWebhook->secret)
+                ? new WebhookTarget(
+                    $operatorWebhook->url,
+                    (string) $operatorWebhook->secret,
+                    format: $operatorWebhook->format
+                )
                 : null;
         }
 

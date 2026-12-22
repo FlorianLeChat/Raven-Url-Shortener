@@ -9,6 +9,7 @@ use App\Domain\Shared\Message;
 use App\Domain\Link\Entity\Link;
 use App\Domain\Link\Enum\LinkEvent;
 use App\Domain\Shared\ExpirationDate;
+use App\Domain\Link\Enum\WebhookFormat;
 use App\Domain\Shared\ValidationFailed;
 use App\Domain\Link\Enum\MaxVisitsAction;
 
@@ -53,6 +54,7 @@ final readonly class LinkOptions
      * @param MqttBrokerOptions $mqtt Options of the MQTT broker, all null when the request sends none.
      * @param string|null $reminderEmail Address reminded before the API key expires, empty to remove it,
      *  null to keep the current one.
+     * @param WebhookFormat|null $webhookFormat Body the webhook expects, null to keep the current one.
      */
     public function __construct(
         public ?string $password = null,
@@ -63,7 +65,8 @@ final readonly class LinkOptions
         public ?string $webhookUrl = null,
         public ?array $webhookEvents = null,
         public MqttBrokerOptions $mqtt = new MqttBrokerOptions(),
-        public ?string $reminderEmail = null
+        public ?string $reminderEmail = null,
+        public ?WebhookFormat $webhookFormat = null
     ) {
     }
 
@@ -164,6 +167,25 @@ final readonly class LinkOptions
     }
 
     /**
+     * Reads the format of a webhook, empty for the generic one.
+     *
+     * @return WebhookFormat|null Null when the caller left it out.
+     * @throws ValidationFailed When the value names no format.
+     *
+     * @author Claude
+     */
+    private static function parseWebhookFormat(?string $value): ?WebhookFormat
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $format = $value === '' ? WebhookFormat::Generic : WebhookFormat::tryFrom($value);
+
+        return $format ?? throw ValidationFailed::invalidChoice('webhookFormat', $value);
+    }
+
+    /**
      * Makes sure a destination or a reminder address comes with API management: it is managed through the API key
      *  of its link.
      * @param string $field Option the violation names: `webhookUrl`, `mqttUrl` or `reminderEmail`.
@@ -229,7 +251,8 @@ final readonly class LinkOptions
             $webhookUrl,
             $webhookEvents,
             MqttBrokerOptions::fromInput($options, $apiManagement),
-            $reminderEmail
+            $reminderEmail,
+            self::parseWebhookFormat($options->getString('webhookFormat'))
         );
     }
 }

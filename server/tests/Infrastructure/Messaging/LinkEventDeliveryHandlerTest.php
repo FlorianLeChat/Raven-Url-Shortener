@@ -11,6 +11,7 @@ use App\Tests\Mock\MqttClientSpy;
 use App\Domain\Link\Enum\LinkEvent;
 use PhpMqtt\Client\ConnectionSettings;
 use App\Domain\Link\Entity\LinkWebhook;
+use App\Domain\Link\Enum\WebhookFormat;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Tests\Mock\MqttClientSpyFactory;
 use App\Tests\Mock\MessengerWorkerRunner;
@@ -19,6 +20,7 @@ use App\Infrastructure\Messaging\MqttTarget;
 use App\Tests\Mock\HttpClientResponseFactory;
 use App\Infrastructure\Messaging\WebhookTarget;
 use App\Domain\Instance\Entity\InstanceSettings;
+use App\Domain\Link\Exception\DestinationRateLimited;
 use App\Infrastructure\Messaging\LinkEventMessage;
 use App\Infrastructure\Messaging\DeliverLinkEvent;
 use App\Infrastructure\Messaging\MqttClientFactory;
@@ -174,6 +176,18 @@ final class LinkEventDeliveryHandlerTest extends KernelTestCase
         self::assertCount(1, self::getMqttTopics(self::LINK_BROKER));
 
         self::changeSettings(static function (InstanceSettings $settings): void {
+            $settings->operatorWebhook->format = WebhookFormat::Slack;
+        });
+
+        $bus->dispatch(new DeliverLinkEvent(null, $message));
+        $runner->consume();
+
+        $operatorRequest = self::getWebhookRequests(self::OPERATOR_WEBHOOK)[0];
+
+        self::assertSame('Short link visited', $operatorRequest['body']['text']);
+        self::assertStringNotContainsString('X-RVN-Signature', implode("\n", $operatorRequest['headers']));
+
+        self::changeSettings(static function (InstanceSettings $settings): void {
             $settings->operatorWebhook->enabled = false;
             $settings->operatorMqtt->enabled = false;
         });
@@ -182,8 +196,35 @@ final class LinkEventDeliveryHandlerTest extends KernelTestCase
         $bus->dispatch(new PublishLinkEvents(null, [$message]));
         $runner->consume();
 
-        self::assertSame([], self::getWebhookRequests(self::OPERATOR_WEBHOOK));
+        self::assertCount(1, self::getWebhookRequests(self::OPERATOR_WEBHOOK));
         self::assertSame([], self::getMqttTopics(self::OPERATOR_BROKER));
+    }
+
+    public function testDiscordLimit(): void
+    {
+        $kernel = self::bootKernel();
+
+        self::loadFixtures($kernel->getProjectDir());
+        self::changeSettings(static function (InstanceSettings $settings): void {
+            $settings->rateLimits->webhook = 0;
+        });
+
+        /** @var LinkDestinationGuard $guard */
+        $guard = self::getContainer()->get(LinkDestinationGuard::class);
+        $url = 'https://discord.com/api/webhooks/1/' . bin2hex(random_bytes(8));
+
+        for ($event = 0; $event < 30; ++$event) {
+            $webhookId = Uuid::v7();
+            $target = new WebhookTarget($url . '?thread_id=' . $event, '', $webhookId, 0, WebhookFormat::Discord);
+            $guard->consumeWebhook($webhookId, $target);
+        }
+
+        $genericId = Uuid::v7();
+        $guard->consumeWebhook($genericId, new WebhookTarget($url, '', $genericId));
+
+        $this->expectException(DestinationRateLimited::class);
+
+        $guard->consumeWebhook($genericId, new WebhookTarget($url, '', $genericId, 0, WebhookFormat::Discord));
     }
 
     public function testDeliveryTimeBudget(): void

@@ -29,6 +29,8 @@ final class LinkOptionsRequest
 
     public ?string $webhookUrl;
 
+    public ?string $webhookFormat;
+
     /**
      * @var mixed[]|null
      */

@@ -1,6 +1,7 @@
 import { access } from "./access.svelte.js";
 import { isLinkIdentifier } from "../../params.js";
 import { solveCaptcha } from "#lib/api/captcha.js";
+import { findWebhookService } from "#lib/config/webhooks.js";
 import { createLink, isSlugAvailable } from "#lib/api/links.js";
 import { MAX_ADDRESSES, PASSWORD_BYTES, MAX_VISITS_RANGE } from "#lib/config/shortener.js";
 import { findAddressProblem, splitAddresses, type AddressProblem } from "#lib/utils/url.js";
@@ -11,11 +12,11 @@ import type {
     LinkEvent,
     LinkInput,
     ManagementKey,
+    WebhookFormat,
     MaxVisitsAction,
     LinkOptionsInput
 } from "#lib/api/types.js";
 
-const HTTPS_PATTERN = /^https:\/\/\S+$/i;
 const MQTTS_PATTERN = /^mqtts:\/\/\S+$/i;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/;
 
@@ -157,6 +158,9 @@ class LinkOptions
     /** Whether the events go to a webhook. */
     webhookEnabled = $state( false );
 
+    /** Service the webhook belongs to, the reader's own endpoint by default. */
+    webhookFormat = $state<WebhookFormat>( "generic" );
+
     /** HTTPS address of the webhook. */
     webhookUrl = $state( "" );
 
@@ -242,8 +246,18 @@ class LinkOptions
     /** Problem of the reminder address, which the link management carries: it needs a local part and a domain. */
     reminderProblem = $derived( this.reminderActive && !EMAIL_PATTERN.test( this.reminderEmail.trim() ) ? "email" : null );
 
-    /** Problem of the webhook section: only an HTTPS address is accepted. */
-    webhookProblem = $derived( this.webhookActive && !HTTPS_PATTERN.test( this.webhookUrl.trim() ) ? "https" : null );
+    /** Problem of the webhook section: only an HTTPS address is accepted, one of the service chosen. */
+    webhookProblem = $derived.by( (): "https" | "service" | null =>
+    {
+        const url = this.webhookUrl.trim();
+
+        if ( !this.webhookActive || findWebhookService( this.webhookFormat ).pattern.test( url ) )
+        {
+            return null;
+        }
+
+        return findWebhookService( "generic" ).pattern.test( url ) ? "service" : "https";
+    } );
 
     /** Problem of the MQTT section: a `mqtts://` address and a topic are both required. */
     mqttProblem = $derived.by( (): "url" | "topic" | null =>
@@ -352,6 +366,7 @@ class LinkOptions
         if ( this.webhookActive && !joinsKey )
         {
             input.webhookUrl = this.webhookUrl.trim();
+            input.webhookFormat = this.webhookFormat;
             input.webhookEvents = this.webhookEvents;
         }
 

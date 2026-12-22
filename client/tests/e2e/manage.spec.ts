@@ -674,7 +674,7 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
         const isSettings = body !== null && "frontendUrl" in body;
 
         calls.push( isSettings
-            ? `PATCH settings ${ JSON.stringify( body.smtp ) } ${ JSON.stringify( body.mqttTlsPortsOnly ) } ${ JSON.stringify( body.maxLinksPerKey ) }`
+            ? `PATCH settings ${ JSON.stringify( body.smtp ) } ${ JSON.stringify( body.mqttTlsPortsOnly ) } ${ JSON.stringify( body.maxLinksPerKey ) } ${ JSON.stringify( body.operatorWebhook ) }`
             : `${ route.request().method() } instance ${ JSON.stringify( body ) }` );
 
         if ( body?.mqtt === false )
@@ -745,6 +745,12 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
     await page.getByRole( "checkbox", { name: "Use implicit TLS (usually on port 465) instead of STARTTLS" } ).check();
     await page.getByRole( "textbox", { name: "Username" } ).fill( "raven@example.com" );
     await page.getByLabel( "Password", { exact: true } ).fill( "smtp-password" );
+
+    await page.getByRole( "checkbox", { name: "Operator webhook" } ).press( "Space" );
+    await expect( page.getByLabel( "Signing secret" ) ).toBeVisible();
+    await page.getByRole( "combobox", { name: "Service" } ).selectOption( "Slack" );
+    await expect( page.getByLabel( "Signing secret" ) ).toHaveCount( 0 );
+    await page.getByRole( "textbox", { name: "Address of the webhook" } ).fill( "https://hooks.slack.com/services/T0/B0/abc" );
 
     const tlsPorts = page.getByRole( "checkbox", { name: "Accept link brokers on ports 8883 and 443 only" } );
 
@@ -848,7 +854,7 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
         "PATCH instance {\"webhooks\":false}",
         "PATCH instance {\"mqtt\":false}",
         "GET instance null",
-        "PATCH settings {\"enabled\":true,\"host\":\"smtp.example.com\",\"port\":587,\"implicitTls\":true,\"username\":\"raven@example.com\",\"password\":\"smtp-password\"} false 250",
+        "PATCH settings {\"enabled\":true,\"host\":\"smtp.example.com\",\"port\":587,\"implicitTls\":true,\"username\":\"raven@example.com\",\"password\":\"smtp-password\"} false 250 {\"enabled\":true,\"url\":\"https://hooks.slack.com/services/T0/B0/abc\",\"format\":\"slack\",\"events\":[],\"secret\":null}",
         `list keys ${ ADMIN_KEY }`,
         "create key {\"name\":\"Partner\",\"capabilities\":[\"trusted_links\"],\"expiresAt\":\"\"}",
         `list keys ${ ADMIN_KEY }`,

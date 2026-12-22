@@ -11,6 +11,7 @@ use App\Tests\Mock\MqttClientSpy;
 use App\Tests\Mock\DnsRecordResolver;
 use App\Tests\Mock\HttpClientResponseFactory;
 use Symfony\Component\HttpFoundation\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 use App\Domain\Instance\Entity\InstanceSettings;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -30,6 +31,13 @@ final class CreateLinkActionTest extends WebTestCase
     private const array OWNER_HEADERS = [
         'HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='
     ];
+
+    /**
+     * Key ending the address of a Mattermost webhook.
+     *
+     * @author Claude
+     */
+    private const string MATTERMOST_KEY = 'abcdefghijklmnopqrstuvwxy1';
 
     private const string RANDOM_SLUG_PATTERN = '/^[0-9a-zA-Z]{8}$/';
 
@@ -310,6 +318,25 @@ final class CreateLinkActionTest extends WebTestCase
             '"webhookUrl":[{"code":"INVALID_URL_ERROR"' => [
                 'apiManagement' => true,
                 'webhookUrl' => 'http://webhook.example.com'
+            ],
+            '"webhookFormat":[{"code":"NO_SUCH_CHOICE_ERROR"' => [
+                'apiManagement' => true,
+                'webhookFormat' => 'telegram'
+            ],
+            'This is not the address of a Slack webhook.' => [
+                'apiManagement' => true,
+                'webhookUrl' => 'https://webhook.example.com',
+                'webhookFormat' => 'slack'
+            ],
+            'ntfy refused the test message.' => [
+                'apiManagement' => true,
+                'webhookUrl' => 'https://webhook.example.com/raven',
+                'webhookFormat' => 'ntfy'
+            ],
+            'Mattermost refused the test message.' => [
+                'apiManagement' => true,
+                'webhookUrl' => 'https://webhook.example.com/hooks/' . self::MATTERMOST_KEY,
+                'webhookFormat' => 'mattermost'
             ]
         ];
 
@@ -367,6 +394,59 @@ final class CreateLinkActionTest extends WebTestCase
         $content = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
 
         self::assertNull($content['options']['webhook']['secret']);
+    }
+
+    /**
+     * Addresses of the services answering the verification, by format.
+     *
+     * @return array<string, array{string, string}>
+     *
+     * @author Claude
+     */
+    public static function getServices(): array
+    {
+        return [
+            'discord' => ['discord', 'https://' . HttpClientResponseFactory::DISCORD_HOST . '/api/webhooks/1/abc'],
+            'slack' => ['slack', 'https://hooks.slack.com/services/T0/B0/abc'],
+            'teams' => ['teams', 'https://prod-1.logic.azure.com/workflows/abc'],
+            'ntfy' => ['ntfy', 'https://' . HttpClientResponseFactory::NTFY_HOST . '/raven'],
+            'mattermost' => [
+                'mattermost',
+                'https://' . HttpClientResponseFactory::MATTERMOST_HOST . '/hooks/' . self::MATTERMOST_KEY
+            ]
+        ];
+    }
+
+    #[DataProvider('getServices')]
+    public function testCreateLinkWithServiceWebhook(string $format, string $url): void
+    {
+        $this->client->request(
+            'POST',
+            '/v1/link',
+            server: self::JSON_HEADERS + ['HTTP_ACCEPT_LANGUAGE' => 'fr'],
+            content: json_encode([
+                'url' => 'https://www.google.com/',
+                'options' => ['apiManagement' => true, 'webhookUrl' => $url, 'webhookFormat' => $format]
+            ], JSON_THROW_ON_ERROR)
+        );
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $body = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+
+        self::assertSame($format, $body['options']['webhook']['format']);
+        self::assertNull($body['options']['webhook']['secret']);
+
+        /** @var HttpClientResponseFactory $factory */
+        $factory = self::getContainer()->get(HttpClientResponseFactory::class);
+        $pings = array_values(array_filter(
+            $factory->requests,
+            static fn (array $request): bool => $request['url'] === $url
+        ));
+
+        self::assertCount(1, $pings);
+        self::assertStringContainsString('Lien court', $pings[0]['options']['body']);
+        self::assertStringNotContainsString('X-RVN-', implode("\n", $pings[0]['options']['headers']));
     }
 
     public function testCreateLinkWithMqttBroker(): void

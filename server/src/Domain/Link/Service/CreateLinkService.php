@@ -80,7 +80,7 @@ final readonly class CreateLinkService
             $link->apiKey = $sharedKey ?? LinkApiKeyFactory::create();
         }
 
-        LinkWebhookFactory::apply($link, $options);
+        LinkWebhookFactory::apply($link, $options, $caller->locale);
         LinkMqttBrokerFactory::apply($link, $options->mqtt);
         $reminderToken = $this->reminderEmail->apply($link, $options->reminderEmail, $caller->locale);
 

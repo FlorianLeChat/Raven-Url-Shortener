@@ -22,7 +22,7 @@ export const redirectTo = async ( route: "/" | "/setup" ): Promise<void> =>
 
     try
     {
-        await goto( resolve( route ), { replaceState: true } );
+        await goto( resolve( route ), { replace: true } );
     }
     finally
     {

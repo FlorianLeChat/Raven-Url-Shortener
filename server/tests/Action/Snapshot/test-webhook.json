@@ -3,6 +3,7 @@
     "statusCode": 200,
     "webhook": {
         "url": "https://webhook.example.com/link1",
+        "format": "generic",
         "events": [
             "link.visited",
             "link.max_visits_reached",

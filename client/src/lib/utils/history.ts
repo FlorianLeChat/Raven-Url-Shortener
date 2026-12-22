@@ -1,7 +1,7 @@
 import { page } from "$app/state";
 import { resolve } from "$app/paths";
+import { goto } from "$app/navigation";
 import type { LinkStateFilter } from "#lib/api/types.js";
-import { goto, pushState, replaceState } from "$app/navigation";
 import { shortener, type Step } from "#lib/state/shortener.svelte.js";
 
 const LINK_PARAMETER = "link";
@@ -27,14 +27,7 @@ export type ManageEntry = { query: string; state: LinkStateFilter; page: number;
  */
 const recordStep = ( step: Exclude<Step, "addresses">, replace: boolean ): void =>
 {
-    if ( replace )
-    {
-        replaceState( "", { step } );
-
-        return;
-    }
-
-    pushState( "", { step } );
+    void goto( resolve( "/shorten" ), { state: { step }, shallow: true, replace } );
 };
 
 /**
@@ -44,7 +37,7 @@ const recordStep = ( step: Exclude<Step, "addresses">, replace: boolean ): void 
  */
 const clearStep = (): void =>
 {
-    replaceState( "", {} );
+    void goto( resolve( "/shorten" ), { state: {}, shallow: true, replace: true } );
 };
 
 /**

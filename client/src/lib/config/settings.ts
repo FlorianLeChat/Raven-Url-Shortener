@@ -23,7 +23,7 @@ export const DEFAULT_SETTINGS: InstanceSettingsInput = {
     privateApi: { enabled: false, allowedOrigins: [], key: null },
     rateLimits: { enabled: false, readApi: 60, writeApi: 30, webhook: 60 },
     smtp: { enabled: false, host: "", port: 587, implicitTls: false, username: "", password: null },
-    operatorWebhook: { enabled: false, url: "", events: [], secret: null },
+    operatorWebhook: { enabled: false, url: "", format: "generic", events: [], secret: null },
     operatorMqtt: {
         enabled: false,
         host: "",

@@ -40,7 +40,13 @@ export const toSettingsInput = ( instance: Instance, settings: InstanceAdminSett
             username: smtp.username,
             password: null
         },
-        operatorWebhook: { enabled: webhook.enabled, url: webhook.url, events: [ ...webhook.events ], secret: null },
+        operatorWebhook: {
+            enabled: webhook.enabled,
+            url: webhook.url,
+            format: webhook.format,
+            events: [ ...webhook.events ],
+            secret: null
+        },
         operatorMqtt: {
             enabled: mqtt.enabled,
             host: mqtt.host,

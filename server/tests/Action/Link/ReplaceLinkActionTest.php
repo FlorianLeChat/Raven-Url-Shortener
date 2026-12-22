@@ -8,6 +8,7 @@ use App\Tests\TestHelperTrait;
 use App\Domain\Link\Entity\LinkWebhook;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Domain\Link\Entity\LinkMqttBroker;
+use App\Tests\Mock\HttpClientResponseFactory;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -212,6 +213,28 @@ final class ReplaceLinkActionTest extends WebTestCase
             ['fields' => ['options.webhook']],
             self::getWebhookRequests(self::OPERATOR_WEBHOOK)[0]['body']['data']
         );
+
+        $this->client->request('PUT', '/v1/link/test1', ['options' => ['webhookFormat' => 'discord']], server: $server);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString('WEBHOOK_FORMAT_ERROR', $this->client->getResponse()->getContent());
+
+        $discordUrl = 'https://' . HttpClientResponseFactory::DISCORD_HOST . '/api/webhooks/1/abc';
+
+        $this->client->request('PUT', '/v1/link/test1', [
+            'options' => ['webhookUrl' => $discordUrl, 'webhookFormat' => 'discord']
+        ], server: $server);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertNull($this->getResponseOptions()['webhook']['secret']);
+
+        $this->client->request('PUT', '/v1/link/test1', [
+            'options' => ['webhookUrl' => 'https://webhook.example.com/back', 'webhookFormat' => '']
+        ], server: $server);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertSame('generic', $this->getResponseOptions()['webhook']['format']);
+        self::assertNotNull($this->getResponseOptions()['webhook']['secret']);
 
         $this->client->request('PUT', '/v1/link/test1', ['options' => ['webhookUrl' => '']], server: $server);
 

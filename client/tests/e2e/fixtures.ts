@@ -103,7 +103,7 @@ const ADMIN_SETTINGS = {
     privateApi: { enabled: false, allowedOrigins: [], hasKey: false },
     rateLimits: { enabled: false, readApi: 60, writeApi: 30, webhook: 60 },
     smtp: { enabled: false, host: "", port: 587, implicitTls: false, username: "", hasPassword: false },
-    operatorWebhook: { enabled: false, url: "", events: [], hasSecret: false },
+    operatorWebhook: { enabled: false, url: "", format: "generic", events: [], hasSecret: false },
     operatorMqtt: {
         enabled: false,
         host: "",

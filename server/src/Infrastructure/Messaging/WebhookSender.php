@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Messaging;
 
 use Psr\Log\LoggerInterface;
+use App\Domain\Link\Enum\WebhookFormat;
 use Symfony\Component\Stopwatch\Stopwatch;
 use App\Domain\Link\ValueObject\WebhookPing;
 use Symfony\Contracts\HttpClient\ResponseInterface;
@@ -12,9 +13,10 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 
 /**
- * Sends an event to a webhook: a `POST` request with the JSON body of the event, signed with the secret
- *  of the webhook. The receiver computes the HMAC-SHA256 of `<X-RVN-Timestamp>.<body>` with the secret,
- *  compares it with `X-RVN-Signature`, and refuses a timestamp too old to stop a replayed request.
+ * Sends an event to a webhook: a `POST` request with the body of its format (see WebhookPayloadFactory). The JSON body
+ *  of a generic webhook is signed with its secret: the receiver computes the HMAC-SHA256 of
+ *  `<X-RVN-Timestamp>.<body>` with the secret, compares it with `X-RVN-Signature`, and refuses a
+ *  timestamp too old to stop a replayed request.
  * A request gets 3 seconds and follows no redirection: a redirection could lead the request to an endpoint
  *  that was never checked. Each failed attempt is logged at `warning` (see LinkEventDeliveryHandler for the retries),
  *  a delivery at `debug`, with its status and duration. The logs name the host of the endpoint only: its path
@@ -22,8 +24,9 @@ use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
  * The webhook of a link goes through the HTTP client refusing private network addresses
  *  (see `config/services.php`); the operator one goes through the bare transport, since the operator
  *  chose its address.
- * A new webhook of a link is verified first: it must answer `link.ping` with the challenge of the ping,
- *  proving the endpoint accepts the events and is not someone else's address.
+ * A new webhook of a link is verified first: a generic one must answer `link.ping` with the challenge of the ping,
+ *  proving the endpoint accepts the events and is not someone else's address, and the webhook of a service must
+ *  accept the message as that service does.
  */
 final readonly class WebhookSender
 {
@@ -38,15 +41,23 @@ final readonly class WebhookSender
      */
     private const int MAX_CHALLENGE_LENGTH = 256;
 
+    /**
+     * Bytes of the body read from ntfy, whose answer repeats the whole message, its characters escaped.
+     *
+     * @author Claude
+     */
+    private const int MAX_NTFY_LENGTH = 32768;
+
     public function __construct(
         private LoggerInterface $logger,
         private HttpClientInterface $httpClient,
-        private HttpClientInterface $operatorHttpClient
+        private HttpClientInterface $operatorHttpClient,
+        private WebhookPayloadFactory $payloadFactory
     ) {
     }
 
     /**
-     * Builds the headers of the request: the event, its identifier, the number of the attempt, the deployment
+     * Builds the headers of a generic request: the event, its identifier, the number of the attempt, the deployment
      *  it comes from, the timestamp and the signature, left out when the webhook has no secret. The signature covers
      *  the body only: a receiver trusts the `environment` field of the body rather than `X-RVN-Environment`.
      *
@@ -56,8 +67,6 @@ final readonly class WebhookSender
     {
         $timestamp = (string) time();
         $headers = [
-            'Content-Type' => 'application/json',
-            'User-Agent' => 'Raven-Url-Shortener-Webhook',
             'X-RVN-Event' => $message->event->value,
             'X-RVN-Delivery' => $message->id->toRfc4122(),
             'X-RVN-Delivery-Attempt' => (string) $attempt,
@@ -86,11 +95,16 @@ final readonly class WebhookSender
      */
     private function request(WebhookTarget $target, LinkEventMessage $message, int $attempt = 1): ResponseInterface
     {
-        $body = $message->toJson();
+        $payload = $this->payloadFactory->create($target, $message);
+        $headers = $payload->headers;
+
+        if ($target->format === WebhookFormat::Generic) {
+            $headers += $this->createHeaders($target, $message, $payload->body, $attempt);
+        }
 
         return $this->getClient($target)->request('POST', $target->url, [
-            'body' => $body,
-            'headers' => $this->createHeaders($target, $message, $body, $attempt)
+            'body' => $payload->body,
+            'headers' => $headers + ['User-Agent' => 'Raven-Url-Shortener-Webhook']
         ] + self::REQUEST_OPTIONS);
     }
 
@@ -101,21 +115,52 @@ final readonly class WebhookSender
     private function readBodyStart(WebhookTarget $target, ResponseInterface $response): string
     {
         $body = '';
+        $maxLength = $target->format === WebhookFormat::Ntfy ? self::MAX_NTFY_LENGTH : self::MAX_CHALLENGE_LENGTH;
 
         foreach ($this->getClient($target)->stream($response) as $chunk) {
             $body .= $chunk->getContent();
 
-            if (strlen($body) >= self::MAX_CHALLENGE_LENGTH) {
+            if (strlen($body) >= $maxLength) {
                 break;
             }
         }
 
-        return substr($body, 0, self::MAX_CHALLENGE_LENGTH);
+        return substr($body, 0, $maxLength);
     }
 
     /**
-     * Sends the verification ping and tells whether the endpoint answered with a 2xx status and the challenge
-     *  as its whole body, surrounding spaces aside.
+     * Tells whether ntfy published the message holding the challenge: its answer describes the message.
+     *
+     * @author Claude
+     */
+    private static function isNtfyAnswer(string $body, string $challenge): bool
+    {
+        $answer = json_decode($body, true);
+        $text = is_array($answer) && ($answer['event'] ?? null) === 'message' ? $answer['message'] ?? null : null;
+
+        return is_string($text) && str_starts_with($text, $challenge);
+    }
+
+    /**
+     * Tells whether the body of a 2xx answer proves the endpoint is what its format says: the challenge as the whole
+     *  body, surrounding spaces aside, the message ntfy published, or the `ok` of Mattermost. Discord, Slack and Teams
+     *  are known by their address (see WebhookFormat::accepts()).
+     *
+     * @author Claude
+     */
+    private static function isVerified(WebhookFormat $format, string $body, string $challenge): bool
+    {
+        return match ($format) {
+            WebhookFormat::Generic => trim($body) === $challenge,
+            WebhookFormat::Ntfy => self::isNtfyAnswer($body, $challenge),
+            WebhookFormat::Mattermost => trim($body) === 'ok',
+            WebhookFormat::Discord, WebhookFormat::Slack, WebhookFormat::Teams => true
+        };
+    }
+
+    /**
+     * Sends the verification ping and tells whether the endpoint answered with a 2xx status and the body its format
+     *  expects.
      */
     public function verify(WebhookTarget $target, LinkEventMessage $message, string $challenge): bool
     {
@@ -128,7 +173,7 @@ final readonly class WebhookSender
             return false;
         }
 
-        return $isSuccessful && trim($body) === $challenge;
+        return $isSuccessful && self::isVerified($target->format, $body, $challenge);
     }
 
     /**
