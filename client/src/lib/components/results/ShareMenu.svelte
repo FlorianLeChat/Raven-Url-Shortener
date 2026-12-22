@@ -3,7 +3,8 @@
      * Share menu of a created link: a button opening a Flowbite dropdown of the networks, then email and, when
      * the browser offers one, the share sheet of the operating system, which is only known once mounted since the
      * prerendered page cannot tell. Each network is a plain link to its own share page in a new tab, so nothing is
-     * loaded from it or sent to it before the reader picks it, and only the short link is shared, never its target.
+     * loaded from it or sent to it before the reader picks it, and only the short link is shared, never its target. The
+     * email opens apart too: followed in place, it would count as leaving the page and ask about the keys not saved.
      * The dropdown is a labelled dialog, as the menu of the header, since it holds links and a button rather than
      * menu items.
      *
@@ -95,7 +96,7 @@
     </DropdownGroup>
 
     <DropdownGroup>
-        <DropdownItem class={item} href={emailShareUrl( url )} onclick={close}>
+        <DropdownItem class={item} href={emailShareUrl( url )} target="_blank" rel="noopener" onclick={close}>
             <Icon name="mail" class={mark} />
             {m.results_share_email()}
         </DropdownItem>

@@ -37,7 +37,7 @@ test( "Validates the options, sums them up, asks the consent again after a chang
     await expect( page.getByText( "docs.example.org", { exact: true } ) ).toBeVisible();
     await expect( summary.getByText( "2 links, same options for all." ) ).toBeVisible();
     await expect( tips ).toHaveAccessibleName( "The raven's advice" );
-    await expect( tips.getByRole( "listitem" ) ).toHaveCount( 3 );
+    await expect( tips.getByRole( "listitem" ) ).toHaveCount( 2 );
     await expect( summary.getByText( "No options yet." ) ).toBeVisible();
     await expect( createButton ).toHaveAccessibleDescription( "Accept the legal documents to create links." );
     await expect( page.getByRole( "list", { name: "Legal documents" } ).getByRole( "link" ) ).toHaveCount( 3 );
@@ -66,9 +66,14 @@ test( "Validates the options, sums them up, asks the consent again after a chang
     await expect( page.getByText( "All the links created here share it. After 10 wrong tries, a visitor has to wait 15 minutes." ) ).toBeVisible();
     await expect( invalidNotice ).toBeVisible();
     await expect( createButton ).toBeDisabled();
-    await page.getByRole( "button", { name: "Show the password" } ).click();
+    await expect( summary.getByText( "To complete" ) ).toBeVisible();
 
+    const toComplete = summary.getByRole( "group", { name: "Options to complete" } );
     const password = page.getByRole( "textbox", { name: "Password", exact: true } );
+
+    await toComplete.getByRole( "button", { name: "Password" } ).click();
+    await expect( password ).toBeFocused();
+    await page.getByRole( "button", { name: "Show the password" } ).click();
     const confirmation = page.getByRole( "textbox", { name: "Confirmation" } );
 
     await password.fill( "short" );
@@ -81,6 +86,8 @@ test( "Validates the options, sums them up, asks the consent again after a chang
     await expect( tips.getByText( "Guard a private destination with a password. (applied)" ) ).toBeVisible();
 
     await page.getByRole( "checkbox", { name: "Expiry date" } ).press( "Space" );
+    await page.getByRole( "button", { name: "1 year" } ).click();
+    await expect( invalidNotice ).toBeHidden();
     await page.getByRole( "button", { name: "1 week" } ).click();
     await expect( page.getByText( /^That is [A-Z][a-z]+day,? \d{1,2} [A-Z][a-z]+ \d{4} at \d{2}:\d{2}\.$/ ) ).toBeVisible();
 
@@ -108,7 +115,6 @@ test( "Validates the options, sums them up, asks the consent again after a chang
     await expect( noManagement ).toBeVisible();
     await page.getByRole( "checkbox", { name: "Link management" } ).press( "Space" );
     await expect( noManagement ).toBeHidden();
-    await expect( tips.getByText( "Turn on link management to change or delete the links later, on this site or through the API. (applied)" ) ).toBeVisible();
 
     const reminder = page.getByRole( "textbox", { name: "Reminder email (optional)" } );
 
@@ -132,7 +138,22 @@ test( "Validates the options, sums them up, asks the consent again after a chang
     await expect( webhookUrl ).toHaveAttribute( "aria-invalid", "true" );
     await expect( page.getByText( "The address must start with https://" ) ).toBeVisible();
     await webhookUrl.fill( "https://hooks.example.org/raven" );
-    await webhookEvents.getByRole( "checkbox", { name: "Link visited" } ).check();
+    await expect( webhookEvents.getByRole( "radio", { name: "All events" } ) ).toBeChecked();
+    await webhookEvents.getByRole( "radio", { name: "Choose the events" } ).check();
+
+    const eventBoxes = webhookEvents.getByRole( "checkbox" );
+
+    for ( const box of await eventBoxes.all() )
+    {
+        await expect( box ).toBeChecked();
+    }
+
+    for ( let index = await eventBoxes.count() - 1; index > 0; index-- )
+    {
+        await eventBoxes.nth( index ).uncheck();
+    }
+
+    await expect( eventBoxes.first() ).toBeDisabled();
     await webhookEvents.getByRole( "checkbox", { name: "Deletion" } ).check();
 
     await mqtt.press( "Space" );
@@ -141,6 +162,9 @@ test( "Validates the options, sums them up, asks the consent again after a chang
 
     await brokerUrl.fill( "mqtt://broker.example.org" );
     await expect( page.getByText( "The address must start with mqtts://" ) ).toBeVisible();
+    await advanced.click();
+    await toComplete.getByRole( "button", { name: "MQTT broker" } ).click();
+    await expect( brokerUrl ).toBeFocused();
     await brokerUrl.fill( "mqtts://broker.example.org:8883" );
     await expect( invalidNotice ).toBeVisible();
     await page.getByRole( "textbox", { name: "Topic" } ).fill( "raven/links" );
@@ -148,10 +172,10 @@ test( "Validates the options, sums them up, asks the consent again after a chang
 
     await expect( tips ).toHaveAccessibleName( "Your links are well protected." );
     await expect( summary.getByText( "2 events" ) ).toBeVisible();
-    await expect( summary.getByText( "All events" ) ).toBeVisible();
+    await expect( summary.getByText( "All events", { exact: true } ) ).toBeVisible();
 
     await createButton.click();
-    await expect( page.getByText( "All 2 links are ready and the raven is on watch." ) ).toBeVisible();
+    await expect( page.getByText( "Both links are ready and the raven is on watch." ) ).toBeVisible();
     await expect( page.getByText( /A confirmation email is on its way to owner@example\.org for these links\./ ) ).toBeVisible();
     expect( requests.map( ( request ) => request.url ) ).toEqual( [ "https://www.example.org/guide", "https://docs.example.org/" ] );
 
@@ -259,7 +283,7 @@ test( "Pauses the creation on a closed instance until an administrator key is ap
 
     await keyField.fill( "not-a-key" );
     await apply.click();
-    await expect( page.getByText( /^The API does not recognize this key as an administrator or access key\./ ) ).toBeVisible();
+    await expect( page.getByText( /^The server does not recognize this key as an administrator or access key\./ ) ).toBeVisible();
 
     await keyField.fill( accessKey );
     await apply.click();

@@ -2,9 +2,9 @@ import { access } from "./access.svelte.js";
 import { isLinkIdentifier } from "../../params.js";
 import { solveCaptcha } from "#lib/api/captcha.js";
 import { createLink, isSlugAvailable } from "#lib/api/links.js";
-import { toDateTimeInput } from "#lib/utils/format.js";
 import { MAX_ADDRESSES, PASSWORD_BYTES, MAX_VISITS_RANGE } from "#lib/config/shortener.js";
 import { findAddressProblem, splitAddresses, type AddressProblem } from "#lib/utils/url.js";
+import { expirationIn, expirationRange, isExpirationAccepted } from "#lib/utils/expiration.js";
 import type {
     Link,
     ApiError,
@@ -18,7 +18,6 @@ import type {
 const HTTPS_PATTERN = /^https:\/\/\S+$/i;
 const MQTTS_PATTERN = /^mqtts:\/\/\S+$/i;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/;
-const DAY_IN_MS = 86_400_000;
 
 /**
  * Status of the API refusing an address that leads back to the shortener itself ("I'm a teapot").
@@ -26,14 +25,6 @@ const DAY_IN_MS = 86_400_000;
  * @author Claude
  */
 const SELF_REFERENCE_STATUS = 418;
-
-/**
- * Date a number of days from now.
- *
- * @param days Days to add.
- * @author Claude
- */
-const daysFromNow = ( days: number ): Date => new Date( Date.now() + days * DAY_IN_MS );
 
 /**
  * Statuses of the API refusing the key a link joins: no longer valid, or at its cap of links.
@@ -81,7 +72,7 @@ export type AddressRow = {
  *
  * @author Claude
  */
-type RowProblem = AddressProblem | "taken";
+export type RowProblem = AddressProblem | "taken";
 
 /**
  * Outcome of one address after the submission. A failure keeps the translated message of the API,
@@ -190,6 +181,9 @@ class LinkOptions
     /** Events the broker receives; empty means every event. */
     mqttEvents = $state<LinkEvent[]>( [] );
 
+    /** Whether the webhook and the MQTT broker, folded by default, are shown. */
+    showsAdvanced = $state( false );
+
     /** Problem of the password section, checked like the API does: UTF-8 bytes, then the confirmation. */
     passwordProblem = $derived.by( (): "length" | "mismatch" | null =>
     {
@@ -222,7 +216,7 @@ class LinkOptions
         }
 
         const time = Date.parse( this.expiresAt );
-        const isInRange = time >= daysFromNow( 1 ).getTime() && time <= daysFromNow( 365 ).getTime();
+        const isInRange = isExpirationAccepted( time );
 
         return isInRange ? null : "range";
     } );
@@ -270,13 +264,13 @@ class LinkOptions
     /** Earliest expiration date the API accepts, as a `datetime-local` value. */
     get expirationMin(): string
     {
-        return toDateTimeInput( daysFromNow( 1 ) );
+        return expirationRange().min;
     }
 
     /** Latest expiration date the API accepts, as a `datetime-local` value. */
     get expirationMax(): string
     {
-        return toDateTimeInput( daysFromNow( 365 ) );
+        return expirationRange().max;
     }
 
     /** Whether the reminder address is sent: it needs a new key, since one the reader holds keeps its own. */
@@ -314,12 +308,8 @@ class LinkOptions
      */
     setExpirationIn( days: number )
     {
-        const date = daysFromNow( days );
-
-        date.setHours( date.getHours() + 1, 0, 0, 0 );
-
         this.expirationEnabled = true;
-        this.expiresAt = toDateTimeInput( date );
+        this.expiresAt = expirationIn( days );
     }
 
     /**
@@ -406,10 +396,19 @@ class Shortener
     /** Whether the reader tried to continue, which reveals the problems of empty rows too. */
     attempted = $state( false );
 
-    /** Rows removed by the last "Clear all", kept until the reader adds an address, so the clearing can be undone. */
-    clearedRows = $state<AddressRow[]>( [] );
+    /** Text of the field above the list, which keeps the addresses the list had no room for, for the next submission. */
+    draft = $state( "" );
 
-    /** Identifiers of the created links whose API key and webhook secret the reader downloaded. */
+    /**
+     * Rows removed last, one by one or by "Clear all", with their former place, kept until the reader adds an address
+     * or removes another one, so the removal can be undone.
+     */
+    removedRows = $state<{ row: AddressRow; index: number }[]>( [] );
+
+    /** Position of the failed link being sent again, or `null`. */
+    retrying = $state<number | null>( null );
+
+    /** Identifiers of the created links whose API key and webhook secret the reader saved. */
     savedSecrets = $state<string[]>( [] );
 
     /**
@@ -490,6 +489,9 @@ class Shortener
     /** Whether the address step can lead to the options. */
     canContinue = $derived( this.rows.length > 0 && this.invalidRows.length === 0 );
 
+    /** Whether every address of the last submission has its link. */
+    hasCreatedAll = $derived( this.results.length > 0 && this.results.every( ( result ) => result.link !== null ) );
+
     /** Created links carrying an API key or a webhook secret, which the API shows only once. */
     linksWithSecrets = $derived( this.results.flatMap( ( result ) =>
     {
@@ -545,7 +547,7 @@ class Shortener
     }
 
     /**
-     * Adds the addresses of a pasted text, one per line, within the submission limit.
+     * Adds the addresses of a text within the submission limit. Those left out stay in the field above the list.
      *
      * @param text Text holding one or several addresses.
      * @returns Number of addresses left out because the limit was reached.
@@ -562,8 +564,10 @@ class Shortener
 
         if ( accepted.length > 0 )
         {
-            this.clearedRows = [];
+            this.removedRows = [];
         }
+
+        this.draft = addresses.slice( accepted.length ).join( " " );
 
         return addresses.length - accepted.length;
     }
@@ -576,17 +580,18 @@ class Shortener
         if ( this.remaining > 0 )
         {
             this.rows.push( { id: this.#nextId++, url: "", slug: "", takenSlug: null } );
-            this.clearedRows = [];
+            this.removedRows = [];
         }
     }
 
     /**
-     * Removes one row.
+     * Removes one row, keeping it aside so the reader can bring it back.
      *
      * @param id Identifier of the row.
      */
     removeRow( id: number )
     {
+        this.removedRows = this.rows.map( ( row, index ) => ( { row, index } ) ).filter( ( { row } ) => row.id === id );
         this.rows = this.rows.filter( ( row ) => row.id !== id );
     }
 
@@ -595,18 +600,25 @@ class Shortener
      */
     clearRows()
     {
-        this.clearedRows = this.rows;
+        this.removedRows = this.rows.map( ( row, index ) => ( { row, index } ) );
         this.rows = [];
         this.attempted = false;
     }
 
     /**
-     * Brings back the rows the last "Clear all" removed.
+     * Brings back the rows removed last, each at its former place.
      */
     restoreRows()
     {
-        this.rows = this.clearedRows;
-        this.clearedRows = [];
+        const rows = [ ...this.rows ];
+
+        for ( const { row, index } of this.removedRows )
+        {
+            rows.splice( index, 0, row );
+        }
+
+        this.rows = rows;
+        this.removedRows = [];
     }
 
     /**
@@ -665,12 +677,14 @@ class Shortener
         }
 
         this.submitting = true;
+        this.retrying = index;
         this.results[ index ] = await this.#create( this.results[ index ].row );
+        this.retrying = null;
         this.submitting = false;
     }
 
     /**
-     * Marks the secrets of the results as saved once the reader downloaded them.
+     * Marks the secrets of the results as saved, once the reader downloaded them or said they kept them.
      */
     markSecretsSaved()
     {
@@ -696,12 +710,12 @@ class Shortener
     }
 
     /**
-     * Starts a new submission from an empty form.
+     * Starts a new submission from an empty form. The field keeps the addresses the last one had no room for.
      */
     reset()
     {
         this.rows = [];
-        this.clearedRows = [];
+        this.removedRows = [];
         this.results = [];
         this.savedSecrets = [];
         this.#sharedKey = null;

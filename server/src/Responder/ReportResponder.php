@@ -48,4 +48,16 @@ final readonly class ReportResponder
     {
         return new JsonResponse(self::normalize($report), Response::HTTP_OK);
     }
+
+    /**
+     * Answers the reports listed.
+     *
+     * @param Report[] $reports
+     *
+     * @author Claude
+     */
+    public function list(array $reports): JsonResponse
+    {
+        return new JsonResponse(array_map(self::normalize(...), $reports), Response::HTTP_OK);
+    }
 }

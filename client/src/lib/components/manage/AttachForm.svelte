@@ -5,7 +5,8 @@
      * last one, the attachment deletes the key for good, with its webhook, its MQTT broker and its reminder address,
      * so the form says so and asks once more in place. Each refusal shows under the field it concerns: an unknown
      * link under the link, a refused key under the key, and a refusal of the key it joins, such as one at its cap,
-     * above the button.
+     * above the button. While the button is disabled, what is missing is told to screen readers only: the two labelled
+     * fields already show it.
      *
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<form>`.
      *
@@ -21,11 +22,12 @@
     import Helper from "flowbite-svelte/Helper.svelte";
     import Heading from "flowbite-svelte/Heading.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
-    import { readIdentifier } from "#lib/utils/links.js";
     import { HELPER_TONE } from "#lib/config/settings.js";
+    import { serverName } from "#lib/utils/api-server.js";
     import { manager } from "#lib/state/manager.svelte.js";
     import AttachConfirmation from "./AttachConfirmation.svelte";
     import PasswordReveal from "#lib/components/ui/PasswordReveal.svelte";
+    import { readIdentifier, readOtherServer } from "#lib/utils/links.js";
     import { attachLink, listKeyLinks, type ManageResult } from "#lib/api/manage.js";
 
     let { onattach }: { onattach: () => Promise<void> } = $props();
@@ -124,6 +126,7 @@
         event.preventDefault();
 
         const identifier = readIdentifier( link );
+        const otherServer = readOtherServer( link );
 
         errors = {};
         attached = null;
@@ -131,6 +134,14 @@
         if ( identifier === null )
         {
             errors = { link: m.manage_link_invalid() };
+            await focusField();
+
+            return;
+        }
+
+        if ( otherServer !== null )
+        {
+            errors = { link: m.manage_link_other_server( { server: serverName( otherServer ) } ) };
             await focusField();
 
             return;
@@ -197,7 +208,7 @@
             {m.manage_attach_title()}
         </Heading>
 
-        <P class="mt-0.5 max-w-prose text-sm text-zinc-600 dark:text-zinc-400">{m.manage_attach_lead()}</P>
+        <P class="mt-0.5 max-w-reading text-sm text-zinc-600 dark:text-zinc-400">{m.manage_attach_lead()}</P>
     </div>
 
     <div class="grid gap-4 p-4 sm:grid-cols-2">
@@ -268,7 +279,7 @@
         {#if isConfirming}
             <AttachConfirmation {sending} oncancel={cancel} onconfirm={confirm} />
         {:else}
-            <Button class="gap-2 max-sm:w-full" type="submit" color="alternative" disabled={!canSend}>
+            <Button class="gap-2 max-sm:w-full" type="submit" color="alternative" disabled={!canSend} aria-describedby={canSend || sending ? undefined : `${ formId }-missing`}>
                 {#if sending}
                     <Spinner class="me-1" size="4" color="gray" />
                 {:else}
@@ -277,6 +288,10 @@
 
                 {m.manage_attach_submit()}
             </Button>
+
+            <P class="sr-only" id={`${ formId }-missing`} role="status">
+                {canSend || sending ? "" : m.manage_attach_missing()}
+            </P>
         {/if}
     </div>
 </form>

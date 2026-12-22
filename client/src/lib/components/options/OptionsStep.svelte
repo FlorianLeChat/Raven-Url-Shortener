@@ -16,8 +16,8 @@
      * @author Claude
      */
     import P from "flowbite-svelte/P.svelte";
-    import { hostOf } from "#lib/utils/url.js";
     import KeyFields from "./KeyFields.svelte";
+    import { hostOf } from "#lib/utils/url.js";
     import MqttFields from "./MqttFields.svelte";
     import * as m from "#lib/locales/messages.js";
     import OptionsTips from "./OptionsTips.svelte";
@@ -26,8 +26,8 @@
     import Button from "flowbite-svelte/Button.svelte";
     import OptionSection from "./OptionSection.svelte";
     import WebhookFields from "./WebhookFields.svelte";
-    import PasswordFields from "./PasswordFields.svelte";
     import OptionsSummary from "./OptionsSummary.svelte";
+    import PasswordFields from "./PasswordFields.svelte";
     import { access } from "#lib/state/access.svelte.js";
     import { backToAddresses } from "#lib/utils/history.js";
     import ExpirationFields from "./ExpirationFields.svelte";
@@ -55,10 +55,7 @@
         return options.apiManagement ? m.options_follows_key() : m.options_requires_api();
     };
 
-    const hasAdvancedChoice = shortener.options.webhookEnabled || shortener.options.mqttEnabled;
     const hasAdvanced = $derived( access.canUseWebhooks || access.canUseMqtt );
-
-    let showAdvanced = $state( hasAdvancedChoice );
 </script>
 
 <StepHeader
@@ -131,19 +128,19 @@
                 <Button
                     class="w-full justify-between gap-3 rounded-none rounded-b-xl border-0 px-5 py-3.5 text-start text-sm font-medium focus-within:ring-inset aria-expanded:rounded-b-none aria-expanded:border-b aria-expanded:border-zinc-200 dark:aria-expanded:border-zinc-800"
                     color="alternative"
-                    aria-expanded={showAdvanced}
+                    aria-expanded={options.showsAdvanced}
                     aria-controls={advancedId}
-                    onclick={() => ( showAdvanced = !showAdvanced )}
+                    onclick={() => ( options.showsAdvanced = !options.showsAdvanced )}
                 >
                     <span class="flex items-center gap-2">
                         {m.options_advanced()}
                         <Badge color="purple" rounded>{m.options_badge_advanced()}</Badge>
                     </span>
 
-                    <Icon name={showAdvanced ? "chevronUp" : "chevronDown"} />
+                    <Icon name={options.showsAdvanced ? "chevronUp" : "chevronDown"} />
                 </Button>
 
-                <div id={advancedId} hidden={!showAdvanced}>
+                <div id={advancedId} hidden={!options.showsAdvanced}>
                     {#if access.canUseWebhooks}
                         <OptionSection
                             bind:checked={options.webhookEnabled}

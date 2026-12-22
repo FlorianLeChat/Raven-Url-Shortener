@@ -7,7 +7,8 @@
      * of the API shows under the description in its own words, and a success says what changed in the same place, so
      * the reader learns the outcome beside the button they pressed. Both lines live in a region that stays mounted, so
      * screen readers announce them when their text changes. The button of a destructive action, such as deleting the
-     * link, is written in red.
+     * link, is written in red. An action may read something first to word its question (`prepare`), such as how many
+     * links it reaches.
      *
      * @author Claude
      */
@@ -16,9 +17,9 @@
     import * as m from "#lib/locales/messages.js";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
+    import ConfirmButton from "./ConfirmButton.svelte";
     import Heading from "flowbite-svelte/Heading.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
-    import ConfirmButton from "./ConfirmButton.svelte";
     import type { IconName } from "#lib/config/icons.js";
     import type { ManageResult } from "#lib/api/manage.js";
     import { DANGER_BUTTON } from "#lib/config/buttons.js";
@@ -32,6 +33,7 @@
         confirmation,
         disabled = false,
         destructive = false,
+        prepare,
         run,
         success,
         ondone
@@ -43,6 +45,7 @@
         confirmation?: { question: string; label: string };
         disabled?: boolean;
         destructive?: boolean;
+        prepare?: () => Promise<void>;
         run: () => Promise<ManageResult<T>>;
         success?: ( data: T ) => string;
         ondone: ( data: T ) => void;
@@ -68,6 +71,14 @@
     {
         error = null;
         done = null;
+
+        if ( prepare )
+        {
+            running = true;
+            await prepare();
+            running = false;
+        }
+
         confirming = true;
         await tick();
         question?.focus();
@@ -123,7 +134,7 @@
     <div class="min-w-0">
         <Heading class="text-sm font-medium text-zinc-950 dark:text-zinc-50" tag="h3" id={titleId}>{title}</Heading>
 
-        <P class="mt-0.5 max-w-prose text-sm text-zinc-600 dark:text-zinc-400" id={helpId}>{description}</P>
+        <P class="mt-0.5 max-w-reading text-sm text-zinc-600 dark:text-zinc-400" id={helpId}>{description}</P>
 
         <div role="status">
             {#if error}

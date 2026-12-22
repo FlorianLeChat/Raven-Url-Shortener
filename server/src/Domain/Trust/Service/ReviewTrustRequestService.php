@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Domain\Trust\Service;
 
 use DateTimeImmutable;
-use App\Domain\Shared\Message;
 use App\Domain\Shared\ValidationFailed;
 use App\Domain\Trust\Entity\TrustRequest;
 use App\Domain\Trust\Enum\TrustRequestStatus;
@@ -44,19 +43,7 @@ final readonly class ReviewTrustRequestService
             return null;
         }
 
-        return TrustRequestStatus::tryFrom($value) ?? throw self::invalidStatus($value);
-    }
-
-    /**
-     * Builds the refusal of a status, which reuses the translation of the Symfony `Choice` constraint.
-     *
-     * @author Claude
-     */
-    private static function invalidStatus(string $value): ValidationFailed
-    {
-        $message = new Message('The value you selected is not a valid choice.', domain: 'validators');
-
-        return ValidationFailed::single('status', 'NO_SUCH_CHOICE_ERROR', $value, $message);
+        return TrustRequestStatus::tryFrom($value) ?? throw ValidationFailed::invalidChoice('status', $value);
     }
 
     /**
@@ -88,7 +75,7 @@ final readonly class ReviewTrustRequestService
         $decision = TrustRequestStatus::tryFrom($status);
 
         if (!in_array($decision, self::REVIEW_STATUSES, true)) {
-            throw self::invalidStatus($status);
+            throw ValidationFailed::invalidChoice('status', $status);
         }
 
         $request->status = $decision;

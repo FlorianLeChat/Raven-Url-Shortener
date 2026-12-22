@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Link\Service;
 
 use App\Domain\Shared\Message;
+use App\Domain\Link\Enum\LinkState;
 use App\Domain\Link\Port\LinkSearch;
 use App\Domain\Shared\ValidationFailed;
 use App\Domain\Link\ValueObject\LinkPage;
@@ -33,15 +34,32 @@ final readonly class SearchLinksService
     }
 
     /**
-     * Answers a page of the links whose slug or target URL holds the query, case ignored, or whose UUID is the query,
-     *  the most recent first. An empty query lists every link.
-     *  Both queries scan the links, since no index serves a `LIKE` on a part of a value: a page that holds the last
-     *  match, partly filled, already gives the total, so it skips the count.
-     * @throws ValidationFailed When the query is longer than 255 characters or the page is below 1.
+     * Reads a state filter: an empty value keeps every link.
+     * @throws ValidationFailed When `state` names no state.
      *
      * @author Claude
      */
-    public function search(string $query, int $page): LinkPage
+    private static function parseState(string $value): ?LinkState
+    {
+        if ($value === '') {
+            return null;
+        }
+
+        return LinkState::tryFrom($value) ?? throw ValidationFailed::invalidChoice('state', $value);
+    }
+
+    /**
+     * Answers a page of the links whose slug or target URL holds the query, case ignored, or whose UUID is the query,
+     *  the most recent first. An empty query lists every link, and an empty state keeps them
+     *  whatever their state (see LinkState).
+     *  Both queries scan the links, since no index serves a `LIKE` on a part of a value: a page that holds the last
+     *  match, partly filled, already gives the total, so it skips the count.
+     * @throws ValidationFailed When the query is longer than 255 characters, the state is unknown or the page is
+     *  below 1.
+     *
+     * @author Claude
+     */
+    public function search(string $query, string $state, int $page): LinkPage
     {
         $query = trim($query);
 
@@ -56,13 +74,15 @@ final readonly class SearchLinksService
             throw ValidationFailed::single('query', 'TOO_LONG_ERROR', $query, $message);
         }
 
+        $linkState = self::parseState($state);
+
         LinkPage::checkPage($page);
 
         $offset = ($page - 1) * self::PAGE_SIZE;
-        $links = $this->repository->search($query, $offset, self::PAGE_SIZE);
+        $links = $this->repository->search($query, $linkState, $offset, self::PAGE_SIZE);
         $found = count($links);
         $isLastPage = ($found > 0 || $page === 1) && $found < self::PAGE_SIZE;
-        $total = $isLastPage ? $offset + $found : $this->repository->countMatches($query);
+        $total = $isLastPage ? $offset + $found : $this->repository->countMatches($query, $linkState);
 
         return new LinkPage($links, $total, $page, self::PAGE_SIZE);
     }

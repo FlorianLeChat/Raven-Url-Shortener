@@ -63,6 +63,21 @@ final readonly class LimiterListener
     }
 
     /**
+     * Says how long to wait before the next request, in seconds up to a minute, then in minutes rounded up.
+     *
+     * @author Claude
+     */
+    private function getErrorMessage(Request $request, int $retryAfter): string
+    {
+        $isInSeconds = $retryAfter <= 60;
+        $key = $isInSeconds ? 'too_many_requests_seconds' : 'too_many_requests_minutes';
+        $count = $isInSeconds ? $retryAfter : (int) ceil($retryAfter / 60);
+        $locale = $request->getPreferredLanguage($this->enabledLocales);
+
+        return $this->translator->trans($key, ['%count%' => $count], 'http', $locale);
+    }
+
+    /**
      * Consumes a token for the client (see ClientKey). IP addresses are anonymized in the logs.
      * @throws TooManyRequestsHttpException When the limit is reached, with the `X-RVN-RateLimit-*` headers.
      *
@@ -77,9 +92,8 @@ final readonly class LimiterListener
         $isRateLimited = !$limit->isAccepted();
 
         if ($isRateLimited) {
-            $locale = $request->getPreferredLanguage($this->enabledLocales);
-            $retryAfter = $limit->getRetryAfter()->getTimestamp() - time();
-            $errorMessage = $this->translator->trans('too_many_requests', domain: 'http', locale: $locale);
+            $retryAfter = max(1, $limit->getRetryAfter()->getTimestamp() - time());
+            $errorMessage = $this->getErrorMessage($request, $retryAfter);
 
             $this->logger->warning('Rate limit exceeded for {ip}', ['ip' => $anonymizedIpAddress]);
 

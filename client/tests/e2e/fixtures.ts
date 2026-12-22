@@ -230,7 +230,7 @@ export const serveStatistics = ( page: Page, requests: string[] = [] ) =>
  */
 export const goToOptions = async ( page: Page, addresses: string[] ) =>
 {
-    const paste = page.getByLabel( "Address to shorten" );
+    const paste = page.getByLabel( "One or more addresses" );
 
     await page.goto( "/shorten", { waitUntil: "networkidle" } );
 
@@ -248,7 +248,8 @@ export const goToOptions = async ( page: Page, addresses: string[] ) =>
  * Test of the suite: any request to another host than the site that no `page.route()` answers is aborted, and fails
  * the test once it ends, so no spec ever reaches a real server and a missing mock names itself.
  * The features of the instance, which the shortener reads on every visit, answer an open instance unless a spec
- * routes `GET /v1/instance` itself: a route of the page wins over one of the context.
+ * routes `GET /v1/instance` itself: a route of the page wins over one of the context. In the same way, no report and
+ * no trust request waits for the administrator, whose page reads both lists as soon as they sign in.
  *
  * @author Claude
  */
@@ -264,6 +265,8 @@ export const test = base.extend<{ isolateNetwork: undefined }>( {
             await route.abort( "blockedbyclient" );
         } );
         await context.route( api( "/v1/instance" ), ( route ) => route.fulfill( { json: instanceBody() } ) );
+        await context.route( api( "/v1/report?status=pending" ), ( route ) => route.fulfill( { json: [] } ) );
+        await context.route( api( "/v1/trust-request?status=pending" ), ( route ) => route.fulfill( { json: [] } ) );
 
         await use( undefined );
 

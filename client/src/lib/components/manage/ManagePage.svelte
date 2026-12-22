@@ -113,7 +113,7 @@
     title={holdsKeys ? m.common_leave_title() : m.manage_leave_changes_title()}
     text={holdsKeys ? m.manage_leave_text() : m.manage_leave_changes_text()}
     hasUnsaved={holdsKeys || manager.hasUnsavedChanges}
-    ondownload={holdsKeys ? saveIssuedKeys : undefined}
+    ondownload={holdsKeys ? () => saveIssuedKeys() : undefined}
     bind:pending={manager.pendingLeave}
 />
 

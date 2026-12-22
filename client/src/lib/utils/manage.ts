@@ -1,7 +1,7 @@
 import { recordManage } from "./history.js";
 import { manager } from "#lib/state/manager.svelte.js";
-import type { Link, ManagedLink } from "#lib/api/types.js";
-import { getManagedLink, type ManageResult } from "#lib/api/manage.js";
+import type { Link, ApiError, ManagedLink } from "#lib/api/types.js";
+import { listReports, getManagedLink, listTrustRequests, type ManageResult } from "#lib/api/manage.js";
 
 /**
  * Opens a link for the administrator, from their search or from the statistics of the instance, and adds it to the
@@ -23,6 +23,38 @@ export const openAsAdmin = async ( id: string ): Promise<ManageResult<ManagedLin
     }
 
     return result;
+};
+
+/**
+ * Reads the reports and the trust requests waiting for a review. An answer that comes after a review, a newer reading or
+ * the end of the session is dropped.
+ *
+ * @returns The refusal of the API or `network`, or `null` once both are read.
+ * @author Claude
+ */
+export const loadReviews = async (): Promise<ApiError | "network" | null> =>
+{
+    const revision = ++manager.reviewsRevision;
+    const [ reports, trustRequests ] = await Promise.all( [ listReports( manager.key ), listTrustRequests( manager.key ) ] );
+
+    if ( revision !== manager.reviewsRevision )
+    {
+        return null;
+    }
+
+    if ( !reports.ok )
+    {
+        return reports.error;
+    }
+
+    if ( !trustRequests.ok )
+    {
+        return trustRequests.error;
+    }
+
+    manager.reviews = { reports: reports.data, trustRequests: trustRequests.data };
+
+    return null;
 };
 
 /**

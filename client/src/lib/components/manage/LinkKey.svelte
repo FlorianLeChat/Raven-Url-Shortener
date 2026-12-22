@@ -160,7 +160,7 @@
             </Heading>
 
             {#if link.options.apiKeyExpiresAt}
-                <P class="mt-0.5 max-w-prose text-sm text-zinc-600 dark:text-zinc-400">
+                <P class="mt-0.5 max-w-reading text-sm text-zinc-600 dark:text-zinc-400">
                     {keyLead( { date: formatApiDate( link.options.apiKeyExpiresAt ) } )}
                 </P>
             {/if}

@@ -1,7 +1,7 @@
 <script lang="ts">
     /**
-     * Management of one link: the alerts about its API key, the keys just issued, shown once, then its tabs, so the
-     * reader sees one part at a time: the overview with the trust, the settings with the actions, the links of its key
+     * Management of one link: which link it is, the alerts about its API key, the keys just issued, shown once, then its
+     * tabs, so the reader sees one part at a time: the overview with the trust, the settings with the actions, the links of its key
      * when it has one, and the statistics. The tab chosen last stays while the administrator opens another link from
      * the search; a link opened from the list of its key starts on its overview. Only the chosen tab is rendered, so
      * the statistics, and the code of their charts, load when their tab opens. The administrator goes back to the
@@ -13,12 +13,13 @@
     import { page } from "$app/state";
     import LinkKey from "./LinkKey.svelte";
     import P from "flowbite-svelte/P.svelte";
-    import { tabKeys } from "#lib/utils/tabs.js";
     import IssuedKeys from "./IssuedKeys.svelte";
     import TrustPanel from "./TrustPanel.svelte";
+    import { tabKeys } from "#lib/utils/tabs.js";
     import * as m from "#lib/locales/messages.js";
     import LinkActions from "./LinkActions.svelte";
     import Tabs from "flowbite-svelte/Tabs.svelte";
+    import LinkIdentity from "./LinkIdentity.svelte";
     import LinkOverview from "./LinkOverview.svelte";
     import LinkSettings from "./LinkSettings.svelte";
     import ManageHeader from "./ManageHeader.svelte";
@@ -72,14 +73,15 @@
     };
 
     /**
-     * Forgets the key and brings the address back to the sign-in.
+     * Brings the address back to the sign-in, then forgets the key, in that order: a sign-in mounted while the address
+     * still names a remembered link would open it again at once.
      *
      * @author Claude
      */
-    const signOut = (): void =>
+    const signOut = async (): Promise<void> =>
     {
+        await clearManage();
         manager.signOut();
-        void clearManage();
     };
 </script>
 
@@ -97,6 +99,8 @@
         <Button color="alternative" onclick={() => manager.requestLeave( signOut )}>{m.manage_sign_out()}</Button>
     {/if}
 </div>
+
+<LinkIdentity {link} />
 
 {#if keyExpiresAt && isKeyExpiring}
     <div class="mt-6">

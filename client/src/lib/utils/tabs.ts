@@ -14,7 +14,9 @@ const MOVES: Record<string, ( position: number, count: number ) => number> = {
 
 /**
  * Gives a Flowbite tab list the keyboard of a tab list, which the library leaves out: the Tab key stops on the chosen
- * tab only, and the arrows, Home and End choose another one. A key pressed with a modifier stays with the browser.
+ * tab only, and the arrows, Home and End choose another one. A key pressed with a modifier stays with the browser. On a
+ * phone, where the row scrolls, `data-before` and `data-more` mark it while tabs are hidden past its start or its end, so
+ * the styles fade that edge, and the chosen tab is brought clear of the fades.
  *
  * @param list Element with the `tablist` role.
  * @returns Stops following the list.
@@ -52,15 +54,53 @@ export const tabKeys = ( list: HTMLElement ): ( () => void ) =>
         tabs[ target ].click();
     };
 
-    const observer = new MutationObserver( markStop );
+    const markEdges = (): void =>
+    {
+        list.toggleAttribute( "data-before", list.scrollLeft > 1 );
+        list.toggleAttribute( "data-more", list.scrollLeft + list.clientWidth < list.scrollWidth - 1 );
+    };
+
+    const showChosen = (): void =>
+    {
+        const chosen = list.querySelector<HTMLElement>( "[role=tab][aria-selected=true]" );
+
+        if ( chosen )
+        {
+            const middle = chosen.getBoundingClientRect().left + chosen.offsetWidth / 2;
+
+            list.scrollLeft += middle - list.getBoundingClientRect().left - list.clientWidth / 2;
+        }
+
+        markEdges();
+    };
+
+    const observer = new MutationObserver( ( changes ) =>
+    {
+        markStop();
+
+        if ( changes.some( ( { type } ) => type === "attributes" ) )
+        {
+            showChosen();
+        }
+        else
+        {
+            markEdges();
+        }
+    } );
+
+    const sizeObserver = new ResizeObserver( showChosen );
 
     markStop();
-    observer.observe( list, { subtree: true, childList: true, attributeFilter: [ "aria-selected" ] } );
+    observer.observe( list, { subtree: true, childList: true, characterData: true, attributeFilter: [ "aria-selected" ] } );
+    sizeObserver.observe( list );
     list.addEventListener( "keydown", move );
+    list.addEventListener( "scroll", markEdges, { passive: true } );
 
     return () =>
     {
         observer.disconnect();
+        sizeObserver.disconnect();
+        list.removeEventListener( "scroll", markEdges );
         list.removeEventListener( "keydown", move );
     };
 };

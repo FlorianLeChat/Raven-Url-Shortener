@@ -6,8 +6,9 @@
      * download, so the caller gives no `ondownload` and staying is the main button. The page asks for it by setting
      * `pending`, the departure to run. A navigation to another page is held through `beforeNavigate` and run again once
      * the reader chooses to go, as a move through the history or as a load of the page, the way out of a page they
-     * leave; a navigation inside the page belongs to that page. Closing the tab is left to the browser: only its own
-     * dialog could hold it, and the site shows none. It is a Flowbite `Modal` without the library's close button, whose
+     * leave; a navigation inside the page belongs to that page. Closing or reloading the tab opens the dialog of the
+     * browser, the only one that can hold it, while secrets shown once are not saved: they would be lost for good.
+     * Typed changes do not hold the tab. It is a Flowbite `Modal` without the library's close button, whose
      * name is in English: Escape or a click outside keeps the reader on the page, as "Stay on this page" does. The main
      * button comes first, so it takes the focus when the dialog opens, and leaving anyway comes last, in red.
      *
@@ -41,7 +42,22 @@
         const target = navigation.to?.url;
         const staysOnPage = target === undefined || target.pathname === page.url.pathname;
 
-        if ( isLeaving || navigation.type === "leave" || staysOnPage || !hasUnsaved )
+        if ( isLeaving || !hasUnsaved )
+        {
+            return;
+        }
+
+        if ( navigation.type === "leave" )
+        {
+            if ( ondownload )
+            {
+                navigation.cancel();
+            }
+
+            return;
+        }
+
+        if ( staysOnPage )
         {
             return;
         }

@@ -38,5 +38,5 @@
         </Helper>
     {/if}
 
-    <Helper class="mt-1.5" id="reminder-email-help">{m.options_reminder_help()}</Helper>
+    <Helper class="mt-1.5 max-w-reading" id="reminder-email-help">{m.options_reminder_help()}</Helper>
 </div>

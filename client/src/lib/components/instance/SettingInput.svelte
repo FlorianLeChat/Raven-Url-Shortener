@@ -60,7 +60,7 @@
     />
 
     {#if hasHelper}
-        <Helper class={[ "mt-1.5", error ? HELPER_TONE.error : HELPER_TONE.help ]} id={helpId}>
+        <Helper class={[ "mt-1.5 max-w-reading", error ? HELPER_TONE.error : HELPER_TONE.help ]} id={helpId}>
             {error ?? help}
         </Helper>
     {/if}

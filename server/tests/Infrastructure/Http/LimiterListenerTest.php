@@ -6,6 +6,7 @@ namespace App\Tests\Infrastructure\Http;
 
 use Monolog\Level;
 use Monolog\Logger;
+use DateTimeImmutable;
 use Psr\Log\NullLogger;
 use PHPUnit\Framework\TestCase;
 use Monolog\Handler\TestHandler;
@@ -14,18 +15,24 @@ use App\Tests\Mock\UnreachableCachePool;
 use App\Infrastructure\Security\RateLimit;
 use App\Infrastructure\Http\LimiterListener;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Translation\Translator;
 use App\Infrastructure\Http\AccessKeyListener;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Lock\Store\InMemoryStore;
 use App\Infrastructure\Http\AdminApiKeyListener;
 use App\Domain\AccessKey\Enum\AccessKeyCapability;
+use Symfony\Component\RateLimiter\LimiterInterface;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use App\Tests\Mock\InMemoryInstanceSettingsRepository;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\Component\RateLimiter\Storage\CacheStorage;
+use Symfony\Component\Translation\Loader\PhpFileLoader;
 use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
 use App\Infrastructure\Security\SettingsRateLimiterFactory;
 use Symfony\Component\RateLimiter\Storage\StorageInterface;
+use Symfony\Component\RateLimiter\RateLimit as ConsumedLimit;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 /**
@@ -158,11 +165,66 @@ final class LimiterListenerTest extends TestCase
         } catch (TooManyRequestsHttpException $exception) {
             $headers = $exception->getHeaders();
 
-            self::assertSame('too_many_requests', $exception->getMessage());
+            self::assertStringStartsWith('too_many_requests_', $exception->getMessage());
             self::assertSame(1, $headers['X-RVN-RateLimit-Limit']);
             self::assertSame(0, $headers['X-RVN-RateLimit-Remaining']);
             self::assertArrayHasKey('X-RVN-RateLimit-Reset', $headers);
             self::assertArrayHasKey('Retry-After', $headers);
         }
+    }
+
+    /**
+     * Delays, in seconds, with the locale of the client and the pattern of the message. A second may pass before the
+     *  listener computes the delay.
+     *
+     * @return iterable<string, array{int, string, string}>
+     *
+     * @author Claude
+     */
+    public static function provideDelays(): iterable
+    {
+        yield 'past' => [-5, 'en', '/^Too many requests from your network\. Try again in 1 second\.$/'];
+        yield 'one second in French' => [1, 'fr', '/^Trop de requêtes depuis votre réseau\. Réessayez dans 1 seconde\.$/'];
+        yield 'seconds' => [45, 'en', '/^Too many requests from your network\. Try again in 4[45] seconds\.$/'];
+        yield 'seconds in French' => [45, 'fr', '/^Trop de requêtes .+ Réessayez dans 4[45] secondes\.$/'];
+        yield 'minutes' => [90, 'en', '/^Too many requests from your network\. Try again in 2 minutes\.$/'];
+        yield 'minutes in French' => [150, 'fr', '/^Trop de requêtes .+ Réessayez dans 3 minutes\.$/'];
+    }
+
+    #[DataProvider('provideDelays')]
+    public function testDelayMessage(int $delay, string $locale, string $pattern): void
+    {
+        $translator = new Translator('en');
+        $translator->addLoader('php', new PhpFileLoader());
+        $translator->addResource('php', dirname(__DIR__, 3) . '/locales/http.en.php', 'en', 'http');
+        $translator->addResource('php', dirname(__DIR__, 3) . '/locales/http.fr.php', 'fr', 'http');
+
+        $limiter = $this->createStub(LimiterInterface::class);
+        $limiter->method('consume')->willReturn(
+            new ConsumedLimit(0, new DateTimeImmutable(sprintf('%+d seconds', $delay)), false, 1)
+        );
+        $limiterFactory = $this->createStub(RateLimiterFactoryInterface::class);
+        $limiterFactory->method('create')->willReturn($limiter);
+
+        $settings = new InMemoryInstanceSettingsRepository();
+        $settings->settings->rateLimits->enabled = true;
+
+        $listener = new LimiterListener(
+            ['en', 'fr'],
+            new NullLogger(),
+            $limiterFactory,
+            $limiterFactory,
+            $translator,
+            $settings
+        );
+
+        $this->expectException(TooManyRequestsHttpException::class);
+        $this->expectExceptionMessageMatches($pattern);
+
+        $listener(new RequestEvent(
+            $this->createStub(HttpKernelInterface::class),
+            Request::create('/v1/link', server: ['HTTP_ACCEPT_LANGUAGE' => $locale]),
+            HttpKernelInterface::MAIN_REQUEST
+        ));
     }
 }

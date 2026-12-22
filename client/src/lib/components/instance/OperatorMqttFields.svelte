@@ -10,6 +10,7 @@
     import SecretInput from "./SecretInput.svelte";
     import SettingInput from "./SettingInput.svelte";
     import Helper from "flowbite-svelte/Helper.svelte";
+    import { TLS_PORTS } from "#lib/config/settings.js";
     import Checkbox from "flowbite-svelte/Checkbox.svelte";
     import { findFieldError } from "#lib/utils/settings.js";
     import { OPERATOR_EVENTS } from "#lib/config/settings.js";
@@ -30,6 +31,18 @@
     } = $props();
 
     const qosName = $props.id();
+
+    const portHint = $derived.by( () =>
+    {
+        const isTlsPort = Number( value.port ) === TLS_PORTS.mqtt;
+
+        if ( value.tls === isTlsPort )
+        {
+            return undefined;
+        }
+
+        return isTlsPort ? m.settings_port_plain() : m.settings_port_tls();
+    } );
 
     const QOS_LEVELS = [
         { value: 0, title: m.settings_mqtt_qos_0, help: m.settings_mqtt_qos_0_help },
@@ -57,6 +70,7 @@
         bind:value={value.port}
         min={1}
         max={65535}
+        help={portHint}
         mono
         error={findFieldError( errors, "operatorMqtt.port" )}
         {disabled}

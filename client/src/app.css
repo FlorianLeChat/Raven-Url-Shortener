@@ -16,6 +16,7 @@
 @source "../node_modules/flowbite-svelte/dist/forms/input-field";
 @source "../node_modules/flowbite-svelte/dist/forms/label";
 @source "../node_modules/flowbite-svelte/dist/forms/radio";
+@source "../node_modules/flowbite-svelte/dist/forms/select";
 @source "../node_modules/flowbite-svelte/dist/forms/textarea";
 @source "../node_modules/flowbite-svelte/dist/forms/toggle";
 @source "../node_modules/flowbite-svelte/dist/kbd";
@@ -62,6 +63,8 @@
     --color-primary-950: var(--color-blue-950);
 
     --color-field-border: color-mix(in oklab, var(--color-zinc-400), var(--color-zinc-500));
+
+    --container-reading: 34em;
 
     --ease-rise: cubic-bezier(0.16, 1, 0.3, 1);
     --animate-rise: rise 0.6s var(--ease-rise) both;
@@ -249,7 +252,7 @@ input.peer:focus-visible + span
  *
  * @author Claude
  */
-:is(input, textarea):not(:focus, :checked)
+:is(input, select, textarea):not(:focus, :checked)
 {
     border-color: var(--color-field-border);
 }
@@ -275,6 +278,29 @@ input.peer:focus-visible + span
 }
 
 /**
+ * On a phone, a field under 16px makes iOS zoom the page when it takes the focus, and a control under 44px is hard to
+ * press. Fields, buttons and the boxes with their label reach both sizes there, whatever the size Flowbite gives them;
+ * a button inside a field, such as the one revealing a password, keeps the height of its field.
+ *
+ * @author Claude
+ */
+@media (width < 40rem)
+{
+    :is(input:not([type="checkbox"], [type="radio"]), select, textarea)
+    {
+        min-height: 2.75rem;
+        font-size: 1rem;
+    }
+
+    main button,
+    [data-bottom-bar] button,
+    main label:has(> :is(input[type="checkbox"], input[type="radio"]))
+    {
+        min-height: 2.75rem;
+    }
+}
+
+/**
  * In the dark theme, Flowbite fades a disabled primary button to half its opacity: a deep blue that reads as a button
  * still working rather than one waiting. It turns into a flat zinc slab with muted text instead, one step above the
  * cards, so "not yet" looks the same in both themes. This rule is outside every layer so it outranks the
@@ -287,6 +313,65 @@ input.peer:focus-visible + span
     background-color: var(--color-zinc-800);
     color: var(--color-zinc-400);
     opacity: 1;
+}
+
+/**
+ * Flowbite dims the page behind a dialog with `gray-900` at half opacity, which cannot be seen over the `zinc-950` page
+ * of the dark theme. Black and a slight blur set the dialog apart in both themes. This rule is outside every layer so
+ * it outranks the `backdrop:bg-gray-900/50` utility of the library.
+ *
+ * @author Claude
+ */
+dialog::backdrop
+{
+    background-color: rgb(0 0 0 / 0.6);
+    backdrop-filter: blur(4px);
+}
+
+/**
+ * Row of tabs. Flowbite lets it run past the edge of a phone, where the last tabs could not be reached: the row scrolls
+ * sideways instead, each label on one line, and an edge fades while tabs are hidden past it. The focus ring is drawn inside the tab, since the row clips what sticks out.
+ *
+ * @author Claude
+ */
+[role="tablist"]
+{
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+[role="tablist"]:is([data-before], [data-more])
+{
+    --fade-start: 0rem;
+    --fade-end: 0rem;
+
+    mask-image: linear-gradient(
+        to right,
+        transparent,
+        black var(--fade-start),
+        black calc(100% - var(--fade-end)),
+        transparent
+    );
+}
+
+[role="tablist"][data-before]
+{
+    --fade-start: 2.5rem;
+}
+
+[role="tablist"][data-more]
+{
+    --fade-end: 2.5rem;
+}
+
+[role="tab"]
+{
+    white-space: nowrap;
+}
+
+[role="tab"]:focus-visible
+{
+    outline-offset: -2px;
 }
 
 /**

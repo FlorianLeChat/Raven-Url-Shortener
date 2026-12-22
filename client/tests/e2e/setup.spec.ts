@@ -7,23 +7,32 @@ import { api, test, expect, fulfillError, instanceBody } from "./fixtures.js";
  */
 const ISSUED_KEY = "issued-admin-key-000000000000000000000000000=";
 
-test( "Sends a fresh instance to its setup, which refuses a wrong token and a wrong setting, then issues the key and leaves home", async ( { page } ) =>
+test( "Sends a fresh instance to its setup, which refuses a wrong token at once and a wrong setting, then issues the key and leaves home", async ( { page } ) =>
 {
+    const tokens: string[] = [];
     const bodies: unknown[] = [];
 
     await page.route( api( "/v1/instance" ), ( route ) => route.fulfill( { json: { ...instanceBody(), initialized: false } } ) );
-    await page.route( api( "/v1/instance/setup" ), async ( route ) =>
+    await page.route( api( "/v1/instance/setup-token" ), async ( route ) =>
     {
-        const body = route.request().postDataJSON() as { token: string; smtp: { username: string } };
+        const { token } = route.request().postDataJSON() as { token: string };
 
-        bodies.push( body );
+        tokens.push( token );
 
-        if ( body.token !== "good-token" )
+        if ( token !== "good-token" )
         {
             await fulfillError( route, 403, "The setup token is wrong or expired." );
 
             return;
         }
+
+        await route.fulfill( { status: 204 } );
+    } );
+    await page.route( api( "/v1/instance/setup" ), async ( route ) =>
+    {
+        const body = route.request().postDataJSON() as { token: string; smtp: { username: string } };
+
+        bodies.push( body );
 
         if ( body.smtp.username === "" )
         {
@@ -49,6 +58,14 @@ test( "Sends a fresh instance to its setup, which refuses a wrong token and a wr
     await page.getByRole( "textbox", { name: "Setup token" } ).fill( "wrong-token" );
     await continueButton.click();
 
+    const token = page.getByRole( "textbox", { name: "Setup token" } );
+
+    await expect( page.getByText( "The setup token is wrong or expired." ) ).toBeVisible();
+    await expect( token ).toHaveAttribute( "aria-invalid", "true" );
+    await expect( token ).toBeFocused();
+    await token.fill( "good-token" );
+    await continueButton.click();
+
     const webhooks = page.getByRole( "checkbox", { name: "Webhooks" } );
 
     await expect( webhooks ).toBeChecked();
@@ -61,13 +78,7 @@ test( "Sends a fresh instance to its setup, which refuses a wrong token and a wr
     await expect( page.getByRole( "textbox", { name: "SMTP host" } ) ).toBeHidden();
     await page.getByRole( "checkbox", { name: "Mail server" } ).press( "Space" );
     await page.getByRole( "textbox", { name: "SMTP host" } ).fill( "smtp.example.com" );
-    await page.getByRole( "button", { name: "Set up the instance" } ).click();
-    await expect( page.getByText( "The setup token is wrong or expired." ) ).toBeVisible();
-    await expect( page.getByRole( "textbox", { name: "Setup token" } ) ).toHaveAttribute( "aria-invalid", "true" );
-    await expect( page.getByRole( "textbox", { name: "Setup token" } ) ).toBeFocused();
-
-    await page.getByRole( "textbox", { name: "Setup token" } ).fill( "good-token" );
-    await continueButton.click();
+    await page.getByRole( "button", { name: "Back" } ).click();
     await expect( webhooks ).not.toBeChecked();
     await continueButton.click();
     await page.getByRole( "button", { name: "Set up the instance" } ).click();
@@ -87,15 +98,15 @@ test( "Sends a fresh instance to its setup, which refuses a wrong token and a wr
 
     await expect( finish ).toBeDisabled();
     await page.getByRole( "banner" ).getByRole( "link" ).first().click();
-    await expect( page.getByText( "Save the key and tick the box before you leave" ) ).toBeVisible();
+    await expect( page.getByText( "Save the key before you leave: it is never shown again." ) ).toBeVisible();
     await expect( page ).toHaveURL( /\/setup$/ );
 
-    await page.getByRole( "checkbox", { name: /^I saved the key/ } ).check();
+    await page.getByRole( "button", { name: "I saved it" } ).click();
     await finish.click();
     await expect( page ).toHaveURL( /\/$/ );
+    expect( tokens ).toEqual( [ "wrong-token", "good-token" ] );
     expect( bodies ).toMatchObject( [
-        { token: "wrong-token", linkCreation: true, webhooks: false, mqtt: true, smtp: { enabled: true, username: "" } },
-        { token: "good-token", smtp: { host: "smtp.example.com", username: "" } },
+        { token: "good-token", linkCreation: true, webhooks: false, mqtt: true, smtp: { host: "smtp.example.com", username: "" } },
         { token: "good-token", smtp: { username: "raven@example.com", password: null }, captcha: { enabled: false } }
     ] );
 } );

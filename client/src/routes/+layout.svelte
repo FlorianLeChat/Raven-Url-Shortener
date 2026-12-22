@@ -13,6 +13,10 @@
      * the analytics the administrator turned on, which load on every page but the management and setup ones.
      * An instance not set up yet sends its main pages to its setup page (see SetupGuard).
      *
+     * A reader may connect the site to their own server, named by a strip under the header (see ServerBanner). A
+     * navigation between two pages that talk to different servers, such as leaving a short link held elsewhere, loads
+     * the document again, so nothing read from one server is taken for an answer of the other.
+     *
      * The first stop of the keyboard is a link to the main content of the page, the `content` element of every
      * page, hidden until it takes the focus. It is hand-written, since Flowbite has no skip link: it shows as a
      * primary button above the header.
@@ -23,16 +27,18 @@
     import { onMount } from "svelte";
     import { page } from "$app/state";
     import { asset } from "$app/paths";
-    import { onNavigate } from "$app/navigation";
     import * as m from "#lib/locales/messages.js";
-    import { locale } from "#lib/state/locale.svelte.js";
     import { access } from "#lib/state/access.svelte.js";
+    import { locale } from "#lib/state/locale.svelte.js";
     import { isRedirecting } from "#lib/utils/redirect.js";
     import { runViewTransition } from "#lib/utils/motion.js";
+    import { server } from "#lib/state/api-server.svelte.js";
     import { getTextDirection } from "#lib/locales/runtime.js";
+    import { onNavigate, beforeNavigate } from "$app/navigation";
     import SetupGuard from "#lib/components/setup/SetupGuard.svelte";
-    import SiteHeader from "#lib/components/layout/SiteHeader.svelte";
     import SiteFooter from "#lib/components/layout/SiteFooter.svelte";
+    import SiteHeader from "#lib/components/layout/SiteHeader.svelte";
+    import ServerBanner from "#lib/components/layout/ServerBanner.svelte";
     import AnalyticsScripts from "#lib/components/layout/AnalyticsScripts.svelte";
     import HyperloopTrigger from "#lib/components/hyperloop/HyperloopTrigger.svelte";
 
@@ -44,6 +50,24 @@
         document.documentElement.dir = getTextDirection( locale.current );
 
         void access.load();
+    } );
+
+    beforeNavigate( ( navigation ) =>
+    {
+        const { from, to } = navigation;
+
+        if ( from === null || to?.route.id == null || navigation.type === "leave" || navigation.type === "popstate" )
+        {
+            return;
+        }
+
+        const changesServer = server.addressFor( from.route.id, from.url ) !== server.addressFor( to.route.id, to.url );
+
+        if ( changesServer )
+        {
+            navigation.cancel();
+            location.assign( to.url.href );
+        }
     } );
 
     onNavigate( ( navigation ) =>
@@ -84,6 +108,8 @@
     </a>
 
     <SiteHeader />
+
+    <ServerBanner />
 
     {@render children()}
 

@@ -41,6 +41,28 @@ final class DoctrineReportRepository extends ServiceEntityRepository implements 
     }
 
     /**
+     * Loads the link of each report in the same query, since the list describes it, with its API key, webhook and
+     *  broker (see LinkKeysJoin).
+     *
+     * @author Claude
+     */
+    public function findByStatus(?ReportStatus $status): array
+    {
+        $query = $this->createQueryBuilder('report')
+            ->addSelect('link')
+            ->join('report.link', 'link')
+            ->orderBy('report.createdAt', 'ASC')
+            ->addOrderBy('report.id', 'ASC');
+
+        if ($status !== null) {
+            $query->where('report.status = :status')->setParameter('status', $status->value);
+        }
+
+        /** @var Report[] */
+        return LinkKeysJoin::apply($query, 'link')->getQuery()->getResult();
+    }
+
+    /**
      * @throws UniqueConstraintViolationException|ORMException
      */
     public function save(Report $report): void

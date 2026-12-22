@@ -201,7 +201,7 @@
             {/if}
 
             {#if accessKey.current}
-                <P class="mt-2 max-w-prose text-xs text-zinc-600 dark:text-zinc-400">{m.keys_current_help()}</P>
+                <P class="mt-2 max-w-reading text-xs text-zinc-600 dark:text-zinc-400">{m.keys_current_help()}</P>
             {/if}
 
             <div role="status">

@@ -3,7 +3,8 @@
      * Warning shown before following a link nobody vouched for: where it leads, when it was made, and the button that
      * goes there. The host is printed on its own, large and in mono, since it decides whether the address can be
      * trusted; the browser gives it in punycode, so a look-alike name in another alphabet shows as what it is. Above
-     * the button the visitor picks whether to see this page again, for this link or for every link, in this browser.
+     * the button the visitor picks whether to see this page again, for this link or for every link, in this browser. On a
+     * phone these choices wait behind a button, so the address and the way on fit the first screen.
      * Beside it, a button opens the report form under the card, and closes it. Once the report is sent, the choice and
      * the buttons go and the lead changes: the page no longer invites the visitor into the site they just reported. On
      * a phone the buttons stick to the bottom of the screen while the card scrolls, so the way on is always in view.
@@ -11,6 +12,8 @@
      * Inside a frame of another site, the trust choice and the buttons give way to a notice that opens the page on its
      * own: a framing page could otherwise lure the visitor into trusting every link. The check runs once mounted,
      * since the prerendered page cannot know where it is shown, and GitLab Pages cannot send `frame-ancestors`.
+     * A link kept on another server says so and offers no trust choice: nobody but its operator vouches for its links,
+     * so this page always shows.
      *
      * @author Claude
      */
@@ -21,6 +24,7 @@
     import * as m from "#lib/locales/messages.js";
     import type { Link } from "#lib/api/types.js";
     import Alert from "flowbite-svelte/Alert.svelte";
+    import ServerNotice from "./ServerNotice.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import Heading from "flowbite-svelte/Heading.svelte";
@@ -30,9 +34,14 @@
     import RadioCard from "#lib/components/ui/RadioCard.svelte";
     import { rememberTrust, type TrustChoice } from "#lib/utils/trust.js";
 
-    let { link }: { link: Link } = $props();
+    let { link, serverName = null, reporting = false }: {
+        link: Link;
+        serverName?: string | null;
+        reporting?: boolean;
+    } = $props();
 
     const titleId = $props.id();
+    const choicesId = `${ titleId }-choices`;
     const reportId = `${ titleId }-report`;
     const destination = $derived( new URL( link.url ) );
 
@@ -49,7 +58,8 @@
     ];
 
     let trust = $state<TrustChoice>( "once" );
-    let isReporting = $state( false );
+    let isChoosing = $state( false );
+    let isReporting = $derived( reporting );
     let isReported = $state( false );
     let isFramed = $state( false );
 
@@ -64,7 +74,7 @@
     {
         event.preventDefault();
 
-        rememberTrust( trust, link.id );
+        rememberTrust( trust, link );
         location.assign( destination.href );
     };
 
@@ -87,7 +97,11 @@
 
 <PageTitle keyword={m.redirect_keyword()} tone="iris" title={m.redirect_title()} focusable />
 
-<P class="mt-2 max-w-prose text-zinc-600 dark:text-zinc-400">{isReported ? m.redirect_lead_reported() : m.redirect_lead()}</P>
+<P class="mt-2 max-w-reading text-zinc-600 dark:text-zinc-400">{isReported ? m.redirect_lead_reported() : m.redirect_lead()}</P>
+
+{#if serverName !== null}
+    <ServerNotice name={serverName} />
+{/if}
 
 <section
     class="mt-6 max-w-3xl rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
@@ -128,27 +142,47 @@
 
                     <Button href={page.url.href} target="_blank" rel="noopener noreferrer" color="alternative" size="sm">
                         {m.redirect_framed_open()}
+                        <Icon name="external" class="ms-1.5 size-3.5" />
                     </Button>
                 </div>
             </Alert>
         </div>
     {:else if !isReported}
-        <form class="grid gap-4 border-t border-zinc-200 p-4 dark:border-zinc-800" onsubmit={proceed}>
-            <fieldset>
-                <legend class="mb-2 text-sm font-medium">{m.redirect_trust_legend()}</legend>
+        <form
+            class={[
+                "grid gap-4 border-t border-zinc-200 p-4 dark:border-zinc-800",
+                serverName !== null && "max-sm:border-t-0 max-sm:pt-0"
+            ]}
+            onsubmit={proceed}
+        >
+            {#if serverName === null}
+                <Button
+                    class="gap-2 sm:hidden"
+                    color="light"
+                    aria-expanded={isChoosing}
+                    aria-controls={choicesId}
+                    onclick={() => ( isChoosing = !isChoosing )}
+                >
+                    {m.redirect_trust_open()}
+                    <Icon name={isChoosing ? "chevronUp" : "chevronDown"} />
+                </Button>
 
-                <div class="grid gap-2.5 sm:grid-cols-3">
-                    {#each trustChoices as choice ( choice.value )}
-                        <RadioCard
-                            name="trust"
-                            value={choice.value}
-                            title={choice.title()}
-                            help={choice.help()}
-                            bind:group={trust}
-                        />
-                    {/each}
-                </div>
-            </fieldset>
+                <fieldset class={isChoosing ? undefined : "max-sm:hidden"} id={choicesId}>
+                    <legend class="mb-2 text-sm font-medium">{m.redirect_trust_legend()}</legend>
+
+                    <div class="grid gap-2.5 sm:grid-cols-3">
+                        {#each trustChoices as choice ( choice.value )}
+                            <RadioCard
+                                name="trust"
+                                value={choice.value}
+                                title={choice.title()}
+                                help={choice.help()}
+                                bind:group={trust}
+                            />
+                        {/each}
+                    </div>
+                </fieldset>
+            {/if}
 
             <div
                 class={[
@@ -181,5 +215,5 @@
 </section>
 
 {#if isReporting}
-    <ReportForm linkId={link.id} onclose={closeReport} onsent={() => ( isReported = true )} />
+    <ReportForm linkId={link.id} {serverName} onclose={closeReport} onsent={() => ( isReported = true )} />
 {/if}

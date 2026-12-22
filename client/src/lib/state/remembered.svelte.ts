@@ -1,12 +1,14 @@
 import type { Link } from "#lib/api/types.js";
+import { server } from "./api-server.svelte.js";
 
 /**
  * Key of the stored links, prefixed with the site name so it never meets the key of another site served from the
- * same origin.
+ * same origin. The links of a server the reader hosts are stored apart, under its address, so a management key is only
+ * ever offered, and sent, to the server that issued it.
  *
  * @author Claude
  */
-const STORAGE_KEY = "raven:remembered-links";
+const storageKey = (): string => ( server.isOwn ? "raven:remembered-links" : `raven:remembered-links:${ server.apiUrl }` );
 
 /**
  * Most links the browser keeps: the oldest one gives way to a new one beyond it.
@@ -58,7 +60,7 @@ class Remembered
     {
         try
         {
-            const stored: unknown = JSON.parse( localStorage.getItem( STORAGE_KEY ) ?? "[]" );
+            const stored: unknown = JSON.parse( localStorage.getItem( storageKey() ) ?? "[]" );
 
             this.links = Array.isArray( stored ) ? stored.filter( isRememberedLink ) : [];
         }
@@ -161,11 +163,11 @@ class Remembered
         {
             if ( links.length > 0 )
             {
-                localStorage.setItem( STORAGE_KEY, JSON.stringify( links ) );
+                localStorage.setItem( storageKey(), JSON.stringify( links ) );
             }
             else
             {
-                localStorage.removeItem( STORAGE_KEY );
+                localStorage.removeItem( storageKey() );
             }
         }
         catch

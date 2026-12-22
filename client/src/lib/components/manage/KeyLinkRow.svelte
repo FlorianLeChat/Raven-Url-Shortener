@@ -121,7 +121,7 @@
                 {m.manage_detach_title( { slug: link.slug } )}
             </P>
 
-            <P class="max-w-prose text-sm text-zinc-600 dark:text-zinc-400" id={helpId}>{isOwnKey ? m.manage_detach_help_current() : m.manage_detach_help()}</P>
+            <P class="max-w-reading text-sm text-zinc-600 dark:text-zinc-400" id={helpId}>{isOwnKey ? m.manage_detach_help_current() : m.manage_detach_help()}</P>
         {:else if lockReason}
             <P class="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">{lockReason}</P>
         {/if}

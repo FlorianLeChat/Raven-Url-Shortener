@@ -8,18 +8,19 @@ use DateTimeInterface;
 use App\Domain\Shared\Conflict;
 use App\Domain\Shared\RateLimited;
 use App\Domain\Shared\DomainException;
-use App\Domain\Shared\ValidationFailed;
 use App\Domain\Link\Exception\LinkGone;
+use App\Domain\Shared\ValidationFailed;
 use App\Domain\Shared\InvalidCredential;
-use App\Domain\Shared\CredentialRequired;
 use App\Domain\Link\Exception\LinkLocked;
+use App\Domain\Shared\CredentialRequired;
 use App\Domain\Link\Exception\ApiKeyExpired;
 use Symfony\Component\HttpFoundation\Response;
-use App\Domain\Link\Exception\UnknownPatchField;
 use App\Domain\Link\Exception\LinkOptionMissing;
+use App\Domain\Link\Exception\UnknownPatchField;
 use App\Domain\Link\Exception\SelfReferencingUrl;
 use App\Domain\Link\Exception\UnexpectedPassword;
 use App\Domain\Instance\Exception\FeatureDisabled;
+use App\Domain\Instance\Exception\MailServerFailed;
 use App\Domain\Link\Exception\InvalidReminderToken;
 use App\Domain\Report\Exception\MaximumReportsReached;
 use App\Domain\AccessKey\Exception\AccessKeyCacheStale;
@@ -57,6 +58,7 @@ final class DomainExceptionMapper
         SelfReferencingUrl::class => Response::HTTP_I_AM_A_TEAPOT,
         RateLimited::class => Response::HTTP_TOO_MANY_REQUESTS,
         MaximumReportsReached::class => Response::HTTP_TOO_MANY_REQUESTS,
+        MailServerFailed::class => Response::HTTP_BAD_GATEWAY,
         AccessKeyCacheStale::class => Response::HTTP_SERVICE_UNAVAILABLE
     ];
 

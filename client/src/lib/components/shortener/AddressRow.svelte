@@ -2,8 +2,9 @@
     /**
      * One address of the first step: the long address, the optional custom slug after the short link
      * prefix and its remove button. An address typed without its scheme gets `https://` once the reader
-     * leaves it. A problem shows once the row has an address, or once the reader tried to continue, as a red tint and
-     * a message under the row. Below the `lg` breakpoint the address takes the first line and the slug shares the
+     * leaves it. A problem of the address shows once the reader leaves the field, or once they tried to continue, as a
+     * red tint and a message under the row: an address half typed is no mistake yet. A shown problem then follows what
+     * they type, so it goes as soon as it is fixed. Below the `lg` breakpoint the address takes the first line and the slug shares the
      * second with the remove button. Below 640px the prefix drops the host and keeps its path, which tells the slug
      * where it goes, so the slug field keeps room to be typed in. Half a second after the reader stops typing a custom
      * slug, the API is asked whether another link holds it; a taken slug shows as a problem of the row.
@@ -18,6 +19,7 @@
     import Button from "flowbite-svelte/Button.svelte";
     import { completeScheme } from "#lib/utils/url.js";
     import InputAddon from "flowbite-svelte/InputAddon.svelte";
+    import { ADDRESS_PROBLEMS } from "#lib/config/shortener.js";
     import ButtonGroup from "flowbite-svelte/ButtonGroup.svelte";
     import { shortener, type AddressRow } from "#lib/state/shortener.svelte.js";
 
@@ -29,21 +31,17 @@
         onremove
     }: { row: AddressRow; position: number; prefix: string; revealed: boolean; onremove: () => void } = $props();
 
+    const isPrefilled = (): boolean => row.url.trim() !== "";
+
+    let hasLeft = $state( isPrefilled() );
+
     const problem = $derived( shortener.rowProblem( row ) );
     const isSlugProblem = $derived( problem === "slug" || problem === "taken" );
-    const showProblem = $derived( problem !== null && ( revealed || row.url.trim() !== "" || problem === "taken" ) );
+    const showProblem = $derived( problem !== null && ( revealed || isSlugProblem || ( hasLeft && row.url.trim() !== "" ) ) );
     const urlProblem = $derived( showProblem && !isSlugProblem );
     const slugProblem = $derived( showProblem && isSlugProblem );
     const prefixPath = $derived( prefix.slice( prefix.indexOf( "/" ) ) );
     const problemId = `address-problem-${ row.id }`;
-
-    const problemMessages = {
-        empty: m.addresses_problem_empty,
-        scheme: m.addresses_problem_scheme,
-        invalid: m.addresses_problem_invalid,
-        slug: m.addresses_problem_slug,
-        taken: m.addresses_problem_taken
-    };
 
     let slugTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -75,6 +73,7 @@
             color={urlProblem ? "red" : "default"}
             bind:value={row.url}
             onchange={() => ( row.url = completeScheme( row.url ) )}
+            onblur={() => ( hasLeft = true )}
             placeholder="https://"
             aria-label={m.addresses_url_label( { position } )}
             aria-invalid={urlProblem}
@@ -82,7 +81,7 @@
         />
     </div>
 
-    <ButtonGroup class="flex h-10.5 w-full min-w-0 shadow-none" aria-label={m.addresses_short_label( { position } )}>
+    <ButtonGroup class="flex h-11 w-full sm:h-10.5 min-w-0 shadow-none" aria-label={m.addresses_short_label( { position } )}>
         <InputAddon class="max-w-1/2 shrink-0 truncate border-field-border bg-zinc-100 font-mono text-zinc-600 sm:max-w-[65%] dark:border-field-border dark:bg-zinc-800 dark:text-zinc-400">
             <span class="sm:hidden">{prefixPath}</span>
             <span class="max-sm:hidden">{prefix}</span>
@@ -115,7 +114,7 @@
     {#if showProblem && problem}
         <P class="col-span-2 flex items-center gap-1.5 text-sm text-red-700 lg:col-span-3 dark:text-red-400" id={problemId}>
             <Icon name="error" class="size-3.5" />
-            {problemMessages[ problem ]()}
+            {ADDRESS_PROBLEMS[ problem ]()}
         </P>
     {/if}
 </li>

@@ -52,7 +52,7 @@
         </ul>
     </nav>
 
-    <article class="max-w-prose">
+    <article class="max-w-reading">
         <PageTitle {keyword} tone="iris" {title} />
 
         <P class="mt-1.5 text-zinc-600 dark:text-zinc-400">{lead}</P>

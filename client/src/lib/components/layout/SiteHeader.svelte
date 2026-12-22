@@ -2,15 +2,15 @@
     /**
      * Top bar of the site: the raven mark of the emails and the name, the links to the shortener and to the API
      * documentation, the language menu and the theme switch. From the `lg` breakpoint the links sit in the bar; below
-     * it they would wrap, so a menu button opens them in a Flowbite dropdown, without its fade (see LocaleMenu). The links themselves, the home link
-     * included, are hand-written: they are not text links, which the Flowbite `A` would style and underline, and the
-     * Flowbite navbar gives its `<nav>` no accessible name and renders a link without `href` as a presentational
-     * button. The content sits in the same column as the page below, so the name lines up with the titles at every
-     * width. The bar sticks to the top of the viewport on the opaque page background, so the page scrolls under it. It
-     * is named for view transitions, so a navigation changes the page under it while it stays still. Below `lg` the
-     * controls are touch targets of 44px; under 368px the name would push them out of the bar, so it is hidden
-     * visually and the raven mark alone leads home, still named for assistive technologies. The links to the
-     * management page reload the document, so no analytics tracker runs there (see AnalyticsScripts).
+     * it they would wrap, so a menu button opens them in a Flowbite dropdown, without its fade (see LocaleMenu). The
+     * links themselves, the home link included, are hand-written: they are not text links, which the Flowbite `A` would
+     * style and underline, and the Flowbite navbar gives its `<nav>` no accessible name and renders a link without
+     * `href` as a presentational button. The content sits in the same column as the page below, so the name lines up
+     * with the titles at every width. The bar sticks to the top of the viewport on the opaque page background, so the
+     * page scrolls under it. It is named for view transitions, so a navigation changes the page under it while it stays
+     * still. Below `lg` the controls are touch targets of 44px; under 368px the name would push them out of the bar, so
+     * it is hidden visually and the raven mark alone leads home, still named for assistive technologies. The links to
+     * the management page reload the document, so no analytics tracker runs there (see AnalyticsScripts).
      *
      * @author Claude
      */
@@ -20,22 +20,25 @@
     import * as m from "#lib/locales/messages.js";
     import ThemeToggle from "./ThemeToggle.svelte";
     import { Menu } from "#lib/utils/menu.svelte.js";
-    import { PUBLIC_API_URL } from "$app/env/public";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import Dropdown from "flowbite-svelte/Dropdown.svelte";
+    import { server } from "#lib/state/api-server.svelte.js";
+    import NewTabMark from "#lib/components/ui/NewTabMark.svelte";
     import DropdownItem from "flowbite-svelte/DropdownItem.svelte";
     import DropdownGroup from "flowbite-svelte/DropdownGroup.svelte";
 
     const navLink = [
         "rounded-md px-2.5 py-1.5 whitespace-nowrap text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950",
         "dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50",
-        "aria-[current=page]:font-medium aria-[current=page]:text-zinc-950 dark:aria-[current=page]:text-zinc-50"
+        "aria-[current=page]:font-medium aria-[current=page]:text-zinc-950 dark:aria-[current=page]:text-zinc-50",
+        "aria-[current=page]:underline aria-[current=page]:decoration-primary-600 aria-[current=page]:decoration-2",
+        "aria-[current=page]:underline-offset-8 dark:aria-[current=page]:decoration-primary-400"
     ];
-    const menuItem = "flex items-center gap-2 px-4 py-3 aria-[current=page]:font-medium dark:hover:bg-zinc-700";
+    const menuItem = "flex items-center gap-2 px-4 py-3 aria-[current=page]:font-semibold dark:hover:bg-zinc-700";
     const shortenPath = resolve( "/shorten" );
     const managePath = resolve( "/manage" );
-    const apiDocumentationUrl = `${ PUBLIC_API_URL }/docs`;
+    const apiDocumentationUrl = $derived( `${ server.url }/docs` );
     const isShortenPage = $derived( page.url.pathname === shortenPath );
     const isManagePage = $derived( page.url.pathname === managePath );
 
@@ -55,7 +58,7 @@
 
 <header class="sticky top-0 z-40 [view-transition-name:site-header] border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
     <div class="mx-auto flex h-14 w-[min(65rem,100%-2rem)] items-center gap-3 sm:gap-6">
-        <a class="flex min-h-10 items-center gap-2.5 font-semibold whitespace-nowrap" href={resolve( "/" )}>
+        <a class="flex min-h-11 items-center gap-2.5 font-semibold whitespace-nowrap" href={resolve( "/" )}>
             <img class="size-7 rounded-lg" src={asset( "assets/images/raven.png" )} alt="" width="28" height="28" />
             <span class="max-[23rem]:sr-only">{m.common_site_name()}</span>
         </a>
@@ -76,6 +79,7 @@
 
             <a class={navLink} href={apiDocumentationUrl} target="_blank" rel="external noopener noreferrer">
                 {m.header_api_documentation()}
+                <NewTabMark />
             </a>
         </nav>
 
@@ -130,6 +134,7 @@
                                 onclick={closeMenu}
                             >
                                 {m.header_api_documentation()}
+                                <NewTabMark />
                             </DropdownItem>
                         </DropdownGroup>
                     </nav>

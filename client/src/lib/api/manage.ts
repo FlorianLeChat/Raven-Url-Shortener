@@ -1,16 +1,20 @@
-import { PUBLIC_API_URL } from "$app/env/public";
 import { getLocale } from "#lib/locales/runtime.js";
+import { server } from "#lib/state/api-server.svelte.js";
 import type {
     Link,
     ApiError,
     Instance,
-    AccessKey,
     LinkPage,
+    AccessKey,
     LinkField,
+    LinkReport,
     ManagedLink,
+    ReviewStatus,
+    TrustRequest,
     LinkStatistics,
     ManagementKey,
     StatisticsDays,
+    LinkStateFilter,
     InstanceFeatures,
     InstanceStatistics,
     TrustRequestSummary,
@@ -69,7 +73,7 @@ const send = async <T>(
 
     try
     {
-        const response = await fetch( `${ PUBLIC_API_URL }/v1${ path }`, {
+        const response = await fetch( `${ server.apiUrl }/v1${ path }`, {
             body: body === undefined ? undefined : JSON.stringify( body ),
             cache: "no-store",
             method,
@@ -119,11 +123,17 @@ export const getManagedLink = ( identifier: string, key: string ): Promise<Manag
  *
  * @param key Administrator API key.
  * @param query Part of a slug or a target URL, or a UUID; empty for every link.
+ * @param state State the links are in; empty for any.
  * @param page Page of results, from 1.
  * @author Claude
  */
-export const searchLinks = ( key: string, query: string, page: number ): Promise<ManageResult<LinkPage>> =>
-    send( `/link?${ new URLSearchParams( { query, page: String( page ) } ).toString() }`, key );
+export const searchLinks = (
+    key: string,
+    query: string,
+    state: LinkStateFilter,
+    page: number
+): Promise<ManageResult<LinkPage>> =>
+    send( `/link?${ new URLSearchParams( { query, state, page: String( page ) } ).toString() }`, key );
 
 /**
  * Changes one field of a link through `PATCH /v1/link/{identifier}`. An empty value removes the password, the
@@ -152,8 +162,8 @@ export const replaceLinkPart = ( id: string, key: string, part: "slug" | "id" | 
 
 /**
  * Describes a management key through `GET /v1/api-key`, without naming one of its links. The API refuses the
- * administrator API key with a `401`, since it manages no link of its own. The access key the reader applied goes with the request, since a
- * private instance asks for it.
+ * administrator API key with a `401`, since it manages no link of its own. The access key the reader applied goes with
+ * the request, since a private instance asks for it.
  *
  * @param key API key of one or more links.
  * @param accessHeaders Headers of the access key the reader applied, empty without one.
@@ -312,3 +322,59 @@ export const updateAccessKey = ( key: string, id: string, input: AccessKeyInput 
  */
 export const revokeAccessKey = ( key: string, id: string ): Promise<ManageResult<AccessKey>> =>
     send( `/access-key/${ encodeURIComponent( id ) }`, key, "DELETE" );
+
+/**
+ * Lists the reports waiting for a review through `GET /v1/report`, the oldest first, reserved to the administrators.
+ *
+ * @param key Administrator API key.
+ * @author Claude
+ */
+export const listReports = ( key: string ): Promise<ManageResult<LinkReport[]>> => send( "/report?status=pending", key );
+
+/**
+ * Closes a report through `PATCH /v1/report/{id}`: an accepted one disables its link, a rejected one releases it.
+ *
+ * @param key Administrator API key.
+ * @param id UUID of the report.
+ * @param status Decision of the administrator.
+ * @param trusted Whether the visitors of a link kept skip the warning page from now on.
+ * @author Claude
+ */
+export const reviewReport = (
+    key: string,
+    id: string,
+    status: ReviewStatus,
+    trusted: boolean
+): Promise<ManageResult<LinkReport>> => send( `/report/${ encodeURIComponent( id ) }`, key, "PATCH", { status, trusted } );
+
+/**
+ * Lists the trust requests waiting for a review through `GET /v1/trust-request`, the oldest first, reserved to the
+ * administrators.
+ *
+ * @param key Administrator API key.
+ * @author Claude
+ */
+export const listTrustRequests = ( key: string ): Promise<ManageResult<TrustRequest[]>> =>
+    send( "/trust-request?status=pending", key );
+
+/**
+ * Closes a trust request through `PATCH /v1/trust-request/{id}`: an accepted one makes its link trusted.
+ *
+ * @param key Administrator API key.
+ * @param id UUID of the request.
+ * @param status Decision of the administrator.
+ * @author Claude
+ */
+export const reviewTrustRequest = ( key: string, id: string, status: ReviewStatus ): Promise<ManageResult<TrustRequest>> =>
+    send( `/trust-request/${ encodeURIComponent( id ) }`, key, "PATCH", { status } );
+
+/**
+ * Sends a test email through the saved mail server with `POST /v1/instance/test-email`, reserved to the
+ * administrators. The API answers once the mail server accepted or refused it.
+ *
+ * @param key Administrator API key.
+ * @param email Address that receives the test.
+ * @author Claude
+ */
+export const sendTestEmail = ( key: string, email: string ): Promise<ManageResult<undefined>> =>
+    send( "/instance/test-email", key, "POST", { email } );

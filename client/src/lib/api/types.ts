@@ -168,6 +168,38 @@ export type TrustRequestSummary = {
 };
 
 /**
+ * Trust request with its link, as `GET /v1/trust-request` lists it to the administrators.
+ *
+ * @author Claude
+ */
+export type TrustRequest = TrustRequestSummary & {
+    link: Link;
+};
+
+/**
+ * Report of a visitor with its link, as `GET /v1/report` lists it to the administrators.
+ *
+ * @author Claude
+ */
+export type LinkReport = TrustRequest & {
+    email: string | null;
+};
+
+/**
+ * Decision of an administrator on a report or on a trust request.
+ *
+ * @author Claude
+ */
+export type ReviewStatus = "accepted" | "rejected";
+
+/**
+ * State the administrator narrows the search of the links to, empty for every link.
+ *
+ * @author Claude
+ */
+export type LinkStateFilter = "" | "reported" | "disabled" | "expired" | "trusted" | "protected";
+
+/**
  * Link answered by `GET /v1/link/{identifier}/manage`, with its latest trust request.
  *
  * @author Claude

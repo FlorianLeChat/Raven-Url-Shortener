@@ -45,7 +45,7 @@
             {m.manage_attach_last_title()}
         </P>
 
-        <P class="mt-0.5 max-w-prose ps-5 text-sm text-zinc-600 dark:text-zinc-400" id={textId}>
+        <P class="mt-0.5 max-w-reading ps-5 text-sm text-zinc-600 dark:text-zinc-400" id={textId}>
             {m.manage_attach_last_text()}
         </P>
     </div>

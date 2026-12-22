@@ -4,17 +4,19 @@
      * of the address, which the browser never sends to a server, and is read once the page is in the browser: the
      * prerendered page holds none, so its button waits until then. Confirming is a click, never the opening of the
      * page, so a mail client previewing the link confirms nothing. The API answers a refused token in its own words,
-     * and the way to the management page takes the place of the button, since the same token would be refused again.
-     * An address without a token is a dead end, drawn as the error page with the ways out, rather than a page asking to
-     * confirm an address it does not hold.
-     * Once read, the token leaves the address bar and the history, so a shared screen or a later visitor of the browser
-     * never finds it there; the page keeps it in memory until it is closed.
-     * The links to the management page reload the document, so no analytics tracker runs there (see AnalyticsScripts).
+     * and the way to the management page takes the place of the button, since the same token would be refused again; a
+     * reader who hosts their own server is also told to connect the site to it, since only that server knows its
+     * tokens. An address without a token is a dead end, drawn as the error page with the ways out, rather than a page
+     * asking to confirm an address it does not hold. Once read, the token leaves the address bar and the history, so a
+     * shared screen or a later visitor of the browser never finds it there; the page keeps it in memory until it is
+     * closed. The links to the management page reload the document, so no analytics tracker runs there (see
+     * AnalyticsScripts).
      *
      * @author Claude
      */
     import { resolve } from "$app/paths";
     import { tick, onMount } from "svelte";
+    import A from "flowbite-svelte/A.svelte";
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import { replaceState } from "$app/navigation";
@@ -110,6 +112,13 @@
     </Button>
 {/snippet}
 
+{#snippet otherServer()}
+    <P class="mt-4 max-w-[34rem] text-zinc-600 dark:text-zinc-400">
+        {m.reminder_other_server()}
+        <A class="font-medium text-primary-700 dark:text-primary-400" href={resolve( "/server" )}>{m.server_title()}</A>
+    </P>
+{/snippet}
+
 {#snippet manage()}
     <Button class="mt-6 gap-2" color="alternative" href={resolve( "/manage" )} data-sveltekit-reload>
         <Icon name="key" />
@@ -148,6 +157,7 @@
         {/if}
 
         {#if isRefused}
+            {@render otherServer()}
             {@render manage()}
         {:else}
             <Button class={`mt-6 gap-2 ${ GLOW_BUTTON }`} color="primary" shadow disabled={token === null || confirming} onclick={confirm}>

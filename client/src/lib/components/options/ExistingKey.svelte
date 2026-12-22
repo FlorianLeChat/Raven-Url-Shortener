@@ -212,14 +212,14 @@
         </div>
 
         <div class="grid gap-1.5" id={factsId}>
-            <P class="max-w-prose text-sm wrap-anywhere text-zinc-600 dark:text-zinc-400">
+            <P class="max-w-reading text-sm wrap-anywhere text-zinc-600 dark:text-zinc-400">
                 {managed}
                 {m.options_key_expires( { date: formatApiDate( existing.expiresAt ) } )}
             </P>
 
             <P
                 class={[
-                    "max-w-prose text-sm",
+                    "max-w-reading text-sm",
                     shortener.keyProblem === "full" ? "text-red-700 dark:text-red-400" : "text-zinc-600 dark:text-zinc-400"
                 ]}
             >

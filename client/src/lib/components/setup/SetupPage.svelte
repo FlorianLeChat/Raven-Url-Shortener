@@ -2,16 +2,17 @@
     /**
      * Setup page of a new instance, walked through in four steps under the step header of the shortener: the setup
      * token printed by the server, the features to open, the other settings of the instance (the address of this site
-     * filled in), then the administrator API key the API issues, shown this once. The token is only sent with the
-     * features and the settings, in one request: a wrong or expired token brings the operator back to the first step
-     * with the message of the API, any other refusal stays on the settings.
+     * filled in), then the administrator API key the API issues, shown this once. The API checks the token before the
+     * second step, so a wrong one is refused before anything else is filled in, then takes it with the features and the
+     * settings, in one request: a token expired meanwhile brings the operator back to the first step with the message of
+     * the API, any other refusal stays on the settings.
      *
      * Nothing shows but a spinner and its line until the API answers: an API that cannot be reached leaves nothing to
      * set up, and an instance already set up has nothing to do here, so in both cases a notice takes the place of the
      * steps (see `SetupNotice`). Once the key is issued, the instance counts as set up for the rest of the visit, and
-     * the guard of the layout stops sending pages here. Until the operator ticks that the key is saved, a navigation to
+     * the guard of the layout stops sending pages here. Until the operator saved the key, a navigation to
      * another page is cancelled and the reason shows beside the finish button: the key is never shown again. Closing
-     * the tab is left to the browser, as on the results of the shortener.
+     * or reloading the tab opens the dialog of the browser meanwhile, as on the results of the shortener.
      *
      * @author Claude
      */
@@ -23,15 +24,15 @@
     import SetupKeyStep from "./SetupKeyStep.svelte";
     import { SETUP_STEPS } from "#lib/config/steps.js";
     import SetupTokenStep from "./SetupTokenStep.svelte";
-    import { setUpInstance } from "#lib/api/instance.js";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { access } from "#lib/state/access.svelte.js";
     import { beforeNavigate, goto } from "$app/navigation";
     import { readFieldErrors } from "#lib/utils/settings.js";
+    import SetupFeaturesStep from "./SetupFeaturesStep.svelte";
     import SetupSettingsStep from "./SetupSettingsStep.svelte";
     import { DEFAULT_SETTINGS } from "#lib/config/settings.js";
-    import SetupFeaturesStep from "./SetupFeaturesStep.svelte";
     import StepHeader from "#lib/components/shortener/StepHeader.svelte";
+    import { setUpInstance, checkSetupToken } from "#lib/api/instance.js";
     import type { InstanceFeatures, InstanceSettingsInput } from "#lib/api/types.js";
 
     const TRAILING_SLASH = /\/$/;
@@ -43,6 +44,7 @@
     let features = $state<InstanceFeatures>( { linkCreation: true, webhooks: true, mqtt: true } );
     let settings = $state<InstanceSettingsInput>( structuredClone( DEFAULT_SETTINGS ) );
     let saving = $state( false );
+    let checking = $state( false );
     let tokenError = $state<string | null>( null );
     let settingsError = $state<string | null>( null );
     let settingsErrors = $state<Record<string, string>>( {} );
@@ -71,12 +73,36 @@
 
     beforeNavigate( ( navigation ) =>
     {
-        if ( holdsKey && navigation.type !== "leave" )
+        if ( holdsKey )
         {
             navigation.cancel();
-            blocked = true;
+            blocked = navigation.type !== "leave";
         }
     } );
+
+    /**
+     * Has the API check the token, then moves on to the features.
+     *
+     * @author Claude
+     */
+    const checkToken = async (): Promise<void> =>
+    {
+        checking = true;
+        tokenError = null;
+
+        const failure = await checkSetupToken( token.trim() );
+
+        checking = false;
+
+        if ( failure === null )
+        {
+            step = "features";
+        }
+        else
+        {
+            tokenError = failure === "network" ? m.common_error_network() : failure.message;
+        }
+    };
 
     /**
      * Sends the token, the features and the settings, and shows the administrator API key the API issued.
@@ -154,15 +180,7 @@
     {/key}
 
     {#if step === "token"}
-        <SetupTokenStep
-            bind:token
-            error={tokenError}
-            oncontinue={() =>
-            {
-                tokenError = null;
-                step = "features";
-            }}
-        />
+        <SetupTokenStep bind:token error={tokenError} {checking} oncontinue={() => void checkToken()} />
     {:else if step === "features"}
         <SetupFeaturesStep bind:features onback={() => ( step = "token" )} oncontinue={() => ( step = "settings" )} />
     {:else if step === "settings"}

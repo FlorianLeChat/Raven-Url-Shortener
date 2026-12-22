@@ -8,8 +8,8 @@
      * @author Claude
      */
     import P from "flowbite-svelte/P.svelte";
-    import ExistingKey from "./ExistingKey.svelte";
     import * as m from "#lib/locales/messages.js";
+    import ExistingKey from "./ExistingKey.svelte";
     import ReminderFields from "./ReminderFields.svelte";
     import { access } from "#lib/state/access.svelte.js";
     import RadioCard from "#lib/components/ui/RadioCard.svelte";
@@ -30,7 +30,7 @@
 </script>
 
 {#if access.isAdmin}
-    <P class="max-w-prose text-sm text-zinc-600 dark:text-zinc-400">{m.options_key_admin()}</P>
+    <P class="max-w-reading text-sm text-zinc-600 dark:text-zinc-400">{m.options_key_admin()}</P>
 {:else}
     <fieldset>
         <legend class="mb-2 text-sm font-medium">{m.options_key_legend()}</legend>

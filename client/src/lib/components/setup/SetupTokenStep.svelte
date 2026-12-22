@@ -1,13 +1,12 @@
 <script lang="ts">
     /**
      * First step of the setup page: the command that prints a setup token on the server, with its copy button, and
-     * the field the operator types the token in. The token is only checked by the API at the end of the setup, so a
-     * refusal brings the operator back here with its message under the field, which takes the focus.
+     * the field the operator types the token in. The API checks the token before the next step, and a refusal shows
+     * under the field, which takes the focus. A token that expires meanwhile brings the operator back here the same way.
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<form>`.
      *
      * @author Claude
      */
-    import { onMount } from "svelte";
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import Input from "flowbite-svelte/Input.svelte";
@@ -15,24 +14,27 @@
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import Helper from "flowbite-svelte/Helper.svelte";
+    import Spinner from "flowbite-svelte/Spinner.svelte";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
+    import { focusAfterUpdate } from "#lib/utils/browser.js";
     import CopyButton from "#lib/components/ui/CopyButton.svelte";
 
     let {
         token = $bindable(),
         error,
+        checking,
         oncontinue
-    }: { token: string; error: string | null; oncontinue: () => void } = $props();
+    }: { token: string; error: string | null; checking: boolean; oncontinue: () => void } = $props();
 
     const SETUP_COMMAND = "php bin/console app:setup-token";
 
     const fieldId = $props.id();
     const helpId = `${ fieldId }-help`;
 
-    const canContinue = $derived( token.trim() !== "" );
+    const canContinue = $derived( token.trim() !== "" && !checking );
 
     /**
-     * Moves on to the features once a token is typed.
+     * Has the token checked once one is typed.
      *
      * @param event Submission of the form.
      * @author Claude
@@ -47,11 +49,11 @@
         }
     };
 
-    onMount( () =>
+    $effect( () =>
     {
         if ( error !== null )
         {
-            document.getElementById( fieldId )?.focus();
+            void focusAfterUpdate( fieldId );
         }
     } );
 </script>
@@ -94,7 +96,12 @@
     <div class="flex justify-end border-t border-zinc-200 px-5 py-4 dark:border-zinc-800 max-sm:flex-col">
         <Button class={`gap-2 ${ GLOW_BUTTON }`} type="submit" color="primary" shadow disabled={!canContinue}>
             {m.setup_continue()}
-            <Icon name="forward" />
+
+            {#if checking}
+                <Spinner size="4" color="gray" />
+            {:else}
+                <Icon name="forward" />
+            {/if}
         </Button>
     </div>
 </form>

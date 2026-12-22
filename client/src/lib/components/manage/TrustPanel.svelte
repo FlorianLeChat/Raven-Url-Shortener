@@ -32,6 +32,7 @@
     let { link }: { link: ManagedLink } = $props();
 
     const titleId = $props.id();
+    const blockerId = `${ titleId }-blocker`;
 
     let reason = $state( "" );
     let sending = $state( false );
@@ -42,6 +43,7 @@
     const isLocked = $derived( isLinkLocked( link ) );
     const reasonLength = $derived( reason.trim().length );
     const isReasonValid = $derived( reasonLength >= TRUST_REASON_LENGTH.min && reasonLength <= TRUST_REASON_LENGTH.max );
+    const needsReason = $derived( !isReasonValid && !sending && !isLocked );
 
     const help = $derived.by( () =>
     {
@@ -101,7 +103,7 @@
             {m.manage_trust_title()}
         </Heading>
 
-        <P class="mt-1 max-w-prose text-sm text-zinc-600 dark:text-zinc-400">{m.manage_trust_lead()}</P>
+        <P class="mt-1 max-w-reading text-sm text-zinc-600 dark:text-zinc-400">{m.manage_trust_lead()}</P>
     </div>
 
     {#if link.trusted}
@@ -159,7 +161,7 @@
                 </Helper>
             </div>
 
-            <Button class="gap-2 justify-self-end max-sm:justify-self-stretch" type="submit" color="alternative" disabled={!isReasonValid || sending || isLocked}>
+            <Button class="gap-2 justify-self-end max-sm:justify-self-stretch" type="submit" color="alternative" disabled={!isReasonValid || sending || isLocked} aria-describedby={needsReason ? blockerId : undefined}>
                 {#if sending}
                     <Spinner class="me-1" size="4" color="gray" />
                 {:else}
@@ -168,6 +170,10 @@
 
                 {m.manage_trust_submit()}
             </Button>
+
+            <P class="-mt-2 text-end text-xs text-zinc-600 empty:hidden max-sm:text-center dark:text-zinc-400" id={blockerId} role="status">
+                {needsReason ? m.manage_trust_missing( { min: TRUST_REASON_LENGTH.min } ) : ""}
+            </P>
         </form>
     {/if}
 </section>

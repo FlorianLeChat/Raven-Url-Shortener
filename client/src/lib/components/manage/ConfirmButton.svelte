@@ -25,7 +25,7 @@
         running: boolean;
         icon?: IconName;
         destructive?: boolean;
-        size?: "xs" | "md";
+        size?: "xs" | "sm" | "md";
         onclick: () => void;
     } = $props();
 

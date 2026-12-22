@@ -1,27 +1,45 @@
 <script lang="ts">
     /**
-     * Screen of the administrator: four tabs, the search of every link, the statistics of the instance, the features
-     * it offers and its access keys. The tab chosen last stays while the administrator opens a link and comes back.
+     * Screen of the administrator: five tabs, the search of every link, the reports and trust requests to review, the
+     * statistics of the instance, its settings and its access keys. What waits for a review is read as soon as the
+     * screen opens, so its tab says how much there is. The tab chosen last stays while the administrator opens a link and comes back.
      * Only the chosen tab is rendered, so the statistics, and the code of their charts, are loaded when their tab
      * opens, never on the path of a search. The button forgetting the key sits beside the title, where the screen of a
      * link puts its own, so it stays in the same place whatever the tab.
      *
      * @author Claude
      */
+    import { onMount } from "svelte";
     import P from "flowbite-svelte/P.svelte";
-    import { tabKeys } from "#lib/utils/tabs.js";
     import AccessKeys from "./AccessKeys.svelte";
     import IssuedKeys from "./IssuedKeys.svelte";
     import LinkFinder from "./LinkFinder.svelte";
+    import { tabKeys } from "#lib/utils/tabs.js";
     import * as m from "#lib/locales/messages.js";
+    import ReviewQueue from "./ReviewQueue.svelte";
     import Tabs from "flowbite-svelte/Tabs.svelte";
     import ManageHeader from "./ManageHeader.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import DeletedNotice from "./DeletedNotice.svelte";
+    import { loadReviews } from "#lib/utils/manage.js";
     import { clearManage } from "#lib/utils/history.js";
+    import { formatNumber } from "#lib/utils/format.js";
     import TabItem from "flowbite-svelte/TabItem.svelte";
     import InstanceSettings from "./InstanceSettings.svelte";
     import { manager, type AdminTab } from "#lib/state/manager.svelte.js";
+
+    const reviewCount = $derived( manager.reviews === null
+        ? 0
+        : manager.reviews.reports.length + manager.reviews.trustRequests.length );
+
+    const reviewTitle = $derived( reviewCount === 0
+        ? m.manage_admin_tab_reviews()
+        : m.manage_admin_tab_reviews_count( { count: formatNumber( reviewCount ) } ) );
+
+    onMount( () =>
+    {
+        void loadReviews();
+    } );
 
     /**
      * Keeps the tab the administrator chose, and takes away the notice of the link deleted before. The click of its
@@ -75,6 +93,10 @@
 >
     <TabItem key="links" title={m.common_links()} onclick={() => choose( "links" )}>
         <LinkFinder />
+    </TabItem>
+
+    <TabItem key="reviews" title={reviewTitle} onclick={() => choose( "reviews" )}>
+        <ReviewQueue />
     </TabItem>
 
     <TabItem key="instance" title={m.manage_admin_tab_instance()} onclick={() => choose( "instance" )}>

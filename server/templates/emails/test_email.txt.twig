@@ -1,0 +1,13 @@
+{% extends 'emails/layout.txt.twig' %}
+
+{% block status %}{{ 'test_email.status'|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block heading %}{{ 'test_email.heading'|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block facts -%}
+{{ 'test_email.field.sent'|trans({}, 'emails', locale) }}{{ colon }}{{ sent_on }}
+{%- endblock %}
+
+{% block content %}{{ 'test_email.body'|trans({}, 'emails', locale) }}{% endblock %}
+
+{% block footer %}{{ 'test_email.footer'|trans({}, 'emails', locale) }}{% endblock %}

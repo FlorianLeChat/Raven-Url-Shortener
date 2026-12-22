@@ -29,6 +29,21 @@ const WINDOWS_LINE_BREAK = /\r\n/g;
 const readClipboard = async ( page: Page ): Promise<string> =>
     ( await page.evaluate( () => navigator.clipboard.readText() ) ).replace( WINDOWS_LINE_BREAK, "\n" );
 
+/**
+ * Tells whether the page would hold a closing tab with the dialog of the browser.
+ *
+ * @param page Page of the test.
+ * @author Claude
+ */
+const holdsClosing = ( page: Page ): Promise<boolean> => page.evaluate( () =>
+{
+    const event = new Event( "beforeunload", { cancelable: true } );
+
+    window.dispatchEvent( event );
+
+    return event.defaultPrevented;
+} );
+
 test( "Hands out the created links with their rules, secrets and QR codes, then starts again", async ( { page, context, baseURL, browserName } ) =>
 {
     const host = new URL( baseURL ?? "" ).host;
@@ -68,7 +83,7 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
     await page.getByRole( "button", { name: "Create the 2 links" } ).click();
 
     await expect( page.getByRole( "heading", { level: 1, name: "Thank you! Your links are ready" } ) ).toBeFocused();
-    await expect( page.getByText( "All 2 links are ready and the raven is on watch." ) ).toBeVisible();
+    await expect( page.getByText( "Both links are ready and the raven is on watch." ) ).toBeVisible();
     await expect( page ).toHaveURL( /\/shorten$/ );
     await expect( page.getByRole( "list", { name: "Steps" } ).getByRole( "listitem" ).nth( 2 ) )
         .toHaveAttribute( "aria-current", "step" );
@@ -103,10 +118,14 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
     await expect( leaveDialog.getByRole( "button", { name: "Leave without saving" } ) ).toBeVisible();
     await page.keyboard.press( "Escape" );
 
+    expect( await holdsClosing( page ) ).toBe( true );
+
     const secretsFile = page.waitForEvent( "download" );
 
     await page.getByRole( "button", { name: "Download the keys (.txt)" } ).click();
     await expect( page.getByRole( "button", { name: "Download again (.txt)" } ) ).toBeVisible();
+    await expect( page.getByText( "You saved them. The keys expire in three months." ) ).toBeVisible();
+    expect( await holdsClosing( page ) ).toBe( false );
     expect( ( await secretsFile ).suggestedFilename() ).toBe( "raven-links.txt" );
     expect( await readDownload( await secretsFile ) ).toBe( [
         `${ baseURL }/redirect/docs`,
@@ -128,6 +147,12 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
 
     await expect( manageLink ).toHaveAttribute( "href", /\/manage\?link=docs$/ );
     await expect( manageLink ).toHaveAttribute( "target", "_blank" );
+
+    await page.getByRole( "checkbox", { name: "Remember this link and its key on this device" } ).check();
+    await expect( page.getByText( "Opens in a new tab, already signed in." ) ).toBeVisible();
+    expect( await page.evaluate( () => localStorage.getItem( "raven:remembered-links" ) ) ).toContain( API_KEY );
+    await page.getByRole( "checkbox", { name: "Remember this link and its key on this device" } ).uncheck();
+    expect( await page.evaluate( () => localStorage.getItem( "raven:remembered-links" ) ) ).toBeNull();
 
     const qrCode = page.waitForEvent( "download" );
 
@@ -245,7 +270,7 @@ test( "Lets the reader fix and retry the refused addresses, and says so when no 
     isCaptchaDown = true;
     await page.getByRole( "button", { name: "Shorten more links" } ).click();
 
-    const paste = page.getByLabel( "Address to shorten" );
+    const paste = page.getByLabel( "One or more addresses" );
 
     for ( const address of [ "https://www.example.org/guide", `${ baseURL }/redirect/docs` ] )
     {
@@ -257,10 +282,16 @@ test( "Lets the reader fix and retry the refused addresses, and says so when no 
     await page.getByRole( "button", { name: "Create the 2 links" } ).click();
 
     await expect( page.getByRole( "heading", { level: 1, name: "Caw... No link was created" } ) ).toBeFocused();
-    await expect( page.getByText( "The raven could not create any of the 2 links. Fix them below and try again." ) ).toBeVisible();
+    await expect( page.getByText( "The raven could not create either link. Fix them below and try again." ) ).toBeVisible();
     await expect( page.getByText( "The anti-robot check failed. Try again." ) ).toBeVisible();
     await expect( page.getByText( "The specified URL leads to the URL shortener itself." ) ).toBeVisible();
     await expect( page.getByText( "A short link cannot lead back to this site." ) ).toBeVisible();
     await expect( page.getByText( "418 I'm a teapot" ) ).toBeVisible();
     await expect( page.getByText( "This does not affect the other links." ) ).toBeHidden();
+
+    await page.getByRole( "button", { name: "Try all again" } ).click();
+    await expect( page.getByRole( "heading", { level: 1, name: "Almost. Some of your links are ready" } ) ).toBeVisible();
+    await expect( page.getByText( "The anti-robot check failed. Try again." ) ).toHaveCount( 0 );
+    await expect( page.getByText( "418 I'm a teapot" ) ).toBeVisible();
+    await expect( page.getByRole( "button", { name: "Try all again" } ) ).toHaveCount( 0 );
 } );

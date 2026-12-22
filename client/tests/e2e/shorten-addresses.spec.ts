@@ -26,11 +26,11 @@ const pasteInto = ( field: Locator, text: string ) => field.evaluate( ( element,
     element.dispatchEvent( event );
 }, text );
 
-test( "Collects the addresses typed, pasted and added in place, within the limit of ten, and undoes clearing them", async ( { page } ) =>
+test( "Collects the addresses typed, pasted and added in place, within the limit of ten, and undoes removing or clearing them", async ( { page } ) =>
 {
     await page.goto( "/shorten", { waitUntil: "networkidle" } );
 
-    const paste = page.getByLabel( "Address to shorten" );
+    const paste = page.getByLabel( "One or more addresses" );
     const continueButton = page.getByRole( "button", { name: "Continue to options" } );
     const pastedLines = Array.from( { length: 10 }, ( _, index ) => `https://example.org/page-${ index }` ).join( "\n" );
 
@@ -43,6 +43,10 @@ test( "Collects the addresses typed, pasted and added in place, within the limit
     await expect( page.getByRole( "status" ).filter( { hasText: "1 address out of 10" } ) ).toBeVisible();
     await page.getByRole( "button", { name: "Remove address 1" } ).click();
     await expect( paste ).toBeFocused();
+    await expect( page.getByRole( "status" ).filter( { hasText: "Address removed." } ) ).toBeVisible();
+    await page.getByRole( "button", { name: "Undo" } ).click();
+    await expect( page.getByLabel( "Address 1", { exact: true } ) ).toHaveValue( "https://example.org/pasted" );
+    await page.getByRole( "button", { name: "Clear all" } ).click();
 
     await paste.fill( "example" );
     await continueButton.click();
@@ -53,7 +57,7 @@ test( "Collects the addresses typed, pasted and added in place, within the limit
     await paste.fill( "example" );
     await paste.press( "Enter" );
     await expect( page.getByLabel( "Address 1", { exact: true } ) ).toHaveValue( "example" );
-    await expect( page.getByText( "The address must start with http:// or https://" ) ).toBeVisible();
+    await expect( page.getByText( "The address needs a domain, such as example.org." ) ).toBeVisible();
     await expect( page.getByText( "1 address to fix before you continue" ) ).toBeVisible();
 
     await page.getByRole( "button", { name: "Add an empty row" } ).click();
@@ -61,9 +65,9 @@ test( "Collects the addresses typed, pasted and added in place, within the limit
 
     await pasteInto( paste, pastedLines );
     await expect( page.getByText( "10 addresses out of 10" ) ).toBeVisible();
-    await expect( page.getByText( "2 lines were left out: the list holds 10 addresses at most." ) ).toBeVisible();
+    await expect( page.getByText( "The list holds 10 addresses at most: 2 wait in the field above." ) ).toBeVisible();
+    await expect( paste ).toHaveValue( "https://example.org/page-8 https://example.org/page-9" );
     await expect( page.getByLabel( "Address 3", { exact: true } ) ).toHaveValue( "https://example.org/page-0" );
-    await expect( paste ).toBeDisabled();
     await expect( page.getByRole( "button", { name: "Add an empty row" } ) ).toBeDisabled();
 
     await continueButton.click();
@@ -76,14 +80,17 @@ test( "Collects the addresses typed, pasted and added in place, within the limit
     await expect( page.getByLabel( "Address 1", { exact: true } ) ).toHaveValue( "https://example.org/typed" );
     await expect( page.getByText( "9 addresses out of 10" ) ).toBeVisible();
     await expect( page.getByText( "to fix before you continue" ) ).toBeHidden();
-    await expect( paste ).toBeEnabled();
+    await paste.press( "Enter" );
+    await expect( page.getByText( "10 addresses out of 10" ) ).toBeVisible();
+    await expect( paste ).toHaveValue( "https://example.org/page-9" );
+    await paste.fill( "" );
 
     await page.getByRole( "button", { name: "Clear all" } ).click();
     await expect( page.getByText( "The nest is empty. Enter an address above to start." ) ).toBeVisible();
     await expect( continueButton ).toBeDisabled();
     await expect( page.getByRole( "status" ).filter( { hasText: "Addresses cleared." } ) ).toBeVisible();
     await page.getByRole( "button", { name: "Undo" } ).click();
-    await expect( page.getByText( "9 addresses out of 10" ) ).toBeVisible();
+    await expect( page.getByText( "10 addresses out of 10" ) ).toBeVisible();
     await page.getByRole( "button", { name: "Clear all" } ).click();
     await paste.fill( "https://example.org/next" );
     await paste.press( "Enter" );
@@ -105,7 +112,7 @@ test( "Checks a custom slug once the reader stops typing, asks once per slug, an
 
     await page.goto( "/shorten", { waitUntil: "networkidle" } );
 
-    const paste = page.getByLabel( "Address to shorten" );
+    const paste = page.getByLabel( "One or more addresses" );
     const slug = page.getByLabel( "Slug for address 1" );
     const takenMessage = page.getByText( "Another link already uses this slug." );
 

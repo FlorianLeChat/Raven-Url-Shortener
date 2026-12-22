@@ -125,8 +125,9 @@ info:
         # Rate limiting
 
         When your IPv4 address or IPv6 /64 prefix reaches its rate limit, the API returns `429`
-        with the headers below. Requests that send the administrator API key, or an access key that grants
-        `rate_limit_bypass`, are not counted.
+        with the headers below. The `message` of the body says how long to wait, in minutes above 60 seconds.
+        Requests that send the administrator API key, or an access key that grants `rate_limit_bypass`, are not
+        counted.
 
         - `Retry-After`: seconds to wait before the next request;
         - `X-RVN-RateLimit-Limit`: number of requests allowed in the window;
@@ -567,8 +568,9 @@ paths:
             description: |
                 Search the instance's short links, 20 per page, newest first. A link matches when its slug or
                 target URL contains `query` (case-insensitive), or when its UUID is `query`. An empty `query` lists
-                every link. Administrators only: the request requires the administrator API key, which can then manage
-                any link found without its API key.
+                every link. `state` keeps only the links in one state, and combines with `query`: `total` counts the links
+                that match both. Administrators only: the request requires the administrator API key, which can then
+                manage any link found without its API key.
             security:
                 -   AdminApiKeyAuth: []
             parameters:
@@ -579,6 +581,23 @@ paths:
                     schema:
                         type: string
                         maxLength: 255
+                        default: ''
+                -   in: query
+                    name: state
+                    required: false
+                    description: >-
+                        State of the links to list, all links when empty: `reported` (a report waits for its review),
+                        `disabled`, `expired` (its expiration date has passed or its visit limit is reached),
+                        `trusted` or `protected` (by a password).
+                    schema:
+                        type: string
+                        enum:
+                            - ''
+                            - reported
+                            - disabled
+                            - expired
+                            - trusted
+                            - protected
                         default: ''
                 -   in: query
                     name: page
@@ -592,7 +611,7 @@ paths:
                 -   lang: Shell
                     label: cURL
                     source: |
-                        curl "https://api.url.florian-dev.fr/v1/link?query=example.org&page=1" \
+                        curl "https://api.url.florian-dev.fr/v1/link?query=example.org&state=reported&page=1" \
                             -H "Authorization: Bearer <administrator API key>"
             responses:
                 '200':
@@ -654,7 +673,7 @@ paths:
                                 page: 1
                                 pageSize: 20
                 '400':
-                    description: 'Query too long or page below 1'
+                    description: 'Query too long, unknown state or page below 1'
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
@@ -664,15 +683,29 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/ValidationError'
-                            example:
-                                code: 400
-                                message: 'An error occurred during data validation.'
-                                errors:
-                                    page:
-                                        -   code: TOO_LOW_ERROR
-                                            value: 0
-                                            message: 'This value should be greater than or equal to 1.'
-                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                            examples:
+                                page:
+                                    summary: 'Page below 1'
+                                    value:
+                                        code: 400
+                                        message: 'An error occurred during data validation.'
+                                        errors:
+                                            page:
+                                                -   code: TOO_LOW_ERROR
+                                                    value: 0
+                                                    message: 'This value should be greater than or equal to 1.'
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                                state:
+                                    summary: 'Unknown state'
+                                    value:
+                                        code: 400
+                                        message: 'An error occurred during data validation.'
+                                        errors:
+                                            state:
+                                                -   code: NO_SUCH_CHOICE_ERROR
+                                                    value: unknown
+                                                    message: 'The value you selected is not a valid choice.'
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '401':
                     $ref: '#/components/responses/ApiKeyMissing'
                 '403':
@@ -1123,9 +1156,7 @@ paths:
                                     summary: 'Rate limit exceeded'
                                     value:
                                         code: 429
-                                        message: >-
-                                            Too many requests from your IP address. The response headers say when
-                                            to try again.
+                                        message: 'Too many requests from your network. Try again in 42 seconds.'
                                         requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                                 wrongPasswords:
                                     summary: 'Too many wrong passwords'
@@ -2744,9 +2775,7 @@ paths:
                                     summary: 'Rate limit exceeded'
                                     value:
                                         code: 429
-                                        message: >-
-                                            Too many requests from your IP address. The response headers say when
-                                            to try again.
+                                        message: 'Too many requests from your network. Try again in 42 seconds.'
                                         requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                                 maximumReports:
                                     summary: 'Maximum number of reports reached'
@@ -2829,6 +2858,78 @@ paths:
                     $ref: '#/components/responses/PrivateApiForbidden'
                 '415':
                     $ref: '#/components/responses/UnsupportedMediaType'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+    /v1/report:
+        get:
+            tags:
+                - Report
+            operationId: listReports
+            summary: 'List reports'
+            description: |
+                List reports with their link, oldest first. By default, only pending reports are listed.
+                Administrators only: the request requires the administrator API key.
+            security:
+                -   AdminApiKeyAuth: []
+            parameters:
+                -   in: query
+                    name: status
+                    required: false
+                    description: 'Status of the reports to list: `pending` by default, all reports when empty.'
+                    schema:
+                        type: string
+                        enum:
+                            - ''
+                            - pending
+                            - accepted
+                            - rejected
+                        default: pending
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl https://api.url.florian-dev.fr/v1/report \
+                            -H "Authorization: Bearer <administrator API key>"
+            responses:
+                '200':
+                    description: 'Reports with this status'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: '#/components/schemas/Report'
+                '400':
+                    description: 'Unknown status'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ValidationError'
+                            example:
+                                code: 400
+                                message: 'An error occurred during data validation.'
+                                errors:
+                                    status:
+                                        -   code: NO_SUCH_CHOICE_ERROR
+                                            value: unknown
+                                            message: 'The value you selected is not a valid choice.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    $ref: '#/components/responses/AdminApiKeyInvalid'
                 '429':
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
@@ -4116,12 +4217,193 @@ paths:
                                 message: >-
                                     This instance is already set up: an administrator key is active.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '413':
+                    $ref: '#/components/responses/PayloadTooLarge'
                 '415':
                     $ref: '#/components/responses/UnsupportedMediaType'
                 '429':
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
                     $ref: '#/components/responses/InternalServerError'
+    /v1/instance/setup-token:
+        post:
+            tags:
+                - Instance
+            operationId: checkSetupToken
+            summary: 'Check a setup token'
+            description: |
+                Check the setup token of a new instance without using it: `POST /v1/instance/setup` still accepts it
+                afterwards. The website calls it before it asks for the settings, so a wrong or expired token is
+                refused at once. The errors are those of the setup: `403` for a wrong or expired token, `409` when the
+                instance is already set up.
+            security:
+                -   {}
+                -   PrivateApiKeyAuth: []
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl -X POST https://api.url.florian-dev.fr/v1/instance/setup-token \
+                            -H "Content-Type: application/json" \
+                            -d '{"token": "<setup token>"}'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required:
+                                - token
+                            properties:
+                                token:
+                                    type: string
+                                    maxLength: 100
+                                    description: 'Setup token printed by `app:setup-token`.'
+                                    example: 'Zq3m0e7XbV2nR5tY8uA1cD4fG6hJ9kL0mN2oP5qS7wE='
+            responses:
+                '204':
+                    description: 'Setup token valid'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                '400':
+                    $ref: '#/components/responses/ValidationFailed'
+                '403':
+                    description: 'Setup token wrong, expired or never issued'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                code: 403
+                                message: >-
+                                    The setup token is wrong or expired. Ask the server for a new one with
+                                    "php bin/console app:setup-token".
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '409':
+                    description: 'Instance already set up'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                code: 409
+                                message: >-
+                                    This instance is already set up: an administrator key is active.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '413':
+                    $ref: '#/components/responses/PayloadTooLarge'
+                '415':
+                    $ref: '#/components/responses/UnsupportedMediaType'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+    /v1/instance/test-email:
+        post:
+            tags:
+                - Instance
+            operationId: sendTestEmail
+            summary: 'Send a test email'
+            description: |
+                Send a short test email through the mail server saved in the instance settings (`smtp` in
+                `PATCH /v1/instance`), in the language of the request. Save the settings first: the body holds only the
+                recipient. The API answers once the mail server accepted or refused the email, so the request can take
+                several seconds, and more than 15 when the server does not answer. The cause of a refusal is only
+                written to the server logs. Administrators only: the request requires the administrator API key.
+            security:
+                -   AdminApiKeyAuth: []
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl -X POST https://api.url.florian-dev.fr/v1/instance/test-email \
+                            -H "Authorization: Bearer <administrator API key>" \
+                            -H "Content-Type: application/json" \
+                            -d '{"email": "jane.doe@example.org"}'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required:
+                                - email
+                            properties:
+                                email:
+                                    type: string
+                                    format: email
+                                    maxLength: 100
+                                    description: 'Address that receives the test email.'
+                                    example: jane.doe@example.org
+            responses:
+                '204':
+                    description: 'Test email accepted by the mail server'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                '400':
+                    $ref: '#/components/responses/ValidationFailed'
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    $ref: '#/components/responses/AdminApiKeyInvalid'
+                '409':
+                    description: 'Mail server turned off, or saved without a host or an account'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                code: 409
+                                message: >-
+                                    No mail server is turned on for this instance. Save the mail server settings
+                                    first, then send the test again.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '413':
+                    $ref: '#/components/responses/PayloadTooLarge'
+                '415':
+                    $ref: '#/components/responses/UnsupportedMediaType'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+                '502':
+                    description: 'Email refused by the mail server, or mail server unreachable'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                code: 502
+                                message: >-
+                                    The mail server did not accept the email. Check its host, its port, the
+                                    encryption and the account credentials.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
     /v1/statistics:
         get:
             tags:
@@ -4920,8 +5202,7 @@ components:
                         $ref: '#/components/schemas/Error'
                     example:
                         code: 429
-                        message: >-
-                            Too many requests from your IP address. The response headers say when to try again.
+                        message: 'Too many requests from your network. Try again in 42 seconds.'
                         requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         UnexpectedAuthorization:
             description: '"Authorization" header sent to an endpoint that does not read it'

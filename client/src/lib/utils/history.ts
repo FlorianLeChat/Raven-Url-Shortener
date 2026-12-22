@@ -1,5 +1,6 @@
 import { page } from "$app/state";
 import { resolve } from "$app/paths";
+import type { LinkStateFilter } from "#lib/api/types.js";
 import { goto, pushState, replaceState } from "$app/navigation";
 import { shortener, type Step } from "#lib/state/shortener.svelte.js";
 
@@ -7,12 +8,12 @@ const LINK_PARAMETER = "link";
 
 /**
  * Screen of the management page kept in an entry of the history of the browser: the search of the administrator,
- * its page, and whether a link is open. The key never goes into the history, and the slug of the open link goes into
+ * the state it is narrowed to, its page, and whether a link is open. The key never goes into the history, and the slug of the open link goes into
  * the address only.
  *
  * @author Claude
  */
-export type ManageEntry = { query: string; page: number; link: boolean };
+export type ManageEntry = { query: string; state: LinkStateFilter; page: number; link: boolean };
 
 /**
  * Writes a step of the shortener into the history, in the state of the entry only: the address stays `/shorten`,
@@ -62,6 +63,11 @@ export const recordManage = ( entry: ManageEntry, slug: string | null, replace =
     if ( entry.query !== "" )
     {
         parameters.set( "q", entry.query );
+    }
+
+    if ( entry.state !== "" )
+    {
+        parameters.set( "state", entry.state );
     }
 
     if ( entry.page > 1 )

@@ -10,10 +10,10 @@ use App\Domain\Shared\SecretKey;
 use App\Domain\Shared\ValidationFailed;
 use App\Domain\Instance\Entity\SetupToken;
 use App\Domain\Instance\Entity\InstanceSettings;
-use App\Domain\Instance\ValueObject\InstanceSetup;
+use App\Domain\AccessKey\Enum\AccessKeyCapability;
 use App\Domain\AccessKey\Port\AccessKeyRepository;
 use App\Domain\AccessKey\Service\AccessKeyService;
-use App\Domain\AccessKey\Enum\AccessKeyCapability;
+use App\Domain\Instance\ValueObject\InstanceSetup;
 use App\Domain\Instance\Exception\InvalidSetupToken;
 use App\Domain\AccessKey\Exception\AccessKeyCacheStale;
 use App\Domain\Instance\Port\InstanceSettingsRepository;
@@ -98,6 +98,25 @@ final readonly class InstanceSetupService
         $this->repository->save($settings);
 
         return $token;
+    }
+
+    /**
+     * Checks the setup token without using it, so the setup page can refuse it before the settings are filled in:
+     *  setUp() still consumes it. The hashes are compared in constant time.
+     *
+     * @throws InstanceAlreadyInitialized When the instance is already set up.
+     * @throws InvalidSetupToken When the token is wrong, expired or was never issued.
+     *
+     * @author Claude
+     */
+    public function checkSetupToken(string $token): void
+    {
+        $setupToken = $this->getSettingsToSetUp()->setupToken;
+        $isMatchingToken = hash_equals($setupToken->hash ?? '', SecretKey::hash($token));
+
+        if (!$isMatchingToken || $setupToken->expiresAt <= new DateTimeImmutable()) {
+            throw new InvalidSetupToken();
+        }
     }
 
     /**

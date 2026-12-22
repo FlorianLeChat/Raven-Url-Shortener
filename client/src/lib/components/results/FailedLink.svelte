@@ -6,7 +6,8 @@
      * created link, the badge under theirs; below, the badge and the buttons share one line under the message.
      * An address leading back to the shortener (`418` from the API) keeps the plain message of the API, below a line
      * of the raven beside its peeking mark, and its badge names the status, "I'm a teapot", instead of "Failed".
-     * When the key the reader holds was refused, the retry creates the link with a new key, and its button says so.
+     * The fields form a form, so Enter sends the address again, and Cancel puts back what was refused. What the site can
+     * already tell is wrong shows under them. When the key the reader holds was refused, the retry creates the link with a new key, and its button says so.
      *
      * @author Claude
      */
@@ -17,22 +18,30 @@
     import Input from "flowbite-svelte/Input.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
-    import { findAddressProblem } from "#lib/utils/url.js";
+    import Spinner from "flowbite-svelte/Spinner.svelte";
     import { focusAfterUpdate } from "#lib/utils/browser.js";
+    import { ADDRESS_PROBLEMS } from "#lib/config/shortener.js";
     import type { LinkResult } from "#lib/state/shortener.svelte.js";
+    import { completeScheme, findAddressProblem } from "#lib/utils/url.js";
 
     let {
         result = $bindable(),
         busy,
+        sending,
         othersKept,
         onretry
-    }: { result: LinkResult; busy: boolean; othersKept: boolean; onretry: () => void } = $props();
+    }: { result: LinkResult; busy: boolean; sending: boolean; othersKept: boolean; onretry: () => void } = $props();
 
     let editing = $state( false );
+    let refused = { url: "", slug: "" };
 
     const messageId = $props.id();
     const urlId = `${ messageId }-url`;
-    const canRetry = $derived( !busy && findAddressProblem( result.row.url, result.row.slug ) === null );
+    const editId = `${ messageId }-edit`;
+    const problemId = `${ messageId }-problem`;
+    const problem = $derived( findAddressProblem( result.row.url, result.row.slug ) );
+    const canRetry = $derived( !busy && problem === null );
+    const retryLabel = $derived( result.errorCode === "key" ? m.results_key_retry() : m.common_retry() );
     const codeMessages = { network: m.common_error_network, captcha: m.common_error_captcha, key: m.results_key_refused };
     const message = $derived( result.errorCode ? codeMessages[ result.errorCode ]() : result.error );
 
@@ -43,13 +52,43 @@
      */
     const edit = (): void =>
     {
+        refused = { url: result.row.url, slug: result.row.slug };
         editing = true;
         void focusAfterUpdate( urlId );
+    };
+
+    /**
+     * Puts back the refused address and closes the fields.
+     *
+     * @author Claude
+     */
+    const cancel = (): void =>
+    {
+        result.row.url = refused.url;
+        result.row.slug = refused.slug;
+        editing = false;
+        void focusAfterUpdate( editId );
+    };
+
+    /**
+     * Sends the address again, unless something is still wrong with it.
+     *
+     * @param event Submission of the form.
+     * @author Claude
+     */
+    const send = ( event: SubmitEvent ): void =>
+    {
+        event.preventDefault();
+
+        if ( canRetry )
+        {
+            onretry();
+        }
     };
 </script>
 
 <li class="border-b md:col-span-full md:grid md:grid-cols-subgrid border-zinc-200 bg-red-50 px-4 py-3 last:rounded-b-xl last:border-b-0 dark:border-zinc-800 dark:bg-red-950/30">
-    <div class="grid items-center gap-3 md:col-span-full md:grid-cols-subgrid">
+    <form class="grid items-center gap-3 md:col-span-full md:grid-cols-subgrid" onsubmit={send}>
         <div class="min-w-0">
             {#if editing}
                 <div class="grid gap-2 lg:grid-cols-[minmax(0,1fr)_9rem]">
@@ -58,18 +97,25 @@
                         class="font-sans"
                         type="url"
                         bind:value={result.row.url}
+                        onchange={() => ( result.row.url = completeScheme( result.row.url ) )}
+                        aria-invalid={problem !== null && problem !== "slug"}
                         aria-label={m.results_fix_label()}
-                        aria-describedby={messageId}
+                        aria-describedby={problem === null ? messageId : problemId}
                     />
 
                     <Input
                         class="font-mono"
                         bind:value={result.row.slug}
+                        aria-invalid={problem === "slug"}
                         placeholder={m.addresses_slug_random()}
                         aria-label={m.results_fix_slug_label()}
-                        aria-describedby={messageId}
+                        aria-describedby={problem === null ? messageId : problemId}
                     />
                 </div>
+
+                <P class="mt-1.5 text-sm text-red-700 empty:hidden dark:text-red-400" id={problemId} role="status">
+                    {problem === null ? "" : ADDRESS_PROBLEMS[ problem ]()}
+                </P>
             {:else}
                 <span class="block truncate text-sm">{result.row.url}</span>
 
@@ -113,16 +159,39 @@
             </div>
 
             <div class="flex gap-1.5 md:justify-end">
-                {#if !editing}
-                    <Button class="min-h-11 sm:min-h-0" size="xs" color="alternative" onclick={edit}>
+                {#if editing}
+                    <Button class="min-h-11 sm:min-h-0" size="xs" color="alternative" disabled={busy} onclick={cancel}>
+                        {m.common_cancel()}
+                    </Button>
+                {:else}
+                    <Button
+                        id={editId}
+                        class="min-h-11 sm:min-h-0"
+                        size="xs"
+                        color="alternative"
+                        disabled={busy}
+                        onclick={edit}
+                        aria-label={m.common_named_action( { action: m.results_fix(), name: result.row.url } )}
+                    >
                         {m.results_fix()}
                     </Button>
                 {/if}
 
-                <Button class="min-h-11 sm:min-h-0" size="xs" color="alternative" disabled={!canRetry} onclick={onretry}>
-                    {result.errorCode === "key" ? m.results_key_retry() : m.common_retry()}
+                <Button
+                    class="min-h-11 gap-1.5 sm:min-h-0"
+                    type="submit"
+                    size="xs"
+                    color="alternative"
+                    disabled={!canRetry}
+                    aria-label={m.common_named_action( { action: retryLabel, name: result.row.url } )}
+                >
+                    {#if sending}
+                        <Spinner size="4" color="gray" />
+                    {/if}
+
+                    {retryLabel}
                 </Button>
             </div>
         </div>
-    </div>
+    </form>
 </li>

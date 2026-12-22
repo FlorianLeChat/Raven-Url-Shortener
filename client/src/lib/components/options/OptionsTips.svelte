@@ -1,10 +1,11 @@
 <script lang="ts">
     /**
      * Good practice banner of the second step: the raven's advice, one line per habit worth taking (a password, an end
-     * of life, link management), each ticked once the options in place, filled in, follow it, and a calmer
+     * of life), each ticked once the options in place, filled in, follow it, and a calmer
      * title once they all do. It reads the options only and stores nothing. A pending tip is marked by a hand-written dot, which the icon set
      * lacks. The Flowbite `Alert` defaults to `role="alert"`, which would
-     * interrupt a screen reader on every visit: this advice is a `note` instead.
+     * interrupt a screen reader on every visit: this advice is a `note` instead. Link management is not repeated here:
+     * its own switch, just below, wears the "Recommended" badge.
      *
      * @author Claude
      */
@@ -16,8 +17,7 @@
     const options = $derived( shortener.options );
     const tips = $derived( [
         { text: m.options_tips_password(), applied: options.hasPassword },
-        { text: m.options_tips_end(), applied: options.hasEnd },
-        { text: m.options_tips_api(), applied: options.apiManagement }
+        { text: m.options_tips_end(), applied: options.hasEnd }
     ] );
     const allApplied = $derived( tips.every( ( tip ) => tip.applied ) );
     const titleId = $props.id();

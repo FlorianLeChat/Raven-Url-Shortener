@@ -33,15 +33,17 @@ final class SearchLinksAction extends AbstractController
     }
 
     /**
-     * Answers the page of the `page` query parameter, the first by default, of the links matching `query`.
+     * Answers the page of the `page` query parameter, the first by default, of the links matching `query` in the state
+     *  `state`, whatever their state when it is empty.
      *
      * @author Claude
      */
     public function __invoke(
         #[MapQueryParameter] string $query = '',
+        #[MapQueryParameter] string $state = '',
         #[MapQueryParameter] int $page = 1
     ): JsonResponse {
-        $linkPage = $this->service->search($query, $page);
+        $linkPage = $this->service->search($query, $state, $page);
 
         return $this->responder->page($linkPage);
     }

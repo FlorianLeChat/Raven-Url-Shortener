@@ -32,7 +32,7 @@
             title={m.home_title()}
         />
 
-        <P class="mt-4 max-w-prose text-lg text-zinc-600 motion-safe:animate-rise dark:text-zinc-400" style="animation-delay: 90ms">
+        <P class="mt-4 max-w-reading text-lg text-zinc-600 motion-safe:animate-rise dark:text-zinc-400" style="animation-delay: 90ms">
             {m.home_lead()}
         </P>
 
@@ -44,7 +44,7 @@
 
             <div role="status">
                 {#if !access.canCreate}
-                    <P class="mt-3 flex max-w-prose items-start gap-1.5 text-sm text-zinc-600 dark:text-zinc-400">
+                    <P class="mt-3 flex max-w-reading items-start gap-1.5 text-sm text-zinc-600 dark:text-zinc-400">
                         <Icon name="lock" class="mt-0.75 size-3.5 shrink-0" />
                         {m.home_closed()}
                     </P>

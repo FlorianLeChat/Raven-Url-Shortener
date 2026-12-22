@@ -1,8 +1,9 @@
 <script lang="ts">
     /**
      * Actions on a managed link: replace its slug or its UUID when a short link leaked, replace its API key, disable
-     * or enable it, and delete it. Replacing the slug or the UUID breaks the short links shared before, and deleting
-     * cannot be undone, so these ask once more. The API accepts only the enabling and the deletion of a
+     * or enable it, and delete it. Replacing the slug or the UUID breaks the short links shared before, a new key ends
+     * the one of every link that shares it, and deleting cannot be undone, so these ask once more, the key with the
+     * number of links it manages. The API accepts only the enabling and the deletion of a
      * disabled link, and refuses every action on a reported link waiting for its review, so the others stay locked
      * meanwhile. A creator can neither enable nor delete a link an administrator disabled after a report: the API says
      * so in its own words under the action, and every other outcome is said there too. Once the link is
@@ -20,6 +21,7 @@
     import type { ManagedLink } from "#lib/api/types.js";
     import { manager } from "#lib/state/manager.svelte.js";
     import { clearManage, leaveLink } from "#lib/utils/history.js";
+    import { formatNumber, isSingular } from "#lib/utils/format.js";
     import { deleteLink, listKeyLinks, setLinkEnabled, replaceLinkPart, type ManageResult } from "#lib/api/manage.js";
 
     let { link }: { link: ManagedLink } = $props();
@@ -28,6 +30,32 @@
     const isLocked = $derived( isLinkLocked( link ) );
 
     let isLastLink = false;
+    let keyLinkCount = $state<number | null>( null );
+
+    const keyQuestion = $derived.by( () =>
+    {
+        if ( keyLinkCount === null )
+        {
+            return m.manage_action_key_question();
+        }
+
+        return isSingular( keyLinkCount )
+            ? m.manage_action_key_question_one( { slug: link.slug } )
+            : m.manage_action_key_question_other( { count: formatNumber( keyLinkCount ) } );
+    } );
+
+    /**
+     * Counts the links the key manages, for the question to say how many its replacement reaches. Without an answer the
+     * question goes without the number.
+     *
+     * @author Claude
+     */
+    const countKeyLinks = async (): Promise<void> =>
+    {
+        const links = await listKeyLinks( link.id, manager.key, 1 );
+
+        keyLinkCount = links.ok ? links.data.total : null;
+    };
 
     /**
      * Deletes the link. When its key was issued during the session, the page first reads whether that key manages other
@@ -106,8 +134,10 @@
             title={m.manage_action_key()}
             description={m.manage_action_key_help()}
             label={m.manage_action_key_run()}
+            confirmation={{ question: keyQuestion, label: m.manage_action_key_confirm() }}
             icon="key"
             disabled={isLocked}
+            prepare={countKeyLinks}
             run={() => replaceLinkPart( link.id, manager.key, "api-key" )}
             success={() => m.manage_action_key_done()}
             ondone={( data ) => manager.update( data )}

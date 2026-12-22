@@ -39,6 +39,19 @@ class ValidationFailed extends DomainException
     }
 
     /**
+     * Builds the refusal of a value outside the choices of a field, with the translated message of the Symfony `Choice`
+     *  constraint.
+     *
+     * @author Claude
+     */
+    public static function invalidChoice(string $field, string $value): self
+    {
+        $message = new Message('The value you selected is not a valid choice.', domain: 'validators');
+
+        return self::single($field, 'NO_SUCH_CHOICE_ERROR', $value, $message);
+    }
+
+    /**
      * Throws the violations found by the Symfony validator, grouped by property, when there is at least one.
      *
      * @param array<string, string> $fieldNames Name of the field reporting the violations of a property path,

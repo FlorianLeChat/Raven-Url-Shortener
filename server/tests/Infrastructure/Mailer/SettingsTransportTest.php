@@ -8,10 +8,13 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mailer\Transport\Dsn;
 use App\Infrastructure\Mailer\SettingsTransport;
+use Symfony\Component\Mime\Exception\LogicException;
 use Symfony\Component\Mailer\Transport\NullTransport;
 use App\Tests\Mock\InMemoryInstanceSettingsRepository;
 use App\Infrastructure\Mailer\SettingsTransportFactory;
 use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
+use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
 use Symfony\Component\Mailer\Transport\TransportFactoryInterface;
 use Symfony\Component\Mailer\Exception\UnsupportedSchemeException;
 
@@ -71,5 +74,30 @@ final class SettingsTransportTest extends TestCase
         $this->expectException(UnsupportedSchemeException::class);
 
         $factory->create(new Dsn('smtp', 'localhost'));
+    }
+
+    /**
+     * The email has no recipient, so the transport refuses it before it opens the connection.
+     */
+    public function testTimeout(): void
+    {
+        $settings = new InMemoryInstanceSettingsRepository();
+        $settings->settings->smtp->enabled = true;
+        $settings->settings->smtp->host = 'smtp.example.com';
+        $settings->settings->smtp->username = 'raven@example.com';
+
+        $smtpTransport = new EsmtpTransport('smtp.example.com', 587);
+        $smtpFactory = $this->createStub(TransportFactoryInterface::class);
+        $smtpFactory->method('create')->willReturn($smtpTransport);
+
+        try {
+            new SettingsTransport($settings, $smtpFactory)->send(new Email()->text('Hello'));
+            self::fail('An email without recipient cannot be sent.');
+        } catch (LogicException) {
+            $stream = $smtpTransport->getStream();
+
+            self::assertInstanceOf(SocketStream::class, $stream);
+            self::assertSame((float) SettingsTransport::TIMEOUT, $stream->getTimeout());
+        }
     }
 }

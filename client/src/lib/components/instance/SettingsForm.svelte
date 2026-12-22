@@ -5,7 +5,8 @@
      * API, the limit of the destinations of the links and the ports of their brokers, the links of one management
      * key, the mail server, the webhook and the MQTT broker of the operator, the analytics), each with its switch and
      * its fields once on. It edits the settings it is bound to and saves nothing: the parent sends them from the
-     * footer it renders, which needs no hairline: every row closes on one. A refusal of the API turns the field it
+     * footer it renders, which needs no hairline: every row closes on one. An index above the card leads to each group,
+     * and the parent may add a test under the fields of the mail server (`mailTest`). A refusal of the API turns the field it
      * names red; it moves the focus to the first of them, and the line above the footer says to fix them; any other shows
      * there. Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a labelled
      * `<section>`.
@@ -19,6 +20,7 @@
     import SettingInput from "./SettingInput.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Helper from "flowbite-svelte/Helper.svelte";
+    import SettingsIndex from "./SettingsIndex.svelte";
     import Heading from "flowbite-svelte/Heading.svelte";
     import AnalyticsFields from "./AnalyticsFields.svelte";
     import Checkbox from "flowbite-svelte/Checkbox.svelte";
@@ -37,6 +39,7 @@
         errors,
         error,
         disabled = false,
+        mailTest,
         footer
     }: {
         settings: InstanceSettingsInput;
@@ -44,6 +47,7 @@
         errors: Record<string, string>;
         error: string | null;
         disabled?: boolean;
+        mailTest?: Snippet;
         footer: Snippet;
     } = $props();
 
@@ -67,11 +71,11 @@
     } );
 </script>
 
-{#snippet plainRow( title: string, description: string, content: Snippet )}
+{#snippet plainRow( id: string, title: string, description: string, content: Snippet )}
     <div class="border-b border-zinc-200 px-5 py-4.5 dark:border-zinc-800">
-        <Heading class="font-medium text-base text-inherit dark:text-inherit" tag="h3">{title}</Heading>
+        <Heading class="font-medium text-base text-inherit dark:text-inherit" tag="h3" {id} tabindex={-1}>{title}</Heading>
 
-        <P class="mt-0.5 max-w-prose text-sm text-zinc-600 dark:text-zinc-400">{description}</P>
+        <P class="mt-0.5 max-w-reading text-sm text-zinc-600 dark:text-zinc-400">{description}</P>
 
         <div class="mt-4 grid gap-4">
             {@render content()}
@@ -109,7 +113,7 @@
     <div>
         <Checkbox
             class="shrink-0"
-            classes={{ div: "font-normal" }}
+            classes={{ div: "min-h-6 font-normal" }}
             bind:checked={settings.mqttTlsPortsOnly}
             aria-describedby={portsHelpId}
             {disabled}
@@ -139,6 +143,8 @@
     </div>
 {/snippet}
 
+<SettingsIndex />
+
 <section
     bind:this={card}
     class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
@@ -146,9 +152,10 @@
 >
     <Heading class="sr-only" tag="h2" id={titleId}>{m.settings_title()}</Heading>
 
-    {@render plainRow( m.settings_website(), m.settings_website_description(), website )}
+    {@render plainRow( "settings-website", m.settings_website(), m.settings_website_description(), website )}
 
     <OptionSection
+        id="settings-captcha"
         title={m.settings_captcha()}
         description={m.settings_captcha_description()}
         level="h3"
@@ -156,6 +163,7 @@
     />
 
     <OptionSection
+        id="settings-private-api"
         title={m.settings_private_api()}
         description={m.settings_private_api_description()}
         level="h3"
@@ -165,6 +173,7 @@
     </OptionSection>
 
     <OptionSection
+        id="settings-rate-limits"
         title={m.settings_rate_limits()}
         description={m.settings_rate_limits_description()}
         level="h3"
@@ -173,20 +182,24 @@
         <RateLimitFields bind:value={settings.rateLimits} {errors} {disabled} />
     </OptionSection>
 
-    {@render plainRow( m.settings_destinations(), m.settings_destinations_description(), destinationLimit )}
+    {@render plainRow( "settings-destinations", m.settings_destinations(), m.settings_destinations_description(), destinationLimit )}
 
-    {@render plainRow( m.settings_keys(), m.settings_keys_description(), keyLimit )}
+    {@render plainRow( "settings-keys", m.settings_keys(), m.settings_keys_description(), keyLimit )}
 
     <OptionSection
+        id="settings-smtp"
         title={m.settings_smtp()}
         description={m.settings_smtp_description()}
         level="h3"
         bind:checked={settings.smtp.enabled}
     >
         <SmtpFields bind:value={settings.smtp} {errors} hasPassword={secrets.smtpPassword} {disabled} />
+
+        {@render mailTest?.()}
     </OptionSection>
 
     <OptionSection
+        id="settings-webhook"
         title={m.settings_webhook()}
         description={m.settings_webhook_description()}
         level="h3"
@@ -201,6 +214,7 @@
     </OptionSection>
 
     <OptionSection
+        id="settings-mqtt"
         title={m.settings_mqtt()}
         description={m.settings_mqtt_description()}
         level="h3"
@@ -210,6 +224,7 @@
     </OptionSection>
 
     <OptionSection
+        id="settings-analytics"
         title={m.settings_analytics()}
         description={m.settings_analytics_description()}
         level="h3"

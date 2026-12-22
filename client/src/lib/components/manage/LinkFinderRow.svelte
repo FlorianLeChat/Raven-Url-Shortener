@@ -1,6 +1,6 @@
 <script lang="ts">
     /**
-     * One link of the administrator's search: its slug, its target address and its states, the button opening its
+     * One link of the administrator's search: the box that selects it for the actions on several links, its slug, its target address and its states, the button opening its
      * management, and the menu of quick actions that spare opening it (see LinkRowMenu). Deleting asks once more on the
      * row itself, as the actions of a managed link do: its buttons give way to the question, a cancel button and the
      * confirmation. The outcome of an action shows on the row, in a region that stays mounted so screen readers
@@ -18,6 +18,7 @@
     import Button from "flowbite-svelte/Button.svelte";
     import ConfirmButton from "./ConfirmButton.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
+    import Checkbox from "flowbite-svelte/Checkbox.svelte";
     import { manager } from "#lib/state/manager.svelte.js";
     import type { Link, ApiError } from "#lib/api/types.js";
     import { deleteLink, setLinkEnabled } from "#lib/api/manage.js";
@@ -25,17 +26,21 @@
 
     let {
         link,
+        selected,
         opening,
         disabled,
         error,
+        onselect,
         onopen,
         onchange,
         ondelete
     }: {
         link: Link;
+        selected: boolean;
         opening: boolean;
         disabled: boolean;
         error: string | null;
+        onselect: ( isSelected: boolean ) => void;
         onopen: () => void;
         onchange: ( link: Link ) => void;
         ondelete: () => void;
@@ -149,7 +154,15 @@
     };
 </script>
 
-<li class="grid gap-2 px-4 py-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-4">
+<li class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 px-4 py-3 md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center md:gap-x-4">
+    <Checkbox
+        class="me-0"
+        classes={{ div: "min-h-6 min-w-6 self-start pt-1 max-sm:min-h-11 max-sm:min-w-8 md:self-center md:pt-0" }}
+        bind:checked={() => selected, onselect}
+    >
+        <span class="sr-only">{m.manage_bulk_select( { slug: link.slug } )}</span>
+    </Checkbox>
+
     <div class="min-w-0">
         <P
             class="font-mono font-medium text-zinc-950 dark:text-zinc-50"
@@ -161,7 +174,7 @@
 
         {#if isConfirming}
             <P
-                class="mt-1 max-w-prose text-sm text-zinc-600 dark:text-zinc-400"
+                class="mt-1 max-w-reading text-sm text-zinc-600 dark:text-zinc-400"
                 id={helpId}
             >
                 {m.manage_action_delete_help()}
@@ -180,7 +193,7 @@
 
     {#if isConfirming}
         <div
-            class="flex flex-wrap items-center gap-2 md:justify-end"
+            class="flex flex-wrap items-center gap-2 max-md:col-span-2 md:justify-end"
             role="group"
             tabindex="-1"
             aria-labelledby={confirmId}
@@ -210,7 +223,7 @@
             />
         </div>
     {:else}
-        <div class="flex flex-wrap items-center gap-3 md:justify-end">
+        <div class="flex flex-wrap items-center gap-3 max-md:col-start-2 md:justify-end">
             <LinkBadges {link} />
 
             <div class="flex items-center gap-1.5">
