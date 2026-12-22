@@ -13,13 +13,13 @@
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import Icon from "#lib/components/ui/Icon.svelte";
-    import { FEATURES } from "#lib/config/features.js";
-    import Toggle from "flowbite-svelte/Toggle.svelte";
     import AdminSettings from "./AdminSettings.svelte";
+    import Toggle from "flowbite-svelte/Toggle.svelte";
+    import { FEATURES } from "#lib/config/features.js";
     import { updateInstance } from "#lib/api/manage.js";
-    import { access } from "#lib/state/access.svelte.js";
     import Heading from "flowbite-svelte/Heading.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
+    import { access } from "#lib/state/access.svelte.js";
     import { manager } from "#lib/state/manager.svelte.js";
     import { getInstance, keyHeaders } from "#lib/api/instance.js";
     import type { Instance, InstanceFeatures } from "#lib/api/types.js";
@@ -48,7 +48,8 @@
     } );
 
     /**
-     * Saves the new state of a feature, or puts the switch back and says why the API refused it.
+     * Saves the new state of a feature, or puts the switch back and says why the API refused it. A switch
+     * pressed while another one is being saved goes back too: disabling it would drop the focus.
      *
      * @param key Feature switched.
      * @param enabled New state of the feature.
@@ -58,6 +59,13 @@
     {
         if ( features === null )
         {
+            return;
+        }
+
+        if ( saving !== null )
+        {
+            features = { ...features, [ key ]: !enabled };
+
             return;
         }
 
@@ -109,7 +117,7 @@
                         class="mt-0.5"
                         classes={{ span: "me-0" }}
                         bind:checked={features[ feature.key ]}
-                        disabled={saving !== null}
+                        aria-disabled={saving !== null}
                         aria-label={feature.title()}
                         aria-describedby={descriptionId}
                         onchange={() => features && save( feature.key, features[ feature.key ] )}

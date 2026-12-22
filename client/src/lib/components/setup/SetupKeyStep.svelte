@@ -2,21 +2,21 @@
     /**
      * Last step of the setup page: the administrator key, shown this once, in the amber of a secret, with its copy
      * and download buttons, then a checkbox the operator ticks once the key is kept somewhere safe, which unlocks the
-     * way to the home page. Leaving the page before it is ticked is held by SetupPage. The console command that replaces
-     * a lost key moves to a line of its own rather than split at its spaces.
-     * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a labelled `<section>`.
+     * way to the home page. Leaving the page before it is ticked is held by SetupPage. The console command that
+     * replaces a lost key moves to a line of its own rather than split at its spaces. Its frame is hand-written: the
+     * Flowbite card always renders a `<div>`, and this one is a labelled `<section>`.
      *
      * @author Claude
      */
     import P from "flowbite-svelte/P.svelte";
-    import Alert from "flowbite-svelte/Alert.svelte";
     import * as m from "#lib/locales/messages.js";
-    import Button from "flowbite-svelte/Button.svelte";
+    import Alert from "flowbite-svelte/Alert.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
+    import Button from "flowbite-svelte/Button.svelte";
     import Heading from "flowbite-svelte/Heading.svelte";
-    import Checkbox from "flowbite-svelte/Checkbox.svelte";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import { downloadFile } from "#lib/utils/browser.js";
+    import Checkbox from "flowbite-svelte/Checkbox.svelte";
     import { ACCESS_KEY_COMMAND } from "#lib/config/settings.js";
     import CopyButton from "#lib/components/ui/CopyButton.svelte";
 
@@ -66,7 +66,9 @@
         </Heading>
 
         <div class="flex flex-wrap items-center gap-2">
-            <code class="min-w-0 flex-1 basis-72 truncate rounded-md border border-zinc-200 bg-zinc-50 px-3 py-1.5 font-mono text-sm text-zinc-950 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50">
+            <code
+                class="min-w-0 flex-1 basis-72 wrap-anywhere rounded-md border border-zinc-200 bg-zinc-50 px-3 py-1.5 font-mono text-sm text-zinc-950 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
+            >
                 {apiKey}
             </code>
 

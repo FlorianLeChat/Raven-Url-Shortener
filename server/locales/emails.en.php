@@ -1,19 +1,21 @@
 <?php
 
 return [
-    'api_key_reminder.body' => 'The management key of this link expires soon. Replace it from the management page '
-        . 'before that date to keep managing the link: the new key is shown once, to you only. After the expiration, '
+    'api_key_reminder.body' => 'This management key expires soon. Replace it from the management page before that '
+        . 'date to keep managing every link above: the new key is shown once, to you only. After the expiration, '
         . 'the current key can still be replaced until the deadline below; then it is lost for good.',
     'api_key_reminder.field.expires' => 'Expires on',
     'api_key_reminder.field.link' => 'Link',
+    'api_key_reminder.field.links' => 'Links',
     'api_key_reminder.field.rotation_deadline' => 'Last chance to replace it',
-    'api_key_reminder.footer' => 'You receive this email because you asked to be reminded before the management key '
-        . 'of this link expires. Remove the address from the management page to stop these reminders.',
+    'api_key_reminder.footer' => 'You receive this email because you asked to be reminded before this '
+        . 'management key expires. Remove the address from the management page to stop these reminders.',
     'api_key_reminder.heading' => 'Your management key expires soon',
-    'api_key_reminder.next' => 'Open the link with its current key and choose "New management key".',
+    'api_key_reminder.next' => 'Open the link with the current key and choose "New management key".',
     'api_key_reminder.open' => 'Open the management page',
     'api_key_reminder.status' => 'Expires soon',
-    'api_key_reminder.subject' => 'The management key of "%slug%" expires soon',
+    'api_key_reminder.subject' => '{1} The management key of "%slug%" expires soon'
+        . '|]1,Inf[ The management key of %count% links expires soon',
     'layout.automatic' => 'This email was sent automatically by Raven Url Shortener.',
     'layout.colon' => ': ',
     'layout.environment' => 'This email comes from the %environment% environment.',
@@ -30,7 +32,8 @@ return [
     'reminder_confirmation.next' => 'If you did not ask for it, ignore this email: the address is erased '
         . 'after %days% days without confirmation.',
     'reminder_confirmation.status' => 'To confirm',
-    'reminder_confirmation.subject' => 'Confirm the reminders of "%slug%"',
+    'reminder_confirmation.subject' => '{1} Confirm the reminders of "%slug%"'
+        . '|]1,Inf[ Confirm the reminders of %count% links',
     'report.accepted.body' => 'Your report was right. An administrator reviewed it and disabled the link: '
         . 'it no longer leads to its target.',
     'report.accepted.decision' => 'Disabled',

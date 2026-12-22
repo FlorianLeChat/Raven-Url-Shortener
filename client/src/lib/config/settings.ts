@@ -18,6 +18,7 @@ export const ACCESS_KEY_COMMAND = "php bin/console app:access-key";
 export const DEFAULT_SETTINGS: InstanceSettingsInput = {
     frontendUrl: "",
     mqttTlsPortsOnly: true,
+    maxLinksPerKey: 100,
     captcha: { enabled: false },
     privateApi: { enabled: false, allowedOrigins: [], key: null },
     rateLimits: { enabled: false, readApi: 60, writeApi: 30, webhook: 60 },
@@ -57,6 +58,13 @@ export const OPERATOR_EVENTS: { value: OperatorEvent; label: () => string }[] = 
  * @author Claude
  */
 export const RATE_LIMIT_MAX = 100_000;
+
+/**
+ * Largest number of links the API accepts for the cap of a management key.
+ *
+ * @author Claude
+ */
+export const KEY_LINKS_MAX = 10_000;
 
 /**
  * Colour of the line under a field of the settings: red while the API refuses the field, muted otherwise.

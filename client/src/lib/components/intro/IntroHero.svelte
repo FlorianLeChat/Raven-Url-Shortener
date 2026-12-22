@@ -4,7 +4,8 @@
      * out, beside them from 1024px and below them on smaller screens. The title, the lead and the button rise one after
      * the other as the page opens. From 1024px the preview floats on a soft primary glow, left out on smaller screens
      * where its blur would widen the page. The arrow of the button leans forward on hover. A reader who asked to
-     * reduce motion sees them in place.
+     * reduce motion sees them in place. While the administrator has closed the creation of links, a line under the
+     * button says so before the reader goes and types their addresses.
      *
      * @author Claude
      */
@@ -15,6 +16,7 @@
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
+    import { access } from "#lib/state/access.svelte.js";
     import PageTitle from "#lib/components/ui/PageTitle.svelte";
 
     const titleId = $props.id();
@@ -39,6 +41,15 @@
                 {m.home_start()}
                 <Icon name="forward" class="size-4 transition-transform duration-200 motion-safe:group-hover:translate-x-1" />
             </Button>
+
+            <div role="status">
+                {#if !access.canCreate}
+                    <P class="mt-3 flex max-w-prose items-start gap-1.5 text-sm text-zinc-600 dark:text-zinc-400">
+                        <Icon name="lock" class="mt-0.75 size-3.5 shrink-0" />
+                        {m.home_closed()}
+                    </P>
+                {/if}
+            </div>
         </div>
     </div>
 

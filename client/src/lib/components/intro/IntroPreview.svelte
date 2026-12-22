@@ -149,7 +149,7 @@
 
     <div class="relative border-t border-zinc-200 dark:border-zinc-800">
         <span
-            class="absolute top-0 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full border border-zinc-200 bg-white py-1 ps-1 pe-2.5 text-xs font-medium text-zinc-700 motion-safe:animate-rise dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300"
+            class="absolute top-0 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full whitespace-nowrap border border-zinc-200 bg-white py-1 ps-1 pe-2.5 text-xs font-medium text-zinc-700 motion-safe:animate-rise dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300"
             style:animation-delay="400ms"
         >
             <img class="size-5 rounded-full" src={asset( "assets/images/raven.png" )} alt="" width="20" height="20" />
@@ -166,7 +166,7 @@
                 <span class="tabular-nums">{m.home_preview_length( { count: formatNumber( shortLength ) } )}</span>
             </div>
 
-            <span class="truncate font-mono text-lg font-medium text-primary-700 dark:text-primary-400">
+            <span class="font-mono text-lg leading-6 wrap-anywhere font-medium text-primary-700 dark:text-primary-400">
                 <span class="text-zinc-600 dark:text-zinc-400">{prefix}</span>{SLUG}
             </span>
 

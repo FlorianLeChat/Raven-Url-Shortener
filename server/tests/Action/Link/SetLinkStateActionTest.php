@@ -92,7 +92,7 @@ final class SetLinkStateActionTest extends WebTestCase
         self::assertSame(['fields' => ['enabled']], self::getWebhookRequests(self::LINK_WEBHOOK)[0]['body']['data']);
     }
 
-    public function testEnableLinkDisabledAfterReview(): void
+    public function testEnableOrDeleteLinkDisabledAfterReview(): void
     {
         $body = $this->setState('test3', 'disable', self::LINK3_AUTHORIZATION);
 
@@ -104,7 +104,12 @@ final class SetLinkStateActionTest extends WebTestCase
         $body = $this->setState('test3', 'enable', self::LINK3_AUTHORIZATION);
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
-        self::assertSame('An administrator disabled this short link after reviewing a report. It cannot be enabled again.', $body['message']);
+        self::assertSame('An administrator disabled this short link after reviewing a report. Only an administrator can enable or delete it.', $body['message']);
+
+        $this->client->request('DELETE', '/v1/link/test3', server: ['HTTP_Authorization' => self::LINK3_AUTHORIZATION]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        self::assertStringContainsString('Only an administrator', (string) $this->client->getResponse()->getContent());
 
         $body = $this->setState('test3', 'enable', self::ADMIN_AUTHORIZATION);
 

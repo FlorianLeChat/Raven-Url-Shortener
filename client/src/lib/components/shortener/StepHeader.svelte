@@ -43,7 +43,7 @@
     } );
 </script>
 
-<div class="mb-6 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
+<div class="mb-6 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
     <div>
         <PageTitle id={titleId} {title} {keyword} {tone} focusable />
 

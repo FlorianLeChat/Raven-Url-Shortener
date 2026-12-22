@@ -75,7 +75,7 @@ final readonly class LinkModerationService
     }
 
     /**
-     * Deletes the link with its reports and its API key, whatever its state.
+     * Deletes the link with its reports, and its API key when it manages no other link, whatever its state.
      */
     public function deleteLink(Link $link): void
     {

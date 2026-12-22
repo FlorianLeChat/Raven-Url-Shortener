@@ -10,10 +10,10 @@
     import * as m from "#lib/locales/messages.js";
     import Input from "flowbite-svelte/Input.svelte";
     import Label from "flowbite-svelte/Label.svelte";
-    import Helper from "flowbite-svelte/Helper.svelte";
     import Button from "flowbite-svelte/Button.svelte";
-    import { GLOW_BUTTON } from "#lib/config/buttons.js";
+    import Helper from "flowbite-svelte/Helper.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
+    import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import PageTitle from "#lib/components/ui/PageTitle.svelte";
     import PasswordReveal from "#lib/components/ui/PasswordReveal.svelte";
 
@@ -45,7 +45,7 @@
     };
 </script>
 
-<PageTitle keyword={m.redirect_password_keyword()} tone="iris" title={m.redirect_password_title()} />
+<PageTitle keyword={m.redirect_password_keyword()} tone="iris" title={m.redirect_password_title()} focusable />
 
 <P class="mt-2 max-w-prose text-zinc-600 dark:text-zinc-400">{m.redirect_password_lead()}</P>
 

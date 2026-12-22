@@ -2,6 +2,7 @@ import { isLinkIdentifier } from "../../params.js";
 
 const MAX_URL_LENGTH = 2048;
 const SCHEME_PATTERN = /^https?:\/\//i;
+const BARE_HOST_PATTERN = /^[^\s/:?#@]+\.[^\s/:?#@.]+(?::\d+)?(?:[/?#]\S*)?$/;
 const LINE_BREAK = /\r?\n/;
 const HTTP_PROTOCOLS = [ "http:", "https:" ];
 
@@ -89,13 +90,27 @@ export const findAddressProblem = ( url: string, slug: string ): AddressProblem 
 };
 
 /**
- * Splits pasted text into one address per non-empty line.
+ * Completes an address typed without its scheme, such as `example.org/page`, with `https://`. Anything else comes back
+ * as it is: another scheme, or a word that is no host, stays for the reader to fix.
+ *
+ * @param value Address typed by the reader.
+ * @author Claude
+ */
+export const completeScheme = ( value: string ): string =>
+{
+    const address = value.trim();
+
+    return BARE_HOST_PATTERN.test( address ) ? `https://${ address }` : address;
+};
+
+/**
+ * Splits pasted text into one address per non-empty line, each with its scheme.
  *
  * @param text Text pasted or typed in the address field.
  * @author Claude
  */
 export const splitAddresses = ( text: string ): string[] =>
-    text.split( LINE_BREAK ).map( ( line ) => line.trim() ).filter( ( line ) => line !== "" );
+    text.split( LINE_BREAK ).map( completeScheme ).filter( ( line ) => line !== "" );
 
 /**
  * Returns the host name of an address for compact displays, or the address itself when it cannot be parsed.

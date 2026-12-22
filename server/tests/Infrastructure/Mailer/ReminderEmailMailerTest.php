@@ -7,8 +7,8 @@ namespace App\Tests\Infrastructure\Mailer;
 use DateTimeImmutable;
 use Psr\Log\LoggerInterface;
 use App\Tests\TestHelperTrait;
-use App\Domain\Shared\SecretKey;
 use App\Domain\Link\Entity\Link;
+use App\Domain\Shared\SecretKey;
 use Symfony\Component\Mime\Email;
 use App\Domain\Link\Entity\LinkApiKey;
 use Doctrine\ORM\EntityManagerInterface;
@@ -145,7 +145,7 @@ final class ReminderEmailMailerTest extends KernelTestCase
 
         self::assertCount(2, $this->dispatched);
         self::assertSame('owner@example.com', $emails[0]->getTo()[0]->getAddress());
-        self::assertSame('[DEV] Confirm the reminders of "test1, test2"', $emails[0]->getSubject());
+        self::assertSame('[DEV] Confirm the reminders of 2 links', $emails[0]->getSubject());
         self::assertStringContainsString(
             'href="https://raven.example.org/shortener/reminder#' . self::TOKEN . '"',
             (string) $emails[0]->getHtmlBody()

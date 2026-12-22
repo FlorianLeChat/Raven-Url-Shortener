@@ -158,7 +158,7 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
     }
 
     await page.getByRole( "button", { name: "Show the details of report" } ).click();
-    await expect( page.getByText( "No management key or webhook secret for this link." ) ).toBeVisible();
+    await expect( page.getByRole( "img", { name: `QR code for ${ baseURL }/redirect/report` } ) ).toBeVisible();
 
     await page.goBack();
     await expect( page.getByText( "The nest is empty. Enter an address above to start." ) ).toBeVisible();

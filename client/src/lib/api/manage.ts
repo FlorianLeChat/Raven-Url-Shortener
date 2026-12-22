@@ -9,6 +9,7 @@ import type {
     LinkField,
     ManagedLink,
     LinkStatistics,
+    ManagementKey,
     StatisticsDays,
     InstanceFeatures,
     InstanceStatistics,
@@ -43,12 +44,23 @@ const ROTATION_DEADLINE_HEADER = "X-RVN-Api-Key-Rotation-Deadline";
  * @param key API key of the link or administrator API key.
  * @param method HTTP method of the endpoint.
  * @param body JSON body, if the endpoint reads one.
+ * @param accessHeaders Headers of the access key the reader applied, empty without one.
  * @returns The answer or the reason of the failure.
  * @author Claude
  */
-const send = async <T>( path: string, key: string, method = "GET", body?: object ): Promise<ManageResult<T>> =>
+const send = async <T>(
+    path: string,
+    key: string,
+    method = "GET",
+    body?: object,
+    accessHeaders: Record<string, string> = {}
+): Promise<ManageResult<T>> =>
 {
-    const headers: Record<string, string> = { "Authorization": `Bearer ${ key }`, "Accept-Language": getLocale() };
+    const headers: Record<string, string> = {
+        ...accessHeaders,
+        "Authorization": `Bearer ${ key }`,
+        "Accept-Language": getLocale()
+    };
 
     if ( body !== undefined )
     {
@@ -137,6 +149,55 @@ export const patchLink = ( id: string, key: string, field: LinkField, value: str
  */
 export const replaceLinkPart = ( id: string, key: string, part: "slug" | "id" | "api-key" ): Promise<ManageResult<Link>> =>
     send( `${ linkPath( id ) }/${ part }/${ part === "api-key" ? "rotate" : "regenerate" }`, key, "POST" );
+
+/**
+ * Describes a management key through `GET /v1/api-key`, without naming one of its links. The API refuses the
+ * administrator API key with a `401`, since it manages no link of its own. The access key the reader applied goes with the request, since a
+ * private instance asks for it.
+ *
+ * @param key API key of one or more links.
+ * @param accessHeaders Headers of the access key the reader applied, empty without one.
+ * @author Claude
+ */
+export const getManagementKey = (
+    key: string,
+    accessHeaders: Record<string, string>
+): Promise<ManageResult<ManagementKey>> => send( "/api-key", key, "GET", undefined, accessHeaders );
+
+/**
+ * Lists the links managed by the key of a link through `GET /v1/link/{identifier}/api-key/links`, the link itself
+ * included, the most recent first.
+ *
+ * @param identifier UUID or slug of the link.
+ * @param key API key of the link or administrator API key.
+ * @param page Page of links, from 1.
+ * @author Claude
+ */
+export const listKeyLinks = ( identifier: string, key: string, page: number ): Promise<ManageResult<LinkPage>> =>
+    send( `${ linkPath( identifier ) }/api-key/links?page=${ page }`, key );
+
+/**
+ * Moves a link to another API key through `POST /v1/link/{identifier}/api-key/attach`, which asks for both keys. The
+ * key it leaves is deleted when the link was its last one.
+ *
+ * @param identifier UUID or slug of the link.
+ * @param key Current API key of the link.
+ * @param targetKey API key the link joins.
+ * @author Claude
+ */
+export const attachLink = ( identifier: string, key: string, targetKey: string ): Promise<ManageResult<Link>> =>
+    send( `${ linkPath( identifier ) }/api-key/attach`, key, "POST", { apiKey: targetKey } );
+
+/**
+ * Gives a link that shares its API key a key of its own through `POST /v1/link/{identifier}/api-key/detach`. The
+ * answer carries the new key, shown once.
+ *
+ * @param id UUID of the link.
+ * @param key API key of the link or administrator API key.
+ * @author Claude
+ */
+export const detachLink = ( id: string, key: string ): Promise<ManageResult<Link>> =>
+    send( `${ linkPath( id ) }/api-key/detach`, key, "POST" );
 
 /**
  * Disables or enables a link through `POST /v1/link/{identifier}/{state}`.

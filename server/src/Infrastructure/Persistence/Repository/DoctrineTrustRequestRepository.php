@@ -6,8 +6,8 @@ namespace App\Infrastructure\Persistence\Repository;
 
 use App\Domain\Link\Entity\Link;
 use Doctrine\ORM\Exception\ORMException;
-use Doctrine\Persistence\ManagerRegistry;
 use App\Domain\Trust\Entity\TrustRequest;
+use Doctrine\Persistence\ManagerRegistry;
 use App\Domain\Trust\Enum\TrustRequestStatus;
 use App\Domain\Trust\Port\TrustRequestRepository;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -39,7 +39,7 @@ final class DoctrineTrustRequestRepository extends ServiceEntityRepository imple
 
     /**
      * Loads the link of each request in the same query, since the list describes it, with its API key, webhook and
-     *  broker: Doctrine cannot load the inverse side of a one-to-one lazily, and would query them for each link.
+     *  broker, which Doctrine would otherwise query for each link.
      *
      * @author Claude
      */

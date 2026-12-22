@@ -47,7 +47,7 @@
     />
 </div>
 
-<Checkbox classes={{ div: "font-normal" }} bind:checked={value.implicitTls} {disabled}>
+<Checkbox class="shrink-0" classes={{ div: "font-normal" }} bind:checked={value.implicitTls} {disabled}>
     {m.settings_smtp_implicit_tls()}
 </Checkbox>
 

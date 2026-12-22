@@ -6,10 +6,9 @@ namespace App\Domain\Link\Port;
 
 use Symfony\Component\Uid\Uuid;
 use App\Domain\Link\Entity\Link;
-use App\Domain\Link\Entity\LinkApiKey;
 
 /**
- * Storage of the links. Each method writes at once, except removeApiKey(), which the next save() writes.
+ * Storage of the links. Each method writes at once.
  *
  * @author Florian Trayon
  */
@@ -34,26 +33,29 @@ interface LinkRepository
     public function save(Link $link): void;
 
     /**
-     * Deletes the link with its reports and its API key.
+     * Deletes the links with their reports, and the API keys that then manage no other link.
      *
      * @author Florian Trayon
      */
-    public function remove(Link $link): void;
+    public function remove(Link ...$links): void;
 
     /**
-     * Gives the stored link a new identifier, in a single transaction: every row referring to the link (its API key,
-     *  its reports...) moves to the new identifier, and the former one no longer exists.
+     * Writes the link without its API key, which nothing brings back, and deletes that key when it manages no other
+     *  link.
+     *
+     * @author Claude
+     */
+    public function releaseApiKey(Link $link): void;
+
+    /**
+     * Gives the stored link a new identifier, in a single transaction: every row referring to the link (its
+     *  reports, its visits...) moves to the new identifier, and the former one no longer exists.
      *
      * @return Link The link loaded under its new identifier, with its API key, its webhook and its MQTT broker.
      *
      * @author Claude
      */
     public function replaceId(Link $link, Uuid $id): Link;
-
-    /**
-     * Deletes the API key of a link, with its webhook and its MQTT broker, on the next save().
-     */
-    public function removeApiKey(LinkApiKey $apiKey): void;
 
     /**
      * Counts a visit of a link holding a visit limit and stamps its visit date, unless it has run out of visits,

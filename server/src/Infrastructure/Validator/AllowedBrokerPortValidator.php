@@ -44,7 +44,7 @@ final class AllowedBrokerPortValidator extends ConstraintValidator
             throw new UnexpectedValueException($broker, LinkMqttBroker::class);
         }
 
-        if ($value === null || $value === '' || $this->settings->get()->allowsLinkBrokerPort($broker->getPort())) {
+        if ($value === null || $value === '' || $this->settings->get()->links->allowsBrokerPort($broker->getPort())) {
             return;
         }
 

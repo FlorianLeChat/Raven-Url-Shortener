@@ -80,7 +80,8 @@ final readonly class InstanceResponder
 
         return [
             'frontendUrl' => $settings->frontendUrl,
-            'mqttTlsPortsOnly' => $settings->mqttTlsPortsOnly,
+            'mqttTlsPortsOnly' => $settings->links->mqttTlsPortsOnly,
+            'maxLinksPerKey' => $settings->links->maxLinksPerKey,
             'privateApi' => [
                 'enabled' => $settings->privateApi->enabled,
                 'allowedOrigins' => $settings->privateApi->allowedOrigins,

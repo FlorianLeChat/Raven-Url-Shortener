@@ -13,8 +13,8 @@
     import Input from "flowbite-svelte/Input.svelte";
     import Label from "flowbite-svelte/Label.svelte";
     import Helper from "flowbite-svelte/Helper.svelte";
-    import { shortener } from "#lib/state/shortener.svelte.js";
     import { formatLocalDateTime } from "#lib/utils/format.js";
+    import { shortener } from "#lib/state/shortener.svelte.js";
     import { EXPIRATION_PRESETS } from "#lib/config/shortener.js";
 
     const options = $derived( shortener.options );
@@ -22,7 +22,11 @@
     const reading = $derived( options.expiresAt === "" ? null : formatLocalDateTime( options.expiresAt, "full" ) );
 </script>
 
-<div class="inline-flex flex-wrap gap-0.5 justify-self-start rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800" role="group" aria-label={m.options_expiration_presets()}>
+<div
+        class="inline-flex flex-wrap gap-0.5 justify-self-start rounded-lg bg-zinc-100 p-1 max-sm:grid max-sm:grid-cols-3 dark:bg-zinc-800"
+        role="group"
+        aria-label={m.options_expiration_presets()}
+>
     {#each EXPIRATION_PRESETS as preset ( preset.days )}
         <button
             class="rounded-md px-3 py-2.5 text-sm font-medium sm:py-1.5 text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"

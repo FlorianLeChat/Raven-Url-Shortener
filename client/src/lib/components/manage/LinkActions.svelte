@@ -2,9 +2,10 @@
     /**
      * Actions on a managed link: replace its slug or its UUID when a short link leaked, replace its API key, disable
      * or enable it, and delete it. Replacing the slug or the UUID breaks the short links shared before, and deleting
-     * cannot be undone, so these ask once more. The API refuses every action but enabling on a disabled link, and every
-     * action on a reported link waiting for its review, so these stay locked meanwhile. A creator cannot enable a link an administrator disabled after a report: the API
-     * says so in its own words under the action, and every other outcome is said there too. Once the link is
+     * cannot be undone, so these ask once more. The API accepts only the enabling and the deletion of a
+     * disabled link, and refuses every action on a reported link waiting for its review, so the others stay locked
+     * meanwhile. A creator can neither enable nor delete a link an administrator disabled after a report: the API says
+     * so in its own words under the action, and every other outcome is said there too. Once the link is
      * deleted, the administrator steps back to their search and the creator to the sign-in, where a notice names it.
      *
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
@@ -19,24 +20,41 @@
     import type { ManagedLink } from "#lib/api/types.js";
     import { manager } from "#lib/state/manager.svelte.js";
     import { clearManage, leaveLink } from "#lib/utils/history.js";
-    import { deleteLink, setLinkEnabled, replaceLinkPart } from "#lib/api/manage.js";
+    import { deleteLink, listKeyLinks, setLinkEnabled, replaceLinkPart, type ManageResult } from "#lib/api/manage.js";
 
     let { link }: { link: ManagedLink } = $props();
 
     const titleId = $props.id();
     const isLocked = $derived( isLinkLocked( link ) );
 
+    let isLastLink = false;
+
     /**
-     * Closes the deleted link: the administrator steps back to their search, the creator, whose key died with the
-     * link, to the sign-in.
+     * Deletes the link. When its key was issued during the session, the page first reads whether that key manages other
+     * links: it then stays in view, since it is shown nowhere else.
      *
      * @author Claude
      */
-    const removeLink = (): void =>
+    const remove = async (): Promise<ManageResult<undefined>> =>
+    {
+        const isKeyInView = manager.issuedKeyOf( link ) !== undefined;
+        const links = isKeyInView ? await listKeyLinks( link.id, manager.key, 1 ) : null;
+
+        isLastLink = links?.ok === true && links.data.total === 1;
+
+        return deleteLink( link.id, manager.key );
+    };
+
+    /**
+     * Closes the deleted link: the administrator steps back to their search, the creator to the sign-in.
+     *
+     * @author Claude
+     */
+    const closeDeleted = (): void =>
     {
         const isAdmin = manager.role === "admin";
 
-        manager.remove();
+        manager.remove( isLastLink );
 
         if ( isAdmin )
         {
@@ -64,7 +82,7 @@
             title={m.manage_action_slug()}
             description={m.manage_action_slug_help()}
             label={m.manage_action_slug_run()}
-            confirmation={m.manage_action_slug_confirm()}
+            confirmation={{ question: m.manage_action_slug_question( { slug: link.slug } ), label: m.manage_action_slug_confirm() }}
             icon="refresh"
             disabled={isLocked}
             run={() => replaceLinkPart( link.id, manager.key, "slug" )}
@@ -76,7 +94,7 @@
             title={m.manage_action_id()}
             description={m.manage_action_id_help()}
             label={m.manage_action_id_run()}
-            confirmation={m.manage_action_id_confirm()}
+            confirmation={{ question: m.manage_action_id_question( { slug: link.slug } ), label: m.manage_action_id_confirm() }}
             icon="refresh"
             disabled={isLocked}
             run={() => replaceLinkPart( link.id, manager.key, "id" )}
@@ -110,12 +128,12 @@
             title={m.manage_action_delete()}
             description={m.manage_action_delete_help()}
             label={m.manage_action_delete_run()}
-            confirmation={m.manage_action_delete_confirm()}
+            confirmation={{ question: m.manage_row_delete_title( { slug: link.slug } ), label: m.manage_action_delete_confirm() }}
             icon="trash"
             destructive
-            disabled={isLocked}
-            run={() => deleteLink( link.id, manager.key )}
-            ondone={removeLink}
+            disabled={link.reported}
+            run={remove}
+            ondone={closeDeleted}
         />
     </div>
 </section>

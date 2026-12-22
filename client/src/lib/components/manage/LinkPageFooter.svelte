@@ -1,0 +1,77 @@
+<script lang="ts">
+    /**
+     * Foot of a list of links read by page: how many links it holds, then the page in view and the numbered pages
+     * when there is more than one. On a phone the pages take the whole width, 44px high, and share it so five of them
+     * fit. Flowbite gives the border of its inactive pages no light colour, so the list sets one for every page. The
+     * count and the page are a status, so a screen reader hears what a search or a page turn brought.
+     *
+     * @author Claude
+     */
+    import * as m from "#lib/locales/messages.js";
+    import type { LinkPage } from "#lib/api/types.js";
+    import { formatNumber, isSingular } from "#lib/utils/format.js";
+    import PaginationNav from "flowbite-svelte/PaginationNav.svelte";
+
+    /**
+     * Classes of the list of pages, which reach its buttons since Flowbite takes none for them.
+     *
+     * @author Claude
+     */
+    const PAGES = [
+        "max-sm:flex max-sm:[&_button]:h-11 max-sm:[&_button]:w-full max-sm:[&_button]:justify-center",
+        "max-sm:[&_button]:px-1.5 max-sm:[&>li]:grow [&_button]:border-zinc-300 dark:[&_button]:border-zinc-700"
+    ].join( " " );
+
+    let { results, disabled, onturn }: {
+        results: LinkPage | null;
+        disabled: boolean;
+        onturn: ( page: number ) => void;
+    } = $props();
+
+    const total = $derived( results?.total ?? 0 );
+    const pageCount = $derived( results ? Math.max( 1, Math.ceil( results.total / results.pageSize ) ) : 1 );
+
+    /**
+     * Opens another page, unless one is being read or it is the current one.
+     *
+     * @param pageNumber Page chosen, from 1.
+     * @author Claude
+     */
+    const turnTo = ( pageNumber: number ): void =>
+    {
+        const isCurrentPage = pageNumber === results?.page;
+
+        if ( !disabled && !isCurrentPage )
+        {
+            onturn( pageNumber );
+        }
+    };
+</script>
+
+<div class="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 px-4 py-3 text-sm text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
+    <div class="contents" role="status">
+        <span class="tabular-nums">
+            {isSingular( total ) ? m.common_link_count_one( { count: formatNumber( total ) } ) : m.common_link_count_other( { count: formatNumber( total ) } )}
+        </span>
+
+        {#if pageCount > 1 && results}
+            <span class="tabular-nums">
+                {m.manage_search_page( { page: formatNumber( results.page ), count: formatNumber( pageCount ) } )}
+            </span>
+        {/if}
+    </div>
+
+    {#if pageCount > 1 && results}
+        <div class="max-sm:w-full">
+            <PaginationNav
+                class={PAGES}
+                currentPage={results.page}
+                totalPages={pageCount}
+                ariaLabel={m.manage_search_pages()}
+                previousLabel={m.manage_search_previous()}
+                nextLabel={m.manage_search_next()}
+                onPageChange={turnTo}
+            />
+        </div>
+    {/if}
+</div>

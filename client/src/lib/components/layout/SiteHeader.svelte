@@ -1,16 +1,16 @@
 <script lang="ts">
     /**
-     * Top bar of the site: the raven mark of the emails and the name, the links to the shortener and to the API documentation, the language
-     * menu and the theme switch. From the `lg` breakpoint the links sit in the bar; below it they would wrap, so a menu
-     * button opens them in a Flowbite dropdown. The links themselves, the home link included, are hand-written: they
-     * are not text links, which the Flowbite `A` would style and underline, and the Flowbite navbar
-     * gives its `<nav>` no accessible name and renders a link without `href` as a presentational button.
-     * The content sits in the same column as the page below, so the name lines up with the titles at every
-     * width. The bar sticks to the top of the viewport on the opaque page background, so the page scrolls under it.
-     * It is named for view transitions, so a navigation changes the page under it while it stays still.
-     * Below `lg` the controls are touch targets of 44px; under 368px the name would push them out of the bar, so it
-     * is hidden visually and the raven mark alone leads home, still named for assistive technologies.
-     * The links to the management page reload the document, so no analytics tracker runs there (see AnalyticsScripts).
+     * Top bar of the site: the raven mark of the emails and the name, the links to the shortener and to the API
+     * documentation, the language menu and the theme switch. From the `lg` breakpoint the links sit in the bar; below
+     * it they would wrap, so a menu button opens them in a Flowbite dropdown, without its fade (see LocaleMenu). The links themselves, the home link
+     * included, are hand-written: they are not text links, which the Flowbite `A` would style and underline, and the
+     * Flowbite navbar gives its `<nav>` no accessible name and renders a link without `href` as a presentational
+     * button. The content sits in the same column as the page below, so the name lines up with the titles at every
+     * width. The bar sticks to the top of the viewport on the opaque page background, so the page scrolls under it. It
+     * is named for view transitions, so a navigation changes the page under it while it stays still. Below `lg` the
+     * controls are touch targets of 44px; under 368px the name would push them out of the bar, so it is hidden
+     * visually and the raven mark alone leads home, still named for assistive technologies. The links to the
+     * management page reload the document, so no analytics tracker runs there (see AnalyticsScripts).
      *
      * @author Claude
      */
@@ -19,6 +19,7 @@
     import LocaleMenu from "./LocaleMenu.svelte";
     import * as m from "#lib/locales/messages.js";
     import ThemeToggle from "./ThemeToggle.svelte";
+    import { Menu } from "#lib/utils/menu.svelte.js";
     import { PUBLIC_API_URL } from "$app/env/public";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
@@ -31,14 +32,15 @@
         "dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50",
         "aria-[current=page]:font-medium aria-[current=page]:text-zinc-950 dark:aria-[current=page]:text-zinc-50"
     ];
-    const menuItem = "flex items-center gap-2 px-4 py-2 aria-[current=page]:font-medium dark:hover:bg-zinc-700";
+    const menuItem = "flex items-center gap-2 px-4 py-3 aria-[current=page]:font-medium dark:hover:bg-zinc-700";
     const shortenPath = resolve( "/shorten" );
     const managePath = resolve( "/manage" );
     const apiDocumentationUrl = `${ PUBLIC_API_URL }/docs`;
     const isShortenPage = $derived( page.url.pathname === shortenPath );
     const isManagePage = $derived( page.url.pathname === managePath );
 
-    let isMenuOpen = $state( false );
+    const menuId = $props.id();
+    const menu = new Menu( menuId );
 
     /**
      * Closes the menu once a link is followed, since a client-side navigation keeps the focus inside it.
@@ -47,7 +49,7 @@
      */
     const closeMenu = (): void =>
     {
-        isMenuOpen = false;
+        menu.isOpen = false;
     };
 </script>
 
@@ -79,7 +81,15 @@
 
         <div class="ms-auto flex items-center gap-1 sm:gap-1.5">
             <div class="lg:hidden">
-                <Button class="size-11 p-0" size="sm" color="light" aria-label={m.header_menu()} aria-expanded={isMenuOpen}>
+                <Button
+                    id={menu.id}
+                    class="size-11 p-0"
+                    size="sm"
+                    color="light"
+                    aria-label={m.header_menu()}
+                    aria-expanded={menu.isOpen}
+                    onclick={menu.toggle}
+                >
                     <Icon name="menu" />
                 </Button>
 
@@ -87,8 +97,9 @@
                     class="w-64 border border-zinc-200 dark:divide-zinc-700 dark:border-zinc-700 dark:bg-zinc-800"
                     placement="bottom-end"
                     role="dialog"
+                    transitionParams={{ duration: 0 }}
                     aria-label={m.header_navigation()}
-                    bind:isOpen={isMenuOpen}
+                    bind:isOpen={menu.isOpen}
                 >
                     <nav aria-label={m.header_navigation()}>
                         <DropdownGroup>

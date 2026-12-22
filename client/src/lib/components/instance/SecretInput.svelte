@@ -2,15 +2,16 @@
     /**
      * Field of a secret of the settings (a key, a password, a signing secret), which the API never sends back. Left
      * empty, it keeps the secret the instance holds (`null`); typed, it replaces it. While one is set, a "Remove"
-     * button asks the API to drop it (an empty string), and "Keep" takes that back before the settings are saved.
+     * button asks the API to drop it (an empty string), and "Keep" takes that back before the settings are saved. Both
+     * are one button, so it keeps the focus.
      *
      * @author Claude
      */
     import * as m from "#lib/locales/messages.js";
     import Input from "flowbite-svelte/Input.svelte";
     import Label from "flowbite-svelte/Label.svelte";
-    import Helper from "flowbite-svelte/Helper.svelte";
     import Button from "flowbite-svelte/Button.svelte";
+    import Helper from "flowbite-svelte/Helper.svelte";
     import { HELPER_TONE } from "#lib/config/settings.js";
     import PasswordReveal from "#lib/components/ui/PasswordReveal.svelte";
 
@@ -36,7 +37,6 @@
     let shown = $state( false );
 
     const isRemoved = $derived( value === "" );
-    const canRemove = $derived( isSet && !isRemoved );
 
     const status = $derived.by( () =>
     {
@@ -70,10 +70,10 @@
             {/snippet}
         </Input>
 
-        {#if canRemove}
-            <Button color="alternative" {disabled} onclick={() => ( value = "" )}>{m.settings_secret_remove()}</Button>
-        {:else if isRemoved}
-            <Button color="alternative" {disabled} onclick={() => ( value = null )}>{m.settings_secret_keep()}</Button>
+        {#if isSet}
+            <Button color="alternative" {disabled} onclick={() => ( value = isRemoved ? null : "" )}>
+                {isRemoved ? m.settings_secret_keep() : m.settings_secret_remove()}
+            </Button>
         {/if}
     </div>
 

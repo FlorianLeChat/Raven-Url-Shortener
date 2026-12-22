@@ -1,6 +1,8 @@
 {#
- # Reminder that the API key of a link expires soon, sent a week and a day before. Variables: `slug`, `expires_on`
- #  and `rotation_deadline` (dates already formatted in the locale) and `manage_url`, the management page of the link.
+ # Reminder that a management key expires soon, sent a week and a day before. Variables: `slug` (the slugs of its links
+ #  joined by commas), `link_field` (the translation key naming them, singular or plural), `expires_on` and
+ #  `rotation_deadline` (dates already formatted in the locale) and `manage_url`, the management page of its oldest
+ #  link.
  #}
 {% extends 'emails/layout.html.twig' %}
 
@@ -12,7 +14,7 @@
 
 {% block facts %}
     {% include 'emails/_fact.html.twig' with {
-        label: 'api_key_reminder.field.link'|trans({}, 'emails', locale), value: slug, code: true
+        label: link_field|trans({}, 'emails', locale), value: slug, code: true
     } only %}
     {% include 'emails/_fact.html.twig' with {
         label: 'api_key_reminder.field.expires'|trans({}, 'emails', locale), value: expires_on

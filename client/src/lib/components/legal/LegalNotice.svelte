@@ -30,7 +30,7 @@
 
                 <DescriptionList class="text-sm font-medium text-zinc-950 dark:text-zinc-50" tag="dd">
                     {#if fact.isEmail}
-                        <A class="text-primary-700 dark:text-primary-400" href={`mailto:${ fact.value }`}>{fact.value}</A>
+                        <A class="py-0.5 text-primary-700 dark:text-primary-400" href={`mailto:${ fact.value }`}>{fact.value}</A>
                     {:else}
                         {fact.value}
                     {/if}

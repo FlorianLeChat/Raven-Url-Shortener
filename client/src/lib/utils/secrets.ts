@@ -1,6 +1,7 @@
 import { shortUrl } from "./links.js";
 import { downloadFile } from "./browser.js";
 import * as m from "#lib/locales/messages.js";
+import { manager } from "#lib/state/manager.svelte.js";
 import { shortener } from "#lib/state/shortener.svelte.js";
 
 /**
@@ -20,7 +21,7 @@ export const saveSecrets = (): void =>
 {
     const blocks = shortener.results.flatMap( ( result ) =>
     {
-        const link = result.link;
+        const { link, apiKey } = result;
 
         if ( link === null )
         {
@@ -30,11 +31,31 @@ export const saveSecrets = (): void =>
         return [ [
             shortUrl( link.slug ),
             `${ m.results_file_target() }: ${ link.url }`,
-            link.options.apiKey ? `${ m.results_api_key() }: ${ link.options.apiKey }` : null,
+            apiKey ? `${ m.results_api_key() }: ${ apiKey }` : null,
             link.options.webhook?.secret ? `${ m.results_webhook_secret() }: ${ link.options.webhook.secret }` : null
         ].filter( ( line ) => line !== null ).join( "\n" ) ];
     } );
 
     downloadFile( SECRETS_FILE, blocks.join( "\n\n" ) + "\n" );
     shortener.markSecretsSaved();
+};
+
+/**
+ * Saves the keys the management page issued during the session in a text file, each under the short link it manages, or
+ * after its holder for an access key.
+ *
+ * @author Claude
+ */
+export const saveIssuedKeys = (): void =>
+{
+    const blocks = manager.issuedKeys.map( ( { kind, name, key } ) =>
+    {
+        const heading = kind === "access"
+            ? m.keys_created_title( { name } )
+            : `${ shortUrl( name ) }\n${ m.results_api_key() }`;
+
+        return `${ heading }: ${ key }`;
+    } );
+
+    downloadFile( SECRETS_FILE, blocks.join( "\n\n" ) + "\n" );
 };

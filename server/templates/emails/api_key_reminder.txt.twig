@@ -5,7 +5,7 @@
 {% block heading %}{{ 'api_key_reminder.heading'|trans({}, 'emails', locale) }}{% endblock %}
 
 {% block facts -%}
-{{ 'api_key_reminder.field.link'|trans({}, 'emails', locale) }}{{ colon }}{{ slug }}
+{{ link_field|trans({}, 'emails', locale) }}{{ colon }}{{ slug }}
 {{ 'api_key_reminder.field.expires'|trans({}, 'emails', locale) }}{{ colon }}{{ expires_on }}
 {{ 'api_key_reminder.field.rotation_deadline'|trans({}, 'emails', locale) }}{{ colon }}{{ rotation_deadline }}
 {%- endblock %}

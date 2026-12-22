@@ -10,6 +10,7 @@ use App\Domain\Link\ValueObject\WebhookPing;
 use App\Domain\Link\ValueObject\ManagedLink;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use App\Domain\Link\ValueObject\ManagementKeyDetails;
 
 /**
  * Builds the responses of the link endpoints, the link described by LinkNormalizer. The responses to the owner of the
@@ -73,6 +74,21 @@ final readonly class LinkResponder
             'total' => $linkPage->total,
             'page' => $linkPage->page,
             'pageSize' => $linkPage->pageSize
+        ], Response::HTTP_OK);
+    }
+
+    /**
+     * Answers what the holder of a management key learns of it.
+     *
+     * @author Claude
+     */
+    public function managementKey(ManagementKeyDetails $details): JsonResponse
+    {
+        return new JsonResponse([
+            'links' => $details->links,
+            'maxLinks' => $details->maxLinks,
+            'latestSlug' => $details->latestSlug,
+            'expiresAt' => $details->expiresAt
         ], Response::HTTP_OK);
     }
 

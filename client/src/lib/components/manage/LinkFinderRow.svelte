@@ -14,14 +14,14 @@
     import * as m from "#lib/locales/messages.js";
     import LinkRowMenu from "./LinkRowMenu.svelte";
     import { shortUrl } from "#lib/utils/links.js";
-    import { copyText } from "#lib/utils/browser.js";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
+    import ConfirmButton from "./ConfirmButton.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
-    import { DANGER_BUTTON } from "#lib/config/buttons.js";
     import { manager } from "#lib/state/manager.svelte.js";
     import type { Link, ApiError } from "#lib/api/types.js";
     import { deleteLink, setLinkEnabled } from "#lib/api/manage.js";
+    import { copyText, focusAfterUpdate } from "#lib/utils/browser.js";
 
     let {
         link,
@@ -42,6 +42,8 @@
     } = $props();
 
     const confirmId = $props.id();
+    const helpId = `${ confirmId }-help`;
+    const openId = `${ confirmId }-open`;
 
     let isConfirming = $state( false );
     let confirmation = $state<HTMLElement | null>( null );
@@ -131,18 +133,39 @@
         else
         {
             fail( result.error );
+            await focusAfterUpdate( openId );
         }
+    };
+
+    /**
+     * Closes the question and moves the focus to the first button of the row: the menu that asked it would open again.
+     *
+     * @author Claude
+     */
+    const cancel = (): void =>
+    {
+        isConfirming = false;
+        void focusAfterUpdate( openId );
     };
 </script>
 
 <li class="grid gap-2 px-4 py-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-4">
     <div class="min-w-0">
-        <P class="truncate font-mono font-medium text-zinc-950 dark:text-zinc-50">{link.slug}</P>
+        <P
+            class="font-mono font-medium text-zinc-950 dark:text-zinc-50"
+        >
+            <span class="block truncate" title={link.slug}>{link.slug}</span>
+        </P>
 
-        <P class="truncate text-sm text-zinc-600 dark:text-zinc-400">{link.url}</P>
+        <P class="text-sm text-zinc-600 dark:text-zinc-400"><span class="block truncate" title={link.url}>{link.url}</span></P>
 
         {#if isConfirming}
-            <P class="mt-1 max-w-prose text-sm text-zinc-600 dark:text-zinc-400">{m.manage_action_delete_help()}</P>
+            <P
+                class="mt-1 max-w-prose text-sm text-zinc-600 dark:text-zinc-400"
+                id={helpId}
+            >
+                {m.manage_action_delete_help()}
+            </P>
         {/if}
 
         <div role="status">
@@ -161,23 +184,30 @@
             role="group"
             tabindex="-1"
             aria-labelledby={confirmId}
+            aria-describedby={helpId}
             bind:this={confirmation}
         >
             <P class="text-sm font-medium text-zinc-950 dark:text-zinc-50" id={confirmId}>
                 {m.manage_row_delete_title( { slug: link.slug } )}
             </P>
 
-            <Button size="xs" color="alternative" disabled={running} onclick={() => ( isConfirming = false )}>{m.common_cancel()}</Button>
-
-            <Button class={`gap-1.5 ${ DANGER_BUTTON }`} size="xs" color="alternative" disabled={running} onclick={remove}>
-                {#if running}
-                    <Spinner size="4" color="gray" />
-                {:else}
-                    <Icon name="trash" class="size-3.5" />
-                {/if}
-
-                {m.manage_action_delete_confirm()}
+            <Button
+                class="min-h-11 sm:min-h-0"
+                size="xs"
+                color="alternative"
+                disabled={running}
+                onclick={cancel}
+            >
+                {m.common_cancel()}
             </Button>
+
+            <ConfirmButton
+                label={m.manage_action_delete_confirm()}
+                icon="trash"
+                destructive
+                {running}
+                onclick={() => void remove()}
+            />
         </div>
     {:else}
         <div class="flex flex-wrap items-center gap-3 md:justify-end">
@@ -185,6 +215,7 @@
 
             <div class="flex items-center gap-1.5">
                 <Button
+                    id={openId}
                     class="min-h-11 gap-1.5 sm:min-h-0"
                     size="xs"
                     color="alternative"

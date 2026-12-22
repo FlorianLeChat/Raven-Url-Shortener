@@ -1,31 +1,36 @@
 <script lang="ts">
     /**
-     * Key entry of the options summary, set out as the promo code of a checkout: a discreet "Have a key?" row that
-     * opens a field and an "Apply" button, between the options turned on and the consent. An administrator types the
-     * administrator API key there, the holder of an access key their own; the API tells which kind it is (see
-     * `identifyKey()`). The administrator API key lifts every closed feature, the anti-robot check, the rate limit and
-     * the checks of the addresses, and an access key lifts what its capabilities say. The row opens by itself while
-     * the creation of links is closed, since only that key can lift it. Once recognized, the row gives way to a badge
-     * naming the kind of key, a line on what it lifts and a button removing it. The key is kept for this visit only,
-     * never stored by the browser.
+     * Key entry of the options summary, set out as the promo code of a checkout: a discreet "Administrator or access
+     * key" row that opens a field and an "Apply" button, between the options turned on and the consent. An
+     * administrator types the administrator API key there, the holder of an access key their own; the API tells which
+     * kind it is (see `identifyKey()`). The administrator API key lifts every closed feature, the anti-robot check, the
+     * rate limit and the checks of the addresses, and an access key lifts what its capabilities say. The row opens by
+     * itself while the creation of links is closed, since only that key can lift it. Once recognized, the row gives way
+     * to a badge naming the kind of key, a line on what it lifts and a button removing it. With the administrator API
+     * key and the link management on, a second line says each link gets its own management key, whatever was chosen.
+     * The key is kept for this visit only, never stored by the browser.
      *
      * @author Claude
      */
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
+    import Badge from "flowbite-svelte/Badge.svelte";
     import Input from "flowbite-svelte/Input.svelte";
     import Label from "flowbite-svelte/Label.svelte";
-    import Badge from "flowbite-svelte/Badge.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
-    import Helper from "flowbite-svelte/Helper.svelte";
     import Button from "flowbite-svelte/Button.svelte";
+    import Helper from "flowbite-svelte/Helper.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { access } from "#lib/state/access.svelte.js";
+    import { shortener } from "#lib/state/shortener.svelte.js";
+    import { focusAfterUpdate } from "#lib/utils/browser.js";
     import PasswordReveal from "#lib/components/ui/PasswordReveal.svelte";
 
     const regionId = $props.id();
     const inputId = `${ regionId }-key`;
     const helpId = `${ regionId }-help`;
+    const forgetId = `${ regionId }-forget`;
+    const toggleId = `${ regionId }-toggle`;
 
     let open = $state( !access.canCreate );
     let draft = $state( "" );
@@ -55,11 +60,23 @@
         if ( refusal === null )
         {
             draft = "";
+            await focusAfterUpdate( forgetId );
         }
         else
         {
             error = refusal === "network" ? m.common_error_network() : m.summary_key_invalid();
         }
+    };
+
+    /**
+     * Forgets the key and moves the focus to the button that opens its field, since the one pressed is gone.
+     *
+     * @author Claude
+     */
+    const forget = (): void =>
+    {
+        access.forget();
+        void focusAfterUpdate( toggleId );
     };
 </script>
 
@@ -73,7 +90,13 @@
                     {access.isAdmin ? m.summary_key_admin() : m.summary_key_access()}
                 </Badge>
 
-                <Button class="ms-auto" size="xs" color="alternative" onclick={() => access.forget()}>
+                <Button
+                    id={forgetId}
+                    class="ms-auto min-h-11 sm:min-h-0"
+                    size="xs"
+                    color="alternative"
+                    onclick={forget}
+                >
                     {m.summary_key_forget()}
                 </Button>
             </div>
@@ -81,9 +104,14 @@
             <P class="text-xs text-zinc-600 dark:text-zinc-400">
                 {access.isAdmin ? m.summary_key_admin_text() : m.summary_key_access_text()}
             </P>
+
+            {#if access.isAdmin && shortener.options.apiManagement}
+                <P class="text-xs text-zinc-600 dark:text-zinc-400">{m.summary_key_admin_management()}</P>
+            {/if}
         </div>
     {:else}
         <Button
+            id={toggleId}
             class="w-full justify-between gap-3 rounded-none border-0 px-4 py-3 text-start text-sm font-medium text-zinc-600 focus-within:ring-inset dark:text-zinc-400"
             color="alternative"
             aria-expanded={open}
@@ -92,7 +120,7 @@
         >
             <span class="flex items-center gap-2">
                 <Icon name="key" class="size-4" />
-                {m.summary_key_toggle()}
+                {m.summary_key_label()}
             </span>
 
             <Icon name={open ? "chevronUp" : "chevronDown"} />

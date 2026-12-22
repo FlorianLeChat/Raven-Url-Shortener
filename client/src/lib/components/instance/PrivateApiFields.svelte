@@ -54,9 +54,13 @@
 
     <Textarea
         id={originsId}
-        class="w-full font-mono"
+        class={[
+            "w-full font-mono",
+            originsError
+                ? "border-red-200 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200"
+                : "dark:border-gray-600 dark:bg-gray-700"
+        ]}
         rows={3}
-        color={originsError ? "red" : "default"}
         bind:value={() => originsText, readOrigins}
         placeholder="https://url.example.org"
         {disabled}

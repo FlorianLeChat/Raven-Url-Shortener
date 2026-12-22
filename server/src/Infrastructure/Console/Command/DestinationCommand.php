@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Console\Command;
 
 use Symfony\Component\Uid\Uuid;
+use App\Domain\Link\Entity\Link;
 use App\Domain\Link\Entity\LinkApiKey;
 use App\Domain\Link\Entity\LinkWebhook;
 use App\Domain\Link\Entity\LinkMqttBroker;
@@ -83,7 +84,20 @@ final class DestinationCommand extends Command
     }
 
     /**
-     * Prints the destinations, the oldest link first, with their failures in a row.
+     * Names the links of an API key: the oldest one, and how many others share the key.
+     *
+     * @author Claude
+     */
+    private static function describeLinks(LinkApiKey $apiKey): string
+    {
+        $slugs = $apiKey->getSlugs();
+        $others = count($slugs) - 1;
+
+        return $others > 0 ? sprintf('%s (+%d)', $slugs[0], $others) : implode(', ', $slugs);
+    }
+
+    /**
+     * Prints the destinations, the oldest key first, with their failures in a row.
      */
     private function list(InputInterface $input, SymfonyStyle $io): int
     {
@@ -98,7 +112,7 @@ final class DestinationCommand extends Command
 
                 $rows[] = [
                     $destination->id,
-                    $apiKey->link->slug,
+                    self::describeLinks($apiKey),
                     self::describe($destination),
                     sprintf('%d / %d', $destination->failures, LinkWebhook::MAX_FAILURES),
                     $destination->isEnabled() ? 'yes' : 'no'
@@ -106,7 +120,7 @@ final class DestinationCommand extends Command
             }
         }
 
-        $io->table(['Id', 'Link', 'Destination', 'Failures', 'Enabled'], $rows);
+        $io->table(['Id', 'Links', 'Destination', 'Failures', 'Enabled'], $rows);
 
         return Command::SUCCESS;
     }
@@ -129,14 +143,15 @@ final class DestinationCommand extends Command
     }
 
     /**
-     * Sends `link.ping` to the destination at once, within its limit, and reports whether it accepted it.
+     * Sends `link.ping`, describing the link, to the destination at once, within its limit, and reports
+     *  whether it accepted it.
      */
-    private function ping(SymfonyStyle $io, LinkApiKey $apiKey, LinkWebhook|LinkMqttBroker $destination): int
+    private function ping(SymfonyStyle $io, Link $link, LinkWebhook|LinkMqttBroker $destination): int
     {
         try {
             $isDelivered = $destination instanceof LinkWebhook
-                ? $this->publisher->ping($apiKey->link, $destination)->delivered
-                : $this->publisher->pingMqtt($apiKey->link, $destination);
+                ? $this->publisher->ping($link, $destination)->delivered
+                : $this->publisher->pingMqtt($link, $destination);
         } catch (DestinationRateLimited $exception) {
             $io->error(sprintf('The %s is rate limited: try again later.', self::describe($destination)));
 
@@ -177,13 +192,14 @@ final class DestinationCommand extends Command
         $uuid = Uuid::isValid($id) ? Uuid::fromString($id) : null;
         $apiKey = $uuid !== null ? $this->repository->findByDestination($uuid) : null;
         $destination = $apiKey !== null ? self::findDestination($apiKey, $uuid) : null;
+        $link = $apiKey?->getOldestLink();
 
-        if ($apiKey === null || $destination === null) {
+        if ($link === null || $destination === null) {
             $io->error(sprintf('No webhook or MQTT broker has the identifier "%s".', $id));
 
             return Command::FAILURE;
         }
 
-        return $action === 'reset' ? $this->reset($io, $destination) : $this->ping($io, $apiKey, $destination);
+        return $action === 'reset' ? $this->reset($io, $destination) : $this->ping($io, $link, $destination);
     }
 }

@@ -13,9 +13,9 @@ use Symfony\Contracts\Cache\ItemInterface;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use App\Infrastructure\Mailer\ReminderEmailMailer;
 use Symfony\Component\Console\Attribute\AsCommand;
 use App\Infrastructure\Messaging\LinkEventNotifier;
-use App\Infrastructure\Mailer\ReminderEmailMailer;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
@@ -24,8 +24,10 @@ use App\Infrastructure\Persistence\Repository\LinkApiKeyRepository;
 /**
  * Hourly task warning the owners of the links before their API key expires: `link.api_key_expiring` once a week before
  *  the expiration and once a day before, then `link.api_key_expired` once it has passed, with the deadline of its
- *  rotation (see LinkApiKey::GRACE_PERIOD_DAYS). The events never carry the key. A key whose owner confirmed
- *  a reminder address also gets the two warnings by email (see ReminderEmailMailer).
+ *  rotation (see LinkApiKey::GRACE_PERIOD_DAYS). The events never carry the key. A key managing several links sends
+ *  each event once, describing its oldest link and naming every slug in its details: one event a link would use up
+ *  the limit of its destinations. A key whose owner confirmed a reminder address also gets the two warnings by email
+ *  (see ReminderEmailMailer).
  * The cache remembers each notice sent for a key and its expiration date, so none is sent twice while a rotated key
  *  gets its own notices. The events and the emails go out once the command ends (see LinkEventNotifier).
  *
@@ -77,13 +79,17 @@ final class ApiKeyExpirationNotice extends Command
     }
 
     /**
-     * Details of the event: the expiration date of the key and, once it has passed, the deadline of its rotation.
+     * Details of the event: the slugs of the links of the key, its expiration date and, once it has passed,
+     *  the deadline of its rotation.
      *
-     * @return array<string, string>
+     * @return array<string, string|list<string>>
      */
     private static function describe(LinkApiKey $apiKey, LinkEvent $event): array
     {
-        $data = ['expiresAt' => $apiKey->expiresAt->format(DateTimeInterface::ATOM)];
+        $data = [
+            'slugs' => $apiKey->getSlugs(),
+            'expiresAt' => $apiKey->expiresAt->format(DateTimeInterface::ATOM)
+        ];
 
         if ($event === LinkEvent::ApiKeyExpired) {
             $data['rotationDeadline'] = $apiKey->getRotationDeadline()->format(DateTimeInterface::ATOM);
@@ -104,8 +110,10 @@ final class ApiKeyExpirationNotice extends Command
         $count = 0;
 
         foreach ($apiKeys as $apiKey) {
-            if ($this->markAsSent($apiKey, $notice)) {
-                $this->notifier->notify($event, $apiKey->link, self::describe($apiKey, $event));
+            $link = $apiKey->getOldestLink();
+
+            if ($link !== null && $this->markAsSent($apiKey, $notice)) {
+                $this->notifier->notify($event, $link, self::describe($apiKey, $event));
 
                 if ($event === LinkEvent::ApiKeyExpiring) {
                     $this->reminderMailer->queueReminder($apiKey);

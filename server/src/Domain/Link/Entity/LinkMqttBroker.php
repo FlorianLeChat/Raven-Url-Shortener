@@ -40,7 +40,7 @@ class LinkMqttBroker
     public private(set) Uuid $id;
 
     /**
-     * Address of the broker, on a port the settings of the instance allow (see InstanceSettings::$mqttTlsPortsOnly).
+     * Address of the broker, on a port the settings of the instance allow (see LinkSettings::$mqttTlsPortsOnly).
      *
      * @author Claude
      */

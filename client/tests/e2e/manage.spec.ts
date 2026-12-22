@@ -112,6 +112,8 @@ test( "Lets the creator sign in with the management key, change and rotate the l
     } );
     await page.route( api( `/v1/link/${ LINK_ID }/api-key/rotate` ), ( route ) =>
         route.fulfill( { json: linkBody( { url: link.url, options: { apiKey: NEW_KEY, apiKeyExpiresAt: apiDate( 90 ) } } ) } ) );
+    await page.route( `${ api( `/v1/link/${ LINK_ID }/api-key/links` ) }?*`, ( route ) =>
+        route.fulfill( { json: { items: [ link ], total: 1, page: 1, pageSize: 20 } } ) );
     await page.route( api( `/v1/link/${ LINK_ID }/disable` ), async ( route ) =>
     {
         keys.push( `POST ${ keyOf( route ) }` );
@@ -154,7 +156,7 @@ test( "Lets the creator sign in with the management key, change and rotate the l
     await expect( page.getByRole( "tab", { name: "Overview" } ) ).toHaveAttribute( "aria-selected", "true" );
     expect( statisticsRequests ).toEqual( [] );
 
-    await page.getByRole( "tab", { name: "Statistics" } ).click();
+    await page.getByRole( "tab", { name: "Overview" } ).press( "ArrowLeft" );
 
     const statistics = page.getByRole( "region", { name: "Statistics", exact: true } );
     const chart = statistics.getByRole( "slider", { name: "Visits a day" } );
@@ -204,6 +206,20 @@ test( "Lets the creator sign in with the management key, change and rotate the l
     await reminder.fill( "owner@example.org" );
     await reminder.press( "Enter" );
     await expect( page.getByRole( "button", { name: "Remove" } ) ).toBeVisible();
+    await expect( slug ).toHaveValue( "taken" );
+
+    const password = page.getByRole( "textbox", { name: "Password" } );
+
+    await page.getByRole( "tab", { name: "Overview" } ).click();
+    await page.getByRole( "tab", { name: "Overview" } ).press( "ArrowRight" );
+    await expect( page.getByRole( "tab", { name: "Settings" } ) ).toBeFocused();
+    await expect( slug ).toHaveValue( "taken" );
+    await page.getByRole( "button", { name: "Forget the key" } ).click();
+    await expect( page.getByRole( "dialog", { name: "Leave without saving?" } ) ).toBeVisible();
+    await page.getByRole( "button", { name: "Stay on this page" } ).click();
+
+    await page.getByRole( "button", { name: "Show the password" } ).click();
+    await expect( password ).toHaveAttribute( "type", "text" );
 
     const visitLimit = page.getByRole( "spinbutton", { name: "Visit limit" } );
 
@@ -225,8 +241,13 @@ test( "Lets the creator sign in with the management key, change and rotate the l
     await expect.poll( () => statisticsRequests.at( -1 ) ).toBe( `/v1/link/${ LINK_ID }/statistics?days=30 ${ NEW_KEY }` );
     await page.getByRole( "tab", { name: "Settings" } ).click();
 
+    const remove = page.getByRole( "button", { name: "Delete", exact: true } );
+    const question = page.getByRole( "group", { name: "Delete docs?" } );
+
     await page.getByRole( "button", { name: "Disable", exact: true } ).click();
     await expect( page.getByText( "The link is disabled: enable it to change its settings." ) ).toBeVisible();
+    await expect( remove ).toBeEnabled();
+    await expect( page.getByRole( "button", { name: "Replace the slug" } ) ).toBeDisabled();
     await expect( page.getByText( "The link is disabled. Its visitors are told so." ) ).toBeVisible();
     await expect( url ).toBeDisabled();
     await page.getByRole( "button", { name: "Enable", exact: true } ).click();
@@ -243,9 +264,13 @@ test( "Lets the creator sign in with the management key, change and rotate the l
     await expect( page.getByText( "My own documentation, linked from my website." ) ).toBeVisible();
     await page.getByRole( "tab", { name: "Settings" } ).click();
 
-    await page.getByRole( "button", { name: "Delete", exact: true } ).click();
+    await remove.focus();
+    await page.keyboard.press( "Enter" );
+    await expect( question ).toBeFocused();
     await page.getByRole( "button", { name: "Cancel" } ).click();
-    await page.getByRole( "button", { name: "Delete", exact: true } ).click();
+    await expect( remove ).toBeFocused();
+    await remove.dblclick();
+    await expect( question ).toBeVisible();
     await page.getByRole( "button", { name: "Delete for good" } ).click();
     await expect( page.getByRole( "status" ).filter( { hasText: "Link deleted" } ) ).toHaveText( "Link deleted The link docs is deleted." );
     await expect( page.getByRole( "button", { name: "Open the link" } ) ).toBeVisible();
@@ -294,7 +319,7 @@ test( "Offers the creator of a key expired within its grace period to replace it
     await expect( page.getByText( /^The management key expires on / ) ).toHaveCount( 0 );
     expect( keys ).toEqual( [ `POST ${ OWNER_KEY }`, `GET ${ NEW_KEY }` ] );
 
-    await expect( page.getByText( "Under review" ) ).toBeVisible();
+    await expect( page.getByText( "Under review", { exact: true } ) ).toBeVisible();
     await page.getByRole( "tab", { name: "Settings" } ).click();
     await expect( page.getByText( "The link is under review after a report: it accepts no change" ) ).toBeVisible();
     await expect( page.getByRole( "button", { name: "Disable", exact: true } ) ).toBeDisabled();
@@ -302,6 +327,7 @@ test( "Offers the creator of a key expired within its grace period to replace it
 
 test( "Lets the administrator search every link, open one and come back to the results, with the browser history too", async ( { page } ) =>
 {
+    const patches: unknown[] = [];
     const searches: string[] = [];
     const statisticsRequests: string[] = [];
     const reported = linkBody( { id: "0193b6a0-0000-7000-8000-00000000bbbb", slug: "flagged", reported: true } );
@@ -316,8 +342,14 @@ test( "Lets the administrator search every link, open one and come back to the r
     } );
     await page.route( api( `/v1/link/${ LINK_ID }/manage` ), ( route ) => route.fulfill( { json: linkBody( { trustRequest: null, options: {
         apiKeyExpiresAt: apiDate( 60 ),
+        passwordProtected: true,
         reminder: { email: "owner@example.org", confirmed: true }
     } } ) } ) );
+    await page.route( api( `/v1/link/${ LINK_ID }` ), async ( route ) =>
+    {
+        patches.push( route.request().postDataJSON() );
+        await route.fulfill( { json: linkBody() } );
+    } );
     await page.route( api( "/v1/link/docs/manage" ), ( route ) => route.fulfill( { json: linkBody( { trustRequest: null } ) } ) );
     await page.route( api( `/v1/link/${ reported.id }/manage` ), ( route ) => fulfillError( route, 403, "The specified shortcut link has been reported by one or more users." ) );
 
@@ -351,6 +383,15 @@ test( "Lets the administrator search every link, open one and come back to the r
     await expect( page.getByRole( "textbox", { name: "Reminder email" } ) ).toHaveValue( "owner@example.org" );
     await expect( page.getByText( "Confirmed: reminders go to this address a week before the management key expires, then again the day before." ) ).toBeVisible();
     await expect( page ).toHaveURL( /\/manage\?q=docs&link=docs$/ );
+
+    await page.getByRole( "button", { name: "Remove", exact: true } ).first().click();
+    await expect( page.getByRole( "group", { name: "Remove the password?" } ) ).toBeFocused();
+    expect( patches ).toEqual( [] );
+    await page.getByRole( "button", { name: "Remove the password" } ).click();
+    await expect( page.getByRole( "textbox", { name: "Password" } ) ).toBeFocused();
+    await expect( page.getByText( "Saved." ) ).toBeVisible();
+    expect( patches ).toEqual( [ { field: "password", value: "" } ] );
+
     await page.goBack();
     await expect( searchbox ).toHaveValue( "docs" );
     await page.goForward();
@@ -369,6 +410,7 @@ test( "Lets the administrator search every link, open one and come back to the r
 
     await instanceTab.click();
     await expect( instance.getByText( "Reports: 1 · Trust: 2" ) ).toBeVisible();
+    await expect( instance.getByText( "php bin/console app:trust-request list" ) ).toBeVisible();
     await expect( instance.getByRole( "slider", { name: "Links created a day" } ) ).toHaveAttribute( "aria-valuetext", / 0 links$/ );
     await instance.getByRole( "button", { name: "Manage docs" } ).click();
     await expect( managed ).toBeVisible();
@@ -391,6 +433,200 @@ test( "Lets the administrator search every link, open one and come back to the r
     await expect( managed ).toBeVisible();
     await page.goBack();
     await expect( searchbox ).toBeVisible();
+} );
+
+test( "Lets the creator attach links to one key, open and detach them, and keeps each new key in view", async ( { page, isMobile } ) =>
+{
+    const guestKey = "guest-key-0000000000000000000000000000000=";
+    const expiredKey = "expired-key-00000000000000000000000000000=";
+    const detachedKeys: Record<string, string> = { other: NEW_KEY, docs: "docs-key-00000000000000000000000000000000=" };
+    const calls: string[] = [];
+    const build = ( slug: string, id: string, enabled = true ) =>
+        linkBody( { id, slug, enabled, trustRequest: null, options: { apiKeyExpiresAt: apiDate( 60 ) } } );
+    const docs = build( "docs", LINK_ID );
+    const other = build( "other", "0193b6a0-0000-7000-8000-00000000cccc" );
+    const paused = build( "paused", "0193b6a0-0000-7000-8000-00000000dddd", false );
+    const guest = build( "guest", "0193b6a0-0000-7000-8000-00000000eeee" );
+    const links = [ docs, other, paused, guest ];
+    const holders: Record<string, string> = { docs: OWNER_KEY, other: OWNER_KEY, paused: OWNER_KEY, guest: guestKey };
+    let isFull = true;
+
+    await page.route( ( url ) => url.href.startsWith( api( "/v1/link/" ) ), async ( route ) =>
+    {
+        const [ identifier, ...action ] = new URL( route.request().url() ).pathname.replace( "/v1/link/", "" ).split( "/" );
+        const link = links.find( ( { id, slug } ) => id === identifier || slug === identifier );
+        const key = keyOf( route );
+
+        if ( link === undefined )
+        {
+            await fulfillError( route, 404, "This short link does not exist." );
+
+            return;
+        }
+
+        if ( key === expiredKey )
+        {
+            await route.fulfill( {
+                status: 403,
+                headers: { "Access-Control-Expose-Headers": "X-RVN-Api-Key-Rotation-Deadline", "X-RVN-Api-Key-Rotation-Deadline": "2027-01-10T10:00:00+00:00" },
+                json: { code: 403, message: "Rotate it with \"POST /v1/link/{identifier}/api-key/rotate\"." }
+            } );
+
+            return;
+        }
+
+        if ( key !== holders[ link.slug ] )
+        {
+            await fulfillError( route, 403, "This key is not valid. Check it and try again." );
+
+            return;
+        }
+
+        if ( route.request().method() !== "GET" )
+        {
+            calls.push( [ route.request().method(), link.slug, ...action, key ].join( " " ) );
+        }
+
+        switch ( action.join( "/" ) )
+        {
+            case "api-key/links":
+            {
+                const items = links.filter( ( { slug } ) => holders[ slug ] === key );
+
+                await route.fulfill( { json: { items, total: items.length, page: 1, pageSize: 20 } } );
+                break;
+            }
+            case "api-key/attach":
+            {
+                if ( isFull )
+                {
+                    isFull = false;
+                    await fulfillError( route, 409, "This management key already manages 3 short links, the most this instance allows." );
+                    break;
+                }
+
+                holders[ link.slug ] = ( route.request().postDataJSON() as { apiKey: string } ).apiKey;
+                await route.fulfill( { json: link } );
+                break;
+            }
+            case "api-key/detach":
+            {
+                holders[ link.slug ] = detachedKeys[ link.slug ] ?? "";
+                await route.fulfill( { json: { ...link, options: { ...link.options, apiKey: holders[ link.slug ] } } } );
+                break;
+            }
+            case "manage":
+                await route.fulfill( { json: link } );
+                break;
+            default:
+                await route.fulfill( { status: 204 } );
+        }
+    } );
+
+    await page.goto( "/manage", { waitUntil: "networkidle" } );
+    await page.getByLabel( "Short link" ).fill( "docs" );
+    await page.getByLabel( "Management key of the link" ).fill( OWNER_KEY );
+    await page.getByLabel( "Remember this link and its key on this device" ).check();
+    await page.getByRole( "button", { name: "Open the link" } ).click();
+    await page.getByRole( "tab", { name: "Key" } ).click();
+    await expect( page.getByText( "3 links" ) ).toBeVisible();
+    await expect( page.getByRole( "listitem" ).filter( { hasText: "docs" } ).getByText( "This link" ) ).toBeVisible();
+    await expect( page.getByRole( "button", { name: "Manage docs" } ) ).toHaveCount( 0 );
+    await expect( page.getByRole( "button", { name: "Detach paused" } ) ).toBeDisabled();
+    await expect( page.getByText( "Enable this link to detach it." ) ).toBeVisible();
+
+    await page.getByRole( "button", { name: "Detach other" } ).click();
+    await expect( page.getByRole( "group", { name: "Detach other?" } ) ).toBeFocused();
+    await expect( page.getByRole( "group", { name: "Detach other?" } ) ).toHaveAccessibleDescription( /^The shared key will no longer open this link/ );
+    await page.getByRole( "button", { name: "Cancel" } ).click();
+    await expect( page.getByRole( "button", { name: "Detach other" } ) ).toBeFocused();
+    await page.getByRole( "button", { name: "Detach other" } ).click();
+    await page.getByRole( "button", { name: "Detach the link" } ).click();
+    await expect( page.getByText( "A detached link has its own key, shown only once." ) ).toBeVisible();
+    await expect( page.getByRole( "group", { name: "New keys" } ) ).toBeFocused();
+    await expect( page.getByText( NEW_KEY ) ).toBeVisible();
+    await expect( page.getByText( "2 links" ) ).toBeVisible();
+
+    const form = page.getByRole( "form", { name: "Attach another link" } );
+    const linkField = form.getByLabel( "Short link" );
+    const keyField = form.getByLabel( "Current management key of that link" );
+    const submit = form.getByRole( "button", { name: "Attach the link" } );
+
+    for ( const [ name, key, message ] of [
+        [ "not a link", guestKey, "This is not a short link, a slug or a UUID." ],
+        [ "unknown", guestKey, "This short link does not exist." ],
+        [ "guest", "wrong-key", "This key is not valid. Check it and try again." ],
+        [ "guest", expiredKey, "This management key has expired. Sign in with it to replace it, then attach the link." ]
+    ] as const )
+    {
+        await linkField.fill( name );
+        await keyField.fill( key );
+        await submit.click();
+        await expect( form.getByText( message ) ).toBeVisible();
+        await expect( name === "guest" ? keyField : linkField ).toBeFocused();
+    }
+
+    await keyField.fill( guestKey );
+    await submit.click();
+
+    const warning = form.getByRole( "group", { name: "Attaching this link deletes its current key." } );
+
+    await expect( warning ).toBeFocused();
+    await warning.getByRole( "button", { name: "Cancel" } ).click();
+    await expect( linkField ).toBeFocused();
+    await submit.click();
+    await warning.getByRole( "button", { name: "Attach and delete its key" } ).click();
+    await expect( form.getByText( "This management key already manages 3 short links" ) ).toBeVisible();
+    await submit.click();
+    await warning.getByRole( "button", { name: "Attach and delete its key" } ).click();
+    await expect( form.getByText( "guest is now managed with this key." ) ).toBeVisible();
+    await expect( linkField ).toBeFocused();
+    await expect( page.getByText( "3 links" ) ).toBeVisible();
+
+    await page.getByRole( "button", { name: "Manage guest" } ).click();
+    await expect( page ).toHaveURL( /\/manage\?link=guest$/ );
+    await expect( page.getByRole( "tab", { name: "Overview" } ) ).toHaveAttribute( "aria-selected", "true" );
+    await expect( page.getByText( NEW_KEY ) ).toBeVisible();
+    await page.getByRole( "tab", { name: "Key" } ).click();
+    await page.getByRole( "button", { name: "Manage docs" } ).click();
+    await expect( page ).toHaveURL( /\/manage\?link=docs$/ );
+
+    await page.getByRole( "tab", { name: "Key" } ).click();
+    await page.getByRole( "button", { name: "Detach docs" } ).click();
+    await expect( page.getByText( "You will go on with a new key for this link" ) ).toBeVisible();
+    await page.getByRole( "button", { name: "Detach the link" } ).click();
+    await expect( page.getByText( "1 link", { exact: true } ) ).toBeVisible();
+    await expect( page.getByRole( "button", { name: /^Detach / } ) ).toHaveCount( 0 );
+    expect( await page.evaluate( () => localStorage.getItem( "raven:remembered-links" ) ) ).toContain( detachedKeys.docs );
+
+    await page.getByRole( "tab", { name: "Settings" } ).click();
+    await page.getByRole( "button", { name: "Delete", exact: true } ).click();
+    await page.getByRole( "button", { name: "Delete for good" } ).click();
+    await expect( page.getByText( "The link docs is deleted." ) ).toBeVisible();
+    await expect( page.getByText( NEW_KEY ) ).toBeVisible();
+    await expect( page.getByText( detachedKeys.docs ?? "" ) ).toHaveCount( 0 );
+
+    if ( !isMobile )
+    {
+        await page.getByRole( "link", { name: "Shorten links" } ).first().click();
+
+        const dialog = page.getByRole( "dialog", { name: "Leave without your keys?" } );
+
+        await expect( dialog.getByRole( "button", { name: "Download and continue" } ) ).toBeFocused();
+        await dialog.getByRole( "button", { name: "Stay on this page" } ).click();
+        await expect( dialog ).toBeHidden();
+    }
+
+    await page.getByRole( "button", { name: "I saved it" } ).click();
+    await expect( page.getByText( NEW_KEY ) ).toHaveCount( 0 );
+
+    expect( calls ).toEqual( [
+        `POST other api-key detach ${ OWNER_KEY }`,
+        `POST guest api-key attach ${ guestKey }`,
+        `POST guest api-key attach ${ guestKey }`,
+        `POST docs api-key detach ${ OWNER_KEY }`,
+        `DELETE docs ${ detachedKeys.docs }`
+    ] );
 } );
 
 test( "Lets the administrator act on a link from its row, turn the pages by number and switch the features and the keys of the instance", async ( { page, context, browserName } ) =>
@@ -421,7 +657,7 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
         const isSettings = body !== null && "frontendUrl" in body;
 
         calls.push( isSettings
-            ? `PATCH settings ${ JSON.stringify( body.smtp ) } ${ JSON.stringify( body.mqttTlsPortsOnly ) }`
+            ? `PATCH settings ${ JSON.stringify( body.smtp ) } ${ JSON.stringify( body.mqttTlsPortsOnly ) } ${ JSON.stringify( body.maxLinksPerKey ) }`
             : `${ route.request().method() } instance ${ JSON.stringify( body ) }` );
 
         if ( body?.mqtt === false )
@@ -497,6 +733,13 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
 
     await expect( tlsPorts ).toBeChecked();
     await tlsPorts.uncheck();
+    await page.getByRole( "spinbutton", { name: "Links per key" } ).fill( "250" );
+    await page.getByRole( "tab", { name: "Links", exact: true } ).click();
+    await page.getByRole( "tab", { name: "Settings" } ).click();
+    await expect( page.getByRole( "spinbutton", { name: "Links per key" } ) ).toHaveValue( "250" );
+    await expect( page.getByText( "Changes not saved yet." ) ).toBeVisible();
+    await page.getByRole( "textbox", { name: "Address of the website" } ).scrollIntoViewIfNeeded();
+    await expect( page.getByRole( "button", { name: "Save the settings" } ) ).toBeInViewport();
     await page.getByRole( "button", { name: "Save the settings" } ).click();
     await expect( page.getByText( "Settings saved." ) ).toBeVisible();
     await expect( mailServer ).not.toBeChecked();
@@ -556,10 +799,13 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
     await page.getByRole( "textbox", { name: "Holder" } ).fill( "Partner" );
     await page.getByRole( "checkbox", { name: /^Trusted links/ } ).check();
     await page.getByRole( "button", { name: "Create the key" } ).click();
+    await expect( page.getByRole( "group", { name: "New keys" } ) ).toBeFocused();
+    await expect( page.getByRole( "listitem" ).filter( { hasText: "Partner" } ) ).toBeVisible();
+    await page.getByRole( "tab", { name: "Links", exact: true } ).click();
     await expect( page.getByText( "partner-secret-key" ) ).toBeVisible();
+    await page.getByRole( "tab", { name: "Keys" } ).click();
     await page.getByRole( "button", { name: "I saved it" } ).click();
     await expect( page.getByText( "partner-secret-key" ) ).toHaveCount( 0 );
-    await expect( page.getByText( "Partner", { exact: true } ) ).toBeVisible();
 
     await page.getByRole( "button", { name: "Change the key of Monitoring" } ).click();
     await expect( page.getByRole( "checkbox", { name: /^No anti-robot check/ } ) ).toBeChecked();
@@ -583,9 +829,11 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
         "GET instance null",
         "PATCH instance {\"webhooks\":false}",
         "PATCH instance {\"mqtt\":false}",
-        "PATCH settings {\"enabled\":true,\"host\":\"smtp.example.com\",\"port\":587,\"implicitTls\":true,\"username\":\"raven@example.com\",\"password\":\"smtp-password\"} false",
+        "GET instance null",
+        "PATCH settings {\"enabled\":true,\"host\":\"smtp.example.com\",\"port\":587,\"implicitTls\":true,\"username\":\"raven@example.com\",\"password\":\"smtp-password\"} false 250",
         `list keys ${ ADMIN_KEY }`,
         "create key {\"name\":\"Partner\",\"capabilities\":[\"trusted_links\"],\"expiresAt\":\"\"}",
+        `list keys ${ ADMIN_KEY }`,
         "PATCH key {\"capabilities\":[\"captcha_bypass\",\"rate_limit_bypass\"],\"expiresAt\":\"\"}",
         "DELETE key null"
     ] );

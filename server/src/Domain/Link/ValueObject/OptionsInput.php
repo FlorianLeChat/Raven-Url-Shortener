@@ -18,6 +18,16 @@ final readonly class OptionsInput
     }
 
     /**
+     * Copies the options with this one set, whatever the caller sent for it.
+     *
+     * @author Claude
+     */
+    public function with(string $option, mixed $value): self
+    {
+        return new self([$option => $value] + $this->values);
+    }
+
+    /**
      * Tells whether the caller sent the option, even as `null`.
      */
     public function has(string $option): bool

@@ -11,6 +11,7 @@ use App\Tests\Mock\MqttClientSpy;
 use App\Tests\Mock\DnsRecordResolver;
 use App\Tests\Mock\HttpClientResponseFactory;
 use Symfony\Component\HttpFoundation\Response;
+use App\Domain\Instance\Entity\InstanceSettings;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
@@ -25,6 +26,10 @@ final class CreateLinkActionTest extends WebTestCase
     use TestHelperTrait;
 
     private const string API_KEY_PATTERN = '/^.{43}=$/';
+
+    private const array OWNER_HEADERS = [
+        'HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='
+    ];
 
     private const string RANDOM_SLUG_PATTERN = '/^[0-9a-zA-Z]{8}$/';
 
@@ -59,21 +64,43 @@ final class CreateLinkActionTest extends WebTestCase
 
     public function testCreateLinkWithAuthorization(): void
     {
-        $this->client->request('POST', '/v1/link', ['url' => 'https://www.google.com/'], server: [
-            'HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='
-        ]);
+        $this->client->request('POST', '/v1/link', ['url' => 'https://www.google.com/'], server: self::OWNER_HEADERS);
 
-        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
-        self::assertErrorBody(
-            '{"code":400,"message":"This endpoint does not read the \\"Authorization\\" HTTP header. Remove it."}',
-            $this->client->getResponse()->getContent()
-        );
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $body = json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+
+        self::assertNull($body['options']['apiKey']);
+        self::assertSame(self::LINK_WEBHOOK, $body['options']['webhook']['url']);
+
+        $this->client->request('GET', '/v1/link/' . $body['slug'] . '/api-key/links', server: self::OWNER_HEADERS);
+
+        self::assertStringContainsString('"total":2', (string) $this->client->getResponse()->getContent());
 
         $this->client->request('POST', '/v1/link', ['url' => 'https://www.google.com/'], server: [
             'HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+    }
+
+    public function testCreateLinkWithARefusedKey(): void
+    {
+        foreach (['Bearer unknown', 'Bearer ' . str_repeat('b', 43) . '='] as $authorization) {
+            $this->client->request('POST', '/v1/link', ['url' => 'https://www.google.com/'], server: [
+                'HTTP_Authorization' => $authorization
+            ]);
+
+            self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        }
+
+        self::changeSettings(static function (InstanceSettings $settings): void {
+            $settings->links->maxLinksPerKey = 1;
+        });
+
+        $this->client->request('POST', '/v1/link', ['url' => 'https://www.google.com/'], server: self::OWNER_HEADERS);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
     }
 
     public function testCreateLinkWithExistingSlug(): void

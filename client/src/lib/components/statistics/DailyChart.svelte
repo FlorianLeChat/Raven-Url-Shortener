@@ -21,8 +21,8 @@
     import TableBody from "flowbite-svelte/TableBody.svelte";
     import TableHead from "flowbite-svelte/TableHead.svelte";
     import TableBodyRow from "flowbite-svelte/TableBodyRow.svelte";
-    import TableHeadCell from "flowbite-svelte/TableHeadCell.svelte";
     import TableBodyCell from "flowbite-svelte/TableBodyCell.svelte";
+    import TableHeadCell from "flowbite-svelte/TableHeadCell.svelte";
     import { formatDay, formatNumber, formatShortDay } from "#lib/utils/format.js";
 
     let {
@@ -174,7 +174,7 @@
     <figcaption class="flex flex-wrap items-center justify-between gap-2">
         <span class="text-sm font-medium text-zinc-950 dark:text-zinc-50">{label}</span>
 
-        <Button size="xs" color="alternative" aria-pressed={showsTable} onclick={() => ( showsTable = !showsTable )}>
+        <Button class="min-h-11 sm:min-h-0" size="xs" color="alternative" onclick={() => ( showsTable = !showsTable )}>
             {showsTable ? m.statistics_show_chart() : m.statistics_show_table()}
         </Button>
     </figcaption>
@@ -189,7 +189,7 @@
 
                 <TableBody>
                     {#each points.toReversed() as point ( point.date )}
-                        <TableBodyRow>
+                        <TableBodyRow class="border-zinc-200 dark:border-zinc-800">
                             <TableBodyCell class="py-2 font-normal"><time datetime={point.date}>{formatDay( point.date )}</time></TableBodyCell>
                             <TableBodyCell class="py-2 text-end tabular-nums">{formatNumber( point.value )}</TableBodyCell>
                         </TableBodyRow>

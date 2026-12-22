@@ -16,19 +16,20 @@
     import { page } from "$app/state";
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
+    import type { Link } from "#lib/api/types.js";
     import Input from "flowbite-svelte/Input.svelte";
     import Label from "flowbite-svelte/Label.svelte";
     import { searchLinks } from "#lib/api/manage.js";
     import Icon from "#lib/components/ui/Icon.svelte";
-    import LinkFinderRow from "./LinkFinderRow.svelte";
     import Button from "flowbite-svelte/Button.svelte";
+    import LinkFinderRow from "./LinkFinderRow.svelte";
     import { openAsAdmin } from "#lib/utils/manage.js";
+    import Heading from "flowbite-svelte/Heading.svelte";
+    import LinkPageFooter from "./LinkPageFooter.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { recordManage } from "#lib/utils/history.js";
-    import Heading from "flowbite-svelte/Heading.svelte";
     import { manager } from "#lib/state/manager.svelte.js";
-    import { formatNumber, isSingular } from "#lib/utils/format.js";
-    import PaginationNav from "flowbite-svelte/PaginationNav.svelte";
+    import { focusAfterUpdate } from "#lib/utils/browser.js";
 
     const titleId = $props.id();
 
@@ -39,8 +40,6 @@
     let rowErrors = $state<Record<string, string>>( {} );
 
     const results = $derived( manager.results );
-    const pageCount = $derived( results ? Math.max( 1, Math.ceil( results.total / results.pageSize ) ) : 1 );
-    const total = $derived( results?.total ?? 0 );
 
     /**
      * Asks the API for a page of links matching the search typed last.
@@ -52,6 +51,7 @@
     const search = async ( pageNumber: number, isRecorded = true ): Promise<void> =>
     {
         searching = true;
+        manager.deletedSlug = null;
         error = null;
         rowErrors = {};
 
@@ -73,6 +73,29 @@
         {
             error = result.error === "network" ? m.common_error_network() : result.error.message;
         }
+    };
+
+    /**
+     * Drops a link deleted from its row, then moves the focus to the results, since the row is gone. A page it left
+     * empty gives way to the one before it, while other links match the search.
+     *
+     * @param link Link deleted.
+     * @author Claude
+     */
+    const drop = async ( link: Link ): Promise<void> =>
+    {
+        manager.dropResult( link );
+
+        const left = manager.results;
+
+        if ( left !== null && left.items.length === 0 && left.total > 0 )
+        {
+            await search( Math.max( 1, left.page - 1 ), false );
+            await recordManage( manager.searchEntry, null, true );
+            manager.deletedSlug = link.slug;
+        }
+
+        await focusAfterUpdate( titleId );
     };
 
     /**
@@ -105,22 +128,6 @@
         if ( !result.ok )
         {
             rowErrors = { ...rowErrors, [ id ]: result.error === "network" ? m.common_error_network() : result.error.message };
-        }
-    };
-
-    /**
-     * Opens another page of the results, unless a search is running or the page is the current one.
-     *
-     * @param pageNumber Page chosen, from 1.
-     * @author Claude
-     */
-    const turnTo = ( pageNumber: number ): void =>
-    {
-        const isCurrentPage = pageNumber === results?.page;
-
-        if ( !searching && !isCurrentPage )
-        {
-            void search( pageNumber );
         }
     };
 
@@ -165,7 +172,7 @@
         </Button>
     </form>
 
-    <Heading class="sr-only" tag="h2" id={titleId}>{m.manage_search_results()}</Heading>
+    <Heading class="sr-only" tag="h2" id={titleId} tabindex={-1}>{m.manage_search_results()}</Heading>
 
     {#if error}
         <P class="flex items-start gap-1.5 px-4 py-3 text-sm text-red-700 dark:text-red-400" role="alert">
@@ -184,30 +191,11 @@
                     error={rowErrors[ link.id ] ?? null}
                     onopen={() => open( link.id )}
                     onchange={( changed ) => manager.updateResult( changed )}
-                    ondelete={() => manager.dropResult( link )}
+                    ondelete={() => void drop( link )}
                 />
             {/each}
         </ul>
     {/if}
 
-    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 px-4 py-3 text-sm text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
-        <span class="tabular-nums">
-            {isSingular( total ) ? m.common_link_count_one( { count: formatNumber( total ) } ) : m.common_link_count_other( { count: formatNumber( total ) } )}
-        </span>
-
-        {#if pageCount > 1 && results}
-            <span class="tabular-nums">
-                {m.manage_search_page( { page: formatNumber( results.page ), count: formatNumber( pageCount ) } )}
-            </span>
-
-            <PaginationNav
-                currentPage={results.page}
-                totalPages={pageCount}
-                ariaLabel={m.manage_search_pages()}
-                previousLabel={m.manage_search_previous()}
-                nextLabel={m.manage_search_next()}
-                onPageChange={turnTo}
-            />
-        {/if}
-    </div>
+    <LinkPageFooter {results} disabled={searching} onturn={( pageNumber ) => void search( pageNumber )} />
 </section>

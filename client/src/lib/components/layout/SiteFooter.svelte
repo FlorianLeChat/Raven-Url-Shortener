@@ -3,8 +3,9 @@
      * Bottom bar of the site, worded as on the Next.js site: the copyright with the version of the API, once it
      * answered, the credit to the developer, the ALTCHA notice when the administrator turned the anti-robot check on,
      * and the links to the legal notice, the terms of use and the privacy policy. Its content sits in the page column,
-     * like the header. The legal links are 44px tall on a phone and 24px from 640px, the smallest target WCAG accepts
-     * without counting the gaps.
+     * like the header, the legal links beside the lines from 1024px and under them on smaller screens, where French
+     * would squeeze both. The legal links are 44px tall on a phone and 24px from 640px, the smallest target WCAG
+     * accepts without counting the gaps.
      *
      * @author Claude
      */
@@ -22,7 +23,7 @@
 
 <Footer class="mt-auto border-t p-0 sm:p-0 border-zinc-200 bg-transparent dark:border-zinc-800 dark:bg-transparent" footerType="socialmedia">
     <div
-        class="mx-auto flex w-[min(65rem,100%-2rem)] flex-col gap-4 py-6 text-sm text-zinc-600 sm:flex-row sm:items-start sm:justify-between dark:text-zinc-400"
+        class="mx-auto flex w-[min(65rem,100%-2rem)] flex-col gap-4 py-6 text-sm text-zinc-600 lg:flex-row lg:items-start lg:justify-between dark:text-zinc-400"
     >
         <div class="grid min-w-0 flex-1 gap-1">
             <P class="text-sm text-zinc-600 dark:text-zinc-400">
@@ -54,7 +55,7 @@
                 <P class="text-xs text-zinc-600 dark:text-zinc-400">
                     {m.footer_captcha_before()}
                     <A
-                        class="font-medium text-primary-700 dark:text-primary-400"
+                        class="inline font-medium text-primary-700 dark:text-primary-400"
                         href={ALTCHA_URL}
                         target="_blank"
                         rel="external noopener noreferrer"

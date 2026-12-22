@@ -9,8 +9,8 @@ import { api, test, expect } from "./fixtures.js";
 const SLUG_CHECK_DELAY = 600;
 
 /**
- * Pastes a text into a field as the clipboard of the browser would, with a `paste` event carrying the text. The event is
- * a plain `Event` given a `clipboardData`: Firefox drops the data passed to the constructor of a `ClipboardEvent`.
+ * Pastes a text into a field as the clipboard of the browser would, with a `paste` event carrying the text. The event
+ * is a plain `Event` given a `clipboardData`: Firefox drops the data passed to the constructor of a `ClipboardEvent`.
  *
  * @param field Field receiving the paste.
  * @param text Pasted text.
@@ -36,10 +36,23 @@ test( "Collects the addresses typed, pasted and added in place, within the limit
 
     await expect( page.getByText( "The nest is empty. Enter an address above to start." ) ).toBeVisible();
     await expect( continueButton ).toBeDisabled();
+    await expect( page.getByRole( "button", { name: "Add an empty row" } ) ).toHaveCount( 0 );
 
-    await paste.fill( "example.org/typed" );
+    await pasteInto( paste, "example.org/pasted" );
+    await expect( page.getByLabel( "Address 1", { exact: true } ) ).toHaveValue( "https://example.org/pasted" );
+    await expect( page.getByRole( "status" ).filter( { hasText: "1 address out of 10" } ) ).toBeVisible();
+    await page.getByRole( "button", { name: "Remove address 1" } ).click();
+    await expect( paste ).toBeFocused();
+
+    await paste.fill( "example" );
+    await continueButton.click();
+    await expect( page.getByLabel( "Address 1", { exact: true } ) ).toBeFocused();
+    await expect( paste ).toHaveValue( "" );
+    await page.getByRole( "button", { name: "Clear all" } ).click();
+
+    await paste.fill( "example" );
     await paste.press( "Enter" );
-    await expect( page.getByLabel( "Address 1", { exact: true } ) ).toHaveValue( "example.org/typed" );
+    await expect( page.getByLabel( "Address 1", { exact: true } ) ).toHaveValue( "example" );
     await expect( page.getByText( "The address must start with http:// or https://" ) ).toBeVisible();
     await expect( page.getByText( "1 address to fix before you continue" ) ).toBeVisible();
 
@@ -58,7 +71,9 @@ test( "Collects the addresses typed, pasted and added in place, within the limit
     await expect( page.getByText( "2 addresses to fix before you continue" ) ).toBeVisible();
 
     await page.getByRole( "button", { name: "Remove address 2" } ).click();
-    await page.getByLabel( "Address 1", { exact: true } ).fill( "https://example.org/typed" );
+    await page.getByLabel( "Address 1", { exact: true } ).fill( "example.org/typed" );
+    await page.getByLabel( "Address 1", { exact: true } ).blur();
+    await expect( page.getByLabel( "Address 1", { exact: true } ) ).toHaveValue( "https://example.org/typed" );
     await expect( page.getByText( "9 addresses out of 10" ) ).toBeVisible();
     await expect( page.getByText( "to fix before you continue" ) ).toBeHidden();
     await expect( paste ).toBeEnabled();
@@ -121,8 +136,10 @@ test( "Checks a custom slug once the reader stops typing, asks once per slug, an
     await slug.fill( "docs" );
     await page.clock.runFor( SLUG_CHECK_DELAY );
 
+    await paste.fill( "docs.example.org" );
     await page.getByRole( "button", { name: "Continue to options" } ).click();
     await expect( page.getByRole( "heading", { level: 1, name: "Link options" } ) ).toBeFocused();
+    await expect( page.getByText( "docs.example.org", { exact: true } ) ).toBeVisible();
     await expect( page.getByRole( "list", { name: "Steps" } ).getByRole( "listitem" ).nth( 1 ) )
         .toHaveAttribute( "aria-current", "step" );
 

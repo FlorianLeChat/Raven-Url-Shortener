@@ -117,7 +117,7 @@ final class MqttPublisherTest extends TestCase
         self::assertFalse($publisher->publish($otherPortTarget, $messages));
         self::assertSame('MQTT broker {host} refused: port {port} is not allowed.', $warnings[0][0]);
 
-        $settings->settings->mqttTlsPortsOnly = false;
+        $settings->settings->links->mqttTlsPortsOnly = false;
 
         self::assertTrue($publisher->publish($otherPortTarget, $messages));
         self::assertSame(8884, $factory->clients[0]->getPort());

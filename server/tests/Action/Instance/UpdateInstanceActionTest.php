@@ -81,6 +81,10 @@ final class UpdateInstanceActionTest extends WebTestCase
         $this->patchInstance(['webhooks' => 'no']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+
+        $this->patchInstance(['maxLinksPerKey' => 0]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
     }
 
     public function testUpdateInstance(): void
@@ -89,7 +93,8 @@ final class UpdateInstanceActionTest extends WebTestCase
             'linkCreation' => false,
             'webhooks' => false,
             'mqtt' => false,
-            'mqttTlsPortsOnly' => false
+            'mqttTlsPortsOnly' => false,
+            'maxLinksPerKey' => 25
         ]);
 
         self::assertResponseIsSuccessful();
@@ -98,6 +103,7 @@ final class UpdateInstanceActionTest extends WebTestCase
 
         self::assertSame(['linkCreation' => false, 'webhooks' => false, 'mqtt' => false], $body['features']);
         self::assertFalse($body['settings']['mqttTlsPortsOnly']);
+        self::assertSame(25, $body['settings']['maxLinksPerKey']);
         self::assertTrue($body['caller']['admin']);
         self::assertNotNull($body['updatedAt']);
 

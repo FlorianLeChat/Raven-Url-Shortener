@@ -27,6 +27,20 @@ const DATE_TIME: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: 
 const formatLocale = (): string => FORMAT_REGIONS[ getLocale() ];
 
 /**
+ * Writes a date as the local `YYYY-MM-DDTHH:mm` value a `datetime-local` field expects.
+ *
+ * @param date Date to write.
+ * @author Claude
+ */
+export const toDateTimeInput = ( date: Date ): string =>
+{
+    const pad = ( value: number ) => String( value ).padStart( 2, "0" );
+    const day = `${ date.getFullYear() }-${ pad( date.getMonth() + 1 ) }-${ pad( date.getDate() ) }`;
+
+    return `${ day }T${ pad( date.getHours() ) }:${ pad( date.getMinutes() ) }`;
+};
+
+/**
  * Reads a date of the API as the instant of its wall time in UTC. The API sends the wall time of its own time zone:
  * printed as UTC, it shows unchanged, and compared with the clock of the reader, it is off by that time zone at most.
  *

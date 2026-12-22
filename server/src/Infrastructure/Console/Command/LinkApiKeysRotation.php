@@ -22,8 +22,8 @@ use App\Infrastructure\Persistence\Repository\LinkApiKeyRepository;
 
 /**
  * Daily task rotating the API keys whose grace period is over (see LinkApiKey::GRACE_PERIOD_DAYS): until then,
- *  their owner can still rotate them. The new keys are never disclosed: rotation ends API access to the links,
- *  so their reminder address, which the owner can no longer remove, is erased with it.
+ *  their owner can still rotate them. The new keys are never disclosed: rotation ends API access to every link of
+ *  the key, so its reminder address, which the owner can no longer remove, is erased with it.
  * The keys are read and rotated by batches of BATCH_SIZE, the entity manager cleared after each one,
  *  so the memory used does not grow with their number: a rotated key expires months later and no longer
  *  matches the query, which reads the next batch from the start.

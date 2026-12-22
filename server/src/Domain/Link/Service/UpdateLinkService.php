@@ -15,8 +15,8 @@ use App\Domain\Link\Port\LinkEventPublisher;
 use App\Domain\Link\ValueObject\LinkOptions;
 use App\Domain\Link\ValueObject\OptionsInput;
 use App\Domain\Link\Factory\LinkWebhookFactory;
-use App\Domain\Link\Factory\LinkMqttBrokerFactory;
 use App\Domain\AccessKey\Enum\AccessKeyCapability;
+use App\Domain\Link\Factory\LinkMqttBrokerFactory;
 
 /**
  * Updates a shortened link on behalf of its owner, then sends `link.updated` with the fields that changed,
@@ -124,8 +124,9 @@ final readonly class UpdateLinkService
      * Updates the single field named by `field` once the API key is checked. A date, a number or a password
      *  is checked before the link is built with it (see ExpirationDate, LinkOptions), and the target URL
      *  only when it changes: the stored one was checked when it was set. An empty password removes it.
-     * `reminderEmail` sets the reminder address of the API key in the language of the caller, which gets its
-     *  confirmation email once the link is saved; an empty value removes it (see ReminderEmailSetting).
+     * `reminderEmail` sets the reminder address of the API key, for all its links, in the language of the caller. The
+     *  address gets its confirmation email once the link is saved; an empty value removes it (see
+     *  ReminderEmailSetting).
      * A disabled or reported link cannot be updated.
      * @throws Exception
      *
@@ -177,8 +178,9 @@ final readonly class UpdateLinkService
     /**
      * Replaces the values of the link once the API key is checked, keeping the current value of every field
      *  and option left out (see LinkOptions).
-     * `options.apiManagement` set to false deletes the API key, the webhook and the MQTT broker: the link can then
-     *  no longer be managed, for good. A new password is reported as changed even when it matches the former one.
+     * `options.apiManagement` set to false takes the link off its API key, deleted with its webhook and its MQTT broker
+     *  when it manages no other link: the link can then no longer be managed, for good. A new password is reported as
+     *  changed even when it matches the former one.
      * The target URL is checked only when it changes. A disabled or reported link cannot be updated.
      * @throws Exception
      *
@@ -208,14 +210,12 @@ final readonly class UpdateLinkService
         $this->linkCheck->check($link, $previousUrl, !$caller->isAdmin);
         $this->destinationCheck->check($caller, $link, $options);
 
-        $apiKey = $link->apiKey;
-
-        if (!$options->apiManagement && $apiKey !== null) {
-            $this->repository->removeApiKey($apiKey);
-            $link->apiKey = null;
+        if ($options->apiManagement) {
+            $this->repository->save($link);
+        } else {
+            $this->repository->releaseApiKey($link);
         }
 
-        $this->repository->save($link);
         $this->reminderEmail->queueConfirmation($link, $reminderToken);
 
         $fields = self::getChangedFields($before, self::getUpdatableFields($link));

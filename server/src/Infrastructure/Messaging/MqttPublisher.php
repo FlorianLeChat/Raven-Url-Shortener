@@ -18,7 +18,7 @@ use App\Domain\Instance\Port\InstanceSettingsRepository;
  *  with its duration. The logs name the host of the broker only.
  * The broker of a link must resolve to public addresses only (see PublicHostChecker), and listen on a port the
  *  settings of the instance allow at the time of the publication, so a broker saved before the administrator
- *  restricted the ports receives nothing more (see InstanceSettings::allowsLinkBrokerPort()).
+ *  restricted the ports receives nothing more (see LinkSettings::allowsBrokerPort()).
  */
 final readonly class MqttPublisher
 {
@@ -43,7 +43,7 @@ final readonly class MqttPublisher
             return true;
         }
 
-        if (!$this->settings->get()->allowsLinkBrokerPort($target->port)) {
+        if (!$this->settings->get()->links->allowsBrokerPort($target->port)) {
             $this->logger->warning('MQTT broker {host} refused: port {port} is not allowed.', [
                 'host' => $target->host,
                 'port' => $target->port

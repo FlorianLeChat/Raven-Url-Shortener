@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Infrastructure\Persistence\Repository;
 
 use DateTimeImmutable;
-use Doctrine\ORM\QueryBuilder;
 use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\QueryBuilder;
 use Symfony\Component\Uid\Uuid;
 use App\Domain\Link\Entity\LinkApiKey;
 use Doctrine\Persistence\ManagerRegistry;
@@ -15,7 +15,8 @@ use App\Domain\Link\Port\ReminderTokenFinder;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 
 /**
- * Repository of the API keys, and the adapter of ReminderTokenFinder.
+ * Repository of the API keys, and the adapter of ReminderTokenFinder (see DoctrineApiKeyRepository for
+ *  the links each key manages).
  *
  * @extends ServiceEntityRepository<LinkApiKey>
  *
@@ -29,13 +30,13 @@ final class LinkApiKeyRepository extends ServiceEntityRepository implements Remi
     }
 
     /**
-     * Starts a query on the keys with their link, their webhook and their MQTT broker, loaded at once.
+     * Starts a query on the keys with their links, their webhook and their MQTT broker, loaded at once.
      */
     private function createDestinationQuery(): QueryBuilder
     {
         return $this->createQueryBuilder('apiKey')
             ->addSelect('link', 'webhook', 'broker')
-            ->join('apiKey.link', 'link')
+            ->join('apiKey.links', 'link')
             ->leftJoin('apiKey.webhook', 'webhook')
             ->leftJoin('apiKey.mqttBroker', 'broker');
     }
@@ -70,7 +71,7 @@ final class LinkApiKeyRepository extends ServiceEntityRepository implements Remi
     }
 
     /**
-     * Finds the keys expiring after `$from`, up to `$until` included, with their link (see ApiKeyExpirationNotice).
+     * Finds the keys expiring after `$from`, up to `$until` included, with their links (see ApiKeyExpirationNotice).
      *
      * @return LinkApiKey[]
      *
@@ -81,7 +82,7 @@ final class LinkApiKeyRepository extends ServiceEntityRepository implements Remi
         /** @var LinkApiKey[] */
         return $this->createQueryBuilder('apiKey')
             ->addSelect('link')
-            ->join('apiKey.link', 'link')
+            ->join('apiKey.links', 'link')
             ->where('apiKey.expiresAt > :from')
             ->andWhere('apiKey.expiresAt <= :until')
             ->setParameter('from', $from, Types::DATETIMETZ_IMMUTABLE)
@@ -95,7 +96,7 @@ final class LinkApiKeyRepository extends ServiceEntityRepository implements Remi
         /** @var LinkApiKey[] */
         return $this->createQueryBuilder('apiKey')
             ->addSelect('link')
-            ->join('apiKey.link', 'link')
+            ->join('apiKey.links', 'link')
             ->where('apiKey.reminderToken = :token')
             ->setParameter('token', $tokenHash)
             ->orderBy('link.slug')

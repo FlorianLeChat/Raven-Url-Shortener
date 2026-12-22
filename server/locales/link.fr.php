@@ -2,8 +2,8 @@
 
 return [
     'disabled' => 'Ce lien court a été désactivé par son propriétaire ou par un administrateur.',
-    'disabled_after_review' => 'Un administrateur a désactivé ce lien court après l\'examen d\'un signalement. Il '
-        . 'ne peut pas être réactivé.',
+    'disabled_after_review' => 'Un administrateur a désactivé ce lien court après l\'examen d\'un signalement. '
+        . 'Seul un administrateur peut le réactiver ou le supprimer.',
     'expired' => 'Ce lien court a expiré.',
     'max_visits_reached' => 'Ce lien court a atteint sa limite de visites.',
     'password.invalid' => 'Mot de passe incorrect pour ce lien court. Vérifiez-le et réessayez.',

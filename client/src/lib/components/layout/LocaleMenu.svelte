@@ -4,11 +4,13 @@
      * dropdown listing every language in its own words, each marked with its `lang` so a screen reader pronounces it
      * right, and the current one checked. Below `lg` the button keeps the globe alone, a 44px touch target, and its
      * accessible name still starts with the visible text where there is one (WCAG 2.5.3). Choosing a language
-     * rewrites the page in place, through the language state, so nothing the reader typed is lost.
+     * rewrites the page in place, through the language state, so nothing the reader typed is lost. The menu opens without
+     * the fade of Flowbite: in the sticky header, after the crossfade of a theme switch, it crashes the page in WebKit.
      *
      * @author Claude
      */
     import * as m from "#lib/locales/messages.js";
+    import { Menu } from "#lib/utils/menu.svelte.js";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import { locale } from "#lib/state/locale.svelte.js";
@@ -24,7 +26,8 @@
 
     const currentName = $derived( LANGUAGES.find( ( language ) => language.code === locale.current )?.name() ?? "" );
 
-    let isOpen = $state( false );
+    const menuId = $props.id();
+    const menu = new Menu( menuId );
 
     /**
      * Writes the page in the chosen language and closes the menu.
@@ -34,7 +37,7 @@
      */
     const choose = ( code: Locale ): void =>
     {
-        isOpen = false;
+        menu.isOpen = false;
 
         if ( code !== locale.current )
         {
@@ -45,11 +48,13 @@
 
 <div>
     <Button
+        id={menu.id}
         class="h-11 min-w-11 gap-1.5 px-0 lg:h-9 lg:px-2.5"
         size="sm"
         color="light"
         aria-label={m.header_locale_label( { language: currentName } )}
-        aria-expanded={isOpen}
+        aria-expanded={menu.isOpen}
+        onclick={menu.toggle}
     >
         <Icon name="globe" />
         <span class="hidden lg:inline">{currentName}</span>
@@ -59,8 +64,10 @@
     <Dropdown
         class="w-44 border border-zinc-200 dark:border-zinc-700 dark:bg-zinc-800"
         placement="bottom-end"
+        role="dialog"
+        transitionParams={{ duration: 0 }}
         aria-label={m.header_locale_menu()}
-        bind:isOpen
+        bind:isOpen={menu.isOpen}
     >
         <DropdownGroup>
             {#each LANGUAGES as language ( language.code )}

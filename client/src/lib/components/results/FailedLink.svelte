@@ -6,6 +6,7 @@
      * created link, the badge under theirs; below, the badge and the buttons share one line under the message.
      * An address leading back to the shortener (`418` from the API) keeps the plain message of the API, below a line
      * of the raven beside its peeking mark, and its badge names the status, "I'm a teapot", instead of "Failed".
+     * When the key the reader holds was refused, the retry creates the link with a new key, and its button says so.
      *
      * @author Claude
      */
@@ -17,6 +18,7 @@
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import { findAddressProblem } from "#lib/utils/url.js";
+    import { focusAfterUpdate } from "#lib/utils/browser.js";
     import type { LinkResult } from "#lib/state/shortener.svelte.js";
 
     let {
@@ -29,9 +31,21 @@
     let editing = $state( false );
 
     const messageId = $props.id();
+    const urlId = `${ messageId }-url`;
     const canRetry = $derived( !busy && findAddressProblem( result.row.url, result.row.slug ) === null );
-    const codeMessages = { network: m.common_error_network, captcha: m.common_error_captcha };
+    const codeMessages = { network: m.common_error_network, captcha: m.common_error_captcha, key: m.results_key_refused };
     const message = $derived( result.errorCode ? codeMessages[ result.errorCode ]() : result.error );
+
+    /**
+     * Opens the fields of the address and moves the focus to the first one, since the button is gone.
+     *
+     * @author Claude
+     */
+    const edit = (): void =>
+    {
+        editing = true;
+        void focusAfterUpdate( urlId );
+    };
 </script>
 
 <li class="border-b md:col-span-full md:grid md:grid-cols-subgrid border-zinc-200 bg-red-50 px-4 py-3 last:rounded-b-xl last:border-b-0 dark:border-zinc-800 dark:bg-red-950/30">
@@ -40,6 +54,7 @@
             {#if editing}
                 <div class="grid gap-2 lg:grid-cols-[minmax(0,1fr)_9rem]">
                     <Input
+                        id={urlId}
                         class="font-sans"
                         type="url"
                         bind:value={result.row.url}
@@ -76,7 +91,11 @@
                 </P>
             {/if}
 
-            <P class="mt-1 flex items-start gap-1.5 text-sm text-red-700 dark:text-red-400" id={messageId}>
+            <P
+                class="mt-1 flex items-start gap-1.5 text-sm text-red-700 dark:text-red-400"
+                id={messageId}
+                role="status"
+            >
                 <Icon name="error" class="mt-0.75 size-3.5 shrink-0" />
                 {message}
             </P>
@@ -95,13 +114,13 @@
 
             <div class="flex gap-1.5 md:justify-end">
                 {#if !editing}
-                    <Button class="min-h-11 sm:min-h-0" size="xs" color="alternative" onclick={() => ( editing = true )}>
+                    <Button class="min-h-11 sm:min-h-0" size="xs" color="alternative" onclick={edit}>
                         {m.results_fix()}
                     </Button>
                 {/if}
 
                 <Button class="min-h-11 sm:min-h-0" size="xs" color="alternative" disabled={!canRetry} onclick={onretry}>
-                    {m.common_retry()}
+                    {result.errorCode === "key" ? m.results_key_retry() : m.common_retry()}
                 </Button>
             </div>
         </div>

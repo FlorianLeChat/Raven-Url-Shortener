@@ -68,12 +68,7 @@ final class DeleteLinkActionTest extends WebTestCase
             'HTTP_Authorization' => 'Bearer i8tyoJjI3PUw+cqLdLCGipV6IPodANondBSqBkPzhfo='
         ]);
 
-        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
-
-        $content = $this->client->getResponse()->getContent();
-
-        self::assertJson($content);
-        self::assertErrorBody('{"code":403,"message":"This short link was disabled by its owner or by an administrator."}', $content);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
     }
 
     public function testDeleteReportedLink(): void

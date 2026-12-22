@@ -1,6 +1,6 @@
 import type { ManageEntry } from "#lib/utils/history.js";
 import { remembered } from "#lib/state/remembered.svelte.js";
-import type { Link, LinkPage, ManagedLink } from "#lib/api/types.js";
+import type { Link, LinkPage, AccessKey, LinkField, ManagedLink, InstanceSettingsInput } from "#lib/api/types.js";
 
 /**
  * Who opens the management page: the creator of a link, with its API key, or the administrator of the instance,
@@ -18,11 +18,27 @@ export type ManagerRole = "owner" | "admin";
 export type AdminTab = "links" | "instance" | "settings" | "keys";
 
 /**
- * Tab of a managed link: its overview and trust, its settings and actions, or its statistics.
+ * Tab of a managed link: its overview and trust, its settings and actions, the links of its key, or its statistics.
  *
  * @author Claude
  */
-export type LinkTab = "overview" | "settings" | "statistics";
+export type LinkTab = "overview" | "settings" | "key" | "statistics";
+
+/**
+ * API key the API issued during the session, with what it was issued for: a rotation replaces the key of
+ * every link that shares it, a detachment gives the link a key of its own, and the administrator creates access keys.
+ * `name` is the slug of the link, or the holder of an access key.
+ *
+ * @author Claude
+ */
+export type IssuedKey = { kind: "rotated" | "detached" | "access"; name: string; key: string };
+
+/**
+ * Value typed in a setting of a link and not saved yet.
+ *
+ * @author Claude
+ */
+type LinkDraft = { linkId: string; field: LinkField; value: string | number };
 
 /**
  * Session of the management page: the key the reader typed, the search of the administrator and the link opened.
@@ -54,8 +70,34 @@ class Manager
     /** Link being managed, or `null` while the administrator searches for one. */
     link = $state<ManagedLink | null>( null );
 
-    /** API key issued by the last rotation, shown once until the reader leaves the link. */
-    issuedKey = $state<string | null>( null );
+    /** API keys issued during the session, shown once: they stay in view until the reader saved them. */
+    issuedKeys = $state<IssuedKey[]>( [] );
+
+    /** Departure held by the leave dialog until the reader confirms it, or `null`. */
+    pendingLeave = $state<( () => void ) | null>( null );
+
+    /** Links opened from the list of a key, so the page starts again on each one. */
+    opened = $state( 0 );
+
+    /**
+     * Settings of the instance being edited, kept while the administrator goes to another tab, and the saved ones they
+     * started from, written as text to tell whether something changed.
+     */
+    settingsDraft = $state<{ input: InstanceSettingsInput; saved: string } | null>( null );
+
+    /**
+     * Values typed in the settings of the links and not saved yet, kept while the reader goes to another tab or to
+     * another link. Like the key, they live in this object alone.
+     */
+    linkDrafts = $state<LinkDraft[]>( [] );
+
+    /** Whether the settings of the instance hold changes the administrator did not save. */
+    hasSettingsChanges = $derived(
+        this.settingsDraft !== null && JSON.stringify( this.settingsDraft.input ) !== this.settingsDraft.saved
+    );
+
+    /** Whether something typed in the settings, of a link or of the instance, would be lost by leaving the page. */
+    hasUnsavedChanges = $derived( this.hasSettingsChanges || this.linkDrafts.length > 0 );
 
     /** Slug of the link deleted last, so the page can say which link is gone. */
     deletedSlug = $state<string | null>( null );
@@ -71,6 +113,53 @@ class Manager
     }
 
     /**
+     * Finds the key in view that manages a link: the creator signs with it, while the administrator, who does not hold
+     * it, knows it by the slug it was issued for.
+     *
+     * @param link Link being managed.
+     * @author Claude
+     */
+    issuedKeyOf( link: Link ): IssuedKey | undefined
+    {
+        return this.issuedKeys.find( ( { kind, name, key } ) =>
+            ( this.role === "owner" ? key === this.key : kind !== "access" && name === link.slug ) );
+    }
+
+    /**
+     * Finds what the reader typed in a setting of the open link and did not save.
+     *
+     * @param field Field of the link.
+     * @returns The value typed, or `undefined` when the field still shows the saved one.
+     * @author Claude
+     */
+    draftOf( field: LinkField ): string | number | undefined
+    {
+        return this.linkDrafts.find( ( draft ) => draft.linkId === this.link?.id && draft.field === field )?.value;
+    }
+
+    /**
+     * Keeps what the reader typed in a setting of the open link, or drops it once it is back to the saved value.
+     *
+     * @param field Field of the link.
+     * @param value Value typed.
+     * @param saved Value the API holds.
+     * @author Claude
+     */
+    draftLink( field: LinkField, value: string | number, saved: string )
+    {
+        const linkId = this.link?.id;
+
+        if ( linkId === undefined )
+        {
+            return;
+        }
+
+        const others = this.linkDrafts.filter( ( draft ) => draft.linkId !== linkId || draft.field !== field );
+
+        this.linkDrafts = String( value ) === saved ? others : [ ...others, { linkId, field, value } ];
+    }
+
+    /**
      * Opens the management of a link, once the API accepted the key for it.
      *
      * @param role Who signed in.
@@ -83,14 +172,26 @@ class Manager
         this.role = role;
         this.key = key;
         this.link = link;
-        this.issuedKey = null;
         this.deletedSlug = null;
     }
 
     /**
+     * Opens another link of the same key, on its overview.
+     *
+     * @param link Link answered by the API.
+     * @author Claude
+     */
+    openSibling( link: ManagedLink )
+    {
+        this.link = link;
+        this.linkTab = "overview";
+        this.opened += 1;
+    }
+
+    /**
      * Replaces the link with the answer of a change, which carries no trust request: the latest one is kept. A
-     * rotation answers the new key, which the creator signs with from now on. A link remembered on this device
-     * follows its new slug, UUID or key.
+     * rotation answers the new key, which the creator signs with from now on, in place of the one it replaces. The
+     * links remembered on this device follow their new slug, UUID or key, and the keys in view the new slug.
      *
      * @param link Link answered by the API.
      * @author Claude
@@ -99,52 +200,158 @@ class Manager
     {
         const issuedKey = link.options.apiKey;
         const previousId = this.link?.id ?? link.id;
+        const previousSlug = this.link?.slug ?? link.slug;
+
+        this.linkDrafts = this.linkDrafts.map( ( draft ) =>
+            ( draft.linkId === previousId ? { ...draft, linkId: link.id } : draft ) );
 
         this.link = { ...link, trustRequest: this.link?.trustRequest ?? null };
 
-        if ( issuedKey !== null )
+        this.issuedKeys = this.issuedKeys.map( ( issued ) =>
+            ( issued.kind !== "access" && issued.name === previousSlug ? { ...issued, name: link.slug } : issued ) );
+
+        remembered.follow( previousId, link, null );
+
+        if ( issuedKey === null )
         {
-            this.issuedKey = issuedKey;
-            this.key = this.role === "owner" ? issuedKey : this.key;
+            return;
         }
 
-        remembered.follow( previousId, link, issuedKey );
+        const replaced = this.issuedKeyOf( link );
+        const others = this.issuedKeys.filter( ( issued ) => issued !== replaced );
+
+        this.issuedKeys = [ ...others, { kind: "rotated", name: link.slug, key: issuedKey } ];
+
+        remembered.followRotation( link.id, issuedKey );
+
+        if ( this.role === "owner" )
+        {
+            remembered.replaceKey( this.key, issuedKey );
+            this.key = issuedKey;
+        }
     }
 
     /**
-     * Closes the link after its deletion: the administrator goes back to the search, the creator to the sign-in,
-     * since their key died with the link, which this device forgets if it remembered it.
+     * Shows the key of a link just detached. When it is the link being managed, the creator signs with this key from
+     * now on; the shared key still manages the other links.
      *
+     * @param link Link answered by the API, with its new key.
      * @author Claude
      */
-    remove()
+    detach( link: Link )
+    {
+        const key = link.options.apiKey ?? "";
+
+        this.issuedKeys = [ ...this.issuedKeys, { kind: "detached", name: link.slug, key } ];
+
+        remembered.follow( link.id, link, key );
+
+        if ( this.link?.id === link.id )
+        {
+            this.link = { ...link, trustRequest: this.link.trustRequest };
+            this.key = this.role === "owner" ? key : this.key;
+        }
+    }
+
+    /**
+     * Shows the value of an access key just created, which the API answers this once.
+     *
+     * @param accessKey Key answered by the API.
+     * @author Claude
+     */
+    addAccessKey( { name, key }: AccessKey )
+    {
+        this.issuedKeys = [ ...this.issuedKeys, { kind: "access", name, key: key ?? "" } ];
+    }
+
+    /**
+     * Follows a link just attached to the key of the session: a key issued during the session that it left empty no
+     * longer exists, so it is no longer shown.
+     *
+     * @param link Link answered by the API.
+     * @param formerKey API key the link left.
+     * @param isFormerDeleted Whether the link was the last one of that key.
+     * @author Claude
+     */
+    attach( link: Link, formerKey: string, isFormerDeleted: boolean )
+    {
+        if ( isFormerDeleted )
+        {
+            this.issuedKeys = this.issuedKeys.filter( ( issued ) => issued.key !== formerKey );
+        }
+
+        remembered.follow( link.id, link, this.key );
+    }
+
+    /**
+     * Closes the link after its deletion: the administrator goes back to the search, the creator to the sign-in, and
+     * this device forgets the link if it remembered it. A key issued during the session that still manages other
+     * links stays in view, since it is shown nowhere else.
+     *
+     * @param isKeyDeleted Whether the key managed no other link, and was deleted with this one.
+     * @author Claude
+     */
+    remove( isKeyDeleted: boolean )
     {
         this.deletedSlug = this.link?.slug ?? null;
 
         if ( this.link !== null )
         {
+            const deleted = isKeyDeleted ? this.issuedKeyOf( this.link ) : undefined;
+
+            this.issuedKeys = this.issuedKeys.filter( ( issued ) => issued !== deleted );
             remembered.forget( this.link.id );
+            this.#dropDrafts( this.link.id );
         }
 
         this.link = null;
-        this.issuedKey = null;
 
         if ( this.role === "owner" )
         {
             this.role = null;
             this.key = "";
+            this.linkDrafts = [];
         }
     }
 
     /**
-     * Leaves the link for the search of the administrator.
+     * Takes the keys of one kind out of view, once the reader saved them.
+     *
+     * @param kind How the keys were issued.
+     * @author Claude
+     */
+    dismissKeys( kind: IssuedKey[ "kind" ] )
+    {
+        this.issuedKeys = this.issuedKeys.filter( ( issued ) => issued.kind !== kind );
+    }
+
+    /**
+     * Leaves the page or forgets the key now, or, while an issued key is still in view or a setting is not saved, holds
+     * the departure for the reader to confirm in the leave dialog.
+     *
+     * @param leave Departure the reader asked for.
+     * @author Claude
+     */
+    requestLeave( leave: () => void )
+    {
+        if ( this.issuedKeys.length > 0 || this.hasUnsavedChanges )
+        {
+            this.pendingLeave = leave;
+
+            return;
+        }
+
+        leave();
+    }
+
+    /**
+     * Leaves the link for the search of the administrator. The keys issued stay in view there.
      *
      * @author Claude
      */
     close()
     {
         this.link = null;
-        this.issuedKey = null;
         this.deletedSlug = null;
     }
 
@@ -160,6 +367,8 @@ class Manager
         {
             this.results.items = this.results.items.map( ( item ) => ( item.id === link.id ? link : item ) );
         }
+
+        this.deletedSlug = null;
     }
 
     /**
@@ -178,6 +387,7 @@ class Manager
         }
 
         remembered.forget( link.id );
+        this.#dropDrafts( link.id );
         this.deletedSlug = link.slug;
     }
 
@@ -194,7 +404,22 @@ class Manager
         this.results = null;
         this.adminTab = "links";
         this.linkTab = "overview";
+        this.issuedKeys = [];
+        this.pendingLeave = null;
+        this.settingsDraft = null;
+        this.linkDrafts = [];
         this.close();
+    }
+
+    /**
+     * Drops what was typed in the settings of a deleted link.
+     *
+     * @param linkId UUID of the link.
+     * @author Claude
+     */
+    #dropDrafts( linkId: string )
+    {
+        this.linkDrafts = this.linkDrafts.filter( ( draft ) => draft.linkId !== linkId );
     }
 }
 

@@ -1,6 +1,7 @@
 <script lang="ts">
     /**
-     * One access key of the Keys tab: its name, its state, its capabilities and its dates, with the buttons that change
+     * One access key of the Keys tab: its name, its state, its capabilities, its dates and the origins it
+     * declares, with the buttons that change
      * or revoke it. Changing opens its capabilities and expiration day on the row itself; revoking asks once more on
      * the row, as deleting a link does, and moves the focus to the question. The key the administrator is signed in
      * with is marked "In use" and offers neither: the API refuses to change it, and another administrator key does.
@@ -15,12 +16,13 @@
     import Badge from "flowbite-svelte/Badge.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
+    import ConfirmButton from "./ConfirmButton.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { formatApiDate } from "#lib/utils/format.js";
     import { NEUTRAL_BADGE } from "#lib/config/badges.js";
-    import { DANGER_BUTTON } from "#lib/config/buttons.js";
     import KeyEditorFields from "./KeyEditorFields.svelte";
     import { manager } from "#lib/state/manager.svelte.js";
+    import { focusAfterUpdate } from "#lib/utils/browser.js";
     import type { AccessKey, ApiError } from "#lib/api/types.js";
     import { capabilityLabel } from "#lib/config/capabilities.js";
     import { revokeAccessKey, updateAccessKey, type AccessKeyInput } from "#lib/api/manage.js";
@@ -28,10 +30,14 @@
     let { accessKey, onchange }: { accessKey: AccessKey; onchange: ( accessKey: AccessKey ) => void } = $props();
 
     const confirmId = $props.id();
+    const rowId = `${ confirmId }-row`;
+    const editId = `${ confirmId }-edit`;
+    const revokeId = `${ confirmId }-revoke`;
 
     let mode = $state<"view" | "edit" | "confirm">( "view" );
     let input = $state<AccessKeyInput>( { capabilities: [], expiresAt: "" } );
     let running = $state( false );
+    let editor = $state<HTMLElement | null>( null );
     let confirmation = $state<HTMLElement | null>( null );
     let outcome = $state<{ text: string; failed: boolean } | null>( null );
 
@@ -50,15 +56,18 @@
     };
 
     /**
-     * Opens the capabilities and the expiration day of the key on the row, filled with their current values.
+     * Opens the capabilities and the expiration day of the key on the row, filled with their current values,
+     * and moves the focus to the first of them.
      *
      * @author Claude
      */
-    const edit = (): void =>
+    const edit = async (): Promise<void> =>
     {
         input = { capabilities: [ ...accessKey.capabilities ], expiresAt: accessKey.expiresAt?.date.slice( 0, 10 ) ?? "" };
         outcome = null;
         mode = "edit";
+        await tick();
+        editor?.querySelector( "input" )?.focus();
     };
 
     /**
@@ -81,6 +90,7 @@
             mode = "view";
             outcome = { text: m.keys_saved(), failed: false };
             onchange( result.data );
+            await focusAfterUpdate( editId );
 
             return;
         }
@@ -120,19 +130,33 @@
         {
             outcome = { text: m.keys_revoked_done(), failed: false };
             onchange( result.data );
+            await focusAfterUpdate( rowId );
 
             return;
         }
 
         fail( result.error );
+        await focusAfterUpdate( revokeId );
+    };
+
+    /**
+     * Goes back to the buttons of the row, and gives the focus back to the one that was pressed.
+     *
+     * @param buttonId Identifier of that button.
+     * @author Claude
+     */
+    const cancel = ( buttonId: string ): void =>
+    {
+        mode = "view";
+        void focusAfterUpdate( buttonId );
     };
 </script>
 
-<li class="grid gap-3 px-4 py-4">
+<li class="grid gap-3 px-4 py-4" id={rowId} tabindex="-1">
     <div class="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-start md:gap-4">
         <div class="min-w-0">
             <P class="flex flex-wrap items-center gap-2 font-medium text-zinc-950 dark:text-zinc-50">
-                <span class="truncate">{accessKey.name}</span>
+                <span class="truncate" title={accessKey.name}>{accessKey.name}</span>
 
                 {#if accessKey.current}
                     <Badge color="primary" rounded>{m.keys_current()}</Badge>
@@ -141,7 +165,7 @@
                 {#if isRevoked}
                     <Badge class={NEUTRAL_BADGE} color="gray" rounded>{m.keys_state_revoked()}</Badge>
                 {:else if accessKey.active}
-                    <Badge color="green" rounded>{m.common_active()}</Badge>
+                    <Badge color="green" rounded>{m.keys_state_active()}</Badge>
                 {:else}
                     <Badge class={NEUTRAL_BADGE} color="gray" rounded>{m.keys_state_expired()}</Badge>
                 {/if}
@@ -167,6 +191,13 @@
                 </ul>
             {:else}
                 <P class="mt-2 text-xs text-zinc-600 dark:text-zinc-400">{m.keys_capabilities_none()}</P>
+            {/if}
+
+            {#if accessKey.allowedOrigins.length > 0}
+                <P class="mt-2 text-xs wrap-anywhere text-zinc-600 dark:text-zinc-400">
+                    {m.keys_origins()}
+                    <span class="font-mono">{accessKey.allowedOrigins.join( ", " )}</span>
+                </P>
             {/if}
 
             {#if accessKey.current}
@@ -196,25 +227,45 @@
                     <span class="text-zinc-600 dark:text-zinc-400">{m.keys_revoke_help()}</span>
                 </P>
 
-                <Button size="xs" color="alternative" disabled={running} onclick={() => ( mode = "view" )}>{m.common_cancel()}</Button>
-
-                <Button class={`gap-1.5 ${ DANGER_BUTTON }`} size="xs" color="alternative" disabled={running} onclick={revoke}>
-                    {#if running}
-                        <Spinner size="4" color="gray" />
-                    {:else}
-                        <Icon name="trash" class="size-3.5" />
-                    {/if}
-
-                    {m.keys_revoke_confirm()}
+                <Button
+                    class="min-h-11 sm:min-h-0"
+                    size="xs"
+                    color="alternative"
+                    disabled={running}
+                    onclick={() => cancel( revokeId )}
+                >
+                    {m.common_cancel()}
                 </Button>
+
+                <ConfirmButton
+                    label={m.keys_revoke_confirm()}
+                    icon="trash"
+                    destructive
+                    {running}
+                    onclick={() => void revoke()}
+                />
             </div>
         {:else if isEditable && mode === "view"}
             <div class="flex items-center gap-1.5">
-                <Button size="xs" color="alternative" aria-label={m.keys_edit_label( { name: accessKey.name } )} onclick={edit}>
+                <Button
+                    id={editId}
+                    class="min-h-11 sm:min-h-0"
+                    size="xs"
+                    color="alternative"
+                    aria-label={m.keys_edit_label( { name: accessKey.name } )}
+                    onclick={edit}
+                >
                     {m.keys_edit()}
                 </Button>
 
-                <Button size="xs" color="alternative" aria-label={m.keys_revoke_label( { name: accessKey.name } )} onclick={askRevoke}>
+                <Button
+                    id={revokeId}
+                    class="min-h-11 sm:min-h-0"
+                    size="xs"
+                    color="alternative"
+                    aria-label={m.keys_revoke_label( { name: accessKey.name } )}
+                    onclick={askRevoke}
+                >
                     {m.keys_revoke()}
                 </Button>
             </div>
@@ -225,12 +276,20 @@
         <form
             class="grid gap-4 rounded-lg border border-zinc-200 bg-zinc-50 p-3.5 dark:border-zinc-800 dark:bg-zinc-950/60"
             aria-label={m.keys_edit_label( { name: accessKey.name } )}
+            bind:this={editor}
             onsubmit={save}
         >
             <KeyEditorFields bind:input disabled={running} />
 
             <div class="flex flex-wrap justify-end gap-2">
-                <Button size="sm" color="alternative" disabled={running} onclick={() => ( mode = "view" )}>{m.common_cancel()}</Button>
+                <Button
+                    size="sm"
+                    color="alternative"
+                    disabled={running}
+                    onclick={() => cancel( editId )}
+                >
+                    {m.common_cancel()}
+                </Button>
 
                 <Button class="gap-1.5" size="sm" type="submit" color="primary" disabled={running}>
                     {#if running}
