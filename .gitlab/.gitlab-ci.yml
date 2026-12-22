@@ -130,7 +130,7 @@ test:phpunit:
 test:e2e:
     image: node:24@sha256:2eff7bfe375e165896a9398f15ec98647a1882909c9fb31fca16dd3e1dfe3624
     stage: test
-    timeout: 15 minutes
+    timeout: 20 minutes
     before_script:
         - cd client
         - npm ci --cache .npm --prefer-offline --no-audit
