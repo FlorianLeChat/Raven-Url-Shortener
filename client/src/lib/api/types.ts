@@ -107,6 +107,19 @@ export type Link = {
 };
 
 /**
+ * Management key described by `GET /v1/api-key`: how many links it manages, how many it may manage, the slug of the
+ * latest one, `null` when it lost its last link meanwhile, and its expiration date.
+ *
+ * @author Claude
+ */
+export type ManagementKey = {
+    links: number;
+    maxLinks: number;
+    latestSlug: string | null;
+    expiresAt: ApiDate;
+};
+
+/**
  * Violation of one field, translated by the API.
  *
  * @author Claude
@@ -315,6 +328,7 @@ export type RateLimitSettings = {
 export type InstanceAdminSettings = {
     frontendUrl: string;
     mqttTlsPortsOnly: boolean;
+    maxLinksPerKey: number;
     privateApi: { enabled: boolean; allowedOrigins: string[]; hasKey: boolean };
     rateLimits: RateLimitSettings;
     smtp: {
@@ -350,6 +364,7 @@ export type InstanceAdminSettings = {
 export type InstanceSettingsInput = {
     frontendUrl: string;
     mqttTlsPortsOnly: boolean;
+    maxLinksPerKey: number;
     captcha: { enabled: boolean };
     privateApi: { enabled: boolean; allowedOrigins: string[]; key: string | null };
     rateLimits: RateLimitSettings;

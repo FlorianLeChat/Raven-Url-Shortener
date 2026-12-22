@@ -45,7 +45,10 @@ info:
 
         - **API key** (`Authorization: Bearer <key>`): created with the link when `options.apiManagement`
           is `true`, and returned only once, in the response that creates the link or rotates its key. Store it:
-          you cannot read it again. You need it to update or delete the link. It expires after three months
+          you cannot read it again. You need it to update or delete the link. One key can manage several links:
+          send it to `POST /v1/link` to create a link on it, or to `POST /v1/link/{identifier}/api-key/attach` to
+          move an existing link to it. Its webhook, MQTT broker, reminder address and expiration date then apply to
+          all of them. It replaces neither the CAPTCHA nor the rate limit. It expires after three months
           unless you rotate it first. Once expired, it gets `403` everywhere except on its own rotation,
           which stays open for 30 days: the refusal gives the deadline in the
           `X-RVN-Api-Key-Rotation-Deadline` header. After those 30 days, the key is replaced for good.
@@ -135,7 +138,9 @@ info:
         The API sends an event when something happens to a link. The server operator can receive every
         event of every link on their own webhook and MQTT broker, set by the administrator (see
         `PATCH /v1/instance`). A link creator can receive the events of their own link: set `options.webhookUrl`,
-        together with `options.apiManagement`, and choose the events in `options.webhookEvents`.
+        together with `options.apiManagement`, and choose the events in `options.webhookEvents`. The webhook and the
+        MQTT broker belong to the management key: they receive the events of every link of that key, and
+        `link.slug` in the body names the link.
 
         | Event | Sent when | `data` |
         | --- | --- | --- |
@@ -145,8 +150,8 @@ info:
         | `link.deleted` | the link is deleted | `{"reason": "owner", "admin", "cleanup" or "max_visits"}` |
         | `link.expiring` | the link expires within a day | `{}` |
         | `link.expired` | the expiration date has passed | `{}` |
-        | `link.api_key_expiring` | the API key expires within a week, then within a day | `{"expiresAt": "<date>"}` |
-        | `link.api_key_expired` | the API key has expired | `{"expiresAt": "<date>", "rotationDeadline": "<date>"}` |
+        | `link.api_key_expiring` | the API key expires within a week, then within a day | `{"slugs": ["my-link", ...], "expiresAt": "<date>"}` |
+        | `link.api_key_expired` | the API key has expired | `{"slugs": [...], "expiresAt": "<date>", "rotationDeadline": "<date>"}` |
         | `link.trusted` | an update, a review or the administrator makes the link trusted | `{}` |
         | `link.reported` | someone reports the link (operator only) | `{"report": "<id>", "reason": "..."}` |
         | `link.report_reviewed` | an administrator reviews a report | `{"report": "<id>", "status": "..."}` |
@@ -167,7 +172,8 @@ info:
 
         A webhook receives a `POST` request with the JSON body below. The link has the same shape as in the API
         responses, without its API key, that key's expiration date, its webhook and its MQTT broker. Nothing describes
-        the visitor. The API key events give the dates in `data`, never the key. `environment`
+        the visitor. The API key events give the dates in `data`, never the key. They are sent once per key:
+        `link` is its oldest link, and `data.slugs` lists the slugs of all its links. `environment`
         names the deployment that sent the event (`production`, `test` or `development`), and `version`
         is the API version. `occurredAt` is an ISO 8601 date.
 
@@ -696,6 +702,13 @@ paths:
                 That URL must first answer a verification request with its challenge (see the Webhooks and MQTT
                 section).
 
+                To put the link on a management key you already hold, send that key in the `Authorization` header.
+                `GET /v1/api-key` checks it beforehand. No new key is issued: `options.apiKey` is `null`, `options.apiManagement` is ignored, and the link
+                follows the expiration date, webhook, MQTT broker and reminder address of the key. Any of these options
+                sent in the body **changes them for all the links of the key**. The CAPTCHA and the rate limit still
+                apply. An invalid or expired key answers `403`, and a key that already manages as many links as the
+                administrator allows answers `409`.
+
                 The administrator can close the creation of links, the webhooks or the MQTT brokers for the instance
                 (see `PATCH /v1/instance`): the request then answers `403`. The administrator API key goes through
                 them, and skips the requests to the target URL, the webhook and the MQTT broker: it can shorten an
@@ -705,6 +718,8 @@ paths:
             security:
                 -   {}
                 -   PrivateApiKeyAuth: []
+                -   ApiKeyAuth: []
+                -   AdminApiKeyAuth: []
             x-codeSamples:
                 -   lang: Shell
                     label: cURL
@@ -712,6 +727,13 @@ paths:
                         curl -X POST https://api.url.florian-dev.fr/v1/link \
                             -H "Content-Type: application/json" \
                             -d '{"url": "https://www.example.org/a/very/long/path", "slug": "my-link"}'
+                -   lang: Shell
+                    label: cURL (existing management key)
+                    source: |
+                        curl -X POST https://api.url.florian-dev.fr/v1/link \
+                            -H "Authorization: Bearer kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s=" \
+                            -H "Content-Type: application/json" \
+                            -d '{"url": "https://www.example.org/a/very/long/path", "slug": "my-second-link"}'
             requestBody:
                 required: true
                 content:
@@ -849,6 +871,8 @@ paths:
                     $ref: '#/components/responses/ValidationFailed'
                 '403':
                     $ref: '#/components/responses/CreationForbidden'
+                '409':
+                    $ref: '#/components/responses/ManagementKeyFull'
                 '413':
                     $ref: '#/components/responses/PayloadTooLarge'
                 '415':
@@ -1124,8 +1148,10 @@ paths:
                 The target URL is checked again, as on creation. A disabled or reported link cannot be updated.
                 Raising `options.maxVisits` above `options.visits` reopens a link that ran out of visits.
 
-                Setting `options.apiManagement` to `false` deletes the API key, the webhook and the MQTT broker:
-                **the link can then never be updated or deleted again**. A new `options.webhookUrl` returns a new
+                Setting `options.apiManagement` to `false` takes the link off its API key, deleted with its webhook and
+                its MQTT broker when it manages no other link:
+                **the link can then never be updated or deleted again**. The webhook, MQTT broker and reminder address
+                are those of the key: changing them changes them for all its links. A new `options.webhookUrl` returns a new
                 `options.webhook.secret`, only in this response. An empty one deletes the webhook, and an empty
                 `options.mqttUrl` deletes the broker. Updating a destination enables it again.
 
@@ -1312,9 +1338,10 @@ paths:
             operationId: deleteLink
             summary: 'Delete a short link'
             description: >-
-                Delete a short link by its UUID or custom slug, along with its reports, API key, webhook
-                and MQTT broker. The webhook and broker receive `link.deleted` first. A disabled or reported link
-                cannot be deleted.
+                Delete a short link by its UUID or custom slug, along with its reports. Its API key, webhook and MQTT
+                broker go with it when the key manages no other link. The webhook and broker receive `link.deleted` first. A disabled link
+                can be deleted. A reported link cannot be until its review, nor can its owner delete a link an
+                administrator disabled by accepting a report.
             security:
                 -   ApiKeyAuth: []
                 -   AdminApiKeyAuth: []
@@ -1338,6 +1365,91 @@ paths:
                     $ref: '#/components/responses/ManagementForbidden'
                 '404':
                     $ref: '#/components/responses/LinkNotFound'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+    /v1/api-key:
+        get:
+            tags:
+                - Link
+            operationId: getManagementKey
+            summary: 'Check a management key'
+            description: |
+                Describe the management key sent in the `Authorization` header, without naming one of its links: how many
+                links it manages, how many it may manage, its latest link and its expiration date. Check a key this way
+                before creating links with it (see `POST /v1/link`).
+
+                The administrator API key is refused with `401`.
+            security:
+                -   ApiKeyAuth: []
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl https://api.url.florian-dev.fr/v1/api-key \
+                            -H "Authorization: Bearer kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s="
+            responses:
+                '200':
+                    description: 'Management key'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                required:
+                                    - links
+                                    - maxLinks
+                                    - latestSlug
+                                    - expiresAt
+                                properties:
+                                    links:
+                                        type: integer
+                                        description: 'Number of links the key manages.'
+                                    maxLinks:
+                                        type: integer
+                                        description: >-
+                                            Most links one key may manage on this instance. A key above a lowered cap
+                                            keeps its links and accepts no more.
+                                    latestSlug:
+                                        type: string
+                                        nullable: true
+                                        description: >-
+                                            Slug of the latest link of the key, or `null` when another request removed
+                                            its last link meanwhile.
+                                    expiresAt:
+                                        $ref: '#/components/schemas/DateTime'
+                            example:
+                                links: 12
+                                maxLinks: 100
+                                latestSlug: my-link
+                                expiresAt:
+                                    date: '2027-03-22 08:16:23.000000'
+                                    timezone_type: 3
+                                    timezone: Europe/Paris
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    description: 'Invalid or expired management key, or private API key or origin rejected'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        X-RVN-Api-Key-Rotation-Deadline:
+                            $ref: '#/components/headers/X-RVN-Api-Key-Rotation-Deadline'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                code: 403
+                                message: 'This key is not valid. Check it and try again.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '429':
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
@@ -1985,11 +2097,12 @@ paths:
             description: |
                 Replace a short link's API key with a new one, valid for three months from now, and return
                 it once in `options.apiKey`. Store it: it cannot be read again. The old key is rejected
-                from then on. The link's webhook and MQTT broker stay as they are.
+                from then on. The webhook and MQTT broker of the key stay as they are, and the new key manages every
+                link the old one did.
 
                 Rotate the key before it expires to keep managing the link. For 30 days, an expired key is rejected
                 everywhere except here, with its rotation deadline in the `X-RVN-Api-Key-Rotation-Deadline` header.
-                After that, the key is replaced by one that is never disclosed, and the link can no longer
+                After that, the key is replaced by one that is never disclosed, and its links can no longer
                 be managed through the API.
 
                 A disabled or reported link cannot be rotated. The request sends `link.updated` with
@@ -2063,6 +2176,432 @@ paths:
                     $ref: '#/components/responses/ManagementForbidden'
                 '404':
                     $ref: '#/components/responses/LinkNotFound'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+    /v1/link/{identifier}/api-key/links:
+        parameters:
+            -   $ref: '#/components/parameters/Link'
+        get:
+            tags:
+                - Link
+            operationId: listKeyLinks
+            summary: 'List the links of a management key'
+            description: |
+                List the links managed by the same API key as this one, itself included, 20 per page, newest first.
+                Disabled and reported links are listed too. The administrator reads the links of any key.
+            security:
+                -   ApiKeyAuth: []
+                -   AdminApiKeyAuth: []
+            parameters:
+                -   in: query
+                    name: page
+                    required: false
+                    description: 'Page number, starting at 1.'
+                    schema:
+                        type: integer
+                        minimum: 1
+                        default: 1
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl "https://api.url.florian-dev.fr/v1/link/my-link/api-key/links?page=1" \
+                            -H "Authorization: Bearer kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s="
+            responses:
+                '200':
+                    description: 'Page of links'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                required:
+                                    - items
+                                    - total
+                                    - page
+                                    - pageSize
+                                properties:
+                                    items:
+                                        type: array
+                                        items:
+                                            $ref: '#/components/schemas/Link'
+                                    total:
+                                        type: integer
+                                        description: 'Number of links the key manages, across all pages.'
+                                    page:
+                                        type: integer
+                                        description: 'Number of the returned page.'
+                                    pageSize:
+                                        type: integer
+                                        description: 'Maximum number of links per page.'
+                            example:
+                                items:
+                                    -   id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d6
+                                        url: 'https://www.youtube.com/watch?v=HkJNRcQDE08'
+                                        slug: test4
+                                        enabled: true
+                                        trusted: false
+                                        reported: false
+                                        options:
+                                            passwordProtected: false
+                                            expiresAt: null
+                                            visits: 0
+                                            maxVisits: null
+                                            maxVisitsAction: expire
+                                            apiKey: null
+                                            apiKeyExpiresAt:
+                                                date: '2027-03-22 08:16:23.000000'
+                                                timezone_type: 3
+                                                timezone: Europe/Paris
+                                            webhook: null
+                                            mqtt: null
+                                            reminder: null
+                                        createdAt:
+                                            date: '2026-12-22 08:14:02.000000'
+                                            timezone_type: 3
+                                            timezone: Europe/Paris
+                                        updatedAt: null
+                                        visitedAt: null
+                                    -   id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d9
+                                        url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+                                        slug: test1
+                                        enabled: true
+                                        trusted: false
+                                        reported: false
+                                        options:
+                                            passwordProtected: false
+                                            expiresAt: null
+                                            visits: 0
+                                            maxVisits: null
+                                            maxVisitsAction: expire
+                                            apiKey: null
+                                            apiKeyExpiresAt:
+                                                date: '2027-03-22 08:16:23.000000'
+                                                timezone_type: 3
+                                                timezone: Europe/Paris
+                                            webhook: null
+                                            mqtt: null
+                                            reminder: null
+                                        createdAt:
+                                            date: '2026-12-22 08:12:40.000000'
+                                            timezone_type: 3
+                                            timezone: Europe/Paris
+                                        updatedAt: null
+                                        visitedAt: null
+                                total: 2
+                                page: 1
+                                pageSize: 20
+                '400':
+                    description: 'Page below 1, or link without API key read by the administrator'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                anyOf:
+                                    -   $ref: '#/components/schemas/ValidationError'
+                                    -   $ref: '#/components/schemas/Error'
+                            examples:
+                                page:
+                                    summary: 'Page below 1'
+                                    value:
+                                        code: 400
+                                        message: 'An error occurred during data validation.'
+                                        errors:
+                                            page:
+                                                -   code: TOO_LOW_ERROR
+                                                    value: 0
+                                                    message: 'This value should be greater than or equal to 1.'
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                                noApiKey:
+                                    summary: 'Link without API key'
+                                    value:
+                                        code: 400
+                                        message: 'This short link has no management key.'
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    $ref: '#/components/responses/ManagementForbidden'
+                '404':
+                    $ref: '#/components/responses/LinkNotFound'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+    /v1/link/{identifier}/api-key/attach:
+        parameters:
+            -   $ref: '#/components/parameters/Link'
+        post:
+            tags:
+                - Link
+            operationId: attachLink
+            summary: 'Move a short link to another management key'
+            description: |
+                Move a short link to another API key, which then manages it along with its other links. The request proves
+                both keys: the current one in the `Authorization` header, the target one in the body.
+
+                The link takes the expiration date, webhook, MQTT broker and reminder address of the target key. The key it
+                leaves is **deleted at once, with its webhook, MQTT broker and reminder address, when the link was its last
+                one** (see `GET /v1/link/{identifier}/api-key/links`).
+
+                The administrator can move any link, one without an API key included, but still sends the target key. A
+                disabled or reported link cannot be moved, and neither key can be expired. The request sends `link.updated`
+                with the `options.apiKey` field to the webhook and broker of the key the link leaves.
+            security:
+                -   ApiKeyAuth: []
+                -   AdminApiKeyAuth: []
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl -X POST https://api.url.florian-dev.fr/v1/link/my-link/api-key/attach \
+                            -H "Authorization: Bearer kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s=" \
+                            -H "Content-Type: application/json" \
+                            -d '{"apiKey": "vJ+gxQkQ5lZ/lTOvdIJTVCRh4P+jsX1MYugqXC8KgUo="}'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required:
+                                - apiKey
+                            properties:
+                                apiKey:
+                                    type: string
+                                    description: 'API key the link moves to, valid and below the limit of links per key.'
+                        example:
+                            apiKey: 'vJ+gxQkQ5lZ/lTOvdIJTVCRh4P+jsX1MYugqXC8KgUo='
+            responses:
+                '200':
+                    description: 'Link moved to the target key'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Link'
+                            example:
+                                id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d9
+                                url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+                                slug: test1
+                                enabled: true
+                                trusted: false
+                                reported: false
+                                options:
+                                    passwordProtected: false
+                                    expiresAt: null
+                                    visits: 0
+                                    maxVisits: null
+                                    maxVisitsAction: expire
+                                    apiKey: null
+                                    apiKeyExpiresAt:
+                                        date: '2027-03-22 08:16:23.000000'
+                                        timezone_type: 3
+                                        timezone: Europe/Paris
+                                    webhook: null
+                                    mqtt: null
+                                    reminder: null
+                                createdAt:
+                                    date: '2026-12-22 08:12:40.000000'
+                                    timezone_type: 3
+                                    timezone: Europe/Paris
+                                updatedAt:
+                                    date: '2026-12-22 08:16:24.467661'
+                                    timezone_type: 3
+                                    timezone: Europe/Paris
+                                visitedAt: null
+                '400':
+                    description: 'Target key refused. The key is left out of the error'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ValidationError'
+                            examples:
+                                invalid:
+                                    summary: 'Unknown target key'
+                                    value:
+                                        code: 400
+                                        message: 'An error occurred during data validation.'
+                                        errors:
+                                            apiKey:
+                                                -   code: INVALID_API_KEY_ERROR
+                                                    value: null
+                                                    message: 'This management key is not valid. Check it and try again.'
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                                expired:
+                                    summary: 'Expired target key'
+                                    value:
+                                        code: 400
+                                        message: 'An error occurred during data validation.'
+                                        errors:
+                                            apiKey:
+                                                -   code: EXPIRED_API_KEY_ERROR
+                                                    value: null
+                                                    message: >-
+                                                        This management key has expired. Rotate it before you attach a
+                                                        short link to it.
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    $ref: '#/components/responses/ManagementForbidden'
+                '404':
+                    $ref: '#/components/responses/LinkNotFound'
+                '409':
+                    description: 'Link already on the target key, or target key at the limit of links per key'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            examples:
+                                alreadyAttached:
+                                    summary: 'Link already on the target key'
+                                    value:
+                                        code: 409
+                                        message: 'This short link already has this management key.'
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                                full:
+                                    summary: 'Target key at the limit'
+                                    value:
+                                        code: 409
+                                        message: >-
+                                            This management key already manages 100 short links, the most this
+                                            instance allows.
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '413':
+                    $ref: '#/components/responses/PayloadTooLarge'
+                '415':
+                    $ref: '#/components/responses/UnsupportedMediaType'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+    /v1/link/{identifier}/api-key/detach:
+        parameters:
+            -   $ref: '#/components/parameters/Link'
+        post:
+            tags:
+                - Link
+            operationId: detachLink
+            summary: 'Give a short link its own management key'
+            description: |
+                Take a short link off the API key it shares and give it a new key of its own, valid for three months and
+                returned once in `options.apiKey`. Store it: it cannot be read again.
+
+                The webhook, MQTT broker and reminder address stay with the shared key: the new one starts without any. A key
+                that manages a single link answers `409`: rotate it instead. A disabled or reported link cannot be detached.
+                The request sends `link.updated` with the `options.apiKey` field to the webhook and broker of the shared key.
+            security:
+                -   ApiKeyAuth: []
+                -   AdminApiKeyAuth: []
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl -X POST https://api.url.florian-dev.fr/v1/link/my-link/api-key/detach \
+                            -H "Authorization: Bearer kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s="
+            responses:
+                '200':
+                    description: 'Link detached, with its new API key'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Link'
+                            example:
+                                id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d6
+                                url: 'https://www.youtube.com/watch?v=HkJNRcQDE08'
+                                slug: test4
+                                enabled: true
+                                trusted: false
+                                reported: false
+                                options:
+                                    passwordProtected: false
+                                    expiresAt: null
+                                    visits: 0
+                                    maxVisits: null
+                                    maxVisitsAction: expire
+                                    apiKey: 'vJ+gxQkQ5lZ/lTOvdIJTVCRh4P+jsX1MYugqXC8KgUo='
+                                    apiKeyExpiresAt:
+                                        date: '2027-03-22 08:16:23.000000'
+                                        timezone_type: 3
+                                        timezone: Europe/Paris
+                                    webhook: null
+                                    mqtt: null
+                                    reminder: null
+                                createdAt:
+                                    date: '2026-12-22 08:14:02.000000'
+                                    timezone_type: 3
+                                    timezone: Europe/Paris
+                                updatedAt:
+                                    date: '2026-12-22 08:16:24.467661'
+                                    timezone_type: 3
+                                    timezone: Europe/Paris
+                                visitedAt: null
+                '400':
+                    description: 'Link without API key, detached by the administrator'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                code: 400
+                                message: 'This short link has no management key.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    $ref: '#/components/responses/ManagementForbidden'
+                '404':
+                    $ref: '#/components/responses/LinkNotFound'
+                '409':
+                    description: 'Key that manages no other link'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                code: 409
+                                message: 'This management key manages this short link only. Rotate it to get a new one.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '429':
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
@@ -3277,6 +3816,8 @@ paths:
                   443. On by default: the API resolves the host of a broker again at each connection, so another
                   port lets a changed DNS answer point it at a service of the private network. While it is on, a
                   broker saved on another port receives no event.
+                - `maxLinksPerKey`: the links one management key can manage, 100 by default. A key above a lowered limit
+                  keeps its links but accepts no more.
                 - `frontendUrl`: address of the website, used for the links in the emails.
                 - `captcha`: turns the CAPTCHA on or off. The server draws the key signing the challenges the first
                   time it is turned on; a body cannot set it.
@@ -3346,6 +3887,7 @@ paths:
                                 settings:
                                     frontendUrl: 'https://url.example.org'
                                     mqttTlsPortsOnly: true
+                                    maxLinksPerKey: 100
                                     privateApi:
                                         enabled: false
                                         allowedOrigins: []
@@ -3505,6 +4047,7 @@ paths:
                                 settings:
                                     frontendUrl: 'https://url.example.org'
                                     mqttTlsPortsOnly: true
+                                    maxLinksPerKey: 100
                                     privateApi:
                                         enabled: false
                                         allowedOrigins: []
@@ -3721,8 +4264,8 @@ components:
             type: http
             scheme: bearer
             description: >-
-                API key returned once, when a link is created with `options.apiManagement` set to `true`
-                or when its key is rotated. Send it as `Authorization: Bearer <key>`.
+                API key returned once, when a link is created with `options.apiManagement` set to `true`,
+                when its key is rotated or when it is detached from a shared key. Send it as `Authorization: Bearer <key>`.
         PasswordAuth:
             type: apiKey
             in: header
@@ -4102,6 +4645,21 @@ components:
                                     This request is sent with this access key: change or revoke it with another
                                     administrator key.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+        ManagementKeyFull:
+            description: 'Management key at the limit of links per key'
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Error'
+                    example:
+                        code: 409
+                        message: 'This management key already manages 100 short links, the most this instance allows.'
+                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         AdminApiKeyInvalid:
             description: 'Invalid administrator API key, or private API key or origin rejected'
             headers:
@@ -4127,14 +4685,15 @@ components:
                                 message: >-
                                     This management key has expired. Rotate it with
                                     "POST /v1/link/{identifier}/api-key/rotate" before 2027-01-11T09:12:43+01:00,
-                                    or the link can no longer be managed.
+                                    or its links can no longer be managed.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         expiredApiKeyForGood:
                             summary: 'API key expired more than 30 days ago'
                             value:
                                 code: 403
                                 message: >-
-                                    This management key expired more than 30 days ago, so the link can no longer be managed.
+                                    This management key expired more than 30 days ago, so its links can no longer be
+                                    managed.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         invalidPrivateApiKey:
                             summary: 'Private API key or access key rejected'
@@ -4175,7 +4734,9 @@ components:
                                 message: 'Access denied: requests from this origin are not allowed.'
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         CreationForbidden:
-            description: 'Feature closed for the instance, or private API key, access key or browser origin rejected'
+            description: >-
+                Feature closed for the instance, management key of the "Authorization" header invalid or expired, or
+                private API key, access key or browser origin rejected
             headers:
                 X-RVN-Request-Id:
                     $ref: '#/components/headers/X-RVN-Request-Id'
@@ -4186,6 +4747,12 @@ components:
                     schema:
                         $ref: '#/components/schemas/Error'
                     examples:
+                        invalidApiKey:
+                            summary: 'Invalid management key'
+                            value:
+                                code: 403
+                                message: 'This key is not valid. Check it and try again.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         linkCreationDisabled:
                             summary: 'Creation of links closed'
                             value:
@@ -4225,8 +4792,8 @@ components:
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         ManagementForbidden:
             description: >-
-                Invalid or expired API key, disabled or reported link, owner enabling a link disabled after a
-                review, webhook or MQTT broker closed for the instance, or private API key or origin rejected
+                Invalid or expired API key, disabled or reported link, owner enabling or deleting a link disabled
+                after a review, webhook or MQTT broker closed for the instance, or private API key or origin rejected
             headers:
                 X-RVN-Request-Id:
                     $ref: '#/components/headers/X-RVN-Request-Id'
@@ -4252,12 +4819,12 @@ components:
                                 message: 'This short link was disabled by its owner or by an administrator.'
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         disabledAfterReview:
-                            summary: 'Owner enabling a link disabled after a review'
+                            summary: 'Owner enabling or deleting a link disabled after a review'
                             value:
                                 code: 403
                                 message: >-
-                                    An administrator disabled this short link after reviewing a report. It cannot be
-                                    enabled again.
+                                    An administrator disabled this short link after reviewing a report. Only an
+                                    administrator can enable or delete it.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         reported:
                             summary: 'Link reported'
@@ -4500,7 +5067,7 @@ components:
                 enabled:
                     type: boolean
                     title: 'Whether the link is enabled'
-                    description: 'A disabled link must not redirect its visitors and cannot be updated or deleted.'
+                    description: 'A disabled link must not redirect its visitors and cannot be updated.'
                 trusted:
                     type: boolean
                     title: 'Whether the link is trusted'
@@ -4570,9 +5137,10 @@ components:
                 apiKey:
                     type: string
                     nullable: true
-                    title: 'API key of the link, returned only when the link is created or its key is rotated'
+                    title: 'API key of the link, returned only when the link is created or detached, or its key is rotated'
                     description: >-
-                        32 random bytes encoded in base64. Always `null` in other responses.
+                        32 random bytes encoded in base64. Always `null` in other responses, and when the link is
+                        created on an existing key.
                 apiKeyExpiresAt:
                     allOf:
                         -   $ref: '#/components/schemas/NullableDateTime'
@@ -4750,8 +5318,8 @@ components:
                     type: boolean
                     description: >-
                         On creation, generates an API key to manage the link, returned only in that response
-                        (`false` by default). On an update, `false` deletes the API key, the webhook and the MQTT broker
-                        for good. `true` keeps the current key but never creates one.
+                        (`false` by default). On an update, `false` takes the link off its key for good, and deletes
+                        that key, its webhook and its MQTT broker when it manages no other link. `true` keeps the current key but never creates one.
                 reminderEmail:
                     type: string
                     maxLength: 100
@@ -4762,7 +5330,8 @@ components:
                         receives a confirmation email in the language of the request, shared by all links given the
                         same address within 2 minutes. It gets no reminder until it is confirmed (see
                         `POST /v1/reminder-email/confirm`). Sending the same address changes nothing, and an
-                        empty string removes it. The address is stored encrypted and deleted with the link.
+                        empty string removes it. The address belongs to the key: one email names all its links. It is
+                        stored encrypted and deleted with the key.
                 webhookUrl:
                     oneOf:
                         -   $ref: '#/components/schemas/LinkWebhookUrl'
@@ -5279,6 +5848,7 @@ components:
             required:
                 - frontendUrl
                 - mqttTlsPortsOnly
+                - maxLinksPerKey
                 - privateApi
                 - rateLimits
                 - smtp
@@ -5291,6 +5861,11 @@ components:
                 mqttTlsPortsOnly:
                     type: boolean
                     title: 'Whether the MQTT brokers of the links must listen on port 8883 or 443'
+                maxLinksPerKey:
+                    type: integer
+                    minimum: 1
+                    maximum: 10000
+                    title: 'Links one management key can manage'
                 privateApi:
                     type: object
                     required:
@@ -5464,6 +6039,12 @@ components:
                     description: >-
                         Restricts the MQTT brokers of the links to ports 8883 and 443 (`true`, the default), or lets
                         them use any port (`false`).
+                maxLinksPerKey:
+                    type: integer
+                    nullable: true
+                    minimum: 1
+                    maximum: 10000
+                    description: 'Links one management key can manage, 100 by default.'
                 frontendUrl:
                     type: string
                     nullable: true

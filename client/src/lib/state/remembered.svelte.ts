@@ -92,7 +92,7 @@ class Remembered
     }
 
     /**
-     * Follows a change of a remembered link: a new slug, or a new key after a rotation. A link the browser does not
+     * Follows a change of a remembered link: a new slug, or the key it moved to. A link the browser does not
      * remember stays forgotten.
      *
      * @param previousId UUID of the link before the change, which a replacement of the UUID moves.
@@ -109,6 +109,33 @@ class Remembered
         {
             this.#store( moved );
         }
+    }
+
+    /**
+     * Follows the rotation of a key, for every remembered link that shares it.
+     *
+     * @param id UUID of the link the rotation went through, whose key is the former one.
+     * @param key API key that replaces it.
+     */
+    followRotation( id: string, key: string )
+    {
+        const former = this.links.find( ( entry ) => entry.id === id )?.key;
+
+        if ( former !== undefined )
+        {
+            this.replaceKey( former, key );
+        }
+    }
+
+    /**
+     * Replaces a key by another in every remembered link that has it.
+     *
+     * @param former API key that no longer works.
+     * @param key API key that replaces it.
+     */
+    replaceKey( former: string, key: string )
+    {
+        this.#store( this.links.map( ( entry ) => ( entry.key === former ? { ...entry, key } : entry ) ) );
     }
 
     /**

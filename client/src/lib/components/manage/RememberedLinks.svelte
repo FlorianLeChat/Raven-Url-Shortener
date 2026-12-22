@@ -7,6 +7,7 @@
      *
      * @author Claude
      */
+    import { tick } from "svelte";
     import * as m from "#lib/locales/messages.js";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
@@ -16,6 +17,22 @@
     let { busy = false, onopen }: { busy?: boolean; onopen: ( entry: RememberedLink ) => void } = $props();
 
     const titleId = $props.id();
+
+    /**
+     * Forgets a link, then moves the focus to the title of the list, or of the page once the list is gone.
+     *
+     * @param id UUID of the link.
+     * @author Claude
+     */
+    const forget = async ( id: string ): Promise<void> =>
+    {
+        remembered.forget( id );
+        await tick();
+
+        const title = document.getElementById( titleId ) ?? document.querySelector( "h1" );
+
+        title?.focus();
+    };
 </script>
 
 <section
@@ -23,7 +40,7 @@
     aria-labelledby={titleId}
 >
     <div class="border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-        <Heading class="text-base font-semibold text-zinc-950 dark:text-zinc-50" tag="h2" id={titleId}>
+        <Heading class="text-base font-semibold text-zinc-950 dark:text-zinc-50" tag="h2" id={titleId} tabindex={-1}>
             {m.manage_remembered_title()}
         </Heading>
     </div>
@@ -35,7 +52,7 @@
 
                 <div class="flex gap-1.5">
                     <Button
-                        class="gap-1.5"
+                        class="min-h-11 gap-1.5 sm:min-h-0"
                         size="xs"
                         color="alternative"
                         disabled={busy}
@@ -47,10 +64,10 @@
                     </Button>
 
                     <Button
-                        class="gap-1.5"
+                        class="min-h-11 gap-1.5 sm:min-h-0"
                         size="xs"
                         color="alternative"
-                        onclick={() => remembered.forget( entry.id )}
+                        onclick={() => forget( entry.id )}
                         aria-label={m.manage_remembered_forget_label( { slug: entry.slug } )}
                     >
                         <Icon name="trash" class="size-3.5" />

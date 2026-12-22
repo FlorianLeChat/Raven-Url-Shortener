@@ -27,8 +27,9 @@ use App\Infrastructure\Persistence\Repository\DoctrineLinkRepository;
 
 /**
  * Daily task deleting the links expired for more than a day, left unvisited for more than a year
- *  (a link never visited counts from its creation), or out of visits when their creator chose to delete them then. Each deletion sends `link.deleted`
- *  once the command ends (see LinkEventNotifier).
+ *  (a link never visited counts from its creation), or out of visits when their creator chose to delete them then.
+ * Each deletion sends `link.deleted` once the command ends (see LinkEventNotifier), and a management key left
+ *  without any link is deleted with them.
  * The links are read and deleted by batches of BATCH_SIZE, the entity manager cleared after each one,
  *  so the memory used does not grow with their number. Each batch starts after the identifier of the last link
  *  of the one before, on the primary key: the conditions of the query use no index together, so starting again
@@ -102,12 +103,12 @@ final class OutdatedShortcutCleanup extends Command
     }
 
     /**
-     * Queues the deletion event and schedules the deletion of the link, without flushing it yet, unless it is a dry
-     *  run. The output names the host of the target URL only: its path and query can carry personal data or tokens.
+     * Queues the deletion event of the link, unless it is a dry run. The output names the host of the target URL
+     *  only: its path and query can carry personal data or tokens.
      *
      * @author Florian Trayon
      */
-    private function deleteExpiredLink(SymfonyStyle $io, Link $link, bool $isDryRun): void
+    private function announceDeletion(SymfonyStyle $io, Link $link, bool $isDryRun): void
     {
         $io->text(sprintf(
             '%s shortcut \'%s\' to %s (%s)...',
@@ -122,7 +123,6 @@ final class OutdatedShortcutCleanup extends Command
         }
 
         $this->notifier->notify(LinkEvent::Deleted, $link, ['reason' => 'cleanup']);
-        $this->entityManager->remove($link);
     }
 
     /**
@@ -143,10 +143,13 @@ final class OutdatedShortcutCleanup extends Command
             $lastId = $links === [] ? $lastId : $links[array_key_last($links)]->id;
 
             foreach ($links as $link) {
-                $this->deleteExpiredLink($io, $link, $isDryRun);
+                $this->announceDeletion($io, $link, $isDryRun);
             }
 
-            $this->entityManager->flush();
+            if (!$isDryRun) {
+                $this->repository->remove(...$links);
+            }
+
             $this->entityManager->clear();
 
             $batchCount = count($links);

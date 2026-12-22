@@ -28,6 +28,7 @@ export const toSettingsInput = ( instance: Instance, settings: InstanceAdminSett
     return {
         frontendUrl: settings.frontendUrl,
         mqttTlsPortsOnly: settings.mqttTlsPortsOnly,
+        maxLinksPerKey: settings.maxLinksPerKey,
         captcha: { ...instance.captcha },
         privateApi: { enabled: privateApi.enabled, allowedOrigins: [ ...privateApi.allowedOrigins ], key: null },
         rateLimits: { ...settings.rateLimits },

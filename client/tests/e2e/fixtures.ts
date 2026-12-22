@@ -99,6 +99,7 @@ export const serveCaptcha = ( page: Page ) =>
 const ADMIN_SETTINGS = {
     frontendUrl: "https://url.raven.test",
     mqttTlsPortsOnly: true,
+    maxLinksPerKey: 100,
     privateApi: { enabled: false, allowedOrigins: [], hasKey: false },
     rateLimits: { enabled: false, readApi: 60, writeApi: 30, webhook: 60 },
     smtp: { enabled: false, host: "", port: 587, implicitTls: false, username: "", hasPassword: false },

@@ -11,6 +11,7 @@
      */
     import { onMount } from "svelte";
     import * as m from "#lib/locales/messages.js";
+    import { Menu } from "#lib/utils/menu.svelte.js";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import Dropdown from "flowbite-svelte/Dropdown.svelte";
@@ -22,10 +23,12 @@
 
     let { url, slug }: { url: string; slug: string } = $props();
 
-    let isOpen = $state( false );
+    const menuId = $props.id();
+    const menu = new Menu( menuId );
+
     let hasSystemShare = $state( false );
 
-    const item = "flex items-center gap-2.5 px-4 py-2 dark:hover:bg-zinc-700";
+    const item = "flex items-center gap-2.5 px-4 py-2 max-sm:py-3 dark:hover:bg-zinc-700";
     const mark = "size-4 text-zinc-700 dark:text-zinc-300";
 
     onMount( () =>
@@ -40,7 +43,7 @@
      */
     const close = (): void =>
     {
-        isOpen = false;
+        menu.isOpen = false;
     };
 
     /**
@@ -50,17 +53,19 @@
      */
     const shareWithSystem = async (): Promise<void> =>
     {
-        isOpen = false;
+        menu.isOpen = false;
 
         await shareNatively( url );
     };
 </script>
 
 <Button
-    class="gap-1.5"
+    id={menu.id}
+    class="min-h-11 gap-1.5 sm:min-h-0"
     size="xs"
     color="alternative"
-    aria-expanded={isOpen}
+    aria-expanded={menu.isOpen}
+    onclick={menu.toggle}
     aria-label={m.results_share_menu( { slug } )}
 >
     <Icon name="share" class="size-3.5" />
@@ -72,7 +77,7 @@
     placement="bottom-end"
     role="dialog"
     aria-label={m.results_share_menu( { slug } )}
-    bind:isOpen
+    bind:isOpen={menu.isOpen}
 >
     <DropdownGroup>
         {#each SHARE_TARGETS as target ( target.brand )}

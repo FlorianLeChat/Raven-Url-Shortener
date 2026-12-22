@@ -15,8 +15,8 @@
     import Button from "flowbite-svelte/Button.svelte";
     import { openAsAdmin } from "#lib/utils/manage.js";
     import { formatNumber } from "#lib/utils/format.js";
-    import Spinner from "flowbite-svelte/Spinner.svelte";
     import Heading from "flowbite-svelte/Heading.svelte";
+    import Spinner from "flowbite-svelte/Spinner.svelte";
     import type { InstanceStatistics } from "#lib/api/types.js";
 
     let { links }: { links: InstanceStatistics[ "topLinks" ] } = $props();
@@ -56,12 +56,12 @@
     {#if links.length === 0}
         <P class="text-sm text-zinc-600 dark:text-zinc-400">{m.statistics_none()}</P>
     {:else}
-        <ol class="grid gap-3">
+        <ol class="grid grid-cols-[minmax(0,1fr)] gap-3">
             {#each links as link ( link.id )}
                 <li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1">
-                    <div class="grid min-w-0 gap-1">
+                    <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
                         <div class="flex items-baseline justify-between gap-3 text-sm">
-                            <span class="min-w-0 truncate font-mono text-zinc-950 dark:text-zinc-100">{link.slug}</span>
+                            <span class="min-w-0 truncate font-mono text-zinc-950 dark:text-zinc-100" title={link.slug}>{link.slug}</span>
                             <span class="shrink-0 font-medium text-zinc-950 tabular-nums dark:text-zinc-50">{formatNumber( link.visits )}</span>
                         </div>
 
@@ -71,7 +71,7 @@
                     </div>
 
                     <Button
-                        class="gap-1.5"
+                        class="min-h-11 gap-1.5 sm:min-h-0"
                         size="xs"
                         color="alternative"
                         disabled={opening !== null}

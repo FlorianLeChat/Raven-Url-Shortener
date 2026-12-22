@@ -7,7 +7,6 @@ namespace App\Tests\Mock;
 use ReflectionProperty;
 use Symfony\Component\Uid\Uuid;
 use App\Domain\Link\Entity\Link;
-use App\Domain\Link\Entity\LinkApiKey;
 use App\Domain\Link\Port\LinkRepository;
 
 /**
@@ -40,9 +39,18 @@ final class InMemoryLinkRepository implements LinkRepository
         $this->links[$link->slug] = $link;
     }
 
-    public function remove(Link $link): void
+    public function remove(Link ...$links): void
     {
-        unset($this->links[$link->slug]);
+        foreach ($links as $link) {
+            unset($this->links[$link->slug]);
+        }
+    }
+
+    public function releaseApiKey(Link $link): void
+    {
+        $link->apiKey = null;
+
+        $this->save($link);
     }
 
     /**
@@ -59,11 +67,6 @@ final class InMemoryLinkRepository implements LinkRepository
         $this->links = array_filter($this->links, static fn (Link $stored): bool => $stored !== $link);
 
         return $copy;
-    }
-
-    public function removeApiKey(LinkApiKey $apiKey): void
-    {
-        $apiKey->link->apiKey = null;
     }
 
     public function incrementVisits(Link $link): ?int

@@ -1,21 +1,20 @@
 <script lang="ts">
     /**
      * Keys tab of the administrator: every access key of the instance, administrator ones included, read once the
-     * tab opens, and the form creating a new one above the list. A created key shows its value this once, in the
-     * amber of a secret with its copy button, until the administrator dismisses it; the list then holds it like any
-     * other. The rows change and revoke the keys themselves (see AccessKeyRow).
-     * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a labelled `<section>`.
+     * tab opens, and the form creating a new one above the list. A created key shows its value this once, above the
+     * tabs with the other keys issued during the session (see IssuedKeys), so changing tab does not lose it; the list
+     * then holds it like any other. The rows change and revoke the keys themselves (see AccessKeyRow). Its frame is
+     * hand-written: the Flowbite card always renders a `<div>`, and this one is a labelled `<section>`.
      *
      * @author Claude
      */
     import { onMount, tick } from "svelte";
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
-    import Alert from "flowbite-svelte/Alert.svelte";
+    import AccessKeyRow from "./AccessKeyRow.svelte";
     import Badge from "flowbite-svelte/Badge.svelte";
     import Input from "flowbite-svelte/Input.svelte";
     import Label from "flowbite-svelte/Label.svelte";
-    import AccessKeyRow from "./AccessKeyRow.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import type { AccessKey } from "#lib/api/types.js";
@@ -23,11 +22,13 @@
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { NEUTRAL_BADGE } from "#lib/config/badges.js";
     import KeyEditorFields from "./KeyEditorFields.svelte";
+    import { ISSUED_KEYS_ID } from "#lib/config/manage.js";
     import { manager } from "#lib/state/manager.svelte.js";
-    import CopyButton from "#lib/components/ui/CopyButton.svelte";
+    import { focusAfterUpdate } from "#lib/utils/browser.js";
     import { createAccessKey, listAccessKeys, type AccessKeyInput } from "#lib/api/manage.js";
 
     const titleId = $props.id();
+    const newId = `${ titleId }-new`;
     const nameId = `${ titleId }-name`;
 
     let keys = $state<AccessKey[] | null>( null );
@@ -37,7 +38,6 @@
     let input = $state<AccessKeyInput>( { capabilities: [], expiresAt: "" } );
     let running = $state( false );
     let createError = $state<string | null>( null );
-    let created = $state<AccessKey | null>( null );
     let nameField = $state<HTMLInputElement | undefined>( undefined );
 
     onMount( async () =>
@@ -70,7 +70,7 @@
     };
 
     /**
-     * Creates the key and shows its value above the list.
+     * Creates the key, whose value shows above the tabs and takes the focus.
      *
      * @param event Submission of the form.
      * @author Claude
@@ -87,14 +87,26 @@
 
         if ( result.ok )
         {
-            created = result.data;
+            manager.addAccessKey( result.data );
             keys = [ ...( keys ?? [] ), { ...result.data, key: null } ];
             isCreating = false;
+            await focusAfterUpdate( ISSUED_KEYS_ID );
 
             return;
         }
 
         createError = result.error === "network" ? m.common_error_network() : result.error.message;
+    };
+
+    /**
+     * Closes the creation form and gives the focus back to the button that opened it.
+     *
+     * @author Claude
+     */
+    const cancel = (): void =>
+    {
+        isCreating = false;
+        void focusAfterUpdate( newId );
     };
 
     /**
@@ -111,31 +123,6 @@
 
 <P class="max-w-prose text-zinc-600 dark:text-zinc-400">{m.keys_lead()}</P>
 
-{#if created?.key}
-    <Alert class="mt-4 flex items-start gap-3 border border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-        {#snippet icon()}
-            <Icon name="alert" class="mt-0.5 size-4.5" />
-        {/snippet}
-
-        <div class="grid min-w-0 flex-1 gap-3">
-            <P class="text-sm text-inherit dark:text-inherit">
-                <strong class="block font-semibold">{m.keys_created_title( { name: created.name } )}</strong>
-                {m.keys_created_text()}
-            </P>
-
-            <div class="flex flex-wrap items-center gap-2">
-                <code class="min-w-0 flex-1 basis-72 truncate rounded-md border border-amber-300 bg-white px-3 py-2 font-mono text-sm text-zinc-950 dark:border-amber-800 dark:bg-zinc-950 dark:text-zinc-50">
-                    {created.key}
-                </code>
-
-                <CopyButton text={created.key} label={m.keys_created_copy( { name: created.name } )} />
-
-                <Button size="xs" color="light" onclick={() => ( created = null )}>{m.keys_created_dismiss()}</Button>
-            </div>
-        </div>
-    </Alert>
-{/if}
-
 <section
     class="mt-4 rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
     aria-labelledby={titleId}
@@ -150,7 +137,13 @@
         </Heading>
 
         {#if keys && !isCreating}
-            <Button class="ms-auto gap-1.5" size="xs" color="alternative" onclick={openForm}>
+            <Button
+                id={newId}
+                class="ms-auto min-h-11 gap-1.5 sm:min-h-0"
+                size="xs"
+                color="alternative"
+                onclick={openForm}
+            >
                 <Icon name="add" class="size-3.5" />
                 {m.keys_new()}
             </Button>
@@ -177,7 +170,7 @@
             </div>
 
             <div class="flex flex-wrap justify-end gap-2">
-                <Button size="sm" color="alternative" disabled={running} onclick={() => ( isCreating = false )}>{m.common_cancel()}</Button>
+                <Button size="sm" color="alternative" disabled={running} onclick={cancel}>{m.common_cancel()}</Button>
 
                 <Button class="gap-1.5" size="sm" type="submit" color="primary" disabled={running || name.trim() === ""}>
                     {#if running}

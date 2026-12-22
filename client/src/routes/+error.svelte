@@ -18,6 +18,6 @@
     description={m.error_description()}
 />
 
-<main class="mx-auto mt-10 mb-16 w-[min(65rem,100%-2rem)] sm:mt-16" id="content">
+<main class="mx-auto mt-10 mb-16 w-[min(65rem,100%-2rem)]" id="content">
     <ErrorNotice />
 </main>

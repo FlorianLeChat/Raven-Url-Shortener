@@ -6,7 +6,6 @@ namespace App\Domain\Link\Factory;
 
 use DateTimeImmutable;
 use Random\RandomException;
-use App\Domain\Link\Entity\Link;
 use App\Domain\Shared\SecretKey;
 use App\Domain\Link\Entity\LinkApiKey;
 
@@ -18,20 +17,19 @@ use App\Domain\Link\Entity\LinkApiKey;
 final class LinkApiKeyFactory
 {
     /**
-     * Creates a key for the link, valid for three months.
+     * Creates a key valid for three months, for the link it is then set on.
      * The clear value stays on the returned key for the creation response only.
      * @throws RandomException
      *
      * @author Florian Trayon
      */
-    public static function create(Link $link): LinkApiKey
+    public static function create(): LinkApiKey
     {
         $plainKey = SecretKey::generate();
 
         $apiKey = new LinkApiKey();
         $apiKey->key = SecretKey::hash($plainKey);
         $apiKey->plainKey = $plainKey;
-        $apiKey->link = $link;
         $apiKey->expiresAt = new DateTimeImmutable('+3 months');
 
         return $apiKey;

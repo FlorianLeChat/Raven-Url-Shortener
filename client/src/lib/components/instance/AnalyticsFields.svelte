@@ -52,6 +52,6 @@
     />
 </div>
 
-<Checkbox classes={{ div: "font-normal" }} bind:checked={value.respectDnt} {disabled}>
+<Checkbox class="shrink-0" classes={{ div: "font-normal" }} bind:checked={value.respectDnt} {disabled}>
     {m.settings_analytics_dnt()}
 </Checkbox>

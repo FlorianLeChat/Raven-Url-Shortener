@@ -1,25 +1,26 @@
 <script lang="ts">
     /**
-     * One created link: the short link and its target, the rules it follows, its copy and share buttons, and a
-     * details panel with its QR code, its API key and its webhook secret. The panel of the first link starts open so
-     * the secrets shown only once are in view. Both links open in a new tab, so following one never closes the page
-     * holding those secrets. The short link prefix depends on the host serving the site, so it is read once mounted.
-     * The target link is 24px tall, the smallest target WCAG 2.2 allows, since it sits right under the short link on
-     * a phone. The expand button is 34px square, the height of the xs text buttons beside it.
-     * A link with an API key offers its management page in a new tab, the slug filled in from the address: the key
-     * never goes into an address, so the reader pastes it there, and the results stay open behind.
+     * One created link: the short link and its target, the rules it follows, its copy and share buttons, and a details
+     * panel with its QR code, its API key and its webhook secret. The panel of the first link starts open so the
+     * secrets shown only once are in view. Both links open in a new tab, so following one never closes the page holding
+     * those secrets. The short link prefix depends on the host serving the site, so it is read once mounted. Both links
+     * are 24px tall, the smallest target WCAG 2.2 allows, since one sits right under the other. The expand button is
+     * 34px square, the height of the xs text buttons beside it. A link sharing a new API key shows it like the first
+     * one, though only the answer creating that one carried it. A link with an API key offers its management page in a
+     * new tab, the slug filled in from the address: the key never goes into an address, so the reader pastes it there,
+     * and the results stay open behind. A link that joined a key the reader holds offers the same page, without showing
+     * that key.
      *
      * @author Claude
      */
     import { onMount } from "svelte";
     import QrCode from "./QrCode.svelte";
     import { resolve } from "$app/paths";
-    import P from "flowbite-svelte/P.svelte";
-    import ShareMenu from "./ShareMenu.svelte";
     import SecretRow from "./SecretRow.svelte";
+    import ShareMenu from "./ShareMenu.svelte";
     import * as m from "#lib/locales/messages.js";
-    import { isHttpUrl } from "#lib/utils/url.js";
     import type { Link } from "#lib/api/types.js";
+    import { isHttpUrl } from "#lib/utils/url.js";
     import Badge from "flowbite-svelte/Badge.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
@@ -28,7 +29,13 @@
     import { shortUrl, shortUrlPrefix } from "#lib/utils/links.js";
     import { formatApiDate, formatNumber } from "#lib/utils/format.js";
 
-    let { link, open = false }: { link: Link; open?: boolean } = $props();
+    let {
+        id,
+        link,
+        apiKey,
+        joined = false,
+        open = false
+    }: { id: string; link: Link; apiKey: string | null; joined?: boolean; open?: boolean } = $props();
 
     let expanded = $derived( open );
     let prefix = $state( "/redirect/" );
@@ -57,7 +64,8 @@
     <div class="grid items-center gap-3 md:col-span-full md:grid-cols-subgrid">
         <div class="min-w-0">
             <a
-                class="font-mono font-medium text-primary-700 hover:underline dark:text-primary-400"
+                {id}
+                class="inline-block py-0.5 font-mono font-medium wrap-anywhere text-primary-700 hover:underline dark:text-primary-400"
                 href={url}
                 target="_blank"
                 rel="external noopener noreferrer"
@@ -116,24 +124,22 @@
             <QrCode {url} slug={link.slug} />
 
             <div class="grid content-start gap-3">
-                {#if options.apiKey || options.webhook?.secret}
+                {#if apiKey || options.webhook?.secret}
                     <dl class="grid gap-2">
-                        {#if options.apiKey}
-                            <SecretRow label={m.results_api_key()} value={options.apiKey} slug={link.slug} />
+                        {#if apiKey}
+                            <SecretRow label={m.results_api_key()} value={apiKey} slug={link.slug} />
                         {/if}
 
                         {#if options.webhook?.secret}
                             <SecretRow label={m.results_webhook_secret()} value={options.webhook.secret} slug={link.slug} />
                         {/if}
                     </dl>
-                {:else}
-                    <P class="text-sm text-zinc-600 dark:text-zinc-400">{m.results_no_secret()}</P>
                 {/if}
 
-                {#if options.apiKey}
+                {#if apiKey || joined}
                     <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
                         <Button
-                            class="gap-1.5"
+                            class="min-h-11 gap-1.5 sm:min-h-0"
                             size="xs"
                             color="alternative"
                             href={manageUrl}

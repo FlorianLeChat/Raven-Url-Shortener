@@ -7,8 +7,8 @@ namespace App\Infrastructure\Persistence\Repository;
 use Doctrine\ORM\QueryBuilder;
 
 /**
- * Adds to a query of links the API key, the webhook and the MQTT broker of each link, in the same query: the API key
- *  is the inverse side of its relation, which Doctrine would load with a query of its own for each link.
+ * Adds to a query of links the API key, the webhook and the MQTT broker of each link, in the same query: Doctrine would
+ *  otherwise load each of them with a query of its own when it is read.
  *  The joined entities are aliased `apiKey`, `webhook` and `broker`.
  *
  * @author Claude

@@ -71,10 +71,11 @@ final class LinkApiKeyFixture extends Fixture implements DependentFixtureInterfa
     {
         $apiKey = new LinkApiKey();
         $apiKey->key = SecretKey::hash('7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28=');
-        $apiKey->link = $this->getReference("link1", Link::class);
         $apiKey->expiresAt = $this->getExpiresAt();
         $apiKey->webhook = $this->createWebhook();
         $apiKey->mqttBroker = $this->createMqttBroker();
+
+        $this->getReference("link1", Link::class)->apiKey = $apiKey;
 
         return $apiKey;
     }
@@ -88,8 +89,9 @@ final class LinkApiKeyFixture extends Fixture implements DependentFixtureInterfa
     {
         $apiKey = new LinkApiKey();
         $apiKey->key = SecretKey::hash('i8tyoJjI3PUw+cqLdLCGipV6IPodANondBSqBkPzhfo=');
-        $apiKey->link = $this->getReference("link2", Link::class);
         $apiKey->expiresAt = $this->getExpiresAt();
+
+        $this->getReference("link2", Link::class)->apiKey = $apiKey;
 
         return $apiKey;
     }
@@ -103,8 +105,9 @@ final class LinkApiKeyFixture extends Fixture implements DependentFixtureInterfa
     {
         $apiKey = new LinkApiKey();
         $apiKey->key = SecretKey::hash('wJY8ad9DVlKD+Sn4/ZjBALwI+qcFebozUFZnb2EFfBI=');
-        $apiKey->link = $this->getReference("link3", Link::class);
         $apiKey->expiresAt = $this->getExpiresAt();
+
+        $this->getReference("link3", Link::class)->apiKey = $apiKey;
 
         return $apiKey;
     }

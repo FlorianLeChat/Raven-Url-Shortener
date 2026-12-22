@@ -3,7 +3,8 @@
      * Trust of a managed link: a trusted link skips the warning page of its visitors. The creator of a link nobody
      * vouched for asks the administrator to trust it, with a reason of 10 to 500 characters; the panel then shows
      * the request until its review, and after a rejection lets the creator ask again. The API refuses a request on a
-     * disabled link, or on a reported one waiting for its review, so the form stays locked meanwhile.
+     * disabled link, or on a reported one waiting for its review, so the form stays locked meanwhile and says why. The
+     * administrator, who would be asking themselves, reads the state of the link without the form.
      *
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
      *
@@ -13,10 +14,10 @@
     import * as m from "#lib/locales/messages.js";
     import Badge from "flowbite-svelte/Badge.svelte";
     import Label from "flowbite-svelte/Label.svelte";
-    import { requestTrust } from "#lib/api/manage.js";
     import Icon from "#lib/components/ui/Icon.svelte";
-    import Helper from "flowbite-svelte/Helper.svelte";
+    import { requestTrust } from "#lib/api/manage.js";
     import Button from "flowbite-svelte/Button.svelte";
+    import Helper from "flowbite-svelte/Helper.svelte";
     import { isLinkLocked } from "#lib/utils/manage.js";
     import Heading from "flowbite-svelte/Heading.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
@@ -24,6 +25,7 @@
     import { NEUTRAL_BADGE } from "#lib/config/badges.js";
     import Textarea from "flowbite-svelte/Textarea.svelte";
     import { manager } from "#lib/state/manager.svelte.js";
+    import { focusAfterUpdate } from "#lib/utils/browser.js";
     import { TRUST_REASON_LENGTH } from "#lib/config/manage.js";
     import { formatApiDate, formatNumber } from "#lib/utils/format.js";
 
@@ -41,8 +43,18 @@
     const reasonLength = $derived( reason.trim().length );
     const isReasonValid = $derived( reasonLength >= TRUST_REASON_LENGTH.min && reasonLength <= TRUST_REASON_LENGTH.max );
 
+    const help = $derived.by( () =>
+    {
+        if ( isLocked )
+        {
+            return link.reported ? m.manage_settings_under_review() : m.manage_trust_locked();
+        }
+
+        return m.manage_trust_reason_help( TRUST_REASON_LENGTH );
+    } );
+
     /**
-     * Sends the request, then shows it as pending.
+     * Sends the request, then shows it as pending and moves the focus to the title, since the form is gone.
      *
      * @param event Submission of the form.
      * @author Claude
@@ -76,6 +88,7 @@
 
         manager.link = { ...manager.link, trustRequest: { id, reason: result.data.reason, status, createdAt, reviewedAt } };
         reason = "";
+        await focusAfterUpdate( titleId );
     };
 </script>
 
@@ -84,7 +97,7 @@
     aria-labelledby={titleId}
 >
     <div class="border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-        <Heading class="text-base font-semibold text-zinc-950 dark:text-zinc-50" tag="h2" id={titleId}>
+        <Heading class="text-base font-semibold text-zinc-950 dark:text-zinc-50" tag="h2" id={titleId} tabindex={-1}>
             {m.manage_trust_title()}
         </Heading>
 
@@ -107,6 +120,8 @@
                 {latest.reason}
             </blockquote>
         </div>
+    {:else if manager.role === "admin"}
+        <P class="p-4 text-sm text-zinc-950 dark:text-zinc-100">{m.manage_trust_none()}</P>
     {:else}
         <form class="grid gap-4 p-4" onsubmit={send}>
             {#if latest?.status === "rejected" && latest.reviewedAt}
@@ -120,7 +135,12 @@
 
                 <Textarea
                     id="trust-reason"
-                    class={[ "w-full", error && "border-red-200 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200" ]}
+                    class={[
+                        "w-full",
+                        error
+                            ? "border-red-200 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200"
+                            : "dark:border-gray-600 dark:bg-gray-700"
+                    ]}
                     rows={4}
                     maxlength={TRUST_REASON_LENGTH.max}
                     placeholder={m.manage_trust_reason_placeholder()}
@@ -131,7 +151,7 @@
                 />
 
                 <Helper class={[ "mt-1.5 flex justify-between gap-3", error && "text-red-700 dark:text-red-400" ]} id="trust-reason-help">
-                    <span>{error ?? m.manage_trust_reason_help( { min: TRUST_REASON_LENGTH.min, max: TRUST_REASON_LENGTH.max } )}</span>
+                    <span aria-live="polite">{error ?? help}</span>
 
                     <span class="shrink-0 font-mono tabular-nums" aria-hidden="true">
                         {formatNumber( reasonLength )}/{formatNumber( TRUST_REASON_LENGTH.max )}

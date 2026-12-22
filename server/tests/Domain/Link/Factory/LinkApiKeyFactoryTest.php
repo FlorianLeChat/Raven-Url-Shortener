@@ -18,7 +18,7 @@ final class LinkApiKeyFactoryTest extends TestCase
 {
     public function testCreateApiKey(): void
     {
-        $apiKey = LinkApiKeyFactory::create(new Link());
+        $apiKey = LinkApiKeyFactory::create();
 
         self::assertSame(44, strlen($apiKey->plainKey));
         self::assertSame(hash('sha256', $apiKey->plainKey), $apiKey->key);
@@ -29,7 +29,7 @@ final class LinkApiKeyFactoryTest extends TestCase
 
     public function testRotateApiKey(): void
     {
-        $apiKey = LinkApiKeyFactory::create(new Link());
+        $apiKey = LinkApiKeyFactory::create();
         $plainKey = $apiKey->plainKey;
 
         self::assertNotEquals($apiKey->key, LinkApiKeyFactory::rotate($apiKey)->key);

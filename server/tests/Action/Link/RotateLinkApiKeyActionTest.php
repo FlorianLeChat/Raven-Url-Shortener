@@ -108,7 +108,7 @@ final class RotateLinkApiKeyActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         self::assertResponseNotHasHeader(DomainExceptionMapper::ROTATION_DEADLINE_HEADER);
-        self::assertErrorBody('{"code":403,"message":"This management key expired more than 30 days ago, so the link can no longer be managed."}', $this->client->getResponse()->getContent());
+        self::assertErrorBody('{"code":403,"message":"This management key expired more than 30 days ago, so its links can no longer be managed."}', $this->client->getResponse()->getContent());
 
         $deadline = $this->expireApiKey('-10 days');
 

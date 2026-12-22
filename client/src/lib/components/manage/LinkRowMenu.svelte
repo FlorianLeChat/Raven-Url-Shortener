@@ -9,11 +9,12 @@
     import * as m from "#lib/locales/messages.js";
     import type { Link } from "#lib/api/types.js";
     import { isHttpUrl } from "#lib/utils/url.js";
+    import { Menu } from "#lib/utils/menu.svelte.js";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
-    import { DANGER_BUTTON } from "#lib/config/buttons.js";
     import Dropdown from "flowbite-svelte/Dropdown.svelte";
+    import { DANGER_BUTTON } from "#lib/config/buttons.js";
     import DropdownItem from "flowbite-svelte/DropdownItem.svelte";
     import DropdownGroup from "flowbite-svelte/DropdownGroup.svelte";
 
@@ -37,7 +38,8 @@
 
     const canOpenTarget = $derived( isHttpUrl( link.url ) );
 
-    let isOpen = $state( false );
+    const menuId = $props.id();
+    const menu = new Menu( menuId );
 
     /**
      * Closes the menu, then runs the action chosen.
@@ -47,19 +49,21 @@
      */
     const choose = ( action: () => void ) => (): void =>
     {
-        isOpen = false;
+        menu.isOpen = false;
         action();
     };
 </script>
 
 <div>
     <Button
+        id={menu.id}
         class="size-11 p-0 sm:size-8.5"
         size="xs"
         color="alternative"
         disabled={disabled || running}
         aria-label={m.manage_row_actions( { slug: link.slug } )}
-        aria-expanded={isOpen}
+        aria-expanded={menu.isOpen}
+        onclick={menu.toggle}
     >
         {#if running}
             <Spinner size="4" color="gray" />
@@ -71,8 +75,9 @@
     <Dropdown
         class="w-56 border border-zinc-200 dark:border-zinc-700 dark:bg-zinc-800"
         placement="bottom-end"
+        role="dialog"
         aria-label={m.manage_row_actions( { slug: link.slug } )}
-        bind:isOpen
+        bind:isOpen={menu.isOpen}
     >
         <DropdownGroup>
             <DropdownItem class={ITEM_CLASS} onclick={choose( oncopy )}>
@@ -86,7 +91,7 @@
                     href={link.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onclick={() => ( isOpen = false )}
+                    onclick={() => ( menu.isOpen = false )}
                 >
                     <Icon name="forward" class="size-4" />
                     {m.manage_row_open_target()}

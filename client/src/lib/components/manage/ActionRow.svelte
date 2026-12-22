@@ -1,24 +1,28 @@
 <script lang="ts" generics="T">
     /**
-     * One action on a managed link: its title, what it changes, and its button. An action that cannot be undone,
-     * such as replacing the slug or deleting the link, asks once more in place, the button giving way to a
-     * confirmation and a cancel button, rather than in a dialog: the reader keeps the description in view while they
-     * decide. A refusal of the API shows under the description in its own words, and a success says what changed in the
-     * same place, so the reader learns the outcome beside the button they pressed. Both lines live in a region that
-     * stays mounted, so screen readers announce them when their text changes. The button of a destructive action, such
-     * as deleting the link, is written in red.
+     * One action on a managed link: its title, what it changes, and its button. An action that cannot be undone, such
+     * as replacing the slug or deleting the link, asks once more in place, the button giving way to a question that
+     * takes the focus, a cancel button and the confirmation (see ConfirmButton), rather than in a dialog: the reader
+     * keeps the description in view while they decide. The focus then goes back to the button of the action. A refusal
+     * of the API shows under the description in its own words, and a success says what changed in the same place, so
+     * the reader learns the outcome beside the button they pressed. Both lines live in a region that stays mounted, so
+     * screen readers announce them when their text changes. The button of a destructive action, such as deleting the
+     * link, is written in red.
      *
      * @author Claude
      */
+    import { tick } from "svelte";
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import Heading from "flowbite-svelte/Heading.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
+    import ConfirmButton from "./ConfirmButton.svelte";
     import type { IconName } from "#lib/config/icons.js";
-    import { DANGER_BUTTON } from "#lib/config/buttons.js";
     import type { ManageResult } from "#lib/api/manage.js";
+    import { DANGER_BUTTON } from "#lib/config/buttons.js";
+    import { focusAfterUpdate } from "#lib/utils/browser.js";
 
     let {
         title,
@@ -36,7 +40,7 @@
         description: string;
         label: string;
         icon: IconName;
-        confirmation?: string;
+        confirmation?: { question: string; label: string };
         disabled?: boolean;
         destructive?: boolean;
         run: () => Promise<ManageResult<T>>;
@@ -45,25 +49,38 @@
     } = $props();
 
     const titleId = $props.id();
+    const runId = `${ titleId }-run`;
+    const helpId = `${ titleId }-help`;
+    const questionId = `${ titleId }-question`;
 
     let confirming = $state( false );
     let running = $state( false );
+    let question = $state<HTMLElement | null>( null );
     let error = $state<string | null>( null );
     let done = $state<string | null>( null );
 
     /**
-     * Runs the action, or asks for the confirmation first when the action needs one.
+     * Asks once more in place, and moves the focus to the question, since the button pressed is gone.
+     *
+     * @author Claude
+     */
+    const ask = async (): Promise<void> =>
+    {
+        error = null;
+        done = null;
+        confirming = true;
+        await tick();
+        question?.focus();
+    };
+
+    /**
+     * Runs the action, then gives the focus back to its button when a question had taken its place.
      *
      * @author Claude
      */
     const start = async (): Promise<void> =>
     {
-        if ( confirmation !== undefined && !confirming )
-        {
-            confirming = true;
-
-            return;
-        }
+        const hasAsked = confirming;
 
         running = true;
         error = null;
@@ -83,6 +100,22 @@
         {
             error = result.error === "network" ? m.common_error_network() : result.error.message;
         }
+
+        if ( hasAsked )
+        {
+            await focusAfterUpdate( runId );
+        }
+    };
+
+    /**
+     * Drops the confirmation and gives the focus back to the button of the action.
+     *
+     * @author Claude
+     */
+    const cancel = (): void =>
+    {
+        confirming = false;
+        void focusAfterUpdate( runId );
     };
 </script>
 
@@ -90,7 +123,7 @@
     <div class="min-w-0">
         <Heading class="text-sm font-medium text-zinc-950 dark:text-zinc-50" tag="h3" id={titleId}>{title}</Heading>
 
-        <P class="mt-0.5 max-w-prose text-sm text-zinc-600 dark:text-zinc-400">{description}</P>
+        <P class="mt-0.5 max-w-prose text-sm text-zinc-600 dark:text-zinc-400" id={helpId}>{description}</P>
 
         <div role="status">
             {#if error}
@@ -107,19 +140,45 @@
         </div>
     </div>
 
-    <div class="flex flex-wrap gap-2 max-sm:flex-col-reverse sm:justify-end">
-        {#if confirming}
-            <Button color="alternative" disabled={running} onclick={() => ( confirming = false )}>{m.common_cancel()}</Button>
-        {/if}
+    {#if confirming && confirmation}
+        <div
+            class="flex flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch sm:max-w-sm sm:justify-end"
+            role="group"
+            tabindex="-1"
+            aria-labelledby={questionId}
+            aria-describedby={helpId}
+            bind:this={question}
+        >
+            <P class="w-full text-sm font-medium wrap-anywhere text-zinc-950 sm:text-end dark:text-zinc-50" id={questionId}>
+                {confirmation.question}
+            </P>
 
-        <Button class={destructive ? `gap-2 ${ DANGER_BUTTON }` : "gap-2"} color="alternative" disabled={disabled || running} onclick={start}>
+            <Button color="alternative" disabled={running} onclick={cancel}>{m.common_cancel()}</Button>
+
+            <ConfirmButton
+                label={confirmation.label}
+                size="md"
+                {icon}
+                {running}
+                {destructive}
+                onclick={() => void start()}
+            />
+        </div>
+    {:else}
+        <Button
+            id={runId}
+            class={destructive ? `gap-2 ${ DANGER_BUTTON }` : "gap-2"}
+            color="alternative"
+            disabled={disabled || running}
+            onclick={confirmation ? ask : start}
+        >
             {#if running}
                 <Spinner class="me-1" size="4" color="gray" />
             {:else}
                 <Icon name={icon} />
             {/if}
 
-            {confirming && confirmation ? confirmation : label}
+            {label}
         </Button>
-    </div>
+    {/if}
 </div>

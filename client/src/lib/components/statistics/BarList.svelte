@@ -25,11 +25,11 @@
     {#if items.length === 0}
         <P class="text-sm text-zinc-600 dark:text-zinc-400">{m.statistics_none()}</P>
     {:else}
-        <ol class="grid gap-2.5">
+        <ol class="grid grid-cols-[minmax(0,1fr)] gap-2.5">
             {#each items as item ( item.label )}
-                <li class="grid gap-1">
+                <li class="grid grid-cols-[minmax(0,1fr)] gap-1">
                     <div class="flex items-baseline justify-between gap-3 text-sm">
-                        <span class="min-w-0 truncate text-zinc-950 dark:text-zinc-100">{item.label}</span>
+                        <span class="min-w-0 truncate text-zinc-950 dark:text-zinc-100" title={item.label}>{item.label}</span>
 
                         <span class="shrink-0 text-zinc-600 tabular-nums dark:text-zinc-400">
                             <span class="font-medium text-zinc-950 dark:text-zinc-50">{formatNumber( item.value )}</span>

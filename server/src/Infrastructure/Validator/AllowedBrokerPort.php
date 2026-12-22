@@ -9,7 +9,7 @@ use Symfony\Component\Validator\Constraint;
 
 /**
  * Address of the MQTT broker of a link on a port the settings of the instance allow (see
- *  InstanceSettings::allowsLinkBrokerPort()). It goes on the `url` of a LinkMqttBroker, whose port it reads.
+ *  LinkSettings::allowsBrokerPort()). It goes on the `url` of a LinkMqttBroker, whose port it reads.
  *
  * @author Claude
  */

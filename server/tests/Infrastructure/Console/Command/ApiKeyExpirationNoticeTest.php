@@ -11,12 +11,12 @@ use Doctrine\ORM\EntityManagerInterface;
 use App\Tests\Mock\MessengerWorkerRunner;
 use App\Infrastructure\Messaging\LinkEventNotifier;
 use Symfony\Component\Console\Tester\CommandTester;
-use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
- * Tests of the `app:api-key-expiration-notice` command, with the key of `test1` expiring within a week, the one
- *  of `test2` within a day and the one of `test3` expired an hour ago.
+ * Tests of the `app:api-key-expiration-notice` command, with the key of `test1` and `test4` expiring within a week, the
+ *  one of `test2` within a day and the one of `test3` expired an hour ago.
  *
  * @author Claude
  */
@@ -35,6 +35,7 @@ final class ApiKeyExpirationNoticeTest extends KernelTestCase
         $repository = $entityManager->getRepository(Link::class);
         $apiKey = $repository->findOneBy(['slug' => 'test1'])->apiKey;
         $apiKey->expiresAt = new DateTimeImmutable('+3 days');
+        $repository->findOneBy(['slug' => 'test4'])->apiKey = $apiKey;
         $repository->findOneBy(['slug' => 'test2'])->apiKey->expiresAt = new DateTimeImmutable('+2 hours');
         $repository->findOneBy(['slug' => 'test3'])->apiKey->expiresAt = new DateTimeImmutable('-1 hour');
         $entityManager->flush();
@@ -54,7 +55,10 @@ final class ApiKeyExpirationNoticeTest extends KernelTestCase
         sort($operatorEvents);
 
         self::assertSame('link.api_key_expiring', $request['event']);
-        self::assertSame(['expiresAt' => $apiKey->expiresAt->format(DATE_ATOM)], $request['data']);
+        self::assertSame(['slugs', 'expiresAt'], array_keys($request['data']));
+        self::assertEqualsCanonicalizing(['test1', 'test4'], $request['data']['slugs']);
+        self::assertSame($request['data']['slugs'][0], $request['link']['slug']);
+        self::assertSame($apiKey->expiresAt->format(DATE_ATOM), $request['data']['expiresAt']);
         self::assertArrayNotHasKey('apiKeyExpiresAt', $request['link']['options']);
         self::assertSame(
             ['link.api_key_expired', 'link.api_key_expiring', 'link.api_key_expiring'],

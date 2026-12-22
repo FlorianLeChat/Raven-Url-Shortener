@@ -19,7 +19,7 @@
 </script>
 
 <Radio
-    class="mt-0.5"
+    class="mt-0.5 shrink-0"
     classes={{
         label: [
             "items-start gap-2.5 rounded-lg border p-3",

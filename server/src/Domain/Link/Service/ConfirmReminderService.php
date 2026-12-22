@@ -7,7 +7,7 @@ namespace App\Domain\Link\Service;
 use DateTimeImmutable;
 use App\Domain\Shared\SecretKey;
 use App\Domain\Link\Entity\LinkApiKey;
-use App\Domain\Link\Port\LinkRepository;
+use App\Domain\Link\Port\ApiKeyRepository;
 use App\Domain\Link\Port\ReminderTokenFinder;
 use App\Domain\Link\Exception\InvalidReminderToken;
 
@@ -24,7 +24,7 @@ final readonly class ConfirmReminderService
      */
     private const string TOKEN_PATTERN = '/^[0-9a-f]{64}$/D';
 
-    public function __construct(private LinkRepository $repository, private ReminderTokenFinder $tokenFinder)
+    public function __construct(private ApiKeyRepository $repository, private ReminderTokenFinder $tokenFinder)
     {
     }
 
@@ -52,7 +52,7 @@ final readonly class ConfirmReminderService
             $apiKey->reminderToken = null;
             $apiKey->reminderConfirmedAt = new DateTimeImmutable();
 
-            $this->repository->save($apiKey->link);
+            $this->repository->save($apiKey);
         }
     }
 }

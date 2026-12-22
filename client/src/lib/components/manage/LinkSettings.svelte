@@ -15,7 +15,7 @@
     import SettingField from "./SettingField.svelte";
     import Heading from "flowbite-svelte/Heading.svelte";
     import { isLinkLocked } from "#lib/utils/manage.js";
-    import { formatApiDate, formatNumber } from "#lib/utils/format.js";
+    import { readApiDate, formatNumber, formatApiDate, toDateTimeInput } from "#lib/utils/format.js";
 
     let { link }: { link: Link } = $props();
 
@@ -92,6 +92,7 @@
             type="datetime-local"
             label={m.manage_setting_expires()}
             help={expiresAt ? m.manage_setting_expires_set( { date: formatApiDate( expiresAt ) } ) : m.manage_setting_expires_unset()}
+            initial={expiresAt ? toDateTimeInput( readApiDate( expiresAt ) ) : ""}
             isSet={expiresAt !== null}
             disabled={isLocked}
         />

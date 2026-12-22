@@ -1,3 +1,5 @@
+import { tick } from "svelte";
+
 /**
  * Copies a text to the clipboard.
  *
@@ -59,3 +61,15 @@ export const canShareNatively = ( url: string ): boolean => "canShare" in naviga
  * @author Claude
  */
 export const shareNatively = ( url: string ): Promise<void> => navigator.share( { url } ).catch( () => undefined );
+
+/**
+ * Moves the focus to an element once the page shows a change that removed the control the reader pressed.
+ *
+ * @param id Identifier of the element.
+ * @author Claude
+ */
+export const focusAfterUpdate = async ( id: string ): Promise<void> =>
+{
+    await tick();
+    document.getElementById( id )?.focus();
+};

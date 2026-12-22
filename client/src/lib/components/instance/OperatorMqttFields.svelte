@@ -36,6 +36,9 @@
         { value: 1, title: m.settings_mqtt_qos_1, help: m.settings_mqtt_qos_1_help },
         { value: 2, title: m.settings_mqtt_qos_2, help: m.settings_mqtt_qos_2_help }
     ];
+
+    const qosErrorId = `${ qosName }-error`;
+    const qosError = $derived( findFieldError( errors, "operatorMqtt.qos" ) );
 </script>
 
 <div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_8rem]">
@@ -100,14 +103,21 @@
 </div>
 
 <div class="grid gap-2.5">
-    <Checkbox classes={{ div: "font-normal" }} bind:checked={value.tls} {disabled}>{m.settings_mqtt_tls()}</Checkbox>
+    <Checkbox
+        class="shrink-0"
+        classes={{ div: "font-normal" }}
+        bind:checked={value.tls}
+        {disabled}
+    >
+        {m.settings_mqtt_tls()}
+    </Checkbox>
 
-    <Checkbox classes={{ div: "font-normal" }} bind:checked={value.retain} {disabled}>
+    <Checkbox class="shrink-0" classes={{ div: "font-normal" }} bind:checked={value.retain} {disabled}>
         {m.settings_mqtt_retain()}
     </Checkbox>
 </div>
 
-<fieldset {disabled}>
+<fieldset {disabled} aria-describedby={qosError ? qosErrorId : undefined}>
     <legend class="mb-2 text-sm font-medium">{m.settings_mqtt_qos()}</legend>
 
     <div class="grid gap-2 sm:grid-cols-3">
@@ -122,8 +132,8 @@
         {/each}
     </div>
 
-    {#if findFieldError( errors, "operatorMqtt.qos" )}
-        <Helper class="mt-1.5 text-red-700 dark:text-red-400">{findFieldError( errors, "operatorMqtt.qos" )}</Helper>
+    {#if qosError}
+        <Helper class="mt-1.5 text-red-700 dark:text-red-400" id={qosErrorId}>{qosError}</Helper>
     {/if}
 </fieldset>
 

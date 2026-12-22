@@ -22,18 +22,21 @@
         disabled?: boolean;
     } = $props();
 
+    const helpId = $props.id();
+
     const toggle = ( value: T, checked: boolean ) =>
     {
         selected = checked ? [ ...selected, value ] : selected.filter( ( event ) => event !== value );
     };
 </script>
 
-<fieldset {disabled}>
+<fieldset {disabled} aria-describedby={helpId}>
     <legend class="mb-2 text-sm font-medium">{m.options_events_label()}</legend>
 
     <div class="grid gap-x-4 gap-y-2.5 sm:grid-cols-2">
         {#each events as event ( event.value )}
             <Checkbox
+                class="shrink-0"
                 checked={selected.includes( event.value )}
                 {disabled}
                 onchange={( change: Event ) => toggle( event.value, ( change.currentTarget as HTMLInputElement ).checked )}
@@ -43,5 +46,5 @@
         {/each}
     </div>
 
-    <P class="mt-2 text-xs text-zinc-600 dark:text-zinc-400">{m.options_events_help()}</P>
+    <P class="mt-2 text-xs text-zinc-600 dark:text-zinc-400" id={helpId}>{m.options_events_help()}</P>
 </fieldset>

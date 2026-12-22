@@ -62,7 +62,7 @@
     </div>
 
     {#if checked && !disabled && children}
-        <div class="mt-4 grid gap-4">
+        <div class="mt-4 grid grid-cols-1 gap-4">
             {#if details}
                 <P class="max-w-prose text-sm text-zinc-600 dark:text-zinc-400">{details}</P>
             {/if}

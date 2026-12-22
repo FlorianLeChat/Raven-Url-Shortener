@@ -31,7 +31,7 @@
     </div>
 
     <Button
-        class="gap-1.5 whitespace-nowrap"
+        class="min-h-11 gap-1.5 whitespace-nowrap sm:min-h-0"
         size="xs"
         color="alternative"
         disabled={!image}

@@ -4,7 +4,9 @@
      * goes there. The host is printed on its own, large and in mono, since it decides whether the address can be
      * trusted; the browser gives it in punycode, so a look-alike name in another alphabet shows as what it is. Above
      * the button the visitor picks whether to see this page again, for this link or for every link, in this browser.
-     * Beside it, a button opens the report form under the card, and closes it.
+     * Beside it, a button opens the report form under the card, and closes it. Once the report is sent, the choice and
+     * the buttons go and the lead changes: the page no longer invites the visitor into the site they just reported. On
+     * a phone the buttons stick to the bottom of the screen while the card scrolls, so the way on is always in view.
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
      * Inside a frame of another site, the trust choice and the buttons give way to a notice that opens the page on its
      * own: a framing page could otherwise lure the visitor into trusting every link. The check runs once mounted,
@@ -16,14 +18,14 @@
     import { page } from "$app/state";
     import P from "flowbite-svelte/P.svelte";
     import ReportForm from "./ReportForm.svelte";
-    import type { Link } from "#lib/api/types.js";
     import * as m from "#lib/locales/messages.js";
+    import type { Link } from "#lib/api/types.js";
     import Alert from "flowbite-svelte/Alert.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
-    import { formatApiDate } from "#lib/utils/format.js";
-    import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import Heading from "flowbite-svelte/Heading.svelte";
+    import { GLOW_BUTTON } from "#lib/config/buttons.js";
+    import { formatApiDate } from "#lib/utils/format.js";
     import PageTitle from "#lib/components/ui/PageTitle.svelte";
     import RadioCard from "#lib/components/ui/RadioCard.svelte";
     import { rememberTrust, type TrustChoice } from "#lib/utils/trust.js";
@@ -31,6 +33,7 @@
     let { link }: { link: Link } = $props();
 
     const titleId = $props.id();
+    const reportId = `${ titleId }-report`;
     const destination = $derived( new URL( link.url ) );
 
     const facts = $derived( [
@@ -47,6 +50,7 @@
 
     let trust = $state<TrustChoice>( "once" );
     let isReporting = $state( false );
+    let isReported = $state( false );
     let isFramed = $state( false );
 
     /**
@@ -64,15 +68,26 @@
         location.assign( destination.href );
     };
 
+    /**
+     * Closes the report form and gives the focus back to the button that opened it.
+     *
+     * @author Claude
+     */
+    const closeReport = (): void =>
+    {
+        isReporting = false;
+        document.getElementById( reportId )?.focus();
+    };
+
     onMount( () =>
     {
         isFramed = window.top !== window.self;
     } );
 </script>
 
-<PageTitle keyword={m.redirect_keyword()} tone="iris" title={m.redirect_title()} />
+<PageTitle keyword={m.redirect_keyword()} tone="iris" title={m.redirect_title()} focusable />
 
-<P class="mt-2 max-w-prose text-zinc-600 dark:text-zinc-400">{m.redirect_lead()}</P>
+<P class="mt-2 max-w-prose text-zinc-600 dark:text-zinc-400">{isReported ? m.redirect_lead_reported() : m.redirect_lead()}</P>
 
 <section
     class="mt-6 max-w-3xl rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
@@ -117,7 +132,7 @@
                 </div>
             </Alert>
         </div>
-    {:else}
+    {:else if !isReported}
         <form class="grid gap-4 border-t border-zinc-200 p-4 dark:border-zinc-800" onsubmit={proceed}>
             <fieldset>
                 <legend class="mb-2 text-sm font-medium">{m.redirect_trust_legend()}</legend>
@@ -135,10 +150,18 @@
                 </div>
             </fieldset>
 
-            <div class="flex flex-wrap items-center justify-between gap-3 max-sm:flex-col-reverse max-sm:items-stretch">
+            <div
+                class={[
+                    "flex flex-wrap items-center justify-between gap-3 max-sm:flex-col-reverse max-sm:items-stretch max-sm:gap-2",
+                    "max-sm:sticky max-sm:bottom-0 max-sm:-mx-4 max-sm:-mb-4 max-sm:rounded-b-xl max-sm:border-t",
+                    "max-sm:border-zinc-200 max-sm:bg-white max-sm:p-4 dark:max-sm:border-zinc-800 dark:max-sm:bg-zinc-900"
+                ]}
+                data-bottom-bar
+            >
                 <Button
                     class="gap-2"
                     type="button"
+                    id={reportId}
                     color="alternative"
                     onclick={() => ( isReporting = !isReporting )}
                     aria-expanded={isReporting}
@@ -158,5 +181,5 @@
 </section>
 
 {#if isReporting}
-    <ReportForm linkId={link.id} onclose={() => ( isReporting = false )} />
+    <ReportForm linkId={link.id} onclose={closeReport} onsent={() => ( isReported = true )} />
 {/if}

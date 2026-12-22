@@ -9,20 +9,26 @@
      * which says why in its message: the page shows them closed. A destination that is not `http:` or `https:` is
      * never followed nor linked.
      *
+     * A screen that replaces another one after an action of the visitor (a password, a new attempt) takes the focus on
+     * its title, since the button they pressed is gone.
+     *
+     * The tab of the browser is named after the screen, so a dead end or a password never reads "Before you go".
+     *
      * @author Claude
      */
-    import { onMount } from "svelte";
+    import { tick, onMount } from "svelte";
     import A from "flowbite-svelte/A.svelte";
     import P from "flowbite-svelte/P.svelte";
     import { getLink } from "#lib/api/links.js";
-    import type { Link } from "#lib/api/types.js";
     import * as m from "#lib/locales/messages.js";
+    import type { Link } from "#lib/api/types.js";
     import PasswordPrompt from "./PasswordPrompt.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import RedirectWarning from "./RedirectWarning.svelte";
     import { isTrustedByVisitor } from "#lib/utils/trust.js";
+    import PageHead from "#lib/components/layout/PageHead.svelte";
     import { isHttpUrl, readReferrerHost } from "#lib/utils/url.js";
-    import RedirectProblem, { type ProblemKind } from "./RedirectProblem.svelte";
+    import RedirectProblem, { PROBLEM_TITLES, type ProblemKind } from "./RedirectProblem.svelte";
 
     /**
      * Screen of the visit.
@@ -39,6 +45,17 @@
     let { identifier }: { identifier: string } = $props();
 
     let screen = $state<Screen>( { name: "loading" } );
+    let view = $state<HTMLElement>();
+
+    const title = $derived.by( () =>
+    {
+        if ( screen.name === "problem" )
+        {
+            return PROBLEM_TITLES[ screen.kind ]();
+        }
+
+        return screen.name === "password" ? m.redirect_password_title() : m.redirect_page_title();
+    } );
 
     /**
      * Picks the screen of a link the API described: refused, followed at once, or shown with the warning.
@@ -109,6 +126,24 @@
     };
 
     /**
+     * Visits the link again after an action of the visitor, then moves the focus to the title of the new screen. The
+     * prompt keeps its own focus when the password is refused.
+     *
+     * @param password Password typed by the visitor, or `undefined` for a new attempt.
+     * @author Claude
+     */
+    const visitAgain = async ( password?: string ): Promise<void> =>
+    {
+        await visit( password );
+        await tick();
+
+        if ( password === undefined || screen.name !== "password" )
+        {
+            view?.querySelector( "h1" )?.focus();
+        }
+    };
+
+    /**
      * Sends the typed password, keeping the prompt while the API checks it.
      *
      * @param password Password typed by the visitor.
@@ -118,11 +153,11 @@
     {
         screen = { name: "password", error: null, checking: true };
 
-        void visit( password );
+        void visitAgain( password );
     };
 
     /**
-     * Starts the visit again from the first request, after the server could not be reached.
+     * Starts the visit again from the first request, after the server could not be reached or failed.
      *
      * @author Claude
      */
@@ -130,7 +165,7 @@
     {
         screen = { name: "loading" };
 
-        void visit();
+        void visitAgain();
     };
 
     onMount( () =>
@@ -139,24 +174,31 @@
     } );
 </script>
 
-{#if screen.name === "loading"}
-    <P class="flex items-center gap-3 text-zinc-600 dark:text-zinc-400" role="status">
-        <Spinner size="5" color="gray" />
-        {m.redirect_loading()}
-    </P>
-{:else if screen.name === "leaving"}
-    <P class="flex flex-wrap items-center gap-x-3 gap-y-1 text-zinc-600 dark:text-zinc-400" role="status">
-        <Spinner size="5" color="gray" />
-        {m.redirect_leaving( { host: screen.url.hostname } )}
+<PageHead
+    title={m.common_page_title( { title, site: m.common_site_name() } )}
+    description={m.redirect_description()}
+/>
 
-        <A class="font-medium text-primary-700 dark:text-primary-400" href={screen.url.href} rel="noreferrer">
-            {m.redirect_leaving_manual()}
-        </A>
-    </P>
-{:else if screen.name === "password"}
-    <PasswordPrompt error={screen.error} checking={screen.checking} onunlock={unlock} />
-{:else if screen.name === "warning"}
-    <RedirectWarning link={screen.link} />
-{:else}
-    <RedirectProblem kind={screen.kind} {identifier} message={screen.message} onretry={retry} />
-{/if}
+<div bind:this={view}>
+    {#if screen.name === "loading"}
+        <P class="flex items-center gap-3 text-zinc-600 dark:text-zinc-400" role="status">
+            <Spinner size="5" color="gray" />
+            {m.redirect_loading()}
+        </P>
+    {:else if screen.name === "leaving"}
+        <P class="flex flex-wrap items-center gap-x-3 gap-y-1 text-zinc-600 dark:text-zinc-400" role="status">
+            <Spinner size="5" color="gray" />
+            {m.redirect_leaving( { host: screen.url.hostname } )}
+
+            <A class="font-medium text-primary-700 dark:text-primary-400" href={screen.url.href} rel="noreferrer">
+                {m.redirect_leaving_manual()}
+            </A>
+        </P>
+    {:else if screen.name === "password"}
+        <PasswordPrompt error={screen.error} checking={screen.checking} onunlock={unlock} />
+    {:else if screen.name === "warning"}
+        <RedirectWarning link={screen.link} />
+    {:else}
+        <RedirectProblem kind={screen.kind} {identifier} message={screen.message} onretry={retry} />
+    {/if}
+</div>

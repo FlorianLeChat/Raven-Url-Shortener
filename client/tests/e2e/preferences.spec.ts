@@ -20,9 +20,14 @@ test( "Switches the language in place, keeps the chosen theme and language after
     await page.getByRole( "button", { name: "Switch to dark theme" } ).click();
     await expect( html ).toHaveClass( DARK_CLASS );
 
-    await page.getByRole( "button", { name: "Language: English" } ).click();
-
+    const language = page.getByRole( "button", { name: "Language: English" } );
     const french = page.getByRole( "button", { name: "Français", exact: true } );
+
+    await language.press( "Enter" );
+    await french.press( "Escape" );
+    await expect( french ).toBeHidden();
+    await expect( language ).toBeFocused();
+    await language.press( "Enter" );
 
     await expect( french ).toHaveAttribute( "lang", "fr" );
     await expect( page.getByRole( "button", { name: "English", exact: true } ) ).toHaveAttribute( "aria-current", "true" );

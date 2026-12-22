@@ -45,11 +45,14 @@ sequenceDiagram
     participant Administrateur
 
     Utilisateur->>Raccourcisseur: Je colle jusqu'à dix adresses et je choisis les options (mot de passe, expiration, limite de visites...)
-    Raccourcisseur-->>Utilisateur: Mes liens courts, leurs QR codes et leurs clés de gestion à enregistrer
+    Utilisateur->>Raccourcisseur: Je prends une nouvelle clé de gestion pour tous mes liens, ou celle que j'ai déjà
+    Raccourcisseur-->>Utilisateur: Mes liens courts, leurs QR codes et, si elle est nouvelle, la clé de gestion à enregistrer
 
     Utilisateur->>Gestion: J'ouvre mon lien avec sa clé de gestion
     Gestion-->>Utilisateur: Ses réglages, ses actions et ses statistiques de visite
     Utilisateur->>Gestion: Je le modifie, le désactive ou le supprime
+    Utilisateur->>Gestion: Je rattache un autre lien à la même clé, ou je l'en détache
+    Gestion-->>Utilisateur: Tous mes liens gérés avec une seule clé, ou une nouvelle clé pour le lien détaché
 
     Utilisateur->>Redirection: J'ouvre un lien court
     Redirection-->>Utilisateur: Le mot de passe si le lien en a un, puis la destination
@@ -85,11 +88,14 @@ sequenceDiagram
     participant Administrator
 
     User->>Shortener: I paste up to ten addresses and pick the options (password, expiration, visit limit...)
-    Shortener-->>User: My short links, their QR codes and their management keys to save
+    User->>Shortener: I take one new management key for all my links, or the one I already have
+    Shortener-->>User: My short links, their QR codes and, if it is new, the management key to save
 
     User->>Management: I open my link with its management key
     Management-->>User: Its settings, its actions and its visit statistics
     User->>Management: I change it, disable it or delete it
+    User->>Management: I attach another link to the same key, or I detach it
+    Management-->>User: All my links managed with a single key, or a new key for the detached link
 
     User->>Redirection: I open a short link
     Redirection-->>User: The password if the link has one, then the destination

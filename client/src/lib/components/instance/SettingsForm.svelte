@@ -1,17 +1,19 @@
 <script lang="ts">
     /**
      * Card of the settings of the instance, shared by the setup page and the Settings tab of the administrator: the
-     * address of the website, then one row a group (the anti-robot check, the private API, the rate limits of the API,
-     * the limit of the destinations of the links and the ports of their brokers, the mail server, the webhook and the
-     * MQTT broker of the operator, the analytics), each with its switch and its fields once on. It edits the settings it
-     * is bound to and saves nothing: the parent sends them from the footer it renders, which needs no hairline: every
-     * row closes on one. A refusal of the API turns the field it names red; any other shows above the footer. Its frame
-     * is hand-written: the Flowbite card always renders a `<div>`, and this one is a labelled `<section>`.
+     * address of the website, then one row a group (the anti-robot check, the private API, the rate limits of the
+     * API, the limit of the destinations of the links and the ports of their brokers, the links of one management
+     * key, the mail server, the webhook and the MQTT broker of the operator, the analytics), each with its switch and
+     * its fields once on. It edits the settings it is bound to and saves nothing: the parent sends them from the
+     * footer it renders, which needs no hairline: every row closes on one. A refusal of the API turns the field it
+     * names red; it moves the focus to the first of them, and the line above the footer says to fix them; any other shows
+     * there. Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a labelled
+     * `<section>`.
      *
      * @author Claude
      */
-    import type { Snippet } from "svelte";
     import P from "flowbite-svelte/P.svelte";
+    import { tick, type Snippet } from "svelte";
     import SmtpFields from "./SmtpFields.svelte";
     import * as m from "#lib/locales/messages.js";
     import SettingInput from "./SettingInput.svelte";
@@ -19,15 +21,15 @@
     import Helper from "flowbite-svelte/Helper.svelte";
     import Heading from "flowbite-svelte/Heading.svelte";
     import AnalyticsFields from "./AnalyticsFields.svelte";
-    import RateLimitFields from "./RateLimitFields.svelte";
     import Checkbox from "flowbite-svelte/Checkbox.svelte";
+    import RateLimitFields from "./RateLimitFields.svelte";
     import PrivateApiFields from "./PrivateApiFields.svelte";
     import OperatorMqttFields from "./OperatorMqttFields.svelte";
     import type { InstanceSettingsInput } from "#lib/api/types.js";
     import OperatorWebhookFields from "./OperatorWebhookFields.svelte";
-    import { RATE_LIMIT_MAX, HELPER_TONE } from "#lib/config/settings.js";
     import OptionSection from "#lib/components/options/OptionSection.svelte";
     import { findFieldError, type SettingsSecrets } from "#lib/utils/settings.js";
+    import { KEY_LINKS_MAX, RATE_LIMIT_MAX, HELPER_TONE } from "#lib/config/settings.js";
 
     let {
         settings = $bindable(),
@@ -47,6 +49,22 @@
 
     const titleId = $props.id();
     const portsHelpId = `${ titleId }-ports`;
+
+    let card = $state<HTMLElement | null>( null );
+    let marksField = $state( false );
+
+    $effect( () =>
+    {
+        const hasRefusedField = Object.keys( errors ).length > 0;
+
+        void tick().then( () =>
+        {
+            const field = hasRefusedField ? card?.querySelector<HTMLElement>( "[aria-invalid=true]" ) : null;
+
+            marksField = Boolean( field );
+            field?.focus();
+        } );
+    } );
 </script>
 
 {#snippet plainRow( title: string, description: string, content: Snippet )}
@@ -90,6 +108,7 @@
 
     <div>
         <Checkbox
+            class="shrink-0"
             classes={{ div: "font-normal" }}
             bind:checked={settings.mqttTlsPortsOnly}
             aria-describedby={portsHelpId}
@@ -104,7 +123,24 @@
     </div>
 {/snippet}
 
+{#snippet keyLimit()}
+    <div class="sm:max-w-56">
+        <SettingInput
+            label={m.settings_keys_limit()}
+            type="number"
+            bind:value={settings.maxLinksPerKey}
+            min={1}
+            max={KEY_LINKS_MAX}
+            help={m.settings_keys_limit_help()}
+            mono
+            error={findFieldError( errors, "maxLinksPerKey" )}
+            {disabled}
+        />
+    </div>
+{/snippet}
+
 <section
+    bind:this={card}
     class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
     aria-labelledby={titleId}
 >
@@ -138,6 +174,8 @@
     </OptionSection>
 
     {@render plainRow( m.settings_destinations(), m.settings_destinations_description(), destinationLimit )}
+
+    {@render plainRow( m.settings_keys(), m.settings_keys_description(), keyLimit )}
 
     <OptionSection
         title={m.settings_smtp()}
@@ -184,7 +222,7 @@
         {#if error}
             <P class="flex items-start gap-1.5 px-5 pt-3 text-sm text-red-700 dark:text-red-400">
                 <Icon name="error" class="mt-0.5 size-3.5 shrink-0" />
-                {error}
+                {marksField ? m.settings_fields_invalid() : error}
             </P>
         {/if}
     </div>

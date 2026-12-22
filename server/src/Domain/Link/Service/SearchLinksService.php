@@ -56,15 +56,7 @@ final readonly class SearchLinksService
             throw ValidationFailed::single('query', 'TOO_LONG_ERROR', $query, $message);
         }
 
-        if ($page < 1) {
-            $message = new Message(
-                'This value should be greater than or equal to {{ compared_value }}.',
-                ['{{ compared_value }}' => 1],
-                'validators'
-            );
-
-            throw ValidationFailed::single('page', 'TOO_LOW_ERROR', $page, $message);
-        }
+        LinkPage::checkPage($page);
 
         $offset = ($page - 1) * self::PAGE_SIZE;
         $links = $this->repository->search($query, $offset, self::PAGE_SIZE);

@@ -9,21 +9,24 @@
      * @author Claude
      */
     import P from "flowbite-svelte/P.svelte";
-    import LinkFinder from "./LinkFinder.svelte";
+    import { tabKeys } from "#lib/utils/tabs.js";
     import AccessKeys from "./AccessKeys.svelte";
+    import IssuedKeys from "./IssuedKeys.svelte";
+    import LinkFinder from "./LinkFinder.svelte";
     import * as m from "#lib/locales/messages.js";
     import Tabs from "flowbite-svelte/Tabs.svelte";
     import ManageHeader from "./ManageHeader.svelte";
-    import DeletedNotice from "./DeletedNotice.svelte";
     import Button from "flowbite-svelte/Button.svelte";
+    import DeletedNotice from "./DeletedNotice.svelte";
     import { clearManage } from "#lib/utils/history.js";
     import TabItem from "flowbite-svelte/TabItem.svelte";
     import InstanceSettings from "./InstanceSettings.svelte";
     import { manager, type AdminTab } from "#lib/state/manager.svelte.js";
 
     /**
-     * Keeps the tab the administrator chose. The click of its button reaches the item around it, since binding the
-     * `selected` value of Flowbite's tabs to the shared state loops between their effects.
+     * Keeps the tab the administrator chose, and takes away the notice of the link deleted before. The click of its
+     * button reaches the item around it, since binding the `selected` value of Flowbite's tabs to the shared state
+     * loops between their effects.
      *
      * @param tab Tab chosen.
      * @author Claude
@@ -31,6 +34,7 @@
     const choose = ( tab: AdminTab ): void =>
     {
         manager.adminTab = tab;
+        manager.deletedSlug = null;
     };
 
     /**
@@ -50,7 +54,7 @@
         <ManageHeader keyword={m.manage_search_keyword()} title={m.manage_admin_title()} lead={m.manage_admin_lead()} />
     </div>
 
-    <Button class="max-sm:w-full" color="alternative" onclick={signOut}>{m.manage_sign_out()}</Button>
+    <Button color="alternative" onclick={() => manager.requestLeave( signOut )}>{m.manage_sign_out()}</Button>
 </div>
 
 {#if manager.deletedSlug}
@@ -59,12 +63,15 @@
     </div>
 {/if}
 
+<IssuedKeys />
+
 <Tabs
     class="mt-6"
     tabStyle="underline"
     selected={manager.adminTab}
     classes={{ active: "dark:bg-transparent", content: "mt-6 bg-transparent p-0 dark:bg-transparent" }}
     aria-label={m.manage_admin_tabs()}
+    {@attach tabKeys}
 >
     <TabItem key="links" title={m.common_links()} onclick={() => choose( "links" )}>
         <LinkFinder />

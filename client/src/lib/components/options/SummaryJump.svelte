@@ -74,6 +74,7 @@
             "fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 px-4 pt-3 lg:hidden",
             "pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-zinc-800 dark:bg-zinc-950/95"
         ]}
+        data-bottom-bar
         {@attach toBody}
     >
         <Button class="w-full gap-2" color="primary" onclick={jump}>

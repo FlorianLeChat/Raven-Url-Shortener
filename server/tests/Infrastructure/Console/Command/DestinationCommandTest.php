@@ -12,8 +12,8 @@ use App\Domain\Link\Entity\LinkMqttBroker;
 use App\Tests\Mock\HttpClientResponseFactory;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
-use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
  * Tests of the `app:destination` command on the webhook and the MQTT broker of `link1`.
@@ -50,6 +50,9 @@ final class DestinationCommandTest extends KernelTestCase
 
     public function testListDestinations(): void
     {
+        $this->connection->executeStatement(
+            "UPDATE link SET api_key_id = (SELECT api_key_id FROM link WHERE slug = 'test1') WHERE slug = 'test4'"
+        );
         $this->tester->execute(['action' => 'list']);
 
         $this->tester->assertCommandIsSuccessful();
@@ -58,6 +61,7 @@ final class DestinationCommandTest extends KernelTestCase
 
         self::assertStringContainsString('webhook to webhook.example.com', $output);
         self::assertStringContainsString('MQTT broker broker.example.com', $output);
+        self::assertMatchesRegularExpression('/test[14] \(\+1\)/', $output);
         self::assertStringNotContainsString('/link1', $output);
 
         $this->connection->executeStatement('UPDATE link_webhook SET failures = 5');

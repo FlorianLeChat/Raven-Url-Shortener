@@ -2,9 +2,18 @@ import { access } from "./access.svelte.js";
 import { isLinkIdentifier } from "../../params.js";
 import { solveCaptcha } from "#lib/api/captcha.js";
 import { createLink, isSlugAvailable } from "#lib/api/links.js";
+import { toDateTimeInput } from "#lib/utils/format.js";
 import { MAX_ADDRESSES, PASSWORD_BYTES, MAX_VISITS_RANGE } from "#lib/config/shortener.js";
 import { findAddressProblem, splitAddresses, type AddressProblem } from "#lib/utils/url.js";
-import type { Link, ApiError, LinkEvent, LinkInput, MaxVisitsAction, LinkOptionsInput } from "#lib/api/types.js";
+import type {
+    Link,
+    ApiError,
+    LinkEvent,
+    LinkInput,
+    ManagementKey,
+    MaxVisitsAction,
+    LinkOptionsInput
+} from "#lib/api/types.js";
 
 const HTTPS_PATTERN = /^https:\/\/\S+$/i;
 const MQTTS_PATTERN = /^mqtts:\/\/\S+$/i;
@@ -27,6 +36,13 @@ const SELF_REFERENCE_STATUS = 418;
 const daysFromNow = ( days: number ): Date => new Date( Date.now() + days * DAY_IN_MS );
 
 /**
+ * Statuses of the API refusing the key a link joins: no longer valid, or at its cap of links.
+ *
+ * @author Claude
+ */
+const KEY_REFUSALS = [ 403, 409 ];
+
+/**
  * Turns the local value of a `datetime-local` field into the ISO 8601 instant the API expects.
  *
  * @param value Local date and time, as `YYYY-MM-DDTHH:mm`.
@@ -35,18 +51,11 @@ const daysFromNow = ( days: number ): Date => new Date( Date.now() + days * DAY_
 const toIsoDate = ( value: string ): string => new Date( value ).toISOString();
 
 /**
- * Writes a date as the local `YYYY-MM-DDTHH:mm` value a `datetime-local` field expects.
+ * Key that manages the links: a new one for all of them, a new one per link, or one the reader already holds.
  *
- * @param date Date to write.
  * @author Claude
  */
-const toDateTimeInput = ( date: Date ): string =>
-{
-    const pad = ( value: number ) => String( value ).padStart( 2, "0" );
-    const day = `${ date.getFullYear() }-${ pad( date.getMonth() + 1 ) }-${ pad( date.getDate() ) }`;
-
-    return `${ day }T${ pad( date.getHours() ) }:${ pad( date.getMinutes() ) }`;
-};
+export type KeyChoice = "shared" | "each" | "existing";
 
 /**
  * Steps of the shortening flow.
@@ -76,18 +85,31 @@ type RowProblem = AddressProblem | "taken";
 
 /**
  * Outcome of one address after the submission. A failure keeps the translated message of the API,
- * or a machine-readable code (`network`, `captcha`) the component maps to a message. `isSelfReference` marks an
- * address the API refused for leading back to the shortener itself, which the results show apart.
+ * or a machine-readable code (`network`, `captcha`, or `key` when the key the reader holds was refused) the component
+ * maps to a message. `isSelfReference` marks an
+ * address the API refused for leading back to the shortener itself, which the results show apart. `apiKey` is the new
+ * management key of the link, which only the answer creating the first link of a shared key carries. `joined` tells a
+ * link that joined a key the reader holds.
  *
  * @author Claude
  */
 export type LinkResult = {
     row: AddressRow;
     link: Link | null;
+    apiKey: string | null;
+    joined: boolean;
     error: string | null;
-    errorCode: "network" | "captcha" | null;
+    errorCode: "network" | "captcha" | "key" | null;
     isSelfReference: boolean;
 };
+
+/**
+ * Key of one submission, settled when it starts: whether the links share a new key, and the key the reader holds when
+ * they join it.
+ *
+ * @author Claude
+ */
+type KeyPlan = { isShared: boolean; heldKey: string | null };
 
 /**
  * Options of the second step, applied to every address of the submission.
@@ -120,8 +142,23 @@ class LinkOptions
     /** What happens once the limit is reached. */
     maxVisitsAction = $state<MaxVisitsAction>( "expire" );
 
-    /** Whether each link gets an API key. */
+    /** Whether the links get an API key. */
     apiManagement = $state( false );
+
+    /** Key the reader picked for the links, which `Shortener.keyChoice` narrows to what applies. */
+    keyChoice = $state<KeyChoice>( "shared" );
+
+    /** Key the reader already holds and the API recognized, `null` until then. */
+    existingKey = $state<ManagementKey & { key: string } | null>( null );
+
+    /**
+     * Whether the links join a key the reader already holds. The administrator API key takes the header it travels in,
+     * so it rules it out.
+     */
+    joinsExistingKey = $derived( this.apiManagement && this.keyChoice === "existing" && !access.isAdmin );
+
+    /** Whether the links get a new key, which takes the reminder address, the webhook and the broker. */
+    hasNewKey = $derived( this.apiManagement && !this.joinsExistingKey );
 
     /** Address reminded before the API keys expire, once confirmed; empty for no reminder. */
     reminderEmail = $state( "" );
@@ -199,6 +236,15 @@ class LinkOptions
         return this.maxVisitsEnabled && !( isWhole && isInRange ) ? "range" : null;
     } );
 
+    /** Whether the links get a password: the option is on and its fields hold one the API accepts. */
+    hasPassword = $derived( this.passwordEnabled && this.passwordProblem === null );
+
+    /** Whether the links end by themselves, on a date or after some visits, both valid. */
+    hasEnd = $derived(
+        ( this.expirationEnabled && this.expirationProblem === null )
+        || ( this.maxVisitsEnabled && this.maxVisitsProblem === null )
+    );
+
     /** Problem of the reminder address, which the link management carries: it needs a local part and a domain. */
     reminderProblem = $derived( this.reminderActive && !EMAIL_PATTERN.test( this.reminderEmail.trim() ) ? "email" : null );
 
@@ -233,22 +279,22 @@ class LinkOptions
         return toDateTimeInput( daysFromNow( 365 ) );
     }
 
-    /** Whether the reminder address is sent: it needs the link management. */
+    /** Whether the reminder address is sent: it needs a new key, since one the reader holds keeps its own. */
     get reminderActive(): boolean
     {
-        return this.apiManagement && this.reminderEmail.trim() !== "";
+        return this.hasNewKey && this.reminderEmail.trim() !== "";
     }
 
-    /** Whether the webhook is sent: it needs the link management. */
+    /** Whether the webhook is sent: it needs a new key, as the reminder address does. */
     get webhookActive(): boolean
     {
-        return this.apiManagement && this.webhookEnabled;
+        return this.hasNewKey && this.webhookEnabled;
     }
 
-    /** Whether the MQTT broker is sent: it needs the link management. */
+    /** Whether the MQTT broker is sent: it needs a new key, as the reminder address does. */
     get mqttActive(): boolean
     {
-        return this.apiManagement && this.mqttEnabled;
+        return this.hasNewKey && this.mqttEnabled;
     }
 
     /** Whether every enabled section holds values the API accepts. */
@@ -277,11 +323,13 @@ class LinkOptions
     }
 
     /**
-     * Builds the `options` object of the request from the enabled sections only.
+     * Builds the `options` object of the request from the enabled sections only. A link joining a key leaves out what
+     * belongs to that key, since sending it would change it for every link of the key.
      *
+     * @param joinsKey Whether the link joins an existing key.
      * @returns The options, or `undefined` when none is enabled.
      */
-    toInput(): LinkOptionsInput | undefined
+    toInput( joinsKey: boolean ): LinkOptionsInput | undefined
     {
         const input: LinkOptionsInput = {};
 
@@ -301,23 +349,23 @@ class LinkOptions
             input.maxVisitsAction = this.maxVisitsAction;
         }
 
-        if ( this.apiManagement )
+        if ( this.apiManagement && !joinsKey )
         {
             input.apiManagement = true;
         }
 
-        if ( this.reminderActive )
+        if ( this.reminderActive && !joinsKey )
         {
             input.reminderEmail = this.reminderEmail.trim();
         }
 
-        if ( this.webhookActive )
+        if ( this.webhookActive && !joinsKey )
         {
             input.webhookUrl = this.webhookUrl.trim();
             input.webhookEvents = this.webhookEvents;
         }
 
-        if ( this.mqttActive )
+        if ( this.mqttActive && !joinsKey )
         {
             input.mqttUrl = this.mqttUrl.trim();
             input.mqttTopic = this.mqttTopic.trim();
@@ -373,6 +421,12 @@ class Shortener
     /** Next identifier given to a row. */
     #nextId = 1;
 
+    /** Key of the submission, which a change of the options meanwhile leaves alone. */
+    #keyPlan: KeyPlan = { isShared: false, heldKey: null };
+
+    /** New key the links of the submission share, once the answer creating the first of them gave it. */
+    #sharedKey: string | null = null;
+
     /**
      * Answers of the API about the custom slugs already checked, by slug, so typing a slug again asks nothing. An
      * answer may go stale when another link takes the slug meanwhile: the creation request has the last word.
@@ -381,6 +435,54 @@ class Shortener
 
     /** Number of rows that still accept an address. */
     remaining = $derived( MAX_ADDRESSES - this.rows.length );
+
+    /** Choice of the key narrowed to what applies (see `keyChoice`). */
+    readonly #keyChoice = $derived.by( (): KeyChoice =>
+    {
+        if ( access.isAdmin )
+        {
+            return "each";
+        }
+
+        return this.options.keyChoice === "each" && this.rows.length < 2 ? "shared" : this.options.keyChoice;
+    } );
+
+    /**
+     * Key that manages the links, among the choices that apply: the administrator API key takes the header of a
+     * management key, so each link then gets its own, and a single link has no key to share.
+     */
+    get keyChoice(): KeyChoice
+    {
+        return this.#keyChoice;
+    }
+
+    /** Keeps the key the reader picked. */
+    set keyChoice( choice: KeyChoice )
+    {
+        this.options.keyChoice = choice;
+    }
+
+    /** Number of links the key the reader holds can still take. */
+    keyRoom = $derived( Math.max( 0, ( this.options.existingKey?.maxLinks ?? 0 ) - ( this.options.existingKey?.links ?? 0 ) ) );
+
+    /** Problem of the key the reader holds: not recognized yet, or without room for every address. */
+    keyProblem = $derived.by( (): "missing" | "full" | null =>
+    {
+        if ( !this.options.joinsExistingKey )
+        {
+            return null;
+        }
+
+        if ( this.options.existingKey === null )
+        {
+            return "missing";
+        }
+
+        return this.keyRoom < this.rows.length ? "full" : null;
+    } );
+
+    /** Whether the options can be sent: every enabled section is valid, and the key the links join takes them. */
+    canSubmit = $derived( this.options.isValid && this.keyProblem === null );
 
     /** Rows whose address or slug the API would refuse. */
     invalidRows = $derived( this.rows.filter( ( row ) => this.rowProblem( row ) !== null ) );
@@ -533,6 +635,11 @@ class Shortener
         this.submitting = true;
         this.progress = 0;
         this.results = [];
+        this.#sharedKey = null;
+        this.#keyPlan = {
+            isShared: this.options.apiManagement && this.keyChoice === "shared",
+            heldKey: this.options.joinsExistingKey ? this.options.existingKey?.key ?? null : null
+        };
 
         for ( const row of this.rows )
         {
@@ -545,12 +652,18 @@ class Shortener
     }
 
     /**
-     * Sends one failed address again, with the address the reader may have corrected.
+     * Sends one failed address again, with the address the reader may have corrected. When the key the reader holds was
+     * refused, the address and the next ones sent again share a new key instead.
      *
      * @param index Position of the result to retry.
      */
     async retry( index: number )
     {
+        if ( this.results[ index ].errorCode === "key" && this.#keyPlan.heldKey !== null )
+        {
+            this.#keyPlan = { isShared: true, heldKey: null };
+        }
+
         this.submitting = true;
         this.results[ index ] = await this.#create( this.results[ index ].row );
         this.submitting = false;
@@ -591,6 +704,7 @@ class Shortener
         this.clearedRows = [];
         this.results = [];
         this.savedSecrets = [];
+        this.#sharedKey = null;
         this.pendingLeave = null;
         this.attempted = false;
         this.options = new LinkOptions();
@@ -600,21 +714,27 @@ class Shortener
     /**
      * Creates the link of one row.
      * The key the reader unlocked the options with goes with the request, and skips the anti-robot check when it lifts
-     * it.
+     * it. So does the management key the link joins: the one the reader holds, or the one the first link of a shared
+     * key got. When the API refuses that shared key, at its cap or gone with a link deleted meanwhile, the link gets a
+     * new key, which the next ones share. When it refuses the key the reader holds, the row says so and offers a new
+     * one.
      *
      * @param row Address and optional slug.
      */
     async #create( row: AddressRow ): Promise<LinkResult>
     {
+        const { isShared, heldKey } = this.#keyPlan;
+        const failure = { row, link: null, apiKey: null, joined: false, error: null, errorCode: null, isSelfReference: false };
+        const joinedKey = heldKey ?? ( isShared ? this.#sharedKey : null );
         const captcha = await solveCaptcha( access.captchaEnabled && !access.skipsCaptcha );
 
         if ( captcha === null )
         {
-            return { row, link: null, error: null, errorCode: "captcha", isSelfReference: false };
+            return { ...failure, errorCode: "captcha" };
         }
 
         const slug = row.slug.trim();
-        const input: LinkInput = { url: row.url.trim(), options: this.options.toInput() };
+        const input: LinkInput = { url: row.url.trim(), options: this.options.toInput( joinedKey !== null ) };
 
         if ( slug !== "" )
         {
@@ -626,23 +746,38 @@ class Shortener
             input.captcha = captcha;
         }
 
-        const result = await createLink( input, access.headers() );
+        const keyHeader: Record<string, string> = joinedKey === null ? {} : { Authorization: `Bearer ${ joinedKey }` };
+        const result = await createLink( input, { ...access.headers(), ...keyHeader } );
 
         if ( result.ok )
         {
-            return { row, link: result.link, error: null, errorCode: null, isSelfReference: false };
+            const apiKey = result.link.options.apiKey ?? ( heldKey === null ? joinedKey : null );
+
+            this.#sharedKey = isShared ? apiKey : null;
+
+            return { ...failure, link: result.link, apiKey, joined: heldKey !== null };
         }
 
         if ( result.error === "network" )
         {
-            return { row, link: null, error: null, errorCode: "network", isSelfReference: false };
+            return { ...failure, errorCode: "network" };
+        }
+
+        if ( joinedKey !== null && KEY_REFUSALS.includes( result.status ) )
+        {
+            if ( heldKey !== null )
+            {
+                return { ...failure, errorCode: "key" };
+            }
+
+            this.#sharedKey = null;
+
+            return this.#create( row );
         }
 
         return {
-            row,
-            link: null,
+            ...failure,
             error: Shortener.#describe( result.error ),
-            errorCode: null,
             isSelfReference: result.status === SELF_REFERENCE_STATUS
         };
     }

@@ -9,11 +9,11 @@ use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Types\Types;
 use Symfony\Component\Uid\Uuid;
 use App\Domain\Link\Entity\Link;
-use App\Domain\Link\Entity\LinkApiKey;
 use App\Domain\Link\Port\LinkRepository;
 use App\Domain\Report\Enum\ReportStatus;
 use Doctrine\ORM\Exception\ORMException;
 use Doctrine\Persistence\ManagerRegistry;
+use App\Domain\Link\Port\ApiKeyRepository;
 use Doctrine\ORM\Mapping\MappingException;
 use Symfony\Bridge\Doctrine\Types\UuidType;
 use Doctrine\ORM\Mapping\ToOneOwningSideMapping;
@@ -33,7 +33,7 @@ final class DoctrineLinkRepository extends ServiceEntityRepository implements Li
      */
     private const string UUID_PATTERN = '{^' . Requirement::UUID_V7 . '$}D';
 
-    public function __construct(ManagerRegistry $registry)
+    public function __construct(ManagerRegistry $registry, private readonly ApiKeyRepository $apiKeys)
     {
         parent::__construct($registry, Link::class);
     }
@@ -120,6 +120,28 @@ final class DoctrineLinkRepository extends ServiceEntityRepository implements Li
     }
 
     /**
+     * Lists the columns of the table of the links: those of its fields, then those joining it to other entities, such
+     *  as its API key.
+     *
+     * @return string[]
+     *
+     * @author Claude
+     */
+    private function getLinkColumns(): array
+    {
+        $metadata = $this->getEntityManager()->getClassMetadata(Link::class);
+        $columns = $metadata->getColumnNames();
+
+        foreach ($metadata->getAssociationMappings() as $mapping) {
+            if ($mapping instanceof ToOneOwningSideMapping) {
+                $columns[] = $mapping->joinColumns[0]->name;
+            }
+        }
+
+        return $columns;
+    }
+
+    /**
      * Copies the row of the link under the new identifier, moves every join column referring to it, then deletes
      *  the former row. The former row holds a placeholder slug meanwhile, since the slug is unique.
      * @throws MappingException
@@ -134,7 +156,7 @@ final class DoctrineLinkRepository extends ServiceEntityRepository implements Li
         $table = $metadata->getTableName();
         $idColumn = $metadata->getSingleIdentifierColumnName();
         $slugColumn = $metadata->getColumnName('slug');
-        $columns = $metadata->getColumnNames();
+        $columns = $this->getLinkColumns();
         $copiedValues = array_map(static fn (string $column): string => match ($column) {
             $idColumn => ':newId',
             $slugColumn => ':slug',
@@ -189,11 +211,6 @@ final class DoctrineLinkRepository extends ServiceEntityRepository implements Li
         $this->getEntityManager()->clear();
 
         return $this->findOneByIdentifier($id->toRfc4122()) ?? $link;
-    }
-
-    public function removeApiKey(LinkApiKey $apiKey): void
-    {
-        $this->getEntityManager()->remove($apiKey);
     }
 
     /**
@@ -255,10 +272,43 @@ final class DoctrineLinkRepository extends ServiceEntityRepository implements Li
 
     /**
      * @throws UniqueConstraintViolationException|ORMException
+     *
+     * @author Claude
      */
-    public function remove(Link $link): void
+    public function releaseApiKey(Link $link): void
     {
-        $this->getEntityManager()->remove($link);
-        $this->getEntityManager()->flush();
+        $apiKeys = $link->apiKey !== null ? [$link->apiKey] : [];
+
+        $this->apiKeys->lock($apiKeys, function () use ($link, $apiKeys): void {
+            $link->apiKey = null;
+
+            $this->save($link);
+            $this->apiKeys->removeEmptied($apiKeys);
+        });
+    }
+
+    /**
+     * Deletes the links and the API keys they leave without any link, in one transaction holding these keys, so two
+     *  links deleted at once never leave their key behind.
+     * @throws UniqueConstraintViolationException|ORMException
+     *
+     * @author Claude
+     */
+    public function remove(Link ...$links): void
+    {
+        $apiKeys = [];
+
+        foreach ($links as $link) {
+            if ($link->apiKey !== null) {
+                $apiKeys[$link->apiKey->id->toRfc4122()] = $link->apiKey;
+            }
+        }
+
+        $this->apiKeys->lock(array_values($apiKeys), function () use ($links, $apiKeys): void {
+            array_walk($links, $this->getEntityManager()->remove(...));
+
+            $this->getEntityManager()->flush();
+            $this->apiKeys->removeEmptied(array_values($apiKeys));
+        });
     }
 }

@@ -20,7 +20,7 @@ use App\Domain\Link\Exception\LinkDisabledAfterReview;
 
 /**
  * Reads a link for its management and lets its owner switch it off and on, through its API key.
- *  Unlike the other management operations, both accept a disabled link, and the reading a reported one too
+ *  Like the deletion, both accept a disabled link, and the reading a reported one too
  *  (see LinkAccessGuard::checkReading() and LinkAccessGuard::checkOwnership()).
  *
  * @author Claude

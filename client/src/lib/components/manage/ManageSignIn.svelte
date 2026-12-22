@@ -15,16 +15,18 @@
      */
     import { onMount } from "svelte";
     import P from "flowbite-svelte/P.svelte";
+    import IssuedKeys from "./IssuedKeys.svelte";
     import * as m from "#lib/locales/messages.js";
-    import ManageHeader from "./ManageHeader.svelte";
     import Input from "flowbite-svelte/Input.svelte";
     import Label from "flowbite-svelte/Label.svelte";
+    import ManageHeader from "./ManageHeader.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
+    import Button from "flowbite-svelte/Button.svelte";
     import DeletedNotice from "./DeletedNotice.svelte";
     import Helper from "flowbite-svelte/Helper.svelte";
-    import Button from "flowbite-svelte/Button.svelte";
-    import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import Spinner from "flowbite-svelte/Spinner.svelte";
+    import { GLOW_BUTTON } from "#lib/config/buttons.js";
+    import { readIdentifier } from "#lib/utils/links.js";
     import { isLinkIdentifier } from "../../../params.js";
     import Checkbox from "flowbite-svelte/Checkbox.svelte";
     import RememberedLinks from "./RememberedLinks.svelte";
@@ -56,31 +58,6 @@
     const lead = $derived( isOwner ? m.manage_lead() : m.manage_lead_admin() );
     const keyHelp = $derived( isOwner ? m.manage_key_help() : m.manage_admin_key_help() );
     const canSend = $derived( key.trim() !== "" && ( !isOwner || link.trim() !== "" ) && !checking );
-
-    /**
-     * Reads the identifier of a link from what the creator typed: the last segment of a short link, or the slug or
-     * UUID itself.
-     *
-     * @param value Short link, slug or UUID.
-     * @returns The identifier, or `null` when the value cannot name a link.
-     * @author Claude
-     */
-    const readIdentifier = ( value: string ): string | null =>
-    {
-        const typed = value.trim();
-        let identifier: string;
-
-        try
-        {
-            identifier = new URL( typed ).pathname.split( "/" ).filter( Boolean ).pop() ?? "";
-        }
-        catch
-        {
-            identifier = typed;
-        }
-
-        return isLinkIdentifier( identifier ) ? identifier : null;
-    };
 
     /**
      * Shows a refusal of the API: a missing link under the link field, anything else under the key field.
@@ -242,6 +219,10 @@
         <DeletedNotice slug={manager.deletedSlug} />
     </div>
 {/if}
+
+<div class="max-w-xl">
+    <IssuedKeys />
+</div>
 
 {#if isOwner && remembered.links.length > 0}
     <div class="mt-6 max-w-xl">

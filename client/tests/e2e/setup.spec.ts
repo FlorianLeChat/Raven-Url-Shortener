@@ -64,6 +64,7 @@ test( "Sends a fresh instance to its setup, which refuses a wrong token and a wr
     await page.getByRole( "button", { name: "Set up the instance" } ).click();
     await expect( page.getByText( "The setup token is wrong or expired." ) ).toBeVisible();
     await expect( page.getByRole( "textbox", { name: "Setup token" } ) ).toHaveAttribute( "aria-invalid", "true" );
+    await expect( page.getByRole( "textbox", { name: "Setup token" } ) ).toBeFocused();
 
     await page.getByRole( "textbox", { name: "Setup token" } ).fill( "good-token" );
     await continueButton.click();
@@ -74,7 +75,9 @@ test( "Sends a fresh instance to its setup, which refuses a wrong token and a wr
     const account = page.getByRole( "textbox", { name: "Username" } );
 
     await expect( account ).toHaveAttribute( "aria-invalid", "true" );
+    await expect( account ).toBeFocused();
     await expect( page.getByText( "Enter the username." ) ).toBeVisible();
+    await expect( page.getByText( "Fix the fields in red, then try again." ) ).toBeVisible();
     await account.fill( "raven@example.com" );
     await page.getByRole( "button", { name: "Set up the instance" } ).click();
 

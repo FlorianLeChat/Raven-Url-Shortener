@@ -6,8 +6,8 @@ namespace App\Domain\Link\Service;
 
 use DateTimeImmutable;
 use App\Domain\Shared\Caller;
-use App\Domain\Shared\SecretKey;
 use App\Domain\Link\Entity\Link;
+use App\Domain\Shared\SecretKey;
 use App\Domain\Link\Port\ApiKeyAudit;
 use App\Domain\Link\Entity\LinkApiKey;
 use App\Domain\Link\Exception\LinkDisabled;
@@ -18,9 +18,10 @@ use App\Domain\Link\Exception\ApiKeyRequired;
 
 /**
  * Decides whether a caller may manage a link (update, delete, test its destinations): the caller presents
- *  the API key of the link, still valid, and the link is neither disabled nor locked by a pending report.
+ *  the API key of the link, which other links may share, still valid, and the link is neither disabled nor locked by
+ *  a pending report.
  *  Reading a link for its management accepts a disabled or reported link (see checkReading()), and switching it
- *  on or off a disabled one (see checkOwnership()).
+ *  on or off, or deleting it, a disabled one (see checkOwnership()).
  *  An expired key only rotates itself, during its grace period (see checkRotation() and
  *  LinkApiKey::GRACE_PERIOD_DAYS).
  */
@@ -73,7 +74,7 @@ final readonly class LinkAccessGuard
      *
      * @author Claude
      */
-    private static function checkExpiration(LinkApiKey $apiKey, bool $isRotation): void
+    public static function checkExpiration(LinkApiKey $apiKey, bool $isRotation = false): void
     {
         if (!$apiKey->isExpired()) {
             return;
@@ -150,7 +151,7 @@ final readonly class LinkAccessGuard
 
     /**
      * Checks the API key and the pending reports, but accepts a disabled link, so its owner can enable it again
-     *  (see ManageLinkService::setEnabled()).
+     *  or delete it (see ManageLinkService::setEnabled() and DeleteLinkService::deleteLink()).
      * @throws ApiKeyRequired|InvalidApiKey|ApiKeyExpired
      * @throws LinkReported When a report of the link still waits for an administrator.
      */

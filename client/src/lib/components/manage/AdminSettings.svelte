@@ -5,8 +5,10 @@
      * `PATCH /v1/instance`. The secrets left empty are kept. Once saved, the form starts again from the answer, so a
      * typed secret is cleared and its field says one is set, and the website follows the new anti-robot check and
      * analytics for the rest of the visit. The form starts from the instance the tab read when it opened, which the
-     * parent reads once. A lead above it says these settings wait for the save, unlike the switches of the features
-     * above, which apply at once.
+     * parent reads once, unless the administrator left changes unsaved on this tab: those come back with it. The line
+     * saying the settings are saved goes with the next change. A lead above it says these settings wait for the save,
+     * unlike the switches of the features above, which apply at once. The footer stays at the bottom of the screen
+     * while the form scrolls, since the form is several screens long, and says when changes wait to be saved.
      *
      * @author Claude
      */
@@ -15,19 +17,18 @@
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import { updateInstance } from "#lib/api/manage.js";
-    import { access } from "#lib/state/access.svelte.js";
     import Spinner from "flowbite-svelte/Spinner.svelte";
+    import { access } from "#lib/state/access.svelte.js";
     import { manager } from "#lib/state/manager.svelte.js";
     import SettingsForm from "#lib/components/instance/SettingsForm.svelte";
-    import type { Instance, InstanceAdminSettings } from "#lib/api/types.js";
     import { readSecrets, readFieldErrors, toSettingsInput } from "#lib/utils/settings.js";
+    import type { Instance, InstanceAdminSettings, InstanceSettingsInput } from "#lib/api/types.js";
 
     let { instance, adminSettings }: { instance: Instance; adminSettings: InstanceAdminSettings } = $props();
 
     const readSettings = () => toSettingsInput( instance, adminSettings );
     const readSecretsSet = () => readSecrets( adminSettings );
 
-    let settings = $state( readSettings() );
     let secrets = $state.raw( readSecretsSet() );
 
     let saving = $state( false );
@@ -36,18 +37,39 @@
     let error = $state<string | null>( null );
 
     /**
+     * Starts the form from settings the API answered.
+     *
+     * @param input Settings the administrator edits.
+     * @author Claude
+     */
+    const start = ( input: InstanceSettingsInput ): void =>
+    {
+        manager.settingsDraft = { input, saved: JSON.stringify( input ) };
+    };
+
+    if ( manager.settingsDraft === null || !manager.hasSettingsChanges )
+    {
+        start( readSettings() );
+    }
+
+    /**
      * Sends every group of settings, then starts the form again from the answer.
      *
      * @author Claude
      */
     const save = async (): Promise<void> =>
     {
+        if ( manager.settingsDraft === null )
+        {
+            return;
+        }
+
         saving = true;
         saved = false;
         errors = {};
         error = null;
 
-        const result = await updateInstance( manager.key, settings );
+        const result = await updateInstance( manager.key, $state.snapshot( manager.settingsDraft.input ) );
 
         saving = false;
 
@@ -61,7 +83,7 @@
 
         if ( result.data.settings )
         {
-            settings = toSettingsInput( result.data, result.data.settings );
+            start( toSettingsInput( result.data, result.data.settings ) );
             secrets = readSecrets( result.data.settings );
         }
 
@@ -72,27 +94,36 @@
 
 <P class="mb-4 max-w-prose text-zinc-600 dark:text-zinc-400">{m.manage_settings_save_lead()}</P>
 
-<SettingsForm bind:settings {secrets} {errors} {error} disabled={saving}>
-    {#snippet footer()}
-        <div
-            class={[ "flex flex-wrap items-center justify-end gap-3 px-5 py-4", "max-sm:flex-col-reverse max-sm:items-stretch" ]}
-        >
-            <P class="me-auto text-sm text-zinc-950 dark:text-zinc-100" role="status">
-                {#if saved}
-                    <span class="inline-flex items-center gap-1.5">
-                        <Icon name="check" class="size-3.5 text-primary-700 dark:text-primary-400" />
-                        {m.settings_saved()}
-                    </span>
-                {/if}
-            </P>
+{#if manager.settingsDraft}
+    <SettingsForm bind:settings={manager.settingsDraft.input} {secrets} {errors} {error} disabled={saving}>
+        {#snippet footer()}
+            <div
+                class={[
+                    "sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-3 rounded-b-xl bg-white px-5 py-4",
+                    "border-t border-zinc-200 max-sm:flex-col-reverse max-sm:items-stretch max-sm:py-3",
+                    "dark:border-zinc-800 dark:bg-zinc-900"
+                ]}
+                data-bottom-bar
+            >
+                <P class="me-auto text-sm empty:hidden text-zinc-950 dark:text-zinc-100" role="status">
+                    {#if saved && !manager.hasSettingsChanges}
+                        <span class="inline-flex items-center gap-1.5">
+                            <Icon name="check" class="size-3.5 text-primary-700 dark:text-primary-400" />
+                            {m.settings_saved()}
+                        </span>
+                    {:else if manager.hasSettingsChanges}
+                        {m.settings_unsaved()}
+                    {/if}
+                </P>
 
-            <Button class="gap-2" color="primary" disabled={saving} onclick={save}>
-                {#if saving}
-                    <Spinner class="me-1" size="4" color="gray" />
-                {/if}
+                <Button class="gap-2" color="primary" disabled={saving} onclick={save}>
+                    {#if saving}
+                        <Spinner class="me-1" size="4" color="gray" />
+                    {/if}
 
-                {m.settings_save()}
-            </Button>
-        </div>
-    {/snippet}
-</SettingsForm>
+                    {m.settings_save()}
+                </Button>
+            </div>
+        {/snippet}
+    </SettingsForm>
+{/if}

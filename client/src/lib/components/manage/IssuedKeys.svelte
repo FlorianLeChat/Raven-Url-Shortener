@@ -1,0 +1,80 @@
+<script lang="ts">
+    /**
+     * API keys issued during the session, each shown once: the key a rotation replaced, then the keys of the links
+     * detached from a shared key, named by their slug, and the access keys the administrator created, named by their
+     * holder. They stay on the screen of the link, on the search of the
+     * administrator and on the sign-in once the creator deleted the link, until the reader says they saved them. A
+     * detachment or a creation moves the focus to them (see LinkKey and AccessKeys), since they show above the tabs.
+     *
+     * @author Claude
+     */
+    import * as m from "#lib/locales/messages.js";
+    import Alert from "flowbite-svelte/Alert.svelte";
+    import Icon from "#lib/components/ui/Icon.svelte";
+    import Button from "flowbite-svelte/Button.svelte";
+    import { ISSUED_KEYS_ID } from "#lib/config/manage.js";
+    import SecretRow from "#lib/components/results/SecretRow.svelte";
+    import { manager, type IssuedKey } from "#lib/state/manager.svelte.js";
+
+    const isAdmin = $derived( manager.role === "admin" );
+    const rotated = $derived( manager.issuedKeys.filter( ( issued ) => issued.kind === "rotated" ) );
+    const access = $derived( manager.issuedKeys.filter( ( issued ) => issued.kind === "access" ) );
+    const detached = $derived( manager.issuedKeys.filter( ( issued ) => issued.kind === "detached" ) );
+
+    /**
+     * Takes the saved keys out of view, and keeps the focus where they were, since the button goes with them.
+     *
+     * @param kind How the keys were issued.
+     * @author Claude
+     */
+    const dismiss = ( kind: IssuedKey[ "kind" ] ): void =>
+    {
+        manager.dismissKeys( kind );
+        document.getElementById( ISSUED_KEYS_ID )?.focus();
+    };
+</script>
+
+{#snippet keys( title: string, text: string, kind: IssuedKey[ "kind" ], issuedKeys: IssuedKey[] )}
+    <Alert class="mt-6 flex items-start gap-3 border *:last:flex-1 border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+        {#snippet icon()}
+            <Icon name="alert" class="mt-0.5 size-4.5" />
+        {/snippet}
+
+        <div class="grid flex-1 gap-3">
+            <p>
+                <strong class="block font-semibold">{title}</strong>
+                {text}
+            </p>
+
+            <dl class="grid gap-3">
+                {#each issuedKeys as issued ( issued.key )}
+                    <SecretRow
+                        label={issued.kind === "rotated" ? m.results_api_key() : issued.name}
+                        value={issued.key}
+                        slug={issued.name}
+                        stacked={issued.kind !== "rotated"}
+                        mono={issued.kind === "detached"}
+                    />
+                {/each}
+            </dl>
+
+            <Button class="min-h-11 justify-self-start sm:min-h-0" size="xs" color="alternative" onclick={() => dismiss( kind )}>
+                {issuedKeys.length === 1 ? m.keys_created_dismiss() : m.manage_issued_dismiss()}
+            </Button>
+        </div>
+    </Alert>
+{/snippet}
+
+<div id={ISSUED_KEYS_ID} class="scroll-mt-24" role="group" tabindex="-1" aria-label={m.manage_issued_keys()}>
+    {#if rotated.length > 0}
+        {@render keys( m.manage_key_issued_title(), isAdmin ? m.manage_key_issued_text_admin() : m.manage_key_issued_text(), "rotated", rotated )}
+    {/if}
+
+    {#if detached.length > 0}
+        {@render keys( m.manage_detached_title(), isAdmin ? m.manage_detached_text_admin() : m.manage_detached_text(), "detached", detached )}
+    {/if}
+
+    {#if access.length > 0}
+        {@render keys( m.keys_created_once(), m.keys_created_text(), "access", access )}
+    {/if}
+</div>

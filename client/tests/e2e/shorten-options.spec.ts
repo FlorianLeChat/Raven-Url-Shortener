@@ -64,7 +64,6 @@ test( "Validates the options, sums them up, asks the consent again after a chang
 
     await page.getByRole( "checkbox", { name: "Password", exact: true } ).press( "Space" );
     await expect( page.getByText( "All the links created here share it. After 10 wrong tries, a visitor has to wait 15 minutes." ) ).toBeVisible();
-    await expect( tips.getByText( "Guard a private destination with a password. (applied)" ) ).toBeVisible();
     await expect( invalidNotice ).toBeVisible();
     await expect( createButton ).toBeDisabled();
     await page.getByRole( "button", { name: "Show the password" } ).click();
@@ -79,6 +78,7 @@ test( "Validates the options, sums them up, asks the consent again after a chang
     await expect( page.getByText( "The two passwords differ." ) ).toBeVisible();
     await confirmation.fill( "correct horse" );
     await expect( invalidNotice ).toBeHidden();
+    await expect( tips.getByText( "Guard a private destination with a password. (applied)" ) ).toBeVisible();
 
     await page.getByRole( "checkbox", { name: "Expiry date" } ).press( "Space" );
     await page.getByRole( "button", { name: "1 week" } ).click();
@@ -91,7 +91,7 @@ test( "Validates the options, sums them up, asks the consent again after a chang
     await page.getByRole( "radio", { name: "Delete the link" } ).check();
     await expect( summary.getByText( "250 visits, then deleted" ) ).toBeVisible();
 
-    await expect( summary.getByRole( "button", { name: "Have a key?" } ) ).toHaveAttribute( "aria-expanded", "false" );
+    await expect( summary.getByRole( "button", { name: "Administrator or access key" } ) ).toHaveAttribute( "aria-expanded", "false" );
 
     const advanced = page.getByRole( "button", { name: "Webhook and MQTT broker Advanced" } );
     const webhook = page.getByRole( "checkbox", { name: "Webhook" } );
@@ -102,10 +102,20 @@ test( "Validates the options, sums them up, asks the consent again after a chang
     await advanced.click();
     await expect( webhook ).toBeDisabled();
     await expect( mqtt ).toBeDisabled();
+
+    const noManagement = summary.getByText( "Without link management, you will not be able to change or delete what you create here." );
+
+    await expect( noManagement ).toBeVisible();
     await page.getByRole( "checkbox", { name: "Link management" } ).press( "Space" );
+    await expect( noManagement ).toBeHidden();
     await expect( tips.getByText( "Turn on link management to change or delete the links later, on this site or through the API. (applied)" ) ).toBeVisible();
 
     const reminder = page.getByRole( "textbox", { name: "Reminder email (optional)" } );
+
+    await expect( page.getByRole( "radio", { name: "One new key for all" } ) ).toBeChecked();
+    await expect( summary.getByText( "One for all" ) ).toBeVisible();
+    await page.getByRole( "radio", { name: "One new key per link" } ).check();
+    await expect( summary.getByText( "One per link" ) ).toBeVisible();
 
     await reminder.fill( "owner" );
     await expect( reminder ).toHaveAttribute( "aria-invalid", "true" );
@@ -228,6 +238,8 @@ test( "Pauses the creation on a closed instance until an administrator key is ap
         await route.fulfill( { status: 201, json: linkBody() } );
     } );
 
+    await page.goto( "/", { waitUntil: "networkidle" } );
+    await expect( page.getByText( "Link creation is paused on this instance" ) ).toBeVisible();
     await page.goto( "/shorten", { waitUntil: "networkidle" } );
     await expect( page.getByText( "Link creation is paused" ) ).toBeVisible();
 
@@ -242,12 +254,12 @@ test( "Pauses the creation on a closed instance until an administrator key is ap
     await expect( createButton ).toBeDisabled();
     await expect( createButton ).toHaveAccessibleDescription( "Only an administrator key can create links for now." );
     await expect( advanced ).toHaveCount( 0 );
-    await expect( page.getByRole( "button", { name: "Have a key?" } ) ).toHaveAttribute( "aria-expanded", "true" );
+    await expect( page.getByRole( "button", { name: "Administrator or access key" } ) ).toHaveAttribute( "aria-expanded", "true" );
     await expect( keyField ).toBeVisible();
 
     await keyField.fill( "not-a-key" );
     await apply.click();
-    await expect( page.getByText( "The API recognizes neither an administrator key nor an access key." ) ).toBeVisible();
+    await expect( page.getByText( /^The API does not recognize this key as an administrator or access key\./ ) ).toBeVisible();
 
     await keyField.fill( accessKey );
     await apply.click();
@@ -259,6 +271,9 @@ test( "Pauses the creation on a closed instance until an administrator key is ap
     await keyField.fill( adminKey );
     await apply.click();
     await expect( page.getByText( "Administrator", { exact: true } ) ).toBeVisible();
+    await page.getByRole( "checkbox", { name: "Link management" } ).press( "Space" );
+    await expect( page.getByText( "You applied the administrator key, so each link gets its own new key." ) ).toBeVisible();
+    await expect( page.getByRole( "radio" ) ).toHaveCount( 0 );
     await advanced.click();
     await expect( page.getByRole( "heading", { name: "Webhook", exact: true } ) ).toBeVisible();
     await expect( createButton ).toBeEnabled();

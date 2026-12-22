@@ -6,19 +6,19 @@ namespace App\Domain\Instance\Entity;
 
 use DateTimeImmutable;
 use Random\RandomException;
-use Doctrine\DBAL\Types\Types;
 use App\Domain\Shared\Message;
-use Doctrine\ORM\Mapping as ORM;
+use Doctrine\DBAL\Types\Types;
 use App\Domain\Shared\SecretKey;
+use Doctrine\ORM\Mapping as ORM;
 use App\Domain\Shared\ValidationFailed;
 use App\Domain\Instance\ValueObject\InstanceSettingsUpdate;
 
 /**
  * Settings the administrator changes at runtime, from the setup page then the administration page, in place of the
  *  environment variables: the features open to the visitors (creation of links, webhooks and MQTT brokers of the
- *  links), the ports the brokers of the links may use, the address of the website, the CAPTCHA, the private API, the
- *  rate limits, the mail server, the destinations of the administrator receiving the events of every link, and the
- *  analytics of the website.
+ *  links), the ports the brokers of the links may use, the links a management key may manage, the address of the
+ *  website, the CAPTCHA, the private API, the rate limits, the mail server, the destinations of the administrator
+ *  receiving the events of every link, and the analytics of the website.
  * A single row holds them; an instance that never saved it runs with every feature open and every other setting
  *  off. Closing a feature keeps the existing destinations, which receive no event until it opens again.
  *  The administrator API key goes through every closed feature (see InstanceSettingsService).
@@ -37,14 +37,6 @@ class InstanceSettings
      */
     public const int ID = 1;
 
-    /**
-     * Ports a broker of a link may listen on while `mqttTlsPortsOnly` is on: 8883 of MQTT over TLS, and 443 of HTTPS,
-     *  which some hosted brokers also open to MQTT over TLS.
-     *
-     * @author Claude
-     */
-    public const array LINK_BROKER_TLS_PORTS = [443, 8883];
-
     #[ORM\Id]
     #[ORM\Column(type: Types::SMALLINT)]
     public private(set) int $id = self::ID;
@@ -58,15 +50,8 @@ class InstanceSettings
     #[ORM\Column(type: Types::BOOLEAN, options: ['default' => true])]
     public bool $mqtt = true;
 
-    /**
-     * Whether the brokers of the links must listen on one of LINK_BROKER_TLS_PORTS. The API resolves the host of a
-     *  broker again each time it connects, so on any other port a DNS answer changed in between could make it probe a
-     *  service of the private network. Turning it off accepts that risk to reach brokers on other ports.
-     *
-     * @author Claude
-     */
-    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => true])]
-    public bool $mqttTlsPortsOnly = true;
+    #[ORM\Embedded(class: LinkSettings::class, columnPrefix: false)]
+    public LinkSettings $links;
 
     /**
      * Address of the website, linked in the emails and listed among the addresses of the shortener, empty for none.
@@ -110,6 +95,7 @@ class InstanceSettings
      */
     public function __construct()
     {
+        $this->links = new LinkSettings();
         $this->captcha = new CaptchaSettings();
         $this->privateApi = new PrivateApiSettings();
         $this->rateLimits = new RateLimitSettings();
@@ -118,16 +104,6 @@ class InstanceSettings
         $this->operatorMqtt = new OperatorMqttSettings();
         $this->analytics = new AnalyticsSettings();
         $this->setupToken = new SetupToken();
-    }
-
-    /**
-     * Tells whether a broker of a link may listen on the port (see `mqttTlsPortsOnly`).
-     *
-     * @author Claude
-     */
-    public function allowsLinkBrokerPort(int $port): bool
-    {
-        return !$this->mqttTlsPortsOnly || in_array($port, self::LINK_BROKER_TLS_PORTS, true);
     }
 
     /**
@@ -184,7 +160,8 @@ class InstanceSettings
         $this->linkCreation = $update->linkCreation ?? $this->linkCreation;
         $this->webhooks = $update->webhooks ?? $this->webhooks;
         $this->mqtt = $update->mqtt ?? $this->mqtt;
-        $this->mqttTlsPortsOnly = $update->mqttTlsPortsOnly ?? $this->mqttTlsPortsOnly;
+        $this->links->mqttTlsPortsOnly = $update->mqttTlsPortsOnly ?? $this->links->mqttTlsPortsOnly;
+        $this->links->maxLinksPerKey = $update->maxLinksPerKey ?? $this->links->maxLinksPerKey;
         $this->frontendUrl = $update->frontendUrl ?? $this->frontendUrl;
 
         if ($update->captcha !== null) {

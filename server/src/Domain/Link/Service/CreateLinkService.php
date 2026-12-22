@@ -7,14 +7,14 @@ namespace App\Domain\Link\Service;
 use Random\RandomException;
 use App\Domain\Shared\Caller;
 use App\Domain\Link\Entity\Link;
+use App\Domain\Shared\DomainException;
 use App\Domain\Link\Factory\LinkFactory;
-use App\Domain\Link\Port\LinkRepository;
 use App\Domain\Link\ValueObject\LinkOptions;
 use App\Domain\Link\ValueObject\OptionsInput;
 use App\Domain\Link\Factory\LinkApiKeyFactory;
 use App\Domain\Link\Factory\LinkWebhookFactory;
-use App\Domain\Link\Factory\LinkMqttBrokerFactory;
 use App\Domain\AccessKey\Enum\AccessKeyCapability;
+use App\Domain\Link\Factory\LinkMqttBrokerFactory;
 use App\Domain\Instance\Exception\LinkCreationDisabled;
 use App\Domain\Instance\Service\InstanceSettingsService;
 
@@ -27,13 +27,13 @@ final readonly class CreateLinkService
 {
     public function __construct(
         private LinkFactory $factory,
-        private LinkRepository $repository,
         private LinkCheck $linkCheck,
         private SlugAvailability $slugAvailability,
         private DestinationCheck $destinationCheck,
         private SlugGenerator $slugGenerator,
         private ReminderEmailSetting $reminderEmail,
-        private InstanceSettingsService $instanceSettings
+        private InstanceSettingsService $instanceSettings,
+        private ManagementKeys $managementKeys
     ) {
     }
 
@@ -42,12 +42,16 @@ final readonly class CreateLinkService
      *  with an API key when `options.apiManagement` is set, and a webhook or an MQTT broker when
      *  `options.webhookUrl` or `options.mqttUrl` is also given. An `options.reminderEmail` is set in the language
      *  of the caller and gets its confirmation email once the link is saved (see ReminderEmailSetting).
+     * A caller presenting an existing management key puts the link on it, whatever `options.apiManagement`: no key is
+     *  issued, and a webhook, an MQTT broker or a reminder address given then changes the one of that key, for all its
+     *  links. The key grants nothing else: the CAPTCHA and the rate limit still apply.
      * The slug is random when none is given. An access key granting `trusted_links` marks the link as trusted.
      * The creation of links, the webhooks and the MQTT brokers may be closed for the instance (see InstanceSettings).
      *  The administrator goes through them, and skips the checks of the target URL and of the destinations, which
      *  would refuse an address the API cannot reach.
      * @param OptionsInput $optionsInput The `options` object of the request body.
      * @throws LinkCreationDisabled When the creation of links is closed.
+     * @throws DomainException When the management key presented is refused or at the cap (see ManagementKeys).
      * @throws RandomException
      *
      * @author Florian Trayon
@@ -55,6 +59,13 @@ final readonly class CreateLinkService
     public function createLink(Caller $caller, string $url, ?string $slug, OptionsInput $optionsInput): Link
     {
         $this->instanceSettings->ensureLinkCreation($caller);
+
+        $sharedKey = $this->managementKeys->findPresented($caller);
+
+        if ($sharedKey !== null) {
+            $this->managementKeys->ensureCapacity($sharedKey);
+            $optionsInput = $optionsInput->with('apiManagement', true);
+        }
 
         $slug ??= $this->slugGenerator->generate();
         $options = LinkOptions::fromInput($optionsInput);
@@ -66,7 +77,7 @@ final readonly class CreateLinkService
         }
 
         if ($options->apiManagement) {
-            $link->apiKey = LinkApiKeyFactory::create($link);
+            $link->apiKey = $sharedKey ?? LinkApiKeyFactory::create();
         }
 
         LinkWebhookFactory::apply($link, $options);
@@ -77,7 +88,7 @@ final readonly class CreateLinkService
         $this->slugAvailability->ensureAvailable($link->slug);
         $this->destinationCheck->check($caller, $link, $options);
 
-        $this->repository->save($link);
+        $this->managementKeys->saveNewLink($link, $sharedKey);
         $this->reminderEmail->queueConfirmation($link, $reminderToken);
 
         return $link;

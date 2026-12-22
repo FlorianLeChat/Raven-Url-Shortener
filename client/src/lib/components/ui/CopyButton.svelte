@@ -1,8 +1,8 @@
 <script lang="ts">
     /**
-     * Button copying a text, which confirms the copy for two seconds. The confirmation is announced to
-     * screen readers through a polite live region: the visible label of a text button, or a hidden one beside the
-     * stable name of an icon button, since a changed `aria-label` is not read out by every screen reader.
+     * Button copying a text, which confirms the copy for two seconds, or says the browser refused it. The outcome is
+     * announced to screen readers through a polite live region: the visible label of a text button, or a hidden one
+     * beside the stable name of an icon button, since a changed `aria-label` is not read out by every screen reader.
      *
      * @author Claude
      */
@@ -18,13 +18,15 @@
         color = "alternative"
     }: { text: string; label: string; iconOnly?: boolean; color?: "alternative" | "primary" } = $props();
 
-    let copied = $state( false );
+    let outcome = $state<"copied" | "failed" | null>( null );
+
+    const message = $derived( outcome === "copied" ? m.common_copied() : m.common_copy_failed() );
 
     const copy = async () =>
     {
-        copied = await copyText( text );
+        outcome = await copyText( text ) ? "copied" : "failed";
 
-        setTimeout( () => ( copied = false ), 2000 );
+        setTimeout( () => ( outcome = null ), 2000 );
     };
 </script>
 
@@ -35,11 +37,11 @@
     onclick={copy}
     aria-label={iconOnly ? label : undefined}
 >
-    <Icon name={copied ? "check" : "copy"} class="size-3.5" />
+    <Icon name={outcome === null ? "copy" : outcome === "copied" ? "check" : "error"} class="size-3.5" />
 
     {#if iconOnly}
-        <span class="sr-only" aria-live="polite">{copied ? m.common_copied() : ""}</span>
+        <span class="sr-only" aria-live="polite">{outcome ? message : ""}</span>
     {:else}
-        <span aria-live="polite">{copied ? m.common_copied() : label}</span>
+        <span aria-live="polite">{outcome ? message : label}</span>
     {/if}
 </Button>

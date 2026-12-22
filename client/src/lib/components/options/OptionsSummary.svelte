@@ -7,10 +7,12 @@
      * moment they create the links. What the button waits for, options to fix or the consent, given for the first time
      * or again after the documents changed, sits right under it and describes it, so a screen reader hears why it is
      * disabled. The note on the anti-robot check shows only when the check is enabled and the key applied in the
-     * summary does not lift it, as the ALTCHA line of the footer does. While the administrator has closed the creation
-     * of links, the button waits for their key. On a
-     * narrow screen, where the summary comes after every option, a bar pinned to the bottom leads to it.
-     * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is an `<aside>`.
+     * summary does not lift it, as the ALTCHA line of the footer does. Links created without their management can never
+     * be changed by the reader, so the summary says so above the consent while the option is off. With it on, a row
+     * says which key manages the links, unless a single link gets its own. While the administrator has closed the
+     * creation of links, the button waits for their key. On a narrow screen, where the summary comes after every
+     * option, a bar pinned to the bottom leads to it. Its frame is hand-written: the Flowbite card always renders a
+     * `<div>`, and this one is an `<aside>`.
      *
      * @author Claude
      */
@@ -21,9 +23,9 @@
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import { celebrate } from "#lib/utils/celebrate.js";
-    import { GLOW_BUTTON } from "#lib/config/buttons.js";
-    import Spinner from "flowbite-svelte/Spinner.svelte";
     import Heading from "flowbite-svelte/Heading.svelte";
+    import Spinner from "flowbite-svelte/Spinner.svelte";
+    import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import { access } from "#lib/state/access.svelte.js";
     import { consent } from "#lib/state/consent.svelte.js";
     import { shortener } from "#lib/state/shortener.svelte.js";
@@ -52,7 +54,7 @@
 
     const options = $derived( shortener.options );
     const count = $derived( shortener.rows.length );
-    const canCreate = $derived( access.canCreate && options.isValid && consent.accepted && !shortener.submitting );
+    const canCreate = $derived( access.canCreate && shortener.canSubmit && consent.accepted && !shortener.submitting );
     const showsCaptcha = $derived( access.captchaEnabled && !access.skipsCaptcha );
 
     const hasExpiration = $derived( options.expirationEnabled && options.expiresAt !== "" );
@@ -74,11 +76,32 @@
 
     const apiManagement = $derived( options.reminderActive ? m.summary_api_reminder() : m.common_yes() );
 
+    const managementKey = $derived.by( () =>
+    {
+        if ( !options.apiManagement )
+        {
+            return null;
+        }
+
+        if ( shortener.keyChoice === "existing" )
+        {
+            return options.existingKey === null ? m.summary_management_key_unchecked() : m.summary_management_key_existing();
+        }
+
+        if ( isSingular( count ) )
+        {
+            return null;
+        }
+
+        return shortener.keyChoice === "shared" ? m.summary_management_key_shared() : m.summary_management_key_each();
+    } );
+
     const rows = $derived( [
-        { label: m.common_password(), value: options.passwordEnabled ? m.common_yes() : null },
+        { label: m.common_password(), value: options.hasPassword ? m.common_yes() : null },
         { label: m.options_expiration_title(), value: expiration },
         { label: m.common_visit_limit(), value: visitLimit },
         { label: m.options_api_title(), value: options.apiManagement ? apiManagement : null },
+        { label: m.results_api_key(), value: managementKey },
         { label: m.options_webhook_title(), value: options.webhookActive ? describeEvents( options.webhookEvents.length ) : null },
         { label: m.options_mqtt_title(), value: options.mqttActive ? describeEvents( options.mqttEvents.length ) : null }
     ].filter( ( row ) => row.value !== null ) );
@@ -109,7 +132,7 @@
     const blockerId = `${ titleId }-blocker`;
     const createId = `${ titleId }-create`;
 
-    const isBlockedByOptions = $derived( access.canCreate && !options.isValid );
+    const isBlockedByOptions = $derived( access.canCreate && ( !options.isValid || shortener.keyProblem === "full" ) );
 
     const blocker = $derived.by( () =>
     {
@@ -121,6 +144,11 @@
         if ( !options.isValid )
         {
             return m.summary_invalid();
+        }
+
+        if ( shortener.keyProblem !== null )
+        {
+            return shortener.keyProblem === "missing" ? m.summary_key_unchecked() : m.summary_key_full();
         }
 
         if ( consent.accepted )
@@ -165,6 +193,13 @@
     <SummaryKey />
 
     <div class="grid gap-2 border-t border-zinc-200 p-4 dark:border-zinc-800">
+        {#if !options.apiManagement}
+            <P class="flex items-start gap-1.5 text-sm text-zinc-600 dark:text-zinc-400">
+                <Icon name="lock" class="mt-0.75 size-3.5 shrink-0" />
+                {m.summary_no_management()}
+            </P>
+        {/if}
+
         <div class="mb-2">
             <LegalConsent />
         </div>

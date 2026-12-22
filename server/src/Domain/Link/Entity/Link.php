@@ -10,8 +10,8 @@ use Symfony\Component\Uid\Uuid;
 use Doctrine\ORM\Mapping as ORM;
 use App\Domain\Link\Enum\MaxVisitsAction;
 use Symfony\Bridge\Doctrine\Types\UuidType;
-use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Routing\Requirement\Requirement;
+use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * Shortened link: the target URL, the slug it is reached by and the options chosen at its creation.
@@ -92,12 +92,14 @@ class Link
     #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
     public bool $reported = false;
 
-    #[ORM\OneToOne(
-        targetEntity: LinkApiKey::class,
-        mappedBy: "link",
-        cascade: ["persist", "remove"],
-        orphanRemoval: true
-    )]
+    /**
+     * Key managing the link, which other links may share: deleting the link leaves the key to them, and
+     *  ApiKeyRepository::removeEmptied() deletes a key left without any.
+     *
+     * @author Claude
+     */
+    #[ORM\ManyToOne(targetEntity: LinkApiKey::class, inversedBy: 'links', cascade: ["persist"])]
+    #[ORM\JoinColumn(nullable: true)]
     #[Assert\Valid]
     public ?LinkApiKey $apiKey = null;
 

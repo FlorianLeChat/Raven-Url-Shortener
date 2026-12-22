@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Mailer;
 
-use IntlDateFormatter;
 use DateTimeImmutable;
+use IntlDateFormatter;
 use Psr\Log\LoggerInterface;
 use App\Domain\Shared\SecretKey;
 use Symfony\Component\Mime\Email;
@@ -20,8 +20,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 use App\Infrastructure\Messaging\SendReminderConfirmation;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\Exception\ExceptionInterface;
-use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use App\Infrastructure\Persistence\Repository\LinkApiKeyRepository;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 /**
  * Emails the owner of a link who left a reminder address: first the confirmation of the address, which links to the
@@ -81,26 +81,33 @@ final class ReminderEmailMailer implements ReminderMailer
     /**
      * Builds an email of the template pair to the address of the key, its subject read from `<prefix>.subject`.
      *
-     * @param string $slug Slug of the link, or the slugs of the links joined by commas.
-     * @param array<string, int|string> $context Variables of the templates, besides `slug` and `locale`.
+     * The subject names a single link, and counts several: a management key may hold a hundred.
+     *
+     * @param string[] $slugs Slugs of the links the email is about.
+     * @param array<string, int|string> $context Variables of the templates, besides `slug` (the slugs joined by
+     *  commas), `link_field` (the translation key naming them, singular or plural) and `locale`.
      *
      * @author Claude
      */
     private function createEmail(
         LinkApiKey $apiKey,
         string $address,
-        string $slug,
+        array $slugs,
         string $template,
         array $context
     ): Email {
         $locale = $apiKey->reminderLocale ?? 'en';
-        $subject = $this->translator->trans($template . '.subject', ['%slug%' => $slug], 'emails', $locale);
+        $slug = implode(', ', $slugs);
+        $count = count($slugs);
+        $parameters = ['%slug%' => $slug, '%count%' => $count];
+        $subject = $this->translator->trans($template . '.subject', $parameters, 'emails', $locale);
+        $linkField = $template . ($count > 1 ? '.field.links' : '.field.link');
 
         return $this->renderer->create(
             new Address($address),
             $subject,
             $template,
-            ['slug' => $slug, 'locale' => $locale] + $context
+            ['slug' => $slug, 'link_field' => $linkField, 'locale' => $locale] + $context
         );
     }
 
@@ -194,18 +201,17 @@ final class ReminderEmailMailer implements ReminderMailer
             return;
         }
 
-        $slugs = array_map(static fn (LinkApiKey $key): string => $key->link->slug, $apiKeys);
-        $linkField = count($slugs) > 1 ? 'reminder_confirmation.field.links' : 'reminder_confirmation.field.link';
+        $slugs = array_merge(...array_map(static fn (LinkApiKey $key): array => $key->getSlugs(), $apiKeys));
 
-        $this->mailer->send($this->createEmail($apiKey, $address, implode(', ', $slugs), 'reminder_confirmation', [
-            'link_field' => $linkField,
+        $this->mailer->send($this->createEmail($apiKey, $address, $slugs, 'reminder_confirmation', [
             'confirm_url' => $this->getPageUrl('/reminder#' . $confirmation->token),
             'days' => (string) LinkApiKey::REMINDER_CONFIRMATION_DAYS
         ]));
     }
 
     /**
-     * Sends the reminder, unless the address was removed or the key rotated meanwhile.
+     * Sends the reminder, one email for all the links of the key, unless the address was removed or the key rotated
+     *  meanwhile.
      * @throws TransportExceptionInterface When the SMTP server refuses or cannot be reached.
      *
      * @author Claude
@@ -215,18 +221,19 @@ final class ReminderEmailMailer implements ReminderMailer
     {
         $apiKey = $this->repository->find($reminder->apiKeyId);
         $address = $apiKey?->reminderEmail;
+        $link = $apiKey?->getOldestLink();
         $isSameExpiration = $apiKey?->expiresAt->getTimestamp() === $reminder->expiresAt->getTimestamp();
 
-        if ($apiKey === null || $address === null || !$apiKey->hasConfirmedReminder() || !$isSameExpiration) {
+        if ($link === null || $address === null || !$apiKey->hasConfirmedReminder() || !$isSameExpiration) {
             return;
         }
 
         $locale = $apiKey->reminderLocale ?? 'en';
 
-        $this->mailer->send($this->createEmail($apiKey, $address, $apiKey->link->slug, 'api_key_reminder', [
+        $this->mailer->send($this->createEmail($apiKey, $address, $apiKey->getSlugs(), 'api_key_reminder', [
             'expires_on' => self::formatDate($apiKey->expiresAt, $locale),
             'rotation_deadline' => self::formatDate($apiKey->getRotationDeadline(), $locale),
-            'manage_url' => $this->getPageUrl('/manage?link=' . rawurlencode($apiKey->link->slug))
+            'manage_url' => $this->getPageUrl('/manage?link=' . rawurlencode($link->slug))
         ]));
     }
 }

@@ -1,11 +1,12 @@
 <script lang="ts">
     /**
      * One address of the first step: the long address, the optional custom slug after the short link
-     * prefix and its remove button. A problem shows once the row has an address, or once the reader tried to
-     * continue, as a red tint and a message under the row. Below the `lg` breakpoint the address takes the
-     * first line and the slug shares the second with the remove button. Below 640px the prefix drops the host and keeps
-     * its path, which tells the slug where it goes, so the slug field keeps room to be typed in. Half a second after the reader stops typing a
-     * custom slug, the API is asked whether another link holds it; a taken slug shows as a problem of the row.
+     * prefix and its remove button. An address typed without its scheme gets `https://` once the reader
+     * leaves it. A problem shows once the row has an address, or once the reader tried to continue, as a red tint and
+     * a message under the row. Below the `lg` breakpoint the address takes the first line and the slug shares the
+     * second with the remove button. Below 640px the prefix drops the host and keeps its path, which tells the slug
+     * where it goes, so the slug field keeps room to be typed in. Half a second after the reader stops typing a custom
+     * slug, the API is asked whether another link holds it; a taken slug shows as a problem of the row.
      *
      * @author Claude
      */
@@ -15,6 +16,7 @@
     import Input from "flowbite-svelte/Input.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
+    import { completeScheme } from "#lib/utils/url.js";
     import InputAddon from "flowbite-svelte/InputAddon.svelte";
     import ButtonGroup from "flowbite-svelte/ButtonGroup.svelte";
     import { shortener, type AddressRow } from "#lib/state/shortener.svelte.js";
@@ -72,6 +74,7 @@
             type="url"
             color={urlProblem ? "red" : "default"}
             bind:value={row.url}
+            onchange={() => ( row.url = completeScheme( row.url ) )}
             placeholder="https://"
             aria-label={m.addresses_url_label( { position } )}
             aria-invalid={urlProblem}
@@ -79,8 +82,8 @@
         />
     </div>
 
-    <ButtonGroup class="flex h-10.5 w-full min-w-0 shadow-none">
-        <InputAddon class="max-w-1/2 shrink-0 truncate bg-zinc-100 font-mono text-zinc-600 sm:max-w-[65%] dark:bg-zinc-800 dark:text-zinc-400">
+    <ButtonGroup class="flex h-10.5 w-full min-w-0 shadow-none" aria-label={m.addresses_short_label( { position } )}>
+        <InputAddon class="max-w-1/2 shrink-0 truncate border-field-border bg-zinc-100 font-mono text-zinc-600 sm:max-w-[65%] dark:border-field-border dark:bg-zinc-800 dark:text-zinc-400">
             <span class="sm:hidden">{prefixPath}</span>
             <span class="max-sm:hidden">{prefix}</span>
         </InputAddon>
@@ -103,6 +106,7 @@
         size="sm"
         color="alternative"
         onclick={onremove}
+        data-remove-address
         aria-label={m.addresses_remove( { position } )}
     >
         <Icon name="close" />

@@ -20,7 +20,7 @@ export const LEGAL_DOCUMENTS = [
  *
  * @author Claude
  */
-export const LEGAL_VERSION = "2026-12-13";
+export const LEGAL_VERSION = "2026-12-22";
 
 /**
  * Developer of Raven Url Shortener and their website, credited in the footer as on the Next.js site.

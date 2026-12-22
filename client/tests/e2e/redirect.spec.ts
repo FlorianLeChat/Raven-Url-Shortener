@@ -56,6 +56,7 @@ test( "Follows a bare short link through the warning, reports it, then remembers
     await expect( destination.getByText( "Updated" ) ).toHaveCount( 0 );
     await expect( destination.getByText( "6 Dec 2026, 10:00" ) ).toBeVisible();
     await expect( page.getByRole( "radio", { name: "Ask me again" } ) ).toBeChecked();
+    await expect( page.getByRole( "button", { name: "Continue to www.example.org" } ) ).toBeInViewport( { ratio: 1 } );
 
     const reportToggle = page.getByRole( "button", { name: "Report this link" } );
 
@@ -79,6 +80,8 @@ test( "Follows a bare short link through the warning, reports it, then remembers
     await page.getByLabel( "Your email address (optional)" ).fill( "" );
     await send.click();
     await expect( page.getByRole( "status" ).filter( { hasText: "Report sent." } ) ).toBeVisible();
+    await expect( page.getByText( "You reported this link, so this page no longer takes you there." ) ).toBeVisible();
+    await expect( page.getByRole( "button", { name: "Continue to www.example.org" } ) ).toHaveCount( 0 );
     expect( reports ).toEqual( [
         expect.objectContaining( { reason: "The page copies the login form of my bank.", email: "jane@example.invalid" } ),
         expect.not.objectContaining( { email: expect.anything() as unknown } )
@@ -137,6 +140,7 @@ test( "Asks the password of a protected link and shows the refusals of the API",
 
     await page.goto( "/redirect/secret" );
     await expect( page.getByRole( "heading", { name: "Locked. This link is protected by a password" } ) ).toBeVisible();
+    await expect( page ).toHaveTitle( "This link is protected by a password · Raven Url Shortener" );
 
     const field = page.getByLabel( "Password", { exact: true } );
     const unlock = page.getByRole( "button", { name: "Unlock the link" } );
@@ -198,6 +202,7 @@ test( "Explains on the page why a link cannot be followed, and tries again after
 
     await page.goto( "/redirect/missing" );
     await expect( page.getByRole( "heading", { name: "Caw?! This short link does not exist" } ) ).toBeVisible();
+    await expect( page ).toHaveTitle( "This short link does not exist · Raven Url Shortener" );
     await expect( page.getByRole( "main" ).getByText( "missing", { exact: true } ) ).toBeVisible();
     await expect( page.getByRole( "link", { name: "Back to the home page" } ) ).toBeVisible();
 

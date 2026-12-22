@@ -1,12 +1,12 @@
 <script lang="ts">
     /**
-     * Frame of a legal page: its title, opened by a keyword in the legal tone, its lead and date of the version in force, the list of the three legal
-     * documents beside the text from 1024px (above it on narrower screens), and the text itself, held to a
-     * reading measure. The list of documents is hand-written: Flowbite `Listgroup` marks its current item with
-     * `aria-current="true"` rather than `"page"` and fills it with the primary colour, and its links are not text
-     * links, which the Flowbite `A` would style and underline. The list is named for view
-     * transitions: between two legal pages it stays in place while the text changes beside it, and only the
-     * highlight of the current document crossfades.
+     * Frame of a legal page: its title, opened by a keyword in the legal tone, its lead and date of the version in
+     * force, the list of the three legal documents beside the text from 1024px (above it on narrower screens), and the
+     * text itself, held to a reading measure. The list of documents is hand-written: Flowbite `Listgroup` marks its
+     * current item with `aria-current="true"` rather than `"page"` and fills it with the primary colour, and its links
+     * are not text links, which the Flowbite `A` would style and underline. The list is named for view transitions:
+     * between two legal pages it stays in place while the text changes beside it, and only the highlight of the
+     * current document crossfades.
      *
      * @author Claude
      */
@@ -27,7 +27,7 @@
     }: { keyword: string; title: string; lead: string; children: Snippet } = $props();
 
     const navLink = [
-        "block rounded-md px-2.5 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950",
+        "block rounded-md px-2.5 py-1.5 text-sm max-lg:py-3 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950",
         "dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50",
         "aria-[current=page]:bg-zinc-100 aria-[current=page]:font-medium aria-[current=page]:text-zinc-950",
         "dark:aria-[current=page]:bg-zinc-800 dark:aria-[current=page]:text-zinc-50"

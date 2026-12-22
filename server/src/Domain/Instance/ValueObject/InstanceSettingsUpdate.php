@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Instance\ValueObject;
 
+use App\Domain\Instance\Entity\LinkSettings;
 use App\Domain\Instance\Entity\SmtpSettings;
 use App\Domain\Instance\Entity\CaptchaSettings;
 use App\Domain\Instance\Entity\AnalyticsSettings;
@@ -30,6 +31,9 @@ class InstanceSettingsUpdate
     public ?bool $mqtt = null;
 
     public ?bool $mqttTlsPortsOnly = null;
+
+    #[Assert\Range(min: 1, max: LinkSettings::MAX_LINKS_PER_KEY)]
+    public ?int $maxLinksPerKey = null;
 
     #[Assert\Length(max: 2048)]
     #[Assert\Url(requireTld: false)]

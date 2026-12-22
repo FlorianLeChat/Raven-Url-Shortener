@@ -8,21 +8,21 @@
      *
      * The anti-robot check, when enabled, runs once the report is sent. A refusal of the API is shown with its own
      * words, already translated: beside the field it names, or above the buttons. Once sent, the panel says so and
-     * keeps no field, so the same report is not sent twice. Its frame is hand-written: the Flowbite card always
-     * renders a `<div>`, and this one is a `<section>`.
+     * keeps no field, so the same report is not sent twice, and takes the focus the button leaves.
+     * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
      *
      * @author Claude
      */
     import { onMount } from "svelte";
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
-    import { reportLink } from "#lib/api/reports.js";
     import Input from "flowbite-svelte/Input.svelte";
     import Label from "flowbite-svelte/Label.svelte";
+    import { reportLink } from "#lib/api/reports.js";
     import Icon from "#lib/components/ui/Icon.svelte";
-    import { solveCaptcha } from "#lib/api/captcha.js";
-    import Helper from "flowbite-svelte/Helper.svelte";
     import Button from "flowbite-svelte/Button.svelte";
+    import Helper from "flowbite-svelte/Helper.svelte";
+    import { solveCaptcha } from "#lib/api/captcha.js";
     import { formatNumber } from "#lib/utils/format.js";
     import Heading from "flowbite-svelte/Heading.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
@@ -32,7 +32,7 @@
     import type { ApiError, ReportInput } from "#lib/api/types.js";
     import { REPORT_REASON_LENGTH, REPORT_EMAIL_MAX_LENGTH } from "#lib/config/report.js";
 
-    let { linkId, onclose }: { linkId: string; onclose: () => void } = $props();
+    let { linkId, onclose, onsent }: { linkId: string; onclose: () => void; onsent: () => void } = $props();
 
     const titleId = $props.id();
 
@@ -111,6 +111,8 @@
         if ( result.ok )
         {
             sent = true;
+            onsent();
+            panel?.focus();
         }
         else if ( result.error === "network" )
         {
@@ -134,6 +136,7 @@
 <section
     class="mt-6 max-w-3xl rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
     id="report"
+    tabindex="-1"
     bind:this={panel}
     aria-labelledby={titleId}
 >
@@ -142,7 +145,9 @@
             {m.report_title()}
         </Heading>
 
-        <P class="mt-1 max-w-prose text-sm text-zinc-600 dark:text-zinc-400">{m.report_lead()}</P>
+        {#if !sent}
+            <P class="mt-1 max-w-prose text-sm text-zinc-600 dark:text-zinc-400">{m.report_lead()}</P>
+        {/if}
     </div>
 
     {#if sent}
@@ -157,7 +162,12 @@
 
                 <Textarea
                     id="report-reason"
-                    class={[ "w-full", errors.reason && "border-red-200 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200" ]}
+                    class={[
+                        "w-full",
+                        errors.reason
+                            ? "border-red-200 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200"
+                            : "dark:border-gray-600 dark:bg-gray-700"
+                    ]}
                     rows={5}
                     maxlength={REPORT_REASON_LENGTH.max}
                     placeholder={m.report_reason_placeholder()}

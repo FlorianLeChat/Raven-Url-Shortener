@@ -61,6 +61,8 @@
     --color-primary-900: var(--color-blue-900);
     --color-primary-950: var(--color-blue-950);
 
+    --color-field-border: color-mix(in oklab, var(--color-zinc-400), var(--color-zinc-500));
+
     --ease-rise: cubic-bezier(0.16, 1, 0.3, 1);
     --animate-rise: rise 0.6s var(--ease-rise) both;
     --animate-peek: peek 1.4s var(--ease-rise) 0.3s both;
@@ -110,7 +112,8 @@
  * In the dark theme, Flowbite paints its fields with `gray-700`, its light buttons with `gray-800` and their
  * borders with `gray-600`: a bright slab on the page. Each of these shades moves one step darker, so a field
  * sits one step above the `zinc-900` cards and the controls stop outshining the text. The site's own markup
- * uses `zinc`, never `gray`, so only Flowbite follows this.
+ * uses `zinc`, never `gray`, so only Flowbite follows this. The border of a field takes a zinc of its own (see the
+ * field rules below).
  *
  * @author Claude
  */
@@ -119,6 +122,7 @@
     --color-gray-600: var(--color-zinc-700);
     --color-gray-700: var(--color-zinc-800);
     --color-gray-800: var(--color-zinc-900);
+    --color-field-border: var(--color-zinc-500);
 }
 
 @layer base
@@ -182,6 +186,17 @@
         scroll-padding-top: 5rem;
     }
 
+    /**
+     * While a bar sticks to the bottom of the screen, a control reached with the keyboard stops above it instead of
+     * under it.
+     *
+     * @author Claude
+     */
+    :root:has([data-bottom-bar])
+    {
+        scroll-padding-bottom: 8rem;
+    }
+
     ::selection
     {
         background: color-mix(in oklab, var(--color-primary-500) 30%, transparent);
@@ -194,15 +209,69 @@
 }
 
 /**
- * Flowbite rings a button while focus is within it, so a mouse click leaves a 4px ring until the focus moves
- * elsewhere. The ring stays for keyboard focus only. This rule is outside every layer so it outranks the
- * `focus-within:ring-4` utility, which lives in the utilities layer.
+ * Flowbite rings a button in a pale zinc or primary, too close to the page to be seen (under 1.4:1 for a secondary
+ * button), and keeps the ring after a mouse click. The ring goes, and keyboard focus alone draws the outline of the
+ * site, primary on the page at 3:1 or more in both themes. A button marked `ring-inset` fills the width of its card,
+ * so its outline sits inside it. A switch hides its input, so the outline goes on its track. These rules are outside
+ * every layer so they outrank the `focus-within:ring-4` and `focus:outline-hidden` utilities.
  *
  * @author Claude
  */
-:is(button, a):focus-within:not(:focus-visible, :has(:focus-visible))
+:is(button, a):focus-within,
+input.peer:focus + span
 {
     --tw-ring-shadow: 0 0 #0000;
+}
+
+:is(button, a, summary):focus-visible,
+input.peer:focus-visible + span
+{
+    outline: 2px solid var(--color-primary-600);
+    outline-offset: 2px;
+}
+
+:is(button, a)[class*="ring-inset"]:focus-visible
+{
+    outline-offset: -2px;
+}
+
+:root.dark :is(button, a, summary):focus-visible,
+:root.dark input.peer:focus-visible + span
+{
+    outline-color: var(--color-primary-400);
+}
+
+/**
+ * Flowbite borders its fields with zinc-300, and with red-200 when a value is refused, both under 1.5:1 on the card.
+ * A field, a checkbox and a radio button are borders before anything else, so they get 3:1 in both themes, and the
+ * placeholders the contrast of running text. These rules are outside every layer so they outrank the utilities of the
+ * library; the primary border of the focused field stays.
+ *
+ * @author Claude
+ */
+:is(input, textarea):not(:focus, :checked)
+{
+    border-color: var(--color-field-border);
+}
+
+:is(input, textarea)[aria-invalid="true"]:not(:focus)
+{
+    border-color: var(--color-red-600);
+}
+
+:root.dark :is(input, textarea)[aria-invalid="true"]:not(:focus)
+{
+    border-color: var(--color-red-400);
+}
+
+:is(input, textarea)::placeholder
+{
+    color: var(--color-zinc-600);
+}
+
+:root.dark :is(input, textarea)::placeholder
+{
+    color: var(--color-zinc-400);
 }
 
 /**

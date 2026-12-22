@@ -8,19 +8,22 @@ use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Symfony\Component\Uid\Uuid;
 use Doctrine\ORM\Mapping as ORM;
+use Doctrine\Common\Collections\Collection;
 use Symfony\Bridge\Doctrine\Types\UuidType;
+use Doctrine\Common\Collections\ArrayCollection;
 use App\Infrastructure\Validator\DeliverableEmail;
 use Symfony\Component\Validator\Constraints as Assert;
 use App\Infrastructure\Persistence\Type\EncryptedStringType;
 
 /**
- * Key granting access to the management API of a single link.
+ * Key granting access to the management API of one or more links: it always manages at least one, and is deleted with
+ *  its last link (see ApiKeyRepository::removeEmptied()).
  * Only its SHA-256 hash is stored: the clear value is known to the request that created it, then lost.
  * It expires three months after its creation or its last rotation, asked by its owner. Once expired, it is refused
  *  everywhere but on its own rotation for GRACE_PERIOD_DAYS, after which the `app:api-keys-rotation` command
  *  replaces it.
- * The webhook and the MQTT broker of the link belong to its key: they are managed through the key,
- *  and go away with it.
+ * The webhook and the MQTT broker belong to the key: one configuration covers every link of the key, and goes away
+ *  with it.
  * Its owner may leave an address to be reminded by email before the key expires, once they confirmed it from the
  *  email sent to it: the address is stored encrypted, with the language of the request that set it, and goes away
  *  with the key. An address left unconfirmed for REMINDER_CONFIRMATION_DAYS is erased (see ReminderEmailCleanup).
@@ -53,11 +56,24 @@ class LinkApiKey
     #[ORM\Column(type: UuidType::NAME, unique: true)]
     public private(set) Uuid $id;
 
-    #[ORM\OneToOne(inversedBy: 'apiKey')]
-    #[ORM\JoinColumn(nullable: false)]
-    public Link $link;
+    /**
+     * Links the key manages, the oldest first, to be read only: Link::$apiKey is the owning side of the relation,
+     *  so a link joins or leaves the key through it.
+     *
+     * @var Collection<int, Link>
+     *
+     * @author Claude
+     */
+    #[ORM\OneToMany(targetEntity: Link::class, mappedBy: 'apiKey')]
+    #[ORM\OrderBy(['createdAt' => 'ASC', 'id' => 'ASC'])]
+    public private(set) Collection $links;
 
-    #[ORM\Column(type: Types::STRING, length: 64)]
+    /**
+     * Unique, since the creation of a link and the attachment of a link find the key by its hash.
+     *
+     * @author Claude
+     */
+    #[ORM\Column(type: Types::STRING, length: 64, unique: true)]
     public string $key;
 
     /**
@@ -138,7 +154,30 @@ class LinkApiKey
     public function __construct()
     {
         $this->id = Uuid::v7();
+        $this->links = new ArrayCollection();
         $this->createdAt = new DateTimeImmutable();
+    }
+
+    /**
+     * Oldest link of the key, which stands for it where a single link is named, null for a key saved without any.
+     *
+     * @author Claude
+     */
+    public function getOldestLink(): ?Link
+    {
+        return $this->links->first() ?: null;
+    }
+
+    /**
+     * Slugs of the links of the key, the oldest first.
+     *
+     * @return list<string>
+     *
+     * @author Claude
+     */
+    public function getSlugs(): array
+    {
+        return array_values($this->links->map(static fn (Link $link): string => $link->slug)->toArray());
     }
 
     /**

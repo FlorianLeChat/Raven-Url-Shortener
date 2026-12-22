@@ -6,17 +6,18 @@
      * features and the settings, in one request: a wrong or expired token brings the operator back to the first step
      * with the message of the API, any other refusal stays on the settings.
      *
-     * Nothing shows but a spinner until the API answers: an API that cannot be reached leaves nothing to set up, and
-     * an instance already set up has nothing to do here, so in both cases a notice takes the place of the steps (see
-     * `SetupNotice`). Once the key is issued, the instance counts as set up for the rest of the visit, and the
-     * guard of the layout stops sending pages here. Until the operator ticks that the key is saved, a navigation
-     * to another page is cancelled and the reason shows beside the finish button: the key is never shown again.
-     * Closing the tab is left to the browser, as on the results of the shortener.
+     * Nothing shows but a spinner and its line until the API answers: an API that cannot be reached leaves nothing to
+     * set up, and an instance already set up has nothing to do here, so in both cases a notice takes the place of the
+     * steps (see `SetupNotice`). Once the key is issued, the instance counts as set up for the rest of the visit, and
+     * the guard of the layout stops sending pages here. Until the operator ticks that the key is saved, a navigation to
+     * another page is cancelled and the reason shows beside the finish button: the key is never shown again. Closing
+     * the tab is left to the browser, as on the results of the shortener.
      *
      * @author Claude
      */
     import { onMount } from "svelte";
     import { resolve } from "$app/paths";
+    import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import SetupNotice from "./SetupNotice.svelte";
     import SetupKeyStep from "./SetupKeyStep.svelte";
@@ -136,9 +137,10 @@
 {:else if isSetUp}
     <SetupNotice kind="done" />
 {:else if isChecking}
-    <div class="grid place-items-center py-24">
-        <Spinner size="8" color="gray" aria-label={m.setup_checking()} />
-    </div>
+    <P class="flex items-center gap-3 text-zinc-600 dark:text-zinc-400" role="status">
+        <Spinner size="5" color="gray" />
+        {m.setup_checking()}
+    </P>
 {:else}
     {#key step}
         <StepHeader

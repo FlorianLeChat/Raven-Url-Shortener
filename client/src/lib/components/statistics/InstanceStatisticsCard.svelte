@@ -3,11 +3,13 @@
      * Statistics of the whole instance, for the administrators: the visits and the links created over the period, the
      * links that exist and the reviews waiting, then the visits a day and their breakdowns, the links created a day
      * and the links visited the most. Visits and creations are two charts rather than one with two axes, since their
-     * scales have nothing in common.
+     * scales have nothing in common. Reports and trust requests are reviewed from the console of the server, so while
+     * some wait, the commands that list them show under the figures.
      *
      * @author Claude
      */
     import TopLinks from "./TopLinks.svelte";
+    import P from "flowbite-svelte/P.svelte";
     import StatList from "./StatList.svelte";
     import DailyChart from "./DailyChart.svelte";
     import * as m from "#lib/locales/messages.js";
@@ -55,11 +57,33 @@
             }
         ];
     };
+
+    /**
+     * Console commands listing the reviews that wait, none for a kind without any.
+     *
+     * @param pending Reviews waiting, as the API counts them.
+     * @author Claude
+     */
+    const reviewCommands = ( pending: InstanceStatistics[ "pending" ] ): string[] => [
+        ...( pending.reports > 0 ? [ "php bin/console app:report list" ] : [] ),
+        ...( pending.trustRequests > 0 ? [ "php bin/console app:trust-request list" ] : [] )
+    ];
 </script>
 
 <StatisticsFrame title={m.statistics_instance_title()} lead={m.statistics_instance_lead()} {read}>
     {#snippet children( statistics: InstanceStatistics )}
+        {@const commands = reviewCommands( statistics.pending )}
+
         <StatList items={figures( statistics )} />
+
+        {#if commands.length > 0}
+            <P class="flex flex-wrap gap-x-3 gap-y-1 text-sm text-zinc-600 dark:text-zinc-400">
+                {m.statistics_reviews_help()}
+                {#each commands as command ( command )}
+                    <code class="font-mono wrap-anywhere text-zinc-950 dark:text-zinc-50">{command}</code>
+                {/each}
+            </P>
+        {/if}
 
         <VisitBreakdowns visits={statistics.visits} />
 

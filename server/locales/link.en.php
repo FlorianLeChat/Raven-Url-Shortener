@@ -2,8 +2,8 @@
 
 return [
     'disabled' => 'This short link was disabled by its owner or by an administrator.',
-    'disabled_after_review' => 'An administrator disabled this short link after reviewing a report. It cannot be '
-        . 'enabled again.',
+    'disabled_after_review' => 'An administrator disabled this short link after reviewing a report. Only an '
+        . 'administrator can enable or delete it.',
     'expired' => 'This short link has expired.',
     'max_visits_reached' => 'This short link has reached its visit limit.',
     'password.invalid' => 'Wrong password for this short link. Check it and try again.',

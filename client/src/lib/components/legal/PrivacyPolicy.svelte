@@ -9,8 +9,8 @@
      *
      * @author Claude
      */
-    import P from "flowbite-svelte/P.svelte";
     import A from "flowbite-svelte/A.svelte";
+    import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import LegalSection from "./LegalSection.svelte";
     import { LEGAL_FACTS } from "#lib/config/legal.js";
@@ -72,9 +72,9 @@
 </LegalSection>
 
 <LegalSection title={m.privacy_basis_title()}>
-    <P class="leading-7">{m.privacy_basis_text()}</P>
-
     <P class="leading-7">{m.privacy_basis_consent()}</P>
+
+    <P class="leading-7">{m.privacy_basis_text()}</P>
 </LegalSection>
 
 <LegalSection title={m.privacy_rights_title()}>

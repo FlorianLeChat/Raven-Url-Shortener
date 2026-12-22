@@ -1,8 +1,9 @@
 <script lang="ts">
     /**
-     * Management page: the sign-in, the search of the administrator, or the link being managed, one screen at a
-     * time, each rising in as it replaces the previous one. Leaving the page forgets the key, so it never outlives the
-     * visit of the page, even inside the same tab.
+     * Management page: the sign-in, the search of the administrator, or the link being managed, one screen at a time,
+     * each rising in as it replaces the previous one. Leaving the page forgets the key, so it never outlives the visit
+     * of the page, even inside the same tab. While a key it issued is still in view, or a setting is typed and not
+     * saved, leaving asks first.
      *
      * Opening a link adds an entry to the history of the browser, with its slug in the address: the back button
      * closes it, and the forward button opens it again with the key in memory. The address follows the slug when it
@@ -13,11 +14,16 @@
     import { page } from "$app/state";
     import AdminHome from "./AdminHome.svelte";
     import { onDestroy, untrack } from "svelte";
+    import * as m from "#lib/locales/messages.js";
     import ManageSignIn from "./ManageSignIn.svelte";
     import { getManagedLink } from "#lib/api/manage.js";
     import LinkManagement from "./LinkManagement.svelte";
     import { manager } from "#lib/state/manager.svelte.js";
+    import { saveIssuedKeys } from "#lib/utils/secrets.js";
+    import LeaveDialog from "#lib/components/ui/LeaveDialog.svelte";
     import { addressedLink, recordManage, type ManageEntry } from "#lib/utils/history.js";
+
+    const holdsKeys = $derived( manager.issuedKeys.length > 0 );
 
     const screen = $derived.by( () =>
     {
@@ -103,7 +109,15 @@
     } );
 </script>
 
-{#key screen}
+<LeaveDialog
+    title={holdsKeys ? m.common_leave_title() : m.manage_leave_changes_title()}
+    text={holdsKeys ? m.manage_leave_text() : m.manage_leave_changes_text()}
+    hasUnsaved={holdsKeys || manager.hasUnsavedChanges}
+    ondownload={holdsKeys ? saveIssuedKeys : undefined}
+    bind:pending={manager.pendingLeave}
+/>
+
+{#key `${ screen }-${ manager.opened }`}
     <div class="motion-safe:animate-rise">
         {#if manager.link !== null}
             <LinkManagement link={manager.link} />
