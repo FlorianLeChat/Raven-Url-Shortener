@@ -1,7 +1,7 @@
 <script lang="ts">
     /**
      * Fields of the mail server: its host and port, whether it expects implicit TLS rather than STARTTLS, the account
-     * that sends the emails and receives the summaries and the alerts of the administrator, and its password. A port that
+     * that sends the emails and receives the summaries of the administrator, and its password. A port that
      * rarely goes with the encryption chosen says so under its field.
      *
      * @author Claude

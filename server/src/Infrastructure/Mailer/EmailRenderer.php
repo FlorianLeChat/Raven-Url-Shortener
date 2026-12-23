@@ -33,7 +33,7 @@ final readonly class EmailRenderer
      *
      * @author Claude
      */
-    public const string SENDER_NAME = 'Raven Url Shortener';
+    private const string SENDER_NAME = 'Raven Url Shortener';
 
     /**
      * @param string $logoPath Raven mark attached to every email (`templates/emails/images/raven.png`).

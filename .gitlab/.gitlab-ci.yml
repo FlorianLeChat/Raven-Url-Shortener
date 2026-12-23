@@ -184,7 +184,7 @@ build:node:
         - cat .env.docker >> .env
     script:
         - mv compose.production.yml compose.yml
-        - zip -r api.zip .env compose.yml
+        - zip -r api.zip .env compose.yml server/docker/configuration/config.alloy
     artifacts:
         paths:
             - .env

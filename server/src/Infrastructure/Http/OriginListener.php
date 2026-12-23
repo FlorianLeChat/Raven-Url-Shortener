@@ -125,8 +125,9 @@ final readonly class OriginListener
      * Checks the `X-RVN-Api-Key` header: when sent, it must hold the private API key (compared in constant time)
      *  or an access key AccessKeyListener recognized. An API reading a private API key also requires one,
      *  except from an administrator or with an access key granting the `private_api` capability.
-     * The log only says whether a key was sent: a refused value can be a mistyped real key. The outcome of the private
-     *  API key, sent or missing where required, is recorded for the logs (see Credential).
+     * The log only says whether a key was sent: a refused value can be a mistyped real key. Its context entry is not
+     *  named after the API key, since LogSanitizer would mask it. The outcome of the private API key, sent or missing
+     *  where required, is recorded for the logs (see Credential).
      * @throws AccessDeniedHttpException When the key is unknown, or missing where required.
      *
      * @author Florian Trayon
@@ -152,8 +153,8 @@ final readonly class OriginListener
         }
 
         if (!$isKnownKey || !$isAccessGranted) {
-            $this->logger->warning('HTTP request with {apiKey} API key', [
-                'apiKey' => $headerApiKey !== '' ? 'an invalid' : 'no'
+            $this->logger->warning('HTTP request with {state} API key', [
+                'state' => $headerApiKey !== '' ? 'an invalid' : 'no'
             ]);
 
             throw new AccessDeniedHttpException($this->translator->trans('invalid_api_key', domain: 'http'));

@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace App\Tests\Infrastructure\Http;
 
+use Monolog\Logger;
 use Psr\Log\NullLogger;
 use Psr\Log\LoggerInterface;
 use PHPUnit\Framework\TestCase;
+use Monolog\Handler\TestHandler;
 use App\Infrastructure\Http\OriginListener;
+use Monolog\Processor\PsrLogMessageProcessor;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Response;
 use App\Infrastructure\Http\AccessKeyListener;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\HttpFoundation\Response;
 use App\Infrastructure\Http\AdminApiKeyListener;
 use App\Domain\AccessKey\Enum\AccessKeyCapability;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -18,6 +22,7 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use App\Tests\Mock\InMemoryInstanceSettingsRepository;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use App\Infrastructure\Logging\ContextSanitizerProcessor;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
@@ -278,20 +283,44 @@ final class OriginListenerTest extends TestCase
         $this->dispatch($this->createListener(true), ['Origin' => 'https://other.com'], ipAddress: self::PRIVATE_IP);
     }
 
-    public function testPrivateApiWithInvalidApiKey(): void
+    /**
+     * Refused API keys, with the message each one leaves in the logs.
+     *
+     * @return iterable<string, array{array<string, string>, string}>
+     *
+     * @author Claude
+     */
+    public static function provideRefusedApiKeys(): iterable
     {
-        $this->expectException(AccessDeniedHttpException::class);
-        $this->expectExceptionMessage('invalid_api_key');
+        yield 'invalid key' => [['X-RVN-Api-Key' => 'wrong-key'], 'HTTP request with an invalid API key'];
+        yield 'missing key' => [[], 'HTTP request with no API key'];
+    }
 
-        $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects($this->once())->method('warning')->with(
-            self::logicalNot(self::stringContains('wrong-key')),
-            ['apiKey' => 'an invalid']
-        );
+    /**
+     * Goes through the processors of the application, which mask the secrets before they build the message.
+     *
+     * @param array<string, string> $headers
+     *
+     * @author Claude
+     */
+    #[DataProvider('provideRefusedApiKeys')]
+    public function testPrivateApiLogsRefusedApiKey(array $headers, string $expectedMessage): void
+    {
+        $handler = new TestHandler();
+        $logger = new Logger('app', [$handler], [new ContextSanitizerProcessor(), new PsrLogMessageProcessor()]);
+        $listener = $this->createListener(true, logger: $logger);
 
-        $this->dispatch($this->createListener(true, logger: $logger), [
-            'Origin' => self::ALLOWED_ORIGIN,
-            'X-RVN-Api-Key' => 'wrong-key'
-        ]);
+        try {
+            $this->dispatch($listener, ['Origin' => self::ALLOWED_ORIGIN] + $headers);
+            self::fail('The request must be refused.');
+        } catch (AccessDeniedHttpException $exception) {
+            self::assertSame('invalid_api_key', $exception->getMessage());
+        }
+
+        $records = $handler->getRecords();
+
+        self::assertCount(1, $records);
+        self::assertSame($expectedMessage, $records[0]->message);
+        self::assertStringNotContainsString('wrong-key', (string) json_encode($records[0]->context));
     }
 }

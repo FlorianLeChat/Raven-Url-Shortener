@@ -12,8 +12,7 @@ use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 
 /**
  * Replaces the response of every exception with the JSON error body built by ErrorResponder.
- * RequestLogSubscriber logs every exception; this listener only adds the `critical` record of a server error,
- *  which sends the email alert in production.
+ * RequestLogSubscriber logs every exception; this listener only adds the `critical` record of a server error.
  *
  * @see https://symfony.com/doc/current/controller/error_pages.html#working-with-the-kernel-exception-event
  * @see https://symfony.com/doc/current/event_dispatcher.html#creating-an-event-listener

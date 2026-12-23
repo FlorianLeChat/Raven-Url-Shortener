@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
 use Psr\Log\LogLevel;
-use App\Infrastructure\Logging\CriticalAlertHandler;
 
 /**
  * One daily file in `logs/`, kept 31 days, in the line format of `monolog.formatter.raven_line`
@@ -15,13 +14,8 @@ use App\Infrastructure\Logging\CriticalAlertHandler;
  *  sanitized parameters), `http_client` (full URLs; the outbound calls log their host) and `lock`. The `messenger`
  *  channel keeps its warnings and errors only: its `info` lines repeat each queued event and email, up to sixteen
  *  lines a visit, while the handlers log the deliveries themselves.
- * In production, a `critical` record also sends an email to the administrator (see CriticalAlertHandler), its subject
- *  naming the deployment, except on the `messenger` channel: Messenger logs at `critical` every delivery that used
- *  its retries, such as the events of a webhook of a link creator that stays down, which is the creator's business;
- *  the message waits in the `failed` queue and the line stays in the log file.
  *
  * @see https://symfony.com/doc/current/logging.html
- * @see https://symfony.com/doc/current/logging/monolog_email.html
  */
 return App::config([
     'monolog' => [
@@ -53,28 +47,6 @@ return App::config([
                 ],
                 'channels' => [
                     'elements' => ['!event', '!doctrine'],
-                ],
-            ],
-        ],
-    ],
-    'when@prod' => [
-        'monolog' => [
-            'handlers' => [
-                'critical_handler' => [
-                    'type' => 'fingers_crossed',
-                    'handler' => 'deduplication_handler',
-                    'action_level' => LogLevel::CRITICAL,
-                    'channels' => [
-                        'elements' => ['!messenger'],
-                    ],
-                ],
-                'deduplication_handler' => [
-                    'type' => 'deduplication',
-                    'handler' => 'critical_alert_handler',
-                ],
-                'critical_alert_handler' => [
-                    'type' => 'service',
-                    'id' => CriticalAlertHandler::class,
                 ],
             ],
         ],
