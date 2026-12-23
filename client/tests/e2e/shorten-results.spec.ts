@@ -1,6 +1,16 @@
 import { readFile } from "node:fs/promises";
 import type { Page, Download } from "@playwright/test";
-import { api, test, expect, linkBody, goToOptions, fulfillError, serveCaptcha } from "./fixtures.js";
+import {
+    api,
+    test,
+    expect,
+    linkBody,
+    goToOptions,
+    fulfillError,
+    serveCaptcha,
+    refuseUnsafeUrl,
+    UNSAFE_URL_MESSAGE
+} from "./fixtures.js";
 
 const API_KEY = "kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s=";
 const WEBHOOK_SECRET = "whsec_4f9a1c7e2b8d";
@@ -192,6 +202,35 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
     await expect( page.getByText( "The nest is empty. Enter an address above to start." ) ).toBeVisible();
     await expect( page.getByRole( "list", { name: "Steps" } ).getByRole( "listitem" ).first() )
         .toHaveAttribute( "aria-current", "step" );
+} );
+
+test( "Credits Google when Safe Browsing suspects an address, and only then", async ( { page } ) =>
+{
+    await serveCaptcha( page );
+    await page.route( api( "/v1/link" ), async ( route ) =>
+    {
+        const { url } = route.request().postDataJSON() as { url: string };
+
+        await ( url.endsWith( "/login" )
+            ? refuseUnsafeUrl( route )
+            : fulfillError( route, 400, "The request is invalid.", { url: "The address does not answer (error 404)." } ) );
+    } );
+
+    await goToOptions( page, [ "https://www.example.org/login", "https://www.example.org/missing" ] );
+    await page.getByRole( "checkbox", { name: "I have read and accept the legal notice" } ).check();
+    await page.getByRole( "button", { name: "Create the 2 links" } ).click();
+
+    const suspected = page.getByRole( "listitem" ).filter( { hasText: UNSAFE_URL_MESSAGE } );
+    const advisory = page.getByRole( "link", { name: "Advisory provided by Google (opens in a new tab)" } );
+
+    await expect( suspected.getByText( "Failed" ) ).toBeVisible();
+    await expect( suspected.getByRole( "button", { name: "Fix" } ) ).toBeVisible();
+    await expect( advisory ).toHaveCount( 1 );
+    await expect( advisory ).toHaveAttribute( "href", "https://developers.google.com/safe-browsing/v4/advisory" );
+    await expect( suspected.getByRole( "link", { name: "Report a mistake to Google (opens in a new tab)" } ) ).toBeVisible();
+    await expect( suspected.getByRole( "button", { name: "Try again" } ) ).toHaveCount( 0 );
+    await suspected.getByRole( "button", { name: "Fix" } ).click();
+    await expect( suspected.getByRole( "button", { name: "Try again" } ) ).toBeVisible();
 } );
 
 test( "Lets the reader fix and retry the refused addresses, and says so when no link was created", async ( { page, baseURL } ) =>

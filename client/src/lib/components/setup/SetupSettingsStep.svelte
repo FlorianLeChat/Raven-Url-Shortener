@@ -31,7 +31,7 @@
         onsubmit: () => void;
     } = $props();
 
-    const NO_SECRETS = { privateApiKey: false, smtpPassword: false, webhookSecret: false, mqttPassword: false };
+    const NO_SECRETS = { privateApiKey: false, safeBrowsingKey: false, smtpPassword: false, webhookSecret: false, mqttPassword: false };
 </script>
 
 <SettingsForm bind:settings secrets={NO_SECRETS} {errors} {error} disabled={saving}>

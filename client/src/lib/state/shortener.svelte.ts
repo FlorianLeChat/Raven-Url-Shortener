@@ -2,6 +2,7 @@ import { access } from "./access.svelte.js";
 import { isLinkIdentifier } from "../../params.js";
 import { solveCaptcha } from "#lib/api/captcha.js";
 import { findWebhookService } from "#lib/config/webhooks.js";
+import { isSuspectedUrl } from "#lib/utils/safe-browsing.js";
 import { createLink, isSlugAvailable } from "#lib/api/links.js";
 import { MAX_ADDRESSES, PASSWORD_BYTES, MAX_VISITS_RANGE } from "#lib/config/shortener.js";
 import { findAddressProblem, splitAddresses, type AddressProblem } from "#lib/utils/url.js";
@@ -79,7 +80,8 @@ export type RowProblem = AddressProblem | "taken";
  * Outcome of one address after the submission. A failure keeps the translated message of the API,
  * or a machine-readable code (`network`, `captcha`, or `key` when the key the reader holds was refused) the component
  * maps to a message. `isSelfReference` marks an
- * address the API refused for leading back to the shortener itself, which the results show apart. `apiKey` is the new
+ * address the API refused for leading back to the shortener itself, which the results show apart, and `isSuspected`
+ * one Google Safe Browsing suspects, whose message credits Google. `apiKey` is the new
  * management key of the link, which only the answer creating the first link of a shared key carries. `joined` tells a
  * link that joined a key the reader holds.
  *
@@ -93,6 +95,7 @@ export type LinkResult = {
     error: string | null;
     errorCode: "network" | "captcha" | "key" | null;
     isSelfReference: boolean;
+    isSuspected: boolean;
 };
 
 /**
@@ -753,7 +756,16 @@ class Shortener
     async #create( row: AddressRow ): Promise<LinkResult>
     {
         const { isShared, heldKey } = this.#keyPlan;
-        const failure = { row, link: null, apiKey: null, joined: false, error: null, errorCode: null, isSelfReference: false };
+        const failure = {
+            row,
+            link: null,
+            apiKey: null,
+            joined: false,
+            error: null,
+            errorCode: null,
+            isSelfReference: false,
+            isSuspected: false
+        };
         const joinedKey = heldKey ?? ( isShared ? this.#sharedKey : null );
         const captcha = await solveCaptcha( access.captchaEnabled && !access.skipsCaptcha );
 
@@ -807,7 +819,8 @@ class Shortener
         return {
             ...failure,
             error: Shortener.#describe( result.error ),
-            isSelfReference: result.status === SELF_REFERENCE_STATUS
+            isSelfReference: result.status === SELF_REFERENCE_STATUS,
+            isSuspected: isSuspectedUrl( result.error )
         };
     }
 

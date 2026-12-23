@@ -11,6 +11,7 @@ use App\Domain\Instance\Entity\AnalyticsSettings;
 use App\Domain\Instance\Entity\RateLimitSettings;
 use App\Domain\Instance\Entity\PrivateApiSettings;
 use App\Domain\Instance\Entity\OperatorMqttSettings;
+use App\Domain\Instance\Entity\SafeBrowsingSettings;
 use Symfony\Component\Validator\Constraints as Assert;
 use App\Domain\Instance\Entity\OperatorWebhookSettings;
 
@@ -41,6 +42,9 @@ class InstanceSettingsUpdate
 
     #[Assert\Valid]
     public ?CaptchaSettings $captcha = null;
+
+    #[Assert\Valid]
+    public ?SafeBrowsingSettings $safeBrowsing = null;
 
     #[Assert\Valid]
     public ?PrivateApiSettings $privateApi = null;

@@ -82,6 +82,11 @@ final readonly class InstanceResponder
             'frontendUrl' => $settings->frontendUrl,
             'mqttTlsPortsOnly' => $settings->links->mqttTlsPortsOnly,
             'maxLinksPerKey' => $settings->links->maxLinksPerKey,
+            'safeBrowsing' => [
+                'enabled' => $settings->links->safeBrowsing->enabled,
+                'hasApiKey' => $settings->links->safeBrowsing->apiKey !== null,
+                'blockWhenUnavailable' => $settings->links->safeBrowsing->blockWhenUnavailable
+            ],
             'privateApi' => [
                 'enabled' => $settings->privateApi->enabled,
                 'allowedOrigins' => $settings->privateApi->allowedOrigins,

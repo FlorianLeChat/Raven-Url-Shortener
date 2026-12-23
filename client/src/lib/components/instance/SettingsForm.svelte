@@ -1,7 +1,7 @@
 <script lang="ts">
     /**
      * Card of the settings of the instance, shared by the setup page and the Settings tab of the administrator: the
-     * address of the website, then one row a group (the anti-robot check, the private API, the rate limits of the
+     * address of the website, then one row a group (the anti-robot check, Google Safe Browsing, the private API, the rate limits of the
      * API, the limit of the destinations of the links and the ports of their brokers, the links of one management
      * key, the mail server, the webhook and the MQTT broker of the operator, the analytics), each with its switch and
      * its fields once on. It edits the settings it is bound to and saves nothing: the parent sends them from the
@@ -27,6 +27,7 @@
     import RateLimitFields from "./RateLimitFields.svelte";
     import PrivateApiFields from "./PrivateApiFields.svelte";
     import OperatorMqttFields from "./OperatorMqttFields.svelte";
+    import SafeBrowsingFields from "./SafeBrowsingFields.svelte";
     import type { InstanceSettingsInput } from "#lib/api/types.js";
     import OperatorWebhookFields from "./OperatorWebhookFields.svelte";
     import OptionSection from "#lib/components/options/OptionSection.svelte";
@@ -161,6 +162,16 @@
         level="h3"
         bind:checked={settings.captcha.enabled}
     />
+
+    <OptionSection
+        id="settings-safe-browsing"
+        title={m.settings_safe_browsing()}
+        description={m.settings_safe_browsing_description()}
+        level="h3"
+        bind:checked={settings.safeBrowsing.enabled}
+    >
+        <SafeBrowsingFields bind:value={settings.safeBrowsing} {errors} hasKey={secrets.safeBrowsingKey} {disabled} />
+    </OptionSection>
 
     <OptionSection
         id="settings-private-api"

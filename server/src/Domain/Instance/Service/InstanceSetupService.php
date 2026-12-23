@@ -48,7 +48,8 @@ final readonly class InstanceSetupService
     public function __construct(
         private InstanceSettingsRepository $repository,
         private AccessKeyService $accessKeyService,
-        private AccessKeyRepository $accessKeyRepository
+        private AccessKeyRepository $accessKeyRepository,
+        private SafeBrowsingKeyCheck $safeBrowsingKeyCheck
     ) {
     }
 
@@ -154,6 +155,8 @@ final readonly class InstanceSetupService
         if (!$this->repository->consumeSetupToken(SecretKey::hash($token), $now)) {
             throw new InvalidSetupToken();
         }
+
+        $this->safeBrowsingKeyCheck->check($update);
 
         $adminKey = $this->accessKeyService->createAccessKey(
             self::ADMIN_KEY_NAME,

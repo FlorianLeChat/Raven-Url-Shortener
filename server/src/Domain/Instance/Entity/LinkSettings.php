@@ -8,8 +8,9 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
- * Limits every link of the instance is held to: the ports its MQTT broker may listen on, and how many links may share
- *  its management key. The request sends them outside any group (see InstanceSettingsUpdate).
+ * Limits every link of the instance is held to: the ports its MQTT broker may listen on, how many links may share its
+ *  management key, and the check of its target URL. The request sends the first two outside any group, and the check as
+ *  a group of its own (see InstanceSettingsUpdate).
  *
  * @author Claude
  */
@@ -49,6 +50,19 @@ final class LinkSettings
      */
     #[ORM\Column(type: Types::INTEGER, options: ['default' => 100])]
     public int $maxLinksPerKey = 100;
+
+    #[ORM\Embedded(class: SafeBrowsingSettings::class)]
+    public SafeBrowsingSettings $safeBrowsing;
+
+    /**
+     * Starts the check of the target URLs at its defaults. Doctrine fills it from a stored row without calling this.
+     *
+     * @author Claude
+     */
+    public function __construct()
+    {
+        $this->safeBrowsing = new SafeBrowsingSettings();
+    }
 
     /**
      * Tells whether a broker of a link may listen on the port (see `mqttTlsPortsOnly`).

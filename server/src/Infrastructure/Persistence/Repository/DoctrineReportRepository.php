@@ -6,6 +6,7 @@ namespace App\Infrastructure\Persistence\Repository;
 
 use App\Domain\Link\Entity\Link;
 use App\Domain\Report\Entity\Report;
+use App\Domain\Report\Enum\ReportSource;
 use App\Domain\Report\Enum\ReportStatus;
 use Doctrine\ORM\Exception\ORMException;
 use Doctrine\Persistence\ManagerRegistry;
@@ -60,6 +61,30 @@ final class DoctrineReportRepository extends ServiceEntityRepository implements 
 
         /** @var Report[] */
         return LinkKeysJoin::apply($query, 'link')->getQuery()->getResult();
+    }
+
+    /**
+     * Lists the slugs of the links suspected by Google Safe Browsing whose report waits for an administrator, the
+     *  oldest report first, for the daily summary (see UserReportSummary).
+     *
+     * @return list<string>
+     *
+     * @author Claude
+     */
+    public function findSuspectedSlugs(int $limit): array
+    {
+        /** @var list<string> */
+        return $this->createQueryBuilder('report')
+            ->select('link.slug')
+            ->join('report.link', 'link')
+            ->where('report.status = :status')
+            ->andWhere('report.source = :source')
+            ->setParameter('status', ReportStatus::Pending->value)
+            ->setParameter('source', ReportSource::SafeBrowsing->value)
+            ->orderBy('report.createdAt', 'ASC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getSingleColumnResult();
     }
 
     /**

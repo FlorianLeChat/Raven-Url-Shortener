@@ -14,7 +14,15 @@ return [
         . 'It cannot be reached until then.',
     'self_referencing_url' => 'This URL leads back to the shortener. A short link cannot point to the shortener or '
         . 'to one of its own links.',
+    'threat_check_unavailable' => 'This URL cannot be checked for threats right now. Try again later.',
+    'too_many_threat_checks' => 'Your network has sent too many addresses to check today. Try again later.',
     'unknown_field' => 'This field cannot be updated on its own. Use one of: url, slug, password, expiresAt, '
         . 'maxVisits, reminderEmail.',
-    'unreachable_url' => 'This URL could not be reached.'
+    'unreachable_url' => 'This URL could not be reached.',
+    'unsafe_url.MALWARE' => 'This URL may be dangerous: Google Safe Browsing suspects it of spreading malware.',
+    'unsafe_url.POTENTIALLY_HARMFUL_APPLICATION' => 'This URL may be dangerous: Google Safe Browsing suspects it of '
+        . 'spreading potentially harmful applications.',
+    'unsafe_url.SOCIAL_ENGINEERING' => 'This URL may be dangerous: Google Safe Browsing suspects it of phishing.',
+    'unsafe_url.UNWANTED_SOFTWARE' => 'This URL may be dangerous: Google Safe Browsing suspects it of spreading '
+        . 'unwanted software.'
 ];

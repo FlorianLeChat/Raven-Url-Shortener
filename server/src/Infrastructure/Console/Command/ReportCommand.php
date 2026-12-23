@@ -102,13 +102,14 @@ final class ReportCommand extends Command
         $rows = array_map(static fn (Report $report) => [
             $report->id,
             $report->link->slug,
+            $report->source->value,
             mb_strimwidth($report->reason, 0, self::REASON_WIDTH, '...'),
             $report->email ?? '-',
             $report->status->value,
             $report->createdAt->format(self::DATE_FORMAT)
         ], $this->repository->findBy($criteria, ['createdAt' => 'DESC']));
 
-        $io->table(['Id', 'Link', 'Reason', 'Email', 'Status', 'Created'], $rows);
+        $io->table(['Id', 'Link', 'Source', 'Reason', 'Email', 'Status', 'Created'], $rows);
 
         return Command::SUCCESS;
     }

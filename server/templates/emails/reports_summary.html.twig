@@ -1,5 +1,6 @@
 {#
- # Daily summary sent to the administrator. Variable: `count`, the number of reports waiting for a review.
+ # Daily summary sent to the administrator. Variables: `count`, the number of reports waiting for a review, and
+ #  `suspected`, the slugs of the links suspected by Google Safe Browsing joined by commas, empty for none.
  #}
 {% extends 'emails/layout.html.twig' %}
 
@@ -10,6 +11,11 @@
 {% block heading %}{{ subject }}{% endblock %}
 
 {% block facts %}
+    {% if suspected|default %}
+        {% include 'emails/_fact.html.twig' with {
+            label: 'summary.field.suspected'|trans({}, 'emails', locale), value: suspected, code: true
+        } only %}
+    {% endif %}
     {% include 'emails/_fact.html.twig' with {
         label: 'summary.field.list'|trans({}, 'emails', locale),
         value: 'php bin/console app:report list', code: true

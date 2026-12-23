@@ -1036,9 +1036,12 @@ asked the question, the next row or the title of the card.
   under the target; the row says the outcome in its status line, as the actions card does.
 - **To review:** a muted lead, then two top-level cards, "Reports" and "Trust requests", each titled with a gray count
   badge. One row an item, divided by hairlines: the slug in mono, the target in 14px muted with a link that opens it in a
-  new tab, the state badges and the date on the right, the reason on a zinc-100 panel (zinc-800 dark, 6px corners), the
-  address awaiting the outcome, then sm alternative buttons, one a decision, "Disable the link" in red text. A decision
-  swaps them for its question, "Cancel" and "Confirm the decision". The row then goes, the title of the card takes the
+  new tab, the state badges, a neutral "Google Safe Browsing" badge when the daily check opened the report, and the date on
+  the right, the reason on a zinc-100 panel (zinc-800 dark, 6px corners), on a report of the daily check the "Advisory
+  provided by Google" link, the address awaiting the outcome, then sm alternative buttons, one a decision, "Disable the
+  link" in red text. A decision
+  swaps them for its question, on a report of the daily check a 14px muted line on what keeping the link changes for that
+  check, "Cancel" and "Confirm the decision". The row then goes, the title of the card takes the
   focus and a status line under it tells the outcome. An empty card says so in one muted line.
 - **Instance:** the "Instance" tab: one statistics card for the whole instance (see Statistics).
 - **Instance settings:** the "Settings" tab: a muted lead, then one top-level card of rows divided by hairlines, one
@@ -1272,13 +1275,14 @@ are being created.
 The settings of the instance, shared by the setup page and the Settings tab: one top-level card (12px corners, zinc-200
 border, white, zinc-900 dark) of rows under hairlines. The "Website", "Link webhooks and brokers" and "Management keys"
 rows are plain (title, muted line, field); every other group is an option section with an `<h3>` title: "Anti-robot check",
-"Private API", "Rate limits", "Mail server", "Operator webhook", "Operator MQTT broker", "Analytics". Fields are
+"Google Safe Browsing", "Private API", "Rate limits", "Mail server", "Operator webhook", "Operator MQTT broker", "Analytics". Fields are
 Flowbite inputs, mono for machine values (addresses, hosts, ports, identifiers), with a 12px helper that turns
 red-700 with the refusal of the API; the first refused field takes the focus and the line above the footer reads "Fix the
 fields in red, then try again." Host and port share a row (port 128px wide); other pairs split in two from 640px.
 A secret field (key, password, signing secret) is a password input with the reveal button: left empty it keeps the
 saved secret, its helper saying one is saved; an alternative "Remove" beside it clears it on save, and "Keep" takes
 that back. The allowed origins are a mono textarea, one origin a line. The MQTT quality of service is three radio cards;
+"Google Safe Browsing" holds the API key, a 14px link to the guide of Google under its helper, then a checkbox with its helper;
 the signing secret shows only while the operator webhook goes to "My own endpoint"; the events of the operator are the
 event checkboxes plus "Link reported" and "Trust requested". Above the card, an index lists the groups as 14px primary links, 16px apart, each bringing its group to the top and focusing its title. A port that
 rarely goes with the encryption chosen says so in its helper. On the Settings tab, the mail server ends with an address and
@@ -1364,6 +1368,10 @@ on {date}.", then "I have read and accept their new version...", so the accessib
   fix it, with a 14px zinc-700 (zinc-300 dark) line of the raven above the red message, led by the 24px raven mark
   (6px corners) that tilts its head once, as on the error page, unless the reader asked to reduce motion; the badge
   reads "418 I'm a teapot" instead of "Failed". The message of the API stays plain beneath the joke.
+- **Address Google Safe Browsing suspects:** the failed row with, under the red message, a 14px primary link "Advisory
+  provided by Google" and its new tab mark, the credit Google asks for, then a 14px zinc-700 (zinc-300 dark) line saying
+  Google can be wrong, with a link to report the mistake. "Retry" shows only while the address is being fixed, since the
+  same one gets the same answer. The target address field of the management page shows the same lines under its red helper.
 
 #### Secrets Alert
 A Flowbite `Alert` above the results card when management keys or webhook secrets were issued: amber-50 fill, amber-300

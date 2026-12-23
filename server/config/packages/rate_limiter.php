@@ -24,6 +24,8 @@ $passwordPolicy = [
  *  LinkDestinationGuard).
  *  The limiters of the link passwords run always too: they count the wrong passwords sent to each link,
  *  by each client and in all (see LinkPasswordGuard).
+ *  The limiter of the checks with Google Safe Browsing runs always as well, by client: they share the quota Google gives
+ *  the instance (see ClientThreatCheckLimiter).
  * The default pool, `cache.rate_limiter`, stores them in the application cache, and in Valkey alone
  *  in production (see `config/packages/cache.php`): a window lives in one store, which nothing else evicts
  *  into. When Valkey cannot be reached, the limits fail open (see LimiterListener).
@@ -47,6 +49,12 @@ return App::config([
                 'policy' => 'sliding_window',
                 'limit' => 30,
                 'interval' => '1 minute',
+                'lock_factory' => 'lock.rate_limiter.factory',
+            ],
+            'threat_check' => [
+                'policy' => 'sliding_window',
+                'limit' => 200,
+                'interval' => '1 day',
                 'lock_factory' => 'lock.rate_limiter.factory',
             ],
             'link_password_client' => ['limit' => 10] + $passwordPolicy,

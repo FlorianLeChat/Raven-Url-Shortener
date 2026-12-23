@@ -26,12 +26,15 @@ use App\Infrastructure\Mailer\ReportReviewMailer;
 use App\Infrastructure\Mailer\ReminderEmailMailer;
 use App\Infrastructure\Security\LinkPasswordGuard;
 use App\Infrastructure\Messaging\MqttClientFactory;
+use App\Infrastructure\Console\Command\LinkThreatScan;
 use App\Infrastructure\Messaging\LinkEventNotifier;
 use App\Infrastructure\Console\Command\StatusCommand;
+use App\Infrastructure\Http\CachedThreatCheckCircuit;
 use App\Infrastructure\Messaging\LinkDestinationGuard;
 use App\Infrastructure\Mailer\SettingsTransportFactory;
 use Symfony\Component\RateLimiter\Storage\CacheStorage;
 use App\Infrastructure\Console\Command\UserReportSummary;
+use App\Infrastructure\Security\ClientThreatCheckLimiter;
 use Egulias\EmailValidator\Validation\DNSGetRecordWrapper;
 use App\Infrastructure\Security\SettingsRateLimiterFactory;
 use App\Infrastructure\Console\Command\TrustRequestSummary;
@@ -68,6 +71,10 @@ return static function (ContainerConfigurator $container): void {
         ->arg('$failedTransport', service('messenger.transport.failed'));
 
     $services->set(UserReportSummary::class)
+        ->bind('string $locale', '%kernel.default_locale%')
+        ->tag('console.command');
+
+    $services->set(LinkThreatScan::class)
         ->bind('string $locale', '%kernel.default_locale%')
         ->tag('console.command');
 
@@ -111,6 +118,12 @@ return static function (ContainerConfigurator $container): void {
         ->arg('$linkWebhookLimiter', service('limiter.' . RateLimit::LinkWebhook->value))
         ->arg('$deliveryTimeLimiter', service('limiter.delivery_time'))
         ->arg('$discordLimiter', service('limiter.discord_webhook'));
+
+    $services->set(CachedThreatCheckCircuit::class)
+        ->arg('$cache', service('cache.rate_limiter'));
+
+    $services->set(ClientThreatCheckLimiter::class)
+        ->arg('$threatCheckLimiter', service('limiter.threat_check'));
 
     $services->set(EncryptedMessageSerializer::class)
         ->bind('string $encryptionKey', '%app.encryption_key%');

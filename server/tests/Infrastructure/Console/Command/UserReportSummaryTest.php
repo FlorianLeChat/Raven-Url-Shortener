@@ -6,7 +6,8 @@ namespace App\Tests\Infrastructure\Console\Command;
 
 use App\Tests\TestHelperTrait;
 use Symfony\Component\Mime\Email;
-use Doctrine\ORM\EntityRepository;
+use App\Domain\Link\Entity\Link;
+use App\Domain\Report\Enum\ReportSource;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Infrastructure\Mailer\EmailRenderer;
 use Symfony\Component\Mailer\MailerInterface;
@@ -15,8 +16,10 @@ use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
+use App\Domain\Report\Factory\ReportFactory;
 use App\Infrastructure\Console\Command\UserReportSummary;
 use Symfony\Component\Mailer\Exception\TransportException;
+use App\Infrastructure\Persistence\Repository\DoctrineReportRepository;
 
 /**
  * Tests of the `app:reports-summary` command, on the fixtures with SMTP disabled,
@@ -29,15 +32,36 @@ final class UserReportSummaryTest extends KernelTestCase
     use TestHelperTrait;
 
     /**
-     * Creates the command with an entity manager answering the given number of pending reports.
+     * Creates the command on a database holding the given number of pending reports only, each filed by the source
+     *  against a link of its own: `suspect-0`, `suspect-1`...
      */
-    private function createCommand(int $reports, MailerInterface $mailer): UserReportSummary
-    {
-        $repository = $this->createStub(EntityRepository::class);
-        $repository->method('count')->willReturn($reports);
+    private function createCommand(
+        int $reports,
+        MailerInterface $mailer,
+        ReportSource $source = ReportSource::Visitor
+    ): UserReportSummary {
+        self::loadFixtures(self::bootKernel()->getProjectDir());
 
-        $entityManager = $this->createStub(EntityManagerInterface::class);
-        $entityManager->method('getRepository')->willReturn($repository);
+        /** @var EntityManagerInterface $entityManager */
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->getConnection()->executeStatement('DELETE FROM report');
+
+        for ($index = 0; $index < $reports; $index++) {
+            $link = new Link();
+            $link->url = 'https://www.example.com/';
+            $link->slug = 'suspect-' . $index;
+
+            $report = ReportFactory::create($link, 'Phishing page');
+            $report->source = $source;
+
+            $entityManager->persist($link);
+            $entityManager->persist($report);
+        }
+
+        $entityManager->flush();
+
+        /** @var DoctrineReportRepository $repository */
+        $repository = self::getContainer()->get(DoctrineReportRepository::class);
 
         /** @var EmailRenderer $renderer */
         $renderer = self::getContainer()->get(EmailRenderer::class);
@@ -47,7 +71,7 @@ final class UserReportSummaryTest extends KernelTestCase
 
         self::changeSmtp(true);
 
-        return new UserReportSummary('en', $mailer, $renderer, $translator, $entityManager);
+        return new UserReportSummary('en', $mailer, $renderer, $translator, $repository);
     }
 
     public function testExecuteWithSmtpDisabled(): void
@@ -89,6 +113,7 @@ final class UserReportSummaryTest extends KernelTestCase
                 && $email->getTo()[0]->getAddress() === 'admin@domain.com'
                 && str_contains((string) $email->getHtmlBody(), '>2 reports to review</h1>')
                 && str_contains((string) $email->getTextBody(), 'app:report review <id> <accepted|rejected>')
+                && !str_contains((string) $email->getTextBody(), 'Google Safe Browsing')
         ));
 
         $tester = new CommandTester($this->createCommand(2, $mailer));
@@ -96,6 +121,20 @@ final class UserReportSummaryTest extends KernelTestCase
 
         $tester->assertCommandIsSuccessful();
         self::assertStringContainsString('Email sent successfully.', $tester->getDisplay());
+    }
+
+    public function testExecuteListsSuspectedLinks(): void
+    {
+        $mailer = $this->createMock(MailerInterface::class);
+        $mailer->expects($this->once())->method('send')->with(self::callback(
+            static fn (Email $email): bool => str_contains((string) $email->getHtmlBody(), 'suspect-19... (+2)')
+                && str_contains((string) $email->getTextBody(), 'Links suspected by Google Safe Browsing: suspect-')
+        ));
+
+        $tester = new CommandTester($this->createCommand(22, $mailer, ReportSource::SafeBrowsing));
+        $tester->execute([]);
+
+        $tester->assertCommandIsSuccessful();
     }
 
     public function testExecuteWithMailerFailure(): void

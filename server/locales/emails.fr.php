@@ -61,6 +61,7 @@ return [
     'summary.field.api' => "API d'administration",
     'summary.field.list' => 'Lister les signalements',
     'summary.field.review' => 'Examiner un signalement',
+    'summary.field.suspected' => 'Liens soupçonnés par Google Safe Browsing',
     'summary.footer' => "Vous recevez ce résumé quotidien car cette adresse est le compte SMTP de l'API.",
     'summary.status' => 'En attente',
     'summary.subject' => '{1} 1 signalement à examiner|]1,Inf[ %count% signalements à examiner',

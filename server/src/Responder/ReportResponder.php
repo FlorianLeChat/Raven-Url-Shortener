@@ -24,6 +24,7 @@ final readonly class ReportResponder
         return [
             'id' => $report->id,
             'link' => LinkNormalizer::normalize($report->link),
+            'source' => $report->source->value,
             'reason' => $report->reason,
             'email' => $report->email,
             'status' => $report->status->value,

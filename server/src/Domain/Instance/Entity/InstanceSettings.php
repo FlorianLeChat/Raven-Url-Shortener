@@ -17,8 +17,9 @@ use App\Domain\Instance\ValueObject\InstanceSettingsUpdate;
  * Settings the administrator changes at runtime, from the setup page then the administration page, in place of the
  *  environment variables: the features open to the visitors (creation of links, webhooks and MQTT brokers of the
  *  links), the ports the brokers of the links may use, the links a management key may manage, the address of the
- *  website, the CAPTCHA, the private API, the rate limits, the mail server, the destinations of the administrator
- *  receiving the events of every link, and the analytics of the website.
+ *  website, the CAPTCHA, the check of the target URLs with Google Safe Browsing, the private API, the rate limits, the
+ *  mail server, the destinations of the administrator receiving the events of every link, and the analytics of the
+ *  website.
  * A single row holds them; an instance that never saved it runs with every feature open and every other setting
  *  off. Closing a feature keeps the existing destinations, which receive no event until it opens again.
  *  The administrator API key goes through every closed feature (see InstanceSettingsService).
@@ -151,7 +152,8 @@ class InstanceSettings
      *  CAPTCHA challenges never comes from a request: it is kept, or drawn the first time the CAPTCHA is turned on.
      *
      * @throws RandomException
-     * @throws ValidationFailed When the mail server or the MQTT broker changed without its password.
+     * @throws ValidationFailed When the mail server or the MQTT broker changed without its password, or when the Safe
+     *  Browsing check is on without a key.
      *
      * @author Claude
      */
@@ -172,6 +174,19 @@ class InstanceSettings
             }
 
             $this->captcha = $update->captcha;
+        }
+
+        if ($update->safeBrowsing !== null) {
+            $safeBrowsing = $update->safeBrowsing;
+            $safeBrowsing->apiKey = self::mergeSecret($safeBrowsing->apiKey, $this->links->safeBrowsing->apiKey);
+
+            if ($safeBrowsing->enabled && $safeBrowsing->apiKey === null) {
+                $message = new Message('safe_browsing_key_required', domain: 'instance');
+
+                throw ValidationFailed::single('safeBrowsing.apiKey', 'IS_BLANK_ERROR', null, $message);
+            }
+
+            $this->links->safeBrowsing = $safeBrowsing;
         }
 
         if ($update->privateApi !== null) {

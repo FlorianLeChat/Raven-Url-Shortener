@@ -9,6 +9,7 @@ use App\Domain\Link\Entity\Link;
 use App\Domain\Link\Enum\LinkEvent;
 use App\Domain\Report\Entity\Report;
 use App\Domain\Shared\ValidationFailed;
+use App\Domain\Report\Enum\ReportSource;
 use App\Domain\Link\Port\LinkEventPublisher;
 use App\Domain\Report\Port\ReportRepository;
 use App\Domain\Report\Factory\ReportFactory;
@@ -16,8 +17,8 @@ use App\Domain\Report\Exception\MaximumReportsReached;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
- * Files the report of a visitor against a link. A trusted link can be reported like any other:
- *  a trusted domain can still host a harmful page.
+ * Files the report of a visitor, or of the daily check of the target URLs, against a link. A visitor can report a
+ *  trusted link like any other: a trusted domain can still host a harmful page.
  *
  * @author Florian Trayon
  */
@@ -79,9 +80,40 @@ final readonly class ReportLinkService
             return $report;
         }
 
-        $this->repository->save($report);
-        $this->publisher->notify(LinkEvent::Reported, $link, ['report' => $report->id, 'reason' => $report->reason]);
+        $this->saveReport($report);
 
         return $report;
+    }
+
+    /**
+     * Files the report of a link whose target URL is suspected by Google Safe Browsing: like the report of a visitor,
+     *  it locks the link until an administrator reviews it, and `link.reported` reaches the operator only. The report
+     *  keeps that URL, since the decision of the administrator holds for it alone.
+     *
+     * @author Claude
+     */
+    public function reportThreat(Link $link, string $reason): Report
+    {
+        $report = ReportFactory::create($link, $reason);
+        $report->source = ReportSource::SafeBrowsing;
+        $report->suspectedUrl = $link->url;
+
+        $this->saveReport($report);
+
+        return $report;
+    }
+
+    /**
+     * Saves the report and sends its event.
+     *
+     * @author Claude
+     */
+    private function saveReport(Report $report): void
+    {
+        $this->repository->save($report);
+        $this->publisher->notify(LinkEvent::Reported, $report->link, [
+            'report' => $report->id,
+            'reason' => $report->reason
+        ]);
     }
 }

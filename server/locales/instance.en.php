@@ -13,6 +13,9 @@ return [
     'mqtt_disabled' => 'The administrator has turned off the MQTT brokers on this instance: remove the "mqttUrl" '
         . 'option.',
     'password_required_again' => 'Type the password again: the server or the account changed.',
+    'safe_browsing_key_refused' => 'Google refuses this key. Check it, and that the Safe Browsing API is turned on in '
+        . 'its project.',
+    'safe_browsing_key_required' => 'Enter the Google API key to turn this check on.',
     'webhooks_disabled' => 'The administrator has turned off the webhooks on this instance: remove the "webhookUrl" '
         . 'option.'
 ];

@@ -71,8 +71,12 @@ test( "Lets the administrator review the reports and the trust requests, each de
     const decisions: unknown[] = [];
     let isListDown = true;
     let isRefused = true;
-    const report = { ...waiting( "0001", "phishing", "The page copies the login form of my bank." ), email: "jane@example.org" };
-    const otherReport = { ...waiting( "0002", "harmless", "I do not like this page at all." ), email: null };
+    const report = { ...waiting( "0001", "phishing", "The page copies the login form of my bank." ), email: "jane@example.org", source: "visitor" };
+    const otherReport = {
+        ...waiting( "0002", "harmless", "Google Safe Browsing suspects the target address: malware." ),
+        email: null,
+        source: "safe_browsing"
+    };
     const request = waiting( "0003", "handbook", "My own documentation, linked from my website." );
     const review = async ( route: Route ) =>
     {
@@ -129,6 +133,9 @@ test( "Lets the administrator review the reports and the trust requests, each de
     await expect( row.getByText( "The outcome goes to jane@example.org." ) ).toBeVisible();
     await expect( row.getByRole( "link", { name: "Open the target address (opens in a new tab)" } ) ).toHaveAttribute( "target", "_blank" );
 
+    await expect( row.getByText( "Google Safe Browsing", { exact: true } ) ).toHaveCount( 0 );
+    await expect( reports.getByRole( "listitem" ).filter( { hasText: "harmless" } ).getByText( "Google Safe Browsing", { exact: true } ) ).toBeVisible();
+
     await disable.click();
     await expect( question ).toBeFocused();
     await expect( question.getByRole( "button", { name: "Confirm the decision" } ) ).toBeInViewport( { ratio: 1 } );
@@ -147,7 +154,9 @@ test( "Lets the administrator review the reports and the trust requests, each de
     await expect( row ).toHaveCount( 0 );
     await expect( page.getByRole( "tab", { name: "To review (2)" } ) ).toBeVisible();
 
+    await expect( reports.getByRole( "link", { name: "Advisory provided by Google (opens in a new tab)" } ) ).toBeVisible();
     await reports.getByRole( "button", { name: "Keep and trust it" } ).click();
+    await expect( reports.getByText( "Google will not check this link while it is trusted." ) ).toBeVisible();
     await reports.getByRole( "button", { name: "Confirm the decision" } ).click();
     await expect( reports.getByText( "No report is waiting. The nest is quiet." ) ).toBeVisible();
 
@@ -302,6 +311,66 @@ test( "Leads to each group of settings, takes back what is not saved and tests t
     await send.click();
     await expect( page.getByText( "Sent: the mail server accepted the email." ) ).toBeVisible();
     expect( recipients ).toEqual( [ { email: "raven@example.com" }, { email: "jane@example.org" } ] );
+} );
+
+test( "Turns Google Safe Browsing on with its key, once the key is given", async ( { page } ) =>
+{
+    const bodies: unknown[] = [];
+    const instance = instanceBody( {}, { admin: true } );
+
+    await serveSearch( page );
+    await page.route( api( "/v1/instance" ), async ( route ) =>
+    {
+        if ( route.request().method() !== "PATCH" )
+        {
+            await route.fulfill( { json: instance } );
+
+            return;
+        }
+
+        const { safeBrowsing } = route.request().postDataJSON() as { safeBrowsing: { apiKey: string | null; blockWhenUnavailable: boolean } };
+
+        bodies.push( safeBrowsing );
+
+        if ( safeBrowsing.apiKey === null )
+        {
+            await fulfillError( route, 400, "The request is invalid.", { "safeBrowsing.apiKey": "Enter the Google API key to turn this check on." } );
+
+            return;
+        }
+
+        const saved = { enabled: true, hasApiKey: true, blockWhenUnavailable: safeBrowsing.blockWhenUnavailable };
+
+        await route.fulfill( { json: { ...instance, settings: { ...instance.settings, safeBrowsing: saved } } } );
+    } );
+
+    await signIn( page );
+    await page.getByRole( "tab", { name: "Settings" } ).click();
+    await page.getByRole( "navigation", { name: "Go to a group of settings" } ).getByRole( "link", { name: "Google Safe Browsing" } ).click();
+    await expect( page.getByRole( "heading", { name: "Google Safe Browsing" } ) ).toBeFocused();
+
+    const key = page.getByRole( "textbox", { name: "Google API key" } );
+    const block = page.getByRole( "checkbox", { name: "Refuse an address when Google cannot check it" } );
+    const save = page.getByRole( "button", { name: "Save the settings" } );
+
+    await expect( key ).toBeHidden();
+    await page.getByRole( "checkbox", { name: "Google Safe Browsing" } ).press( "Space" );
+    await expect( page.getByRole( "link", { name: "How to get a key (opens in a new tab)" } ) ).toBeVisible();
+    await expect( block ).toBeChecked();
+    await save.click();
+    await expect( page.getByText( "Enter the Google API key to turn this check on." ) ).toBeVisible();
+    await expect( key ).toBeFocused();
+
+    await key.fill( "test-key" );
+    await block.press( "Space" );
+    await save.click();
+    await expect( page.getByText( "One is saved and never shown again. Leave the field empty to keep it." ) ).toBeVisible();
+    await expect( key ).toHaveValue( "" );
+    await expect( block ).not.toBeChecked();
+    expect( bodies ).toEqual( [
+        { enabled: true, apiKey: null, blockWhenUnavailable: true },
+        { enabled: true, apiKey: "test-key", blockWhenUnavailable: false }
+    ] );
 } );
 
 test( "Keeps the name of the link above its tabs, fills its dates with the presets and tries its statistics again", async ( { page } ) =>
