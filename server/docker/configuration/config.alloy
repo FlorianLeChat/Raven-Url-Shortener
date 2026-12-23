@@ -1,0 +1,88 @@
+// Sends the log files of the API to Loki, one entry per Monolog record (format of `monolog.formatter.raven_line`
+//  in `config/services.php`).
+// Only the bounded values are labels: `service`, `environment`, `channel` and `level`. The identifiers of `extra` are
+//  structured metadata, since one label value per request would create one Loki stream per request.
+// The container needs LOKI_URL, LOKI_USERNAME, LOKI_PASSWORD, LOKI_TENANT_ID and ENVIRONMENT, and mounts the log files
+//  in `/logs`.
+
+loki.source.file "api" {
+    targets = [{
+        __path__    = "/logs/*.log",
+        service     = "raven-url-shortener",
+        environment = sys.env("ENVIRONMENT"),
+    }]
+    forward_to = [loki.process.api.receiver]
+
+    file_match {
+        enabled = true
+    }
+}
+
+loki.process "api" {
+    forward_to = [loki.write.loki.receiver]
+
+    stage.multiline {
+        firstline = `^\[\d{4}-\d{2}-\d{2} `
+        max_lines = 1000
+    }
+
+    stage.regex {
+        expression = `^\[(?P<time>[^\]]+)\]\[(?P<channel>[^\]]+)\]\[(?P<level>[^\]]+)\] - `
+    }
+
+    // The context can hold values sent by a client, so `extra` is only read at the very end of the record.
+    stage.regex {
+        expression = ` - (?P<extra>\{[^{}]*\})\s*$`
+    }
+
+    stage.json {
+        source      = "extra"
+        expressions = {
+            run_id            = "",
+            request_id        = "",
+            credential        = "",
+            access_key        = "",
+            credential_status = "",
+        }
+    }
+
+    stage.timestamp {
+        source = "time"
+        format = "2006-01-02 15:04:05.000 -07:00"
+    }
+
+    stage.labels {
+        values = {
+            level   = "",
+            channel = "",
+        }
+    }
+
+    stage.structured_metadata {
+        values = {
+            run_id            = "",
+            request_id        = "",
+            credential        = "",
+            access_key        = "",
+            credential_status = "",
+        }
+    }
+
+    stage.label_drop {
+        values = ["filename"]
+    }
+}
+
+// With 0 retries configured, a batch is retried until Loki takes it, and the reading of the files waits behind it.
+loki.write "loki" {
+    endpoint {
+        url                 = sys.env("LOKI_URL")
+        tenant_id           = sys.env("LOKI_TENANT_ID")
+        max_backoff_retries = 0
+
+        basic_auth {
+            username = sys.env("LOKI_USERNAME")
+            password = sys.env("LOKI_PASSWORD")
+        }
+    }
+}

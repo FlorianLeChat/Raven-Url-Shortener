@@ -10,8 +10,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 use App\Infrastructure\Persistence\Type\EncryptedStringType;
 
 /**
- * Mail server sending the outcome of the reports, the reminder emails, the daily summaries and the error alerts.
- *  The username is also the sender address, and the address receiving the summaries and the alerts.
+ * Mail server sending the outcome of the reports, the reminder emails and the daily summaries.
+ *  The username is also the sender address, and the address receiving the summaries.
  *
  * @author Claude
  */

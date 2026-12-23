@@ -60,12 +60,14 @@
                 remove_orphans: true
                 remove_images: all
                 project_src: "{{ application_path }}"
+                profiles: ["loki"]
                 state: absent
 
         -   name: Démarrage du conteneur Docker
             community.docker.docker_compose_v2:
                 renew_anon_volumes: true
                 project_src: "{{ application_path }}"
+                profiles: ["loki"]
                 recreate: always
                 build: never
                 pull: always

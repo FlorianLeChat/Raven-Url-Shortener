@@ -3990,8 +3990,8 @@ paths:
                   the private API key the requests send in `X-RVN-Api-Key`.
                 - `rateLimits`: the requests per minute of each address, and the events per minute of the webhook
                   and the MQTT broker of each link (`0` for no limit).
-                - `smtp`: the mail server. The account in `username` sends the emails and receives the summaries and
-                  the alerts of the administrator. `implicitTls` opens the connection in TLS (usually port 465);
+                - `smtp`: the mail server. The account in `username` sends the emails and receives the summaries of
+                  the administrator. `implicitTls` opens the connection in TLS (usually port 465);
                   otherwise the API upgrades it with STARTTLS when the server offers it.
                 - `operatorWebhook` and `operatorMqtt`: the destinations of the operator, which receive the events
                   of every link (all of them when `events` is empty), whatever `webhooks` and `mqtt` say. The `format`
@@ -6634,8 +6634,8 @@ components:
                             format: email
                             maxLength: 255
                             description: >-
-                                Account of the mail server, which sends the emails and receives the summaries and
-                                the alerts. Required when `enabled` is `true`.
+                                Account of the mail server, which sends the emails and receives the summaries.
+                                Required when `enabled` is `true`.
                         password:
                             type: string
                             nullable: true

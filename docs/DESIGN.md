@@ -834,6 +834,7 @@ Controls are `flowbite-svelte` components imported by subpath, restyled through 
 - **Focus / Disabled:** a 2px outline, primary-600 (primary-400 in dark mode), 2px away from the control and shown for
   keyboard focus only, on buttons, links, tabs and the track of a switch. Unlayered rules of `app.css` draw it in place
   of the soft ring of Flowbite, too pale to be seen on the page. A button as wide as its card wears it inside.
+  Every enabled button shows the pointer cursor, through a base rule of `app.css`.
   Disabled is 50% opacity with a not-allowed cursor. In dark mode, an unlayered rule of `app.css` turns a disabled
   primary button into a flat zinc-800 fill with zinc-400 text, so it never reads as a working blue button.
 - **Copy Button:** an xs alternative button whose copy icon turns into a check and whose label reads "Copied" for a

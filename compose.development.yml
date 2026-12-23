@@ -47,6 +47,22 @@ services:
             timeout: 5s
             start_period: 30s
 
+    alloy:
+        image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+        command: run --disable-reporting --storage.path=/alloy-data /etc/alloy/config.alloy
+        profiles: ["loki"]
+        volumes:
+            - alloy_data:/alloy-data
+            - ./server/logs:/logs:ro
+            - ./server/docker/configuration/config.alloy:/etc/alloy/config.alloy:ro
+        environment:
+            TZ: ${TZ}
+            LOKI_URL: ${LOKI_URL:-}
+            ENVIRONMENT: ${ENVIRONMENT:-development}
+            LOKI_USERNAME: ${LOKI_USERNAME:-}
+            LOKI_PASSWORD: ${LOKI_PASSWORD:-}
+            LOKI_TENANT_ID: ${LOKI_TENANT_ID:-}
+
     migration:
         image: raven-url-shortener-backend
         command: >
@@ -134,6 +150,7 @@ services:
             - "8000:8000"
 
 volumes:
+    alloy_data:
     cache_data:
     valkey_data:
     vendor_data:

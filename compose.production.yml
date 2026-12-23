@@ -51,6 +51,35 @@ services:
                     cpus: "0.5"
                     memory: 256M
 
+    alloy:
+        image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+        restart: unless-stopped
+        command: run --disable-reporting --storage.path=/alloy-data /etc/alloy/config.alloy
+        profiles: ["loki"]
+        volumes:
+            - alloy_data:/alloy-data
+            - ./logs:/logs:ro
+            - ./server/docker/configuration/config.alloy:/etc/alloy/config.alloy:ro
+        cap_add:
+            - DAC_READ_SEARCH
+        cap_drop:
+            - ALL
+        environment:
+            TZ: ${TZ}
+            LOKI_URL: ${LOKI_URL:-}
+            ENVIRONMENT: ${ENVIRONMENT}
+            LOKI_USERNAME: ${LOKI_USERNAME:-}
+            LOKI_PASSWORD: ${LOKI_PASSWORD:-}
+            LOKI_TENANT_ID: ${LOKI_TENANT_ID:-}
+        security_opt:
+            - no-new-privileges=true
+        deploy:
+            resources:
+                limits:
+                    pids: 64
+                    cpus: "0.5"
+                    memory: 256M
+
     migration:
         init: true
         user: "${UID:-1000}:${GID:-1000}"
@@ -189,5 +218,6 @@ services:
             - "${API_PORT:-8080}:8080"
 
 volumes:
+    alloy_data:
     valkey_data:
     postgres_data:
