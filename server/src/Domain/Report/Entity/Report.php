@@ -9,14 +9,15 @@ use Doctrine\DBAL\Types\Types;
 use Symfony\Component\Uid\Uuid;
 use App\Domain\Link\Entity\Link;
 use Doctrine\ORM\Mapping as ORM;
+use App\Domain\Report\Enum\ReportSource;
 use App\Domain\Report\Enum\ReportStatus;
 use Symfony\Bridge\Doctrine\Types\UuidType;
 use App\Infrastructure\Validator\DeliverableEmail;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Report filed by a visitor against a link, with an optional email address to reach them,
- *  whose domain must be able to receive mail.
+ * Report filed against a link by a visitor, with an optional email address to reach them, whose domain must be able to
+ *  receive mail, or by the daily check of the target URLs (see ReportSource).
  * The locale of the report request picks the language of the email telling the reporter the outcome of the review.
  * Its status is indexed for the daily summary of the pending reports and the report command.
  *
@@ -34,6 +35,18 @@ class Report
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     #[Assert\Type(type: Link::class)]
     public Link $link;
+
+    #[ORM\Column(type: Types::STRING, length: 20, enumType: ReportSource::class, options: ['default' => 'visitor'])]
+    public ReportSource $source = ReportSource::Visitor;
+
+    /**
+     * Target URL the daily check suspected, null for the report of a visitor. Once the report is rejected, the check
+     *  leaves the link alone only while it keeps that URL (see LinkThreatScan).
+     *
+     * @author Claude
+     */
+    #[ORM\Column(type: Types::STRING, length: 2048, nullable: true)]
+    public ?string $suspectedUrl = null;
 
     #[ORM\Column(type: Types::STRING, length: 500)]
     #[Assert\Length(min: 10, max: 500)]

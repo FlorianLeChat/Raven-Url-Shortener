@@ -118,6 +118,20 @@ trait TestHelperTrait
     }
 
     /**
+     * Turns the Google Safe Browsing check on.
+     *
+     * @author Claude
+     */
+    protected static function changeSafeBrowsing(bool $blockWhenUnavailable = true): void
+    {
+        self::changeSettings(static function (InstanceSettings $settings) use ($blockWhenUnavailable): void {
+            $settings->links->safeBrowsing->enabled = true;
+            $settings->links->safeBrowsing->apiKey = 'google-api-key';
+            $settings->links->safeBrowsing->blockWhenUnavailable = $blockWhenUnavailable;
+        });
+    }
+
+    /**
      * Requests the container sent to the webhook at `$url`, in order, each with its decoded body
      *  and its headers as `Name: value` lines.
      *

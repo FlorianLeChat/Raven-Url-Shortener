@@ -8,6 +8,7 @@ import type { Instance, ApiError, InstanceAdminSettings, InstanceSettingsInput }
  */
 export type SettingsSecrets = {
     privateApiKey: boolean;
+    safeBrowsingKey: boolean;
     smtpPassword: boolean;
     webhookSecret: boolean;
     mqttPassword: boolean;
@@ -23,13 +24,18 @@ export type SettingsSecrets = {
  */
 export const toSettingsInput = ( instance: Instance, settings: InstanceAdminSettings ): InstanceSettingsInput =>
 {
-    const { privateApi, smtp, operatorWebhook: webhook, operatorMqtt: mqtt } = settings;
+    const { privateApi, safeBrowsing, smtp, operatorWebhook: webhook, operatorMqtt: mqtt } = settings;
 
     return {
         frontendUrl: settings.frontendUrl,
         mqttTlsPortsOnly: settings.mqttTlsPortsOnly,
         maxLinksPerKey: settings.maxLinksPerKey,
         captcha: { ...instance.captcha },
+        safeBrowsing: {
+            enabled: safeBrowsing.enabled,
+            apiKey: null,
+            blockWhenUnavailable: safeBrowsing.blockWhenUnavailable
+        },
         privateApi: { enabled: privateApi.enabled, allowedOrigins: [ ...privateApi.allowedOrigins ], key: null },
         rateLimits: { ...settings.rateLimits },
         smtp: {
@@ -72,6 +78,7 @@ export const toSettingsInput = ( instance: Instance, settings: InstanceAdminSett
  */
 export const readSecrets = ( settings: InstanceAdminSettings ): SettingsSecrets => ( {
     privateApiKey: settings.privateApi.hasKey,
+    safeBrowsingKey: settings.safeBrowsing.hasApiKey,
     smtpPassword: settings.smtp.hasPassword,
     webhookSecret: settings.operatorWebhook.hasSecret,
     mqttPassword: settings.operatorMqtt.hasPassword

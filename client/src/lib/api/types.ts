@@ -191,12 +191,14 @@ export type TrustRequest = TrustRequestSummary & {
 };
 
 /**
- * Report of a visitor with its link, as `GET /v1/report` lists it to the administrators.
+ * Report with its link, as `GET /v1/report` lists it to the administrators: sent by a visitor, or opened by the daily
+ * Safe Browsing check, which leaves no address.
  *
  * @author Claude
  */
 export type LinkReport = TrustRequest & {
     email: string | null;
+    source: "visitor" | "safe_browsing";
 };
 
 /**
@@ -376,6 +378,7 @@ export type InstanceAdminSettings = {
     mqttTlsPortsOnly: boolean;
     maxLinksPerKey: number;
     privateApi: { enabled: boolean; allowedOrigins: string[]; hasKey: boolean };
+    safeBrowsing: { enabled: boolean; hasApiKey: boolean; blockWhenUnavailable: boolean };
     rateLimits: RateLimitSettings;
     smtp: {
         enabled: boolean;
@@ -419,6 +422,7 @@ export type InstanceSettingsInput = {
     maxLinksPerKey: number;
     captcha: { enabled: boolean };
     privateApi: { enabled: boolean; allowedOrigins: string[]; key: string | null };
+    safeBrowsing: { enabled: boolean; apiKey: string | null; blockWhenUnavailable: boolean };
     rateLimits: RateLimitSettings;
     smtp: Omit<InstanceAdminSettings[ "smtp" ], "hasPassword"> & { password: string | null };
     operatorWebhook: Omit<InstanceAdminSettings[ "operatorWebhook" ], "hasSecret"> & { secret: string | null };

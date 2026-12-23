@@ -172,6 +172,20 @@ final class UpdateInstanceActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
 
+        $this->patchInstance(['safeBrowsing' => ['enabled' => true]]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString('"safeBrowsing.apiKey"', (string) $this->client->getResponse()->getContent());
+
+        $this->client->disableReboot();
+        $google = self::getContainer()->get(HttpClientResponseFactory::class);
+        $google->safeBrowsingStatus = 400;
+        $this->patchInstance(['safeBrowsing' => ['enabled' => true, 'apiKey' => 'refused-key']]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString('INVALID_KEY_ERROR', (string) $this->client->getResponse()->getContent());
+
+        $google->safeBrowsingStatus = 200;
         $this->patchInstance([
             'frontendUrl' => 'https://short.example.org',
             'privateApi' => [
@@ -179,6 +193,7 @@ final class UpdateInstanceActionTest extends WebTestCase
                 'allowedOrigins' => ['https://app.example.org', 'https://app.example.org'],
                 'key' => 'private-api-key-of-at-least-32-characters'
             ],
+            'safeBrowsing' => ['enabled' => true, 'apiKey' => 'google-api-key', 'blockWhenUnavailable' => false],
             'rateLimits' => ['enabled' => false, 'readApi' => 120, 'writeApi' => 40, 'webhook' => 0],
             'smtp' => [
                 'enabled' => true,
@@ -212,6 +227,11 @@ final class UpdateInstanceActionTest extends WebTestCase
         self::assertSame('https://short.example.org', $settings['frontendUrl']);
         self::assertSame(['https://app.example.org'], $settings['privateApi']['allowedOrigins']);
         self::assertTrue($settings['privateApi']['hasKey']);
+        self::assertSame(
+            ['enabled' => true, 'hasApiKey' => true, 'blockWhenUnavailable' => false],
+            $settings['safeBrowsing']
+        );
+        self::assertStringNotContainsString('google-api-key', (string) $this->client->getResponse()->getContent());
         self::assertSame(0, $settings['rateLimits']['webhook']);
         self::assertTrue($settings['smtp']['hasPassword']);
         self::assertTrue($settings['smtp']['implicitTls']);

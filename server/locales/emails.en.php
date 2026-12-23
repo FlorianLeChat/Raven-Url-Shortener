@@ -57,6 +57,7 @@ return [
     'summary.field.api' => 'Administrator API',
     'summary.field.list' => 'List the reports',
     'summary.field.review' => 'Review a report',
+    'summary.field.suspected' => 'Links suspected by Google Safe Browsing',
     'summary.footer' => 'You receive this daily summary because this address is the SMTP account of the API.',
     'summary.status' => 'Pending',
     'summary.subject' => '{1} 1 report to review|]1,Inf[ %count% reports to review',

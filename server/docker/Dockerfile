@@ -6,6 +6,9 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends tzdata unzip && \
     rm -rf /var/lib/apt/lists/*
 
+COPY --from=ghcr.io/mlocati/install-php-extensions:0.14@sha256:62387ec48bd0e92fb0f947b62e0132bfa63e3dfc0f5668d976eb22157700a462 \
+    /usr/bin/install-php-extensions /usr/local/bin/
+
 WORKDIR /var/www/html
 
 FROM frankenphp-base AS development

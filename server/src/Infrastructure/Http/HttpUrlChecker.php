@@ -82,9 +82,10 @@ final readonly class HttpUrlChecker implements UrlChecker
     }
 
     /**
+     * @return string URL that answered, after the redirection if there was one.
      * @throws UnreachableUrl When the URL is unreachable or does not answer with a 200 status.
      */
-    public function check(string $url): void
+    public function check(string $url): string
     {
         $timer = new Stopwatch(true)->start('url_check');
         $host = (string) parse_url($url, PHP_URL_HOST);
@@ -92,6 +93,7 @@ final readonly class HttpUrlChecker implements UrlChecker
         try {
             $response = $this->httpClient->request('GET', $url, self::REQUEST_OPTIONS);
             $statusCode = $response->getStatusCode();
+            $finalUrl = $response->getInfo('url');
             $isFailed = $statusCode !== 200 && !$this->isBlockedRequest($host, $response);
 
             $response->cancel();
@@ -114,5 +116,7 @@ final readonly class HttpUrlChecker implements UrlChecker
         if ($isFailed) {
             throw new UnreachableUrl($url);
         }
+
+        return is_string($finalUrl) ? $finalUrl : $url;
     }
 }

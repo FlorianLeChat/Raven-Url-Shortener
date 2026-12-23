@@ -67,7 +67,7 @@ final class ListReportsActionTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSame(['test3', 'test1'], array_column(array_column($body, 'link'), 'slug'));
         self::assertSame(
-            ['id', 'link', 'reason', 'email', 'status', 'reviewedAt', 'createdAt', 'updatedAt'],
+            ['id', 'link', 'source', 'reason', 'email', 'status', 'reviewedAt', 'createdAt', 'updatedAt'],
             array_keys($body[0])
         );
         self::assertSame('johndoe@domain.com', $body[0]['email']);

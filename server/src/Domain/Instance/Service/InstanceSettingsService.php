@@ -7,6 +7,7 @@ namespace App\Domain\Instance\Service;
 use DateTimeImmutable;
 use Random\RandomException;
 use App\Domain\Shared\Caller;
+use App\Domain\Shared\ValidationFailed;
 use App\Domain\Link\ValueObject\LinkOptions;
 use App\Domain\Instance\Exception\MqttDisabled;
 use App\Domain\Instance\Entity\InstanceSettings;
@@ -24,7 +25,8 @@ use App\Domain\Instance\ValueObject\InstanceSettingsUpdate;
 final readonly class InstanceSettingsService
 {
     public function __construct(
-        private InstanceSettingsRepository $repository
+        private InstanceSettingsRepository $repository,
+        private SafeBrowsingKeyCheck $safeBrowsingKeyCheck
     ) {
     }
 
@@ -40,14 +42,17 @@ final readonly class InstanceSettingsService
 
     /**
      * Applies the changes of the administrator, keeps the other settings, and saves them (see
-     *  InstanceSettings::apply()).
+     *  InstanceSettings::apply()), once Google accepted a new Safe Browsing key.
      *
+     * @throws ValidationFailed
      * @throws RandomException
      *
      * @author Claude
      */
     public function updateSettings(InstanceSettingsUpdate $update): InstanceSettings
     {
+        $this->safeBrowsingKeyCheck->check($update);
+
         $settings = $this->repository->get();
         $settings->apply($update);
         $settings->updatedAt = new DateTimeImmutable();

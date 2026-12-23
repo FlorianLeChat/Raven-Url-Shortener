@@ -40,13 +40,15 @@ export const LINK_STATE_FILTERS: { value: LinkStateFilter; label: () => string }
 
 /**
  * Decision an administrator can take on a report or on a trust request: its button, the question that asks once more,
- * what the API receives, and the line telling the outcome.
+ * what the API receives, and the line telling the outcome. `scanNote` says what a decision that keeps the link changes
+ * for the daily Safe Browsing check, on a report that check opened.
  *
  * @author Claude
  */
 export type ReviewDecision = {
     label: () => string;
     question: ( inputs: { slug: string } ) => string;
+    scanNote?: () => string;
     done: ( inputs: { slug: string } ) => string;
     status: ReviewStatus;
     trusted: boolean;
@@ -63,6 +65,7 @@ export const REPORT_DECISIONS: ReviewDecision[] = [
     {
         label: m.manage_reviews_keep,
         question: m.manage_reviews_keep_question,
+        scanNote: m.manage_reviews_keep_scan,
         done: m.manage_reviews_keep_done,
         status: "rejected",
         trusted: false,
@@ -71,6 +74,7 @@ export const REPORT_DECISIONS: ReviewDecision[] = [
     {
         label: m.manage_reviews_keep_trust,
         question: m.manage_reviews_keep_trust_question,
+        scanNote: m.manage_reviews_keep_trust_scan,
         done: m.manage_reviews_keep_trust_done,
         status: "rejected",
         trusted: true,

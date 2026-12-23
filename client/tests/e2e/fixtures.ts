@@ -76,6 +76,28 @@ export const fulfillError = ( route: Route, status: number, message: string, vio
     } );
 
 /**
+ * Message of the API for an address Google Safe Browsing suspects.
+ *
+ * @author Claude
+ */
+export const UNSAFE_URL_MESSAGE = "This URL may be dangerous: Google Safe Browsing suspects it of phishing.";
+
+/**
+ * Answers a request as the API refuses an address Google Safe Browsing suspects.
+ *
+ * @param route Intercepted request.
+ * @author Claude
+ */
+export const refuseUnsafeUrl = ( route: Route ) => route.fulfill( {
+    status: 400,
+    json: {
+        code: 400,
+        message: "The request is invalid.",
+        errors: { url: [ { code: "UNSAFE_URL_ERROR", message: UNSAFE_URL_MESSAGE } ] }
+    }
+} );
+
+/**
  * Answers `GET /v1/captcha` with an ALTCHA challenge solved at its first number, so the browser solves it at once.
  * The suite builds the site with the check enabled: every spec that sends a form calls it first.
  *
@@ -101,6 +123,7 @@ const ADMIN_SETTINGS = {
     mqttTlsPortsOnly: true,
     maxLinksPerKey: 100,
     privateApi: { enabled: false, allowedOrigins: [], hasKey: false },
+    safeBrowsing: { enabled: false, hasApiKey: false, blockWhenUnavailable: true },
     rateLimits: { enabled: false, readApi: 60, writeApi: 30, webhook: 60 },
     smtp: { enabled: false, host: "", port: 587, implicitTls: false, username: "", hasPassword: false },
     operatorWebhook: { enabled: false, url: "", format: "generic", events: [], hasSecret: false },

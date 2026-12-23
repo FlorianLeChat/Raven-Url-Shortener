@@ -12,7 +12,7 @@ Raven Url Shortener is a URL shortener split into two applications: a SvelteKit 
 
 ## Quality checks
 
-The Husky hooks (`.husky/`) run these; run them before committing and fix every error:
+Run these before committing and fix every error. The Husky hooks (`.husky/`) cover only part of them: `npm run check`, the full `npm run lint` and `npm run test` run in no hook.
 
 ```
 # client/

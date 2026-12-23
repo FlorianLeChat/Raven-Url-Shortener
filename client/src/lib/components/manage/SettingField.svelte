@@ -11,7 +11,7 @@
      * or nothing once emptied, so the typed value is read as text before it is checked or sent. From 640px its buttons
      * sit in a column of one fixed width, wide enough for both of them in French, so the fields of every row of the
      * card end on the same edge. `shortcuts` adds quick values under the field, such as the durations of an expiration
-     * date, which only fill it: the reader still saves.
+     * date, which only fill it: the reader still saves. An address Google Safe Browsing suspects credits Google.
      *
      * @author Claude
      */
@@ -29,7 +29,9 @@
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { manager } from "#lib/state/manager.svelte.js";
     import { focusAfterUpdate } from "#lib/utils/browser.js";
+    import { isSuspectedUrl } from "#lib/utils/safe-browsing.js";
     import PasswordReveal from "#lib/components/ui/PasswordReveal.svelte";
+    import SafeBrowsingAdvisory from "#lib/components/ui/SafeBrowsingAdvisory.svelte";
 
     let {
         field,
@@ -70,6 +72,7 @@
     let saving = $state( false );
     let saved = $state( false );
     let error = $state<string | null>( null );
+    let isSuspected = $state( false );
 
     const typed = $derived( String( value ).trim() );
     const canSave = $derived( typed !== "" && typed !== initial );
@@ -114,6 +117,7 @@
             return;
         }
 
+        isSuspected = result.error !== "network" && isSuspectedUrl( result.error );
         error = result.error === "network"
             ? m.common_error_network()
             : Object.values( result.error.errors ?? {} )[ 0 ]?.[ 0 ]?.message ?? result.error.message;
@@ -272,6 +276,12 @@
             {help}
         {/if}
     </Helper>
+
+    {#if error && isSuspected}
+        <div class="sm:col-span-2">
+            <SafeBrowsingAdvisory contestable />
+        </div>
+    {/if}
 
     {#if confirming !== null}
         {@const isSlug = confirming === "slug"}

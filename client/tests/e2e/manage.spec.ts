@@ -1,5 +1,16 @@
 import type { Route } from "@playwright/test";
-import { api, test, expect, LINK_ID, linkBody, fulfillError, instanceBody, serveStatistics } from "./fixtures.js";
+import {
+    api,
+    test,
+    expect,
+    LINK_ID,
+    linkBody,
+    fulfillError,
+    instanceBody,
+    refuseUnsafeUrl,
+    serveStatistics,
+    UNSAFE_URL_MESSAGE
+} from "./fixtures.js";
 
 /**
  * Management key the creator of the mocked link signs in with.
@@ -294,6 +305,31 @@ test( "Lets the creator sign in with the management key, change and rotate the l
         `POST ${ NEW_KEY }`,
         `DELETE ${ NEW_KEY }`
     ] );
+} );
+
+test( "Keeps the address of a link when Google Safe Browsing suspects the new one, and credits Google", async ( { page } ) =>
+{
+    await page.route( api( "/v1/link/docs/manage" ), ( route ) => route.fulfill( { json: linkBody( { trustRequest: null } ) } ) );
+    await page.route( api( `/v1/link/${ LINK_ID }` ), refuseUnsafeUrl );
+
+    await page.goto( "/manage", { waitUntil: "networkidle" } );
+    await page.getByLabel( "Short link" ).fill( "docs" );
+    await page.getByLabel( "Management key of the link" ).fill( OWNER_KEY );
+    await page.getByRole( "button", { name: "Open the link" } ).click();
+    await page.getByRole( "tab", { name: "Settings" } ).click();
+
+    const address = page.getByRole( "textbox", { name: "Target address" } );
+    const form = page.locator( "form" ).filter( { has: address } );
+    const advisory = form.getByRole( "link", { name: "Advisory provided by Google (opens in a new tab)" } );
+
+    await address.fill( "https://www.example.org/login" );
+    await form.getByRole( "button", { name: "Save" } ).click();
+    await expect( form.getByText( UNSAFE_URL_MESSAGE ) ).toBeVisible();
+    await expect( address ).toHaveAttribute( "aria-invalid", "true" );
+    await expect( advisory ).toBeVisible();
+
+    await address.fill( "https://www.example.org/guide" );
+    await expect( advisory ).toHaveCount( 0 );
 } );
 
 test( "Offers the creator of a key expired within its grace period to replace it, then opens the link under review with the new key", async ( { page } ) =>

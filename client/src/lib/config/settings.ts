@@ -20,6 +20,7 @@ export const DEFAULT_SETTINGS: InstanceSettingsInput = {
     mqttTlsPortsOnly: true,
     maxLinksPerKey: 100,
     captcha: { enabled: false },
+    safeBrowsing: { enabled: false, apiKey: null, blockWhenUnavailable: true },
     privateApi: { enabled: false, allowedOrigins: [], key: null },
     rateLimits: { enabled: false, readApi: 60, writeApi: 30, webhook: 60 },
     smtp: { enabled: false, host: "", port: 587, implicitTls: false, username: "", password: null },
@@ -60,6 +61,7 @@ export const OPERATOR_EVENTS: { value: OperatorEvent; label: () => string }[] = 
 export const SETTINGS_GROUPS = [
     { id: "settings-website", title: m.settings_website },
     { id: "settings-captcha", title: m.settings_captcha },
+    { id: "settings-safe-browsing", title: m.settings_safe_browsing },
     { id: "settings-private-api", title: m.settings_private_api },
     { id: "settings-rate-limits", title: m.settings_rate_limits },
     { id: "settings-destinations", title: m.settings_destinations },
@@ -97,6 +99,13 @@ export const KEY_LINKS_MAX = 10_000;
  * @author Claude
  */
 export const HELPER_TONE = { error: "text-red-700 dark:text-red-400", help: "text-zinc-600 dark:text-zinc-400" };
+
+/**
+ * Page of Google that explains how to get a Safe Browsing API key.
+ *
+ * @author Claude
+ */
+export const SAFE_BROWSING_GUIDE_URL = "https://developers.google.com/safe-browsing/v4/get-started";
 
 /**
  * Setup guide of the API, on the public mirror of the repository.

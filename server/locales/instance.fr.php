@@ -13,6 +13,9 @@ return [
     'mqtt_disabled' => 'L\'administrateur a désactivé les serveurs MQTT sur cette instance : retirez l\'option '
         . '« mqttUrl ».',
     'password_required_again' => 'Saisissez à nouveau le mot de passe : le serveur ou le compte a changé.',
+    'safe_browsing_key_refused' => 'Google refuse cette clé. Vérifiez-la, ainsi que l\'activation de l\'API Safe '
+        . 'Browsing dans son projet.',
+    'safe_browsing_key_required' => 'Saisissez la clé d\'API Google pour activer cette vérification.',
     'webhooks_disabled' => 'L\'administrateur a désactivé les webhooks sur cette instance : retirez l\'option '
         . '« webhookUrl ».'
 ];

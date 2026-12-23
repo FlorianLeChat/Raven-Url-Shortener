@@ -11,6 +11,7 @@ use App\Domain\Link\Entity\Link;
 use App\Domain\Shared\SecretKey;
 use App\Tests\Mock\ApiKeyAuditSpy;
 use App\Domain\Link\Entity\LinkApiKey;
+use App\Domain\Link\Port\ThreatChecker;
 use App\Tests\Mock\InMemoryLinkRepository;
 use App\Domain\Link\Service\LinkKeyService;
 use App\Domain\Link\Service\ManagementKeys;
@@ -20,6 +21,7 @@ use App\Domain\Link\Service\LinkAccessGuard;
 use App\Tests\Mock\InMemoryApiKeyRepository;
 use App\Domain\Link\Exception\ManagementKeyFull;
 use App\Tests\Mock\InMemoryInstanceSettingsRepository;
+use App\Domain\Instance\Service\SafeBrowsingKeyCheck;
 use App\Domain\Instance\Service\InstanceSettingsService;
 
 /**
@@ -60,7 +62,10 @@ final class LinkKeyServiceTest extends TestCase
 
         $audit = new ApiKeyAuditSpy();
         $links = new InMemoryLinkRepository();
-        $settings = new InstanceSettingsService($this->settings);
+        $settings = new InstanceSettingsService(
+            $this->settings,
+            new SafeBrowsingKeyCheck($this->createStub(ThreatChecker::class))
+        );
 
         $this->managementKeys = new ManagementKeys($audit, $links, $this->apiKeys, $settings);
         $this->service = new LinkKeyService(

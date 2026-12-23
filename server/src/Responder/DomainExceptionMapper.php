@@ -23,6 +23,7 @@ use App\Domain\Instance\Exception\FeatureDisabled;
 use App\Domain\Instance\Exception\MailServerFailed;
 use App\Domain\Link\Exception\InvalidReminderToken;
 use App\Domain\Report\Exception\MaximumReportsReached;
+use App\Domain\Link\Exception\ThreatCheckUnavailable;
 use App\Domain\AccessKey\Exception\AccessKeyCacheStale;
 
 /**
@@ -59,7 +60,8 @@ final class DomainExceptionMapper
         RateLimited::class => Response::HTTP_TOO_MANY_REQUESTS,
         MaximumReportsReached::class => Response::HTTP_TOO_MANY_REQUESTS,
         MailServerFailed::class => Response::HTTP_BAD_GATEWAY,
-        AccessKeyCacheStale::class => Response::HTTP_SERVICE_UNAVAILABLE
+        AccessKeyCacheStale::class => Response::HTTP_SERVICE_UNAVAILABLE,
+        ThreatCheckUnavailable::class => Response::HTTP_SERVICE_UNAVAILABLE
     ];
 
     /**

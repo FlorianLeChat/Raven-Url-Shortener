@@ -74,6 +74,8 @@
 
     <P class="leading-7">{m.privacy_check_text()}</P>
 
+    <P class="leading-7">{m.privacy_check_google()}</P>
+
     <P class="leading-7">{m.privacy_retention_text()}</P>
 </LegalSection>
 

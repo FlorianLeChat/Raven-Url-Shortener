@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace App\Infrastructure\Console\Command;
 
 use Symfony\Component\Mime\Email;
-use App\Domain\Report\Entity\Report;
 use App\Domain\Report\Enum\ReportStatus;
-use Doctrine\ORM\EntityManagerInterface;
+use App\Domain\Report\Enum\ReportSource;
 use App\Infrastructure\Mailer\EmailRenderer;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Console\Command\Command;
@@ -18,9 +17,11 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use App\Infrastructure\Persistence\Repository\DoctrineReportRepository;
 
 /**
- * Daily task emailing the administrator the number of reports waiting for a review, in the default locale of the API.
+ * Daily task emailing the administrator the number of reports waiting for a review, in the default locale of the API,
+ *  and the slugs of the links Google Safe Browsing suspects among them (see LinkThreatScan).
  *
  * @author Florian Trayon
  */
@@ -28,6 +29,13 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 #[AsCommand('app:reports-summary', 'Creates a summary of user reports and sends it by email.')]
 final class UserReportSummary extends Command
 {
+    /**
+     * Most suspected links the email names: the others are only counted.
+     *
+     * @author Claude
+     */
+    private const int MAX_SUSPECTED_SLUGS = 20;
+
     /**
      * @param string $locale Language of the summary (`kernel.default_locale`).
      *
@@ -38,9 +46,26 @@ final class UserReportSummary extends Command
         private readonly MailerInterface $mailer,
         private readonly EmailRenderer $renderer,
         private readonly TranslatorInterface $translator,
-        private readonly EntityManagerInterface $entityManager
+        private readonly DoctrineReportRepository $repository
     ) {
         parent::__construct();
+    }
+
+    /**
+     * Joins the slugs of the suspected links with commas, followed by how many more wait. Empty when there is none.
+     *
+     * @author Claude
+     */
+    private function listSuspectedSlugs(): string
+    {
+        $count = $this->repository->count([
+            'status' => ReportStatus::Pending,
+            'source' => ReportSource::SafeBrowsing
+        ]);
+        $slugs = implode(', ', $this->repository->findSuspectedSlugs(self::MAX_SUSPECTED_SLUGS));
+        $hidden = $count - self::MAX_SUSPECTED_SLUGS;
+
+        return $hidden > 0 ? sprintf('%s... (+%d)', $slugs, $hidden) : $slugs;
     }
 
     /**
@@ -56,6 +81,7 @@ final class UserReportSummary extends Command
 
         return $this->renderer->create($recipient, $subject, 'reports_summary', [
             'count' => $count,
+            'suspected' => $this->listSuspectedSlugs(),
             'locale' => $this->locale
         ]);
     }
@@ -89,8 +115,7 @@ final class UserReportSummary extends Command
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $repository = $this->entityManager->getRepository(Report::class);
-        $count = $repository->count(['status' => ReportStatus::Pending]);
+        $count = $this->repository->count(['status' => ReportStatus::Pending]);
 
         if ($count === 0) {
             $output->writeln('No user reports found.');

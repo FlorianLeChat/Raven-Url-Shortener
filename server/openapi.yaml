@@ -118,6 +118,7 @@ info:
 
         A target URL that fails the check returns `UNREACHABLE_URL_ERROR` with the same message whatever the cause
         (DNS failure, timeout, TLS error, private address, status other than `200`).
+        A target URL suspected by Google Safe Browsing returns `UNSAFE_URL_ERROR`.
 
         The web server rejects a request body larger than 64 KB with `413`, before it reaches the API.
         That response has an empty body and no `X-RVN-Request-Id` header.
@@ -133,6 +134,10 @@ info:
         - `X-RVN-RateLimit-Limit`: number of requests allowed in the window;
         - `X-RVN-RateLimit-Remaining`: number of requests left in the window;
         - `X-RVN-RateLimit-Reset`: Unix timestamp when the window resets.
+
+        While the Google Safe Browsing check is on, each address may also have 200 target URLs checked over 24 hours,
+        whether the rate limits are on or not. Beyond that, creating a link or changing its target URL returns `429` with
+        `Retry-After` alone. The administrator and the access keys that grant `rate_limit_bypass` are not counted.
 
         # Webhooks and MQTT
 
@@ -305,6 +310,13 @@ info:
         and lists the links whose target no longer answers. It changes nothing, since a target may be down
         for only a few hours. Each check can take up to 5 seconds, so run it by hand at a quiet time.
 
+        `app:link-threat-scan` checks the target URLs again with Google Safe Browsing, when the administrator
+        turned the check on, and files a report against each suspected link. The link is then locked until an
+        administrator reviews the report. The command leaves out the disabled, trusted and already reported links,
+        and, for 30 days, a link whose Safe Browsing report an administrator rejected, as long as its target URL
+        stays the same. It sends up to 500 URLs in a single request. It skips the links of a request Google gives no answer for, stops after three such
+        requests in a row, and then fails; the next run starts over.
+
         ## Reports
 
         `app:report list` lists the pending reports, or the reports with another status with `--status=accepted`,
@@ -353,7 +365,8 @@ info:
         | `app:shortcut-cleanup` | every day | deletes the expired, unvisited or exhausted links |
         | `app:api-keys-rotation` | every day | replaces the link API keys expired for more than 30 days |
         | `app:reminder-emails-cleanup` | every day | erases the reminder emails left unconfirmed for 7 days |
-        | `app:reports-summary` | every day | emails the administrator the number of pending reports |
+        | `app:link-threat-scan` | every day, at 23:00 | reports the links suspected by Google Safe Browsing |
+        | `app:reports-summary` | every day | emails the administrator the pending reports and suspected links |
         | `app:reports-cleanup` | every day | erases reporter emails after 30 days, deletes reports after a year |
         | `app:trust-requests-summary` | every day | emails the administrator the number of pending trust requests |
         | `app:trust-requests-cleanup` | every day | deletes the trust requests reviewed for more than a year |
@@ -747,6 +760,15 @@ paths:
                 is accepted. Private network addresses are rejected, and so is an address that leads back to the
                 shortener, its website or this API, which answers `418`.
 
+                When the administrator turns the check on (`safeBrowsing` in `PATCH /v1/instance`), the API then asks
+                Google Safe Browsing about the target URL, and about the URL it redirects to. Google receives
+                them without their user name, password and fragment. A suspected URL is rejected with `UNSAFE_URL_ERROR`. The terms of Google ask a client that
+                shows this refusal to add "Advisory provided by Google", with a link to
+                `https://developers.google.com/safe-browsing/v4/advisory`. If Google gives no answer, the request gets
+                `503`, unless the administrator chose to accept the link in that case. After three requests in a row
+                without an answer, the API stops asking Google for a minute and answers at once. The same check runs
+                every day on the existing links.
+
                 When `options.apiManagement` is `true`, the response contains the `options.apiKey` that manages the
                 link. **It is returned only in this response**: store it to update or delete the link later.
                 The same goes for `options.webhook.secret`, which signs the events sent to a `generic` webhook.
@@ -940,11 +962,11 @@ paths:
                 '418':
                     $ref: '#/components/responses/SelfReferencingUrl'
                 '429':
-                    $ref: '#/components/responses/TooManyRequests'
+                    $ref: '#/components/responses/TooManyLinkRequests'
                 '500':
                     $ref: '#/components/responses/InternalServerError'
                 '503':
-                    $ref: '#/components/responses/CaptchaUnavailable'
+                    $ref: '#/components/responses/LinkCreationUnavailable'
     /v1/link/{identifier}:
         parameters:
             -   $ref: '#/components/parameters/Link'
@@ -1287,9 +1309,11 @@ paths:
                 '418':
                     $ref: '#/components/responses/SelfReferencingUrl'
                 '429':
-                    $ref: '#/components/responses/TooManyRequests'
+                    $ref: '#/components/responses/TooManyLinkRequests'
                 '500':
                     $ref: '#/components/responses/InternalServerError'
+                '503':
+                    $ref: '#/components/responses/ThreatCheckUnavailable'
         patch:
             tags:
                 - Link
@@ -1388,9 +1412,11 @@ paths:
                 '418':
                     $ref: '#/components/responses/SelfReferencingUrl'
                 '429':
-                    $ref: '#/components/responses/TooManyRequests'
+                    $ref: '#/components/responses/TooManyLinkRequests'
                 '500':
                     $ref: '#/components/responses/InternalServerError'
+                '503':
+                    $ref: '#/components/responses/ThreatCheckUnavailable'
         delete:
             tags:
                 - Link
@@ -2762,6 +2788,7 @@ paths:
                                         timezone: Europe/Paris
                                     updatedAt: null
                                     visitedAt: null
+                                source: visitor
                                 reason: 'This link leads to a phishing page.'
                                 email: jane.doe@example.org
                                 status: pending
@@ -3072,6 +3099,7 @@ paths:
                                         timezone: Europe/Paris
                                     updatedAt: null
                                     visitedAt: null
+                                source: visitor
                                 reason: 'This link leads to a phishing page.'
                                 email: jane.doe@example.org
                                 status: accepted
@@ -3876,7 +3904,8 @@ paths:
                 the `X-RVN-Api-Key` header. A client can call it to tell the two kinds of key apart before it uses one.
                 The website reads `initialized` to send the first visitor of a new instance to its setup page.
                 With the administrator API key, the answer also holds `settings`, the other settings of the instance.
-                Their secrets are never returned: `hasKey`, `hasPassword` and `hasSecret` only tell whether one is set.
+                Their secrets are never returned: `hasKey`, `hasApiKey`, `hasPassword` and `hasSecret` only tell whether one
+                is set.
                 An unknown access key gets `403`, and an `Authorization` header that holds anything but the
                 administrator API key gets `400`.
             security:
@@ -3952,6 +3981,11 @@ paths:
                 - `frontendUrl`: address of the website, used for the links in the emails.
                 - `captcha`: turns the CAPTCHA on or off. The server draws the key signing the challenges the first
                   time it is turned on; a body cannot set it.
+                - `safeBrowsing`: checks the target URLs with Google Safe Browsing, before a link is saved and once a
+                  day. It needs a Google Cloud API key with the Safe Browsing API enabled, which Google offers for
+                  non-commercial use only: turning it on without a key, or with a new key Google refuses, returns
+                  `400` on `safeBrowsing.apiKey`.
+                  `blockWhenUnavailable` (on by default) refuses a target URL Google cannot check with `503`.
                 - `privateApi`: makes the API private, with the browser origins allowed to call it (`*` for any) and
                   the private API key the requests send in `X-RVN-Api-Key`.
                 - `rateLimits`: the requests per minute of each address, and the events per minute of the webhook
@@ -4020,6 +4054,10 @@ paths:
                                     frontendUrl: 'https://url.example.org'
                                     mqttTlsPortsOnly: true
                                     maxLinksPerKey: 100
+                                    safeBrowsing:
+                                        enabled: false
+                                        hasApiKey: false
+                                        blockWhenUnavailable: true
                                     privateApi:
                                         enabled: false
                                         allowedOrigins: []
@@ -4081,8 +4119,8 @@ paths:
                 The request needs a setup token, printed on the server by `php bin/console app:setup-token`, valid
                 for 60 minutes and used once: a new instance cannot be taken by its first visitor. The body may also
                 hold every setting of `PATCH /v1/instance`: the features left out stay open, the other settings left
-                out keep their defaults (CAPTCHA, private API, rate limits, SMTP, operator destinations and analytics
-                off). The instance is set up while an access key granting `admin` is neither revoked nor expired: it
+                out keep their defaults (CAPTCHA, Safe Browsing check, private API, rate limits, SMTP, operator
+                destinations and analytics off). The instance is set up while an access key granting `admin` is neither revoked nor expired: it
                 then answers `409`, and a lost administrator key is replaced with the `app:access-key` console
                 command.
             security:
@@ -4181,6 +4219,10 @@ paths:
                                     frontendUrl: 'https://url.example.org'
                                     mqttTlsPortsOnly: true
                                     maxLinksPerKey: 100
+                                    safeBrowsing:
+                                        enabled: false
+                                        hasApiKey: false
+                                        blockWhenUnavailable: true
                                     privateApi:
                                         enabled: false
                                         allowedOrigins: []
@@ -4759,6 +4801,19 @@ components:
                                             value: 'https://www.example.org/missing'
                                             message: 'This URL could not be reached.'
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        unsafeUrl:
+                            summary: 'URL suspected by Google Safe Browsing'
+                            value:
+                                code: 400
+                                message: 'An error occurred during data validation.'
+                                errors:
+                                    url:
+                                        -   code: UNSAFE_URL_ERROR
+                                            value: 'https://suspected.example.org/login'
+                                            message: >-
+                                                This URL may be dangerous: Google Safe Browsing suspects it of
+                                                phishing.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         duplicateSlug:
                             summary: 'Slug already used'
                             value:
@@ -5214,6 +5269,40 @@ components:
                         code: 404
                         message: 'The requested resource was not found.'
                         requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+        TooManyLinkRequests:
+            description: >-
+                Rate limit exceeded, or too many target URLs checked with Google Safe Browsing. The
+                `X-RVN-RateLimit-*` headers are only sent for the rate limit.
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
+                Retry-After:
+                    $ref: '#/components/headers/Retry-After'
+                X-RVN-RateLimit-Limit:
+                    $ref: '#/components/headers/X-RVN-RateLimit-Limit'
+                X-RVN-RateLimit-Remaining:
+                    $ref: '#/components/headers/X-RVN-RateLimit-Remaining'
+                X-RVN-RateLimit-Reset:
+                    $ref: '#/components/headers/X-RVN-RateLimit-Reset'
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Error'
+                    examples:
+                        rateLimit:
+                            summary: 'Rate limit exceeded'
+                            value:
+                                code: 429
+                                message: 'Too many requests from your network. Try again in 42 seconds.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        threatChecks:
+                            summary: 'Too many target URLs checked'
+                            value:
+                                code: 429
+                                message: 'Your network has sent too many addresses to check today. Try again later.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         TooManyRequests:
             description: 'Rate limit exceeded'
             headers:
@@ -5302,6 +5391,47 @@ components:
                         message: >-
                             The change is saved, but the cache of the keys could not be cleared: the former state of
                             this key may still apply for up to an hour.
+                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+        LinkCreationUnavailable:
+            description: >-
+                CAPTCHA check unavailable, or target URL that Google Safe Browsing cannot check while the instance refuses
+                such URLs
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Error'
+                    examples:
+                        threatCheck:
+                            summary: 'Google Safe Browsing gives no answer'
+                            value:
+                                code: 503
+                                message: 'This URL cannot be checked for threats right now. Try again later.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        captcha:
+                            summary: 'CAPTCHA check unavailable'
+                            value:
+                                code: 503
+                                message: 'The CAPTCHA check is unavailable for now. Try again later.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+        ThreatCheckUnavailable:
+            description: 'New target URL that Google Safe Browsing cannot check while the instance refuses such URLs'
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Error'
+                    example:
+                        code: 503
+                        message: 'This URL cannot be checked for threats right now. Try again later.'
                         requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         CaptchaUnavailable:
             description: 'CAPTCHA check unavailable: the database that stores solved challenges cannot be reached'
@@ -5770,6 +5900,7 @@ components:
             required:
                 - id
                 - link
+                - source
                 - reason
                 - email
                 - status
@@ -5783,6 +5914,13 @@ components:
                     title: 'Unique identifier of the report'
                 link:
                     $ref: '#/components/schemas/Link'
+                source:
+                    type: string
+                    enum:
+                        - visitor
+                        - safe_browsing
+                    title: 'Who filed the report'
+                    description: '`safe_browsing` for a link suspected by the daily check with Google Safe Browsing.'
                 reason:
                     $ref: '#/components/schemas/ReportReason'
                 email:
@@ -6194,6 +6332,7 @@ components:
                 - frontendUrl
                 - mqttTlsPortsOnly
                 - maxLinksPerKey
+                - safeBrowsing
                 - privateApi
                 - rateLimits
                 - smtp
@@ -6211,6 +6350,22 @@ components:
                     minimum: 1
                     maximum: 10000
                     title: 'Links one management key can manage'
+                safeBrowsing:
+                    type: object
+                    required:
+                        - enabled
+                        - hasApiKey
+                        - blockWhenUnavailable
+                    properties:
+                        enabled:
+                            type: boolean
+                            title: 'Whether the target URLs are checked with Google Safe Browsing'
+                        hasApiKey:
+                            type: boolean
+                            title: 'Whether a Google API key is set'
+                        blockWhenUnavailable:
+                            type: boolean
+                            title: 'Whether a target URL is refused while Google cannot check it'
                 privateApi:
                     type: object
                     required:
@@ -6364,8 +6519,8 @@ components:
             type: object
             description: |
                 Each setting left out, or `null`, keeps its value. A group sent replaces the whole group, its fields
-                left out taking their default, except its secret (`key`, `password`, `secret`): left out or `null`, it
-                keeps the current one, and an empty string removes it. The stored password of `smtp` or `operatorMqtt`
+                left out taking their default, except its secret (`key`, `apiKey`, `password`, `secret`): left out or
+                `null`, it keeps the current one, and an empty string removes it. The stored password of `smtp` or `operatorMqtt`
                 is kept only while its `host`, `port` and `username` stay the same: a change of any of them without the
                 password returns `400` on `smtp.password` or `operatorMqtt.password`.
             properties:
@@ -6406,6 +6561,26 @@ components:
                         enabled:
                             type: boolean
                             default: false
+                safeBrowsing:
+                    type: object
+                    nullable: true
+                    properties:
+                        enabled:
+                            type: boolean
+                            default: false
+                        apiKey:
+                            type: string
+                            nullable: true
+                            maxLength: 255
+                            description: >-
+                                Google Cloud API key with the Safe Browsing API enabled, required while the check is
+                                on, or an empty string to remove it.
+                        blockWhenUnavailable:
+                            type: boolean
+                            default: true
+                            description: >-
+                                Refuses a target URL Google cannot check (`true`), or saves the link and leaves it to
+                                the daily check (`false`).
                 privateApi:
                     type: object
                     nullable: true
@@ -6717,7 +6892,8 @@ components:
                     type: string
                     description: >-
                         Machine-readable violation code, such as `INVALID_URL_ERROR`, `MISSING_TLD_ERROR`,
-                        `UNREACHABLE_URL_ERROR`, `DUPLICATE_SLUG_ERROR`, `REGEX_FAILED_ERROR`, `TOO_SHORT_ERROR`,
+                        `UNREACHABLE_URL_ERROR`, `UNSAFE_URL_ERROR`, `INVALID_KEY_ERROR`,
+                        `DUPLICATE_SLUG_ERROR`, `REGEX_FAILED_ERROR`, `TOO_SHORT_ERROR`, `IS_BLANK_ERROR`,
                         `TOO_LONG_ERROR`, `NOT_IN_RANGE_ERROR`, `INVALID_DATE_ERROR`, `INVALID_FORMAT_ERROR`,
                         `INVALID_TYPE_ERROR` (a JSON value whose type does not match its schema, or an object
                         expected), `UNDELIVERABLE_ERROR`, `NO_SUCH_CHOICE_ERROR`, `TOO_FEW_ERROR`, `TOO_MANY_ERROR`,

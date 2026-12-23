@@ -23,6 +23,7 @@
     import { ADDRESS_PROBLEMS } from "#lib/config/shortener.js";
     import type { LinkResult } from "#lib/state/shortener.svelte.js";
     import { completeScheme, findAddressProblem } from "#lib/utils/url.js";
+    import SafeBrowsingAdvisory from "#lib/components/ui/SafeBrowsingAdvisory.svelte";
 
     let {
         result = $bindable(),
@@ -146,6 +147,10 @@
                 {message}
             </P>
 
+            {#if result.isSuspected}
+                <SafeBrowsingAdvisory contestable />
+            {/if}
+
             {#if othersKept}
                 <P class="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">{m.results_others_kept()}</P>
             {/if}
@@ -177,20 +182,22 @@
                     </Button>
                 {/if}
 
-                <Button
-                    class="min-h-11 gap-1.5 sm:min-h-0"
-                    type="submit"
-                    size="xs"
-                    color="alternative"
-                    disabled={!canRetry}
-                    aria-label={m.common_named_action( { action: retryLabel, name: result.row.url } )}
-                >
-                    {#if sending}
-                        <Spinner size="4" color="gray" />
-                    {/if}
+                {#if editing || !result.isSuspected}
+                    <Button
+                        class="min-h-11 gap-1.5 sm:min-h-0"
+                        type="submit"
+                        size="xs"
+                        color="alternative"
+                        disabled={!canRetry}
+                        aria-label={m.common_named_action( { action: retryLabel, name: result.row.url } )}
+                    >
+                        {#if sending}
+                            <Spinner size="4" color="gray" />
+                        {/if}
 
-                    {retryLabel}
-                </Button>
+                        {retryLabel}
+                    </Button>
+                {/if}
             </div>
         </div>
     </form>
