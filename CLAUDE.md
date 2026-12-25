@@ -50,6 +50,12 @@ Before `phpunit`, rebuild the test database from `server/`: delete `var/data.db`
 - **100% line coverage of `server/src/` is a requirement, for the existing code and every future development.** A change to `src/` ships with the tests that keep it at 100%, in the same commit or the tests commit of the same batch. `src/Infrastructure/Persistence/Fixture` is excluded in `phpunit.xml`: the fixtures run in a child process, out of reach of the coverage driver.
 - `@codeCoverageIgnoreStart`/`End` is only for a block no request can reach, with a comment giving the reason.
 
+## Performance tests
+
+- The k6 scenarios live in `performance/` and run in the container of `compose.performance.yml`, never in the CI. No local check reads them: ESLint and the Husky hooks leave this folder out.
+- A new scenario takes its options from `createOptions()` and its requests from `send()`, which name each request by its route: a slug in the `name` tag would create one Prometheus series per link.
+- The links of a run carry `SLUG_PREFIX`, which the cleanup deletes by.
+
 ## Logging
 
 - The server writes one daily file in `server/logs/` (31 days), on the `app` channel, at the level of `LOG_LEVEL`: `info` in production, `debug` to diagnose. `RequestLogSubscriber` writes one summary line per request (`info` below 400, `warning` for 4xx, `error` for 5xx) and, at `debug`, the sanitized request and response bodies; `QueryLogMiddleware` writes the SQL log. Do not add per-method trace lines.
