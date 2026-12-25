@@ -13,6 +13,7 @@ use App\Infrastructure\Messaging\LinkEventNotifier;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
+use App\Infrastructure\Persistence\Repository\DoctrineLinkRepository;
 
 /**
  * Tests of the `app:link` command on the fixtures.
@@ -135,6 +136,29 @@ final class LinkCommandTest extends KernelTestCase
         self::assertNull(self::findLink('test2'));
     }
 
+    public function testReleaseSlug(): void
+    {
+        $repository = self::getContainer()->get(DoctrineLinkRepository::class);
+        $link = self::findLink('test2');
+
+        self::assertNotNull($link);
+
+        $repository->remove($link);
+
+        self::assertTrue($repository->isSlugTaken('test2'));
+
+        $this->tester->execute(['action' => 'release', 'target' => 'test2']);
+
+        $this->tester->assertCommandIsSuccessful();
+        self::assertStringContainsString('A link can take the slug "test2" again.', $this->tester->getDisplay());
+        self::assertFalse($repository->isSlugTaken('test2'));
+
+        $this->tester->execute(['action' => 'release', 'target' => 'test2']);
+
+        self::assertSame(Command::FAILURE, $this->tester->getStatusCode());
+        self::assertStringContainsString('No link gave up the slug "test2".', $this->tester->getDisplay());
+    }
+
     public function testSearchLinks(): void
     {
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
@@ -181,6 +205,6 @@ final class LinkCommandTest extends KernelTestCase
         $display = (string) preg_replace(self::WHITESPACE, ' ', $this->tester->getDisplay());
 
         self::assertSame(Command::FAILURE, $this->tester->getStatusCode());
-        self::assertStringContainsString('Use one of: show, disable, enable, trust, untrust, delete, search.', $display);
+        self::assertStringContainsString('Use one of: show, disable, enable, trust, untrust, delete, search, release.', $display);
     }
 }

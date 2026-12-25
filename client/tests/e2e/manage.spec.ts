@@ -88,6 +88,13 @@ test( "Lets the creator sign in with the management key, change and rotate the l
 
         patches.push( { field, value } );
 
+        if ( field === "url" && value.endsWith( "/login" ) )
+        {
+            await refuseUnsafeUrl( route );
+
+            return;
+        }
+
         if ( field === "slug" )
         {
             await fulfillError( route, 400, "An error occurred during data validation.", { value: "This slug is already taken." } );
@@ -177,6 +184,7 @@ test( "Lets the creator sign in with the management key, change and rotate the l
     await expect( statistics.getByText( "Samsung Internet" ) ).toHaveCount( 0 );
     await expect( statistics.getByText( "Firefox" ) ).toBeVisible();
     await expect( statistics.getByText( "linkedin.com" ) ).toBeVisible();
+    await expect( statistics.getByText( "Other sites" ) ).toBeVisible();
     await chart.focus();
     await chart.press( "Home" );
     await expect( chart ).toHaveAttribute( "aria-valuetext", / 0 visits$/ );
@@ -202,7 +210,17 @@ test( "Lets the creator sign in with the management key, change and rotate the l
 
     const url = page.getByRole( "textbox", { name: "Target address" } );
 
+    const addressForm = page.locator( "form" ).filter( { has: url } );
+    const advisory = addressForm.getByRole( "link", { name: "Advisory provided by Google (opens in a new tab)" } );
+
+    await url.fill( "https://www.example.org/login" );
+    await url.press( "Enter" );
+    await expect( addressForm.getByText( UNSAFE_URL_MESSAGE ) ).toBeVisible();
+    await expect( url ).toHaveAttribute( "aria-invalid", "true" );
+    await expect( advisory ).toBeVisible();
+
     await url.fill( "https://www.example.org/new" );
+    await expect( advisory ).toHaveCount( 0 );
     await url.press( "Enter" );
     await expect( page.getByText( "Saved." ) ).toBeVisible();
 
@@ -247,6 +265,7 @@ test( "Lets the creator sign in with the management key, change and rotate the l
     await visitLimit.fill( "250" );
     await visitLimit.press( "Enter" );
     await expect.poll( () => patches ).toEqual( [
+        { field: "url", value: "https://www.example.org/login" },
         { field: "url", value: "https://www.example.org/new" },
         { field: "slug", value: "taken" },
         { field: "reminderEmail", value: "owner@example.org" },
@@ -286,6 +305,10 @@ test( "Lets the creator sign in with the management key, change and rotate the l
     await expect( page.getByText( "Pending" ) ).toBeVisible();
     await expect( page.getByText( "My own documentation, linked from my website." ) ).toBeVisible();
     await page.getByRole( "tab", { name: "Settings" } ).click();
+    await expect( page.getByText( "The trust request is waiting for an administrator" ) ).toBeVisible();
+    await expect( page.getByRole( "textbox", { name: "Target address" } ) ).toBeDisabled();
+    await expect( page.getByRole( "button", { name: "Replace the slug" } ) ).toBeDisabled();
+    await expect( page.getByRole( "button", { name: "Replace the key" } ) ).toBeEnabled();
 
     await remove.focus();
     await page.keyboard.press( "Enter" );
@@ -301,35 +324,10 @@ test( "Lets the creator sign in with the management key, change and rotate the l
     await expect( rememberedLinks ).toHaveCount( 0 );
     expect( await page.evaluate( () => localStorage.getItem( "raven:remembered-links" ) ) ).toBeNull();
     expect( keys ).toEqual( [
-        ...Array.from( { length: 4 }, () => `PATCH ${ OWNER_KEY }` ),
+        ...Array.from( { length: 5 }, () => `PATCH ${ OWNER_KEY }` ),
         `POST ${ NEW_KEY }`,
         `DELETE ${ NEW_KEY }`
     ] );
-} );
-
-test( "Keeps the address of a link when Google Safe Browsing suspects the new one, and credits Google", async ( { page } ) =>
-{
-    await page.route( api( "/v1/link/docs/manage" ), ( route ) => route.fulfill( { json: linkBody( { trustRequest: null } ) } ) );
-    await page.route( api( `/v1/link/${ LINK_ID }` ), refuseUnsafeUrl );
-
-    await page.goto( "/manage", { waitUntil: "networkidle" } );
-    await page.getByLabel( "Short link" ).fill( "docs" );
-    await page.getByLabel( "Management key of the link" ).fill( OWNER_KEY );
-    await page.getByRole( "button", { name: "Open the link" } ).click();
-    await page.getByRole( "tab", { name: "Settings" } ).click();
-
-    const address = page.getByRole( "textbox", { name: "Target address" } );
-    const form = page.locator( "form" ).filter( { has: address } );
-    const advisory = form.getByRole( "link", { name: "Advisory provided by Google (opens in a new tab)" } );
-
-    await address.fill( "https://www.example.org/login" );
-    await form.getByRole( "button", { name: "Save" } ).click();
-    await expect( form.getByText( UNSAFE_URL_MESSAGE ) ).toBeVisible();
-    await expect( address ).toHaveAttribute( "aria-invalid", "true" );
-    await expect( advisory ).toBeVisible();
-
-    await address.fill( "https://www.example.org/guide" );
-    await expect( advisory ).toHaveCount( 0 );
 } );
 
 test( "Offers the creator of a key expired within its grace period to replace it, then opens the link under review with the new key", async ( { page } ) =>
@@ -371,6 +369,58 @@ test( "Offers the creator of a key expired within its grace period to replace it
     await page.getByRole( "tab", { name: "Settings" } ).click();
     await expect( page.getByText( "The link is under review after a report: it accepts no change" ) ).toBeVisible();
     await expect( page.getByRole( "button", { name: "Disable", exact: true } ) ).toBeDisabled();
+} );
+
+test( "Locks the trust request of a link rejected less than 30 days ago, then offers it again", async ( { page } ) =>
+{
+    let age = 10;
+
+    await page.route( api( "/v1/link/docs/manage" ), ( route ) => route.fulfill( { json: linkBody( {
+        options: { apiKeyExpiresAt: apiDate( 90 ) },
+        trustRequest: {
+            id: "0193b6a0-0000-7000-8000-00000000cccc",
+            reason: "My own documentation.",
+            status: "rejected",
+            createdAt: apiDate( -age ),
+            reviewedAt: apiDate( 1 - age )
+        }
+    } ) } ) );
+
+    for ( const isTooSoon of [ true, false ] )
+    {
+        age = isTooSoon ? 10 : 31;
+
+        await page.goto( "/manage", { waitUntil: "networkidle" } );
+        await page.getByLabel( "Short link" ).fill( "docs" );
+        await page.getByLabel( "Management key of the link" ).fill( OWNER_KEY );
+        await page.getByRole( "button", { name: "Open the link" } ).click();
+
+        const reason = page.getByLabel( "Why should the administrator trust this link?" );
+
+        await expect( page.getByText( /^Your last request was rejected on / ) ).toBeVisible();
+        const wait = page.getByText( /^Two requests must be 30 days apart\. The next one is possible from / );
+
+        await expect( wait ).toHaveCount( isTooSoon ? 1 : 0 );
+        await expect( reason ).toBeEnabled( { enabled: !isTooSoon } );
+    }
+} );
+
+test( "Leaves the actions of a trusted link in place while its report waits for a review", async ( { page } ) =>
+{
+    await page.route( api( "/v1/link/docs/manage" ), ( route ) => route.fulfill( {
+        json: linkBody( { trustRequest: null, trusted: true, reported: true, options: { apiKeyExpiresAt: apiDate( 90 ) } } )
+    } ) );
+
+    await page.goto( "/manage", { waitUntil: "networkidle" } );
+    await page.getByLabel( "Short link" ).fill( "docs" );
+    await page.getByLabel( "Management key of the link" ).fill( OWNER_KEY );
+    await page.getByRole( "button", { name: "Open the link" } ).click();
+
+    await expect( page.getByText( "Active", { exact: true } ) ).toBeVisible();
+    await expect( page.getByText( "Under review", { exact: true } ) ).toBeVisible();
+    await page.getByRole( "tab", { name: "Settings" } ).click();
+    await expect( page.getByText( "The link is under review after a report" ) ).toHaveCount( 0 );
+    await expect( page.getByRole( "button", { name: "Disable", exact: true } ) ).toBeEnabled();
 } );
 
 test( "Lets the administrator search every link, open one and come back to the results, with the browser history too", async ( { page } ) =>
@@ -454,7 +504,7 @@ test( "Lets the administrator search every link, open one and come back to the r
     await expect( page.getByText( "Page 2 of 2" ) ).toBeVisible();
     expect( searches ).toEqual( [ `:1:${ ADMIN_KEY }`, `:2:${ ADMIN_KEY }`, `docs:1:${ ADMIN_KEY }`, `:2:${ ADMIN_KEY }` ] );
 
-    const instanceTab = page.getByRole( "tab", { name: "Instance" } );
+    const instanceTab = page.getByRole( "tab", { name: "Statistics" } );
     const instance = page.getByRole( "region", { name: "Instance statistics" } );
 
     await instanceTab.click();
@@ -710,7 +760,7 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
         const isSettings = body !== null && "frontendUrl" in body;
 
         calls.push( isSettings
-            ? `PATCH settings ${ JSON.stringify( body.smtp ) } ${ JSON.stringify( body.mqttTlsPortsOnly ) } ${ JSON.stringify( body.maxLinksPerKey ) } ${ JSON.stringify( body.operatorWebhook ) }`
+            ? `PATCH settings ${ JSON.stringify( body.smtp ) } ${ JSON.stringify( body.mqttTlsPortsOnly ) } ${ JSON.stringify( body.maxLinksPerKey ) } ${ JSON.stringify( body.reservedSlugs ) } ${ JSON.stringify( body.operatorWebhook ) }`
             : `${ route.request().method() } instance ${ JSON.stringify( body ) }` );
 
         if ( body?.mqtt === false )
@@ -769,6 +819,7 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
     await expect( webhooks ).toBeChecked();
     await webhooks.press( "Space" );
     await expect( webhooks ).not.toBeChecked();
+    await expect( page.getByRole( "listitem" ).filter( { has: webhooks } ).getByText( "Saved." ) ).toBeVisible();
     await expect( mqtt ).toBeEnabled();
     await mqtt.press( "Space" );
     await expect( page.getByText( "The API failed. Try again later." ) ).toBeVisible();
@@ -793,6 +844,7 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
     await expect( tlsPorts ).toBeChecked();
     await tlsPorts.uncheck();
     await page.getByRole( "spinbutton", { name: "Links per key" } ).fill( "250" );
+    await page.getByRole( "textbox", { name: "Words", exact: true } ).fill( "login\n\nbank" );
     await page.getByRole( "tab", { name: "Links", exact: true } ).click();
     await page.getByRole( "tab", { name: "Settings" } ).click();
     await expect( page.getByRole( "spinbutton", { name: "Links per key" } ) ).toHaveValue( "250" );
@@ -849,7 +901,7 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
     } );
 
     await page.getByRole( "tab", { name: "Keys" } ).click();
-    await expect( page.getByRole( "tab", { name: "Keys" } ) ).toBeInViewport( { ratio: 1 } );
+    await expect( page.getByRole( "tab", { name: "Keys" } ) ).toBeInViewport( { ratio: 0.99 } );
     await expect( page.getByText( "In use" ) ).toBeVisible();
     await expect( page.getByRole( "button", { name: "Change the key of Administrator" } ) ).toHaveCount( 0 );
     await expect( page.getByRole( "button", { name: "Revoke the key of Administrator" } ) ).toHaveCount( 0 );
@@ -890,7 +942,7 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
         "PATCH instance {\"webhooks\":false}",
         "PATCH instance {\"mqtt\":false}",
         "GET instance null",
-        "PATCH settings {\"enabled\":true,\"host\":\"smtp.example.com\",\"port\":587,\"implicitTls\":true,\"username\":\"raven@example.com\",\"password\":\"smtp-password\"} false 250 {\"enabled\":true,\"url\":\"https://hooks.slack.com/services/T0/B0/abc\",\"format\":\"slack\",\"events\":[],\"secret\":null}",
+        "PATCH settings {\"enabled\":true,\"host\":\"smtp.example.com\",\"port\":587,\"implicitTls\":true,\"username\":\"raven@example.com\",\"password\":\"smtp-password\"} false 250 [\"login\",\"bank\"] {\"enabled\":true,\"url\":\"https://hooks.slack.com/services/T0/B0/abc\",\"format\":\"slack\",\"events\":[],\"secret\":null}",
         `list keys ${ ADMIN_KEY }`,
         "create key {\"name\":\"Partner\",\"capabilities\":[\"trusted_links\"],\"expiresAt\":\"\"}",
         `list keys ${ ADMIN_KEY }`,

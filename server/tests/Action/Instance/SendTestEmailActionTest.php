@@ -90,7 +90,7 @@ final class SendTestEmailActionTest extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
         self::assertCount(1, $emails);
         self::assertSame('jane.doe@domain.com', $emails[0]->getTo()[0]->getAddress());
-        self::assertSame('[DEV] Test du serveur de messagerie', $emails[0]->getSubject());
+        self::assertSame('[DEV] Test du serveur de courriel', $emails[0]->getSubject());
 
         self::assertErrorBody(
             '{"code":502,"message":"The mail server did not accept the email. Check its host, its port, the '

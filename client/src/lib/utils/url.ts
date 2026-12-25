@@ -8,6 +8,13 @@ const ANY_SCHEME_PATTERN = /^[a-z][a-z\d+.-]*:/i;
 const HTTP_PROTOCOLS = [ "http:", "https:" ];
 
 /**
+ * Shortest and longest slug the API stores: the administrator only narrows them.
+ *
+ * @author Claude
+ */
+export const SLUG_LENGTH = { min: 1, max: 50 };
+
+/**
  * Problems the address step detects before sending anything to the API.
  *
  * @author Claude
@@ -53,14 +60,29 @@ export const readReferrerHost = (): string | null =>
 };
 
 /**
+ * Tells whether the API accepts a custom slug: its characters, then its length.
+ *
+ * @param slug Custom slug.
+ * @param slugLength Lengths the instance accepts.
+ * @author Claude
+ */
+export const isSlugAccepted = ( slug: string, slugLength: { min: number; max: number } ): boolean =>
+    isLinkIdentifier( slug ) && slug.length >= slugLength.min && slug.length <= slugLength.max;
+
+/**
  * Checks one address and its optional slug with the rules of the API that need no request.
  *
  * @param url Long address to shorten.
  * @param slug Custom slug, empty for a random one.
+ * @param slugLength Lengths the instance accepts for a custom slug, those the API stores by default.
  * @returns The first problem found, or `null` when the row can be sent.
  * @author Claude
  */
-export const findAddressProblem = ( url: string, slug: string ): AddressProblem | null =>
+export const findAddressProblem = (
+    url: string,
+    slug: string,
+    slugLength: { min: number; max: number } = SLUG_LENGTH
+): AddressProblem | null =>
 {
     const address = url.trim();
     const hasScheme = SCHEME_PATTERN.test( address );
@@ -82,7 +104,7 @@ export const findAddressProblem = ( url: string, slug: string ): AddressProblem 
 
     const customSlug = slug.trim();
 
-    if ( customSlug !== "" && !isLinkIdentifier( customSlug ) )
+    if ( customSlug !== "" && !isSlugAccepted( customSlug, slugLength ) )
     {
         return "slug";
     }

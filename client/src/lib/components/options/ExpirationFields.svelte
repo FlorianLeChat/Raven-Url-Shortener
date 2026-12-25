@@ -12,16 +12,18 @@
     import Input from "flowbite-svelte/Input.svelte";
     import Label from "flowbite-svelte/Label.svelte";
     import Helper from "flowbite-svelte/Helper.svelte";
+    import { access } from "#lib/state/access.svelte.js";
     import { formatLocalDateTime } from "#lib/utils/format.js";
     import { shortener } from "#lib/state/shortener.svelte.js";
+    import { describeExpirationRange } from "#lib/utils/expiration.js";
     import DurationPresets from "#lib/components/ui/DurationPresets.svelte";
 
     const options = $derived( shortener.options );
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
     const reading = $derived( options.expiresAt === "" ? null : formatLocalDateTime( options.expiresAt, "full" ) );
 </script>
 
-<DurationPresets onpick={( days ) => options.setExpirationIn( days )} />
+<DurationPresets longest={access.expirationDays} onpick={( days ) => options.setExpirationIn( days )} />
 
 <div>
     <Label class="mb-1.5" for="expires-at">{m.options_expiration_label()}</Label>
@@ -45,6 +47,6 @@
     {/if}
 
     <Helper class={[ "mt-1.5", options.expirationProblem === "range" && "text-red-700 dark:text-red-400" ]} id="expires-at-help">
-        {m.options_expiration_help( { timeZone } )}
+        {describeExpirationRange( access.expirationDays )}
     </Helper>
 </div>

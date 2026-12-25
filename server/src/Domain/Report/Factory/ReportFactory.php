@@ -17,7 +17,7 @@ use App\Domain\Report\Enum\ReportStatus;
 final class ReportFactory
 {
     /**
-     * Creates a pending report on the link, before its validation, and marks the link as reported.
+     * Creates a pending report on the link, before its validation, with the target URL the link has at that moment.
      *
      * @author Florian Trayon
      */
@@ -28,7 +28,7 @@ final class ReportFactory
         $report->email = $email;
         $report->reason = $reason;
         $report->locale = $locale;
-        $link->reported = true;
+        $report->suspectedUrl = $link->url;
 
         return $report;
     }

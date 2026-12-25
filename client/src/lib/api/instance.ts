@@ -46,14 +46,18 @@ export const keyHeaders = ( identity: KeyIdentity, key: string ): Record<string,
  * Reads the instance through `GET /v1/instance`, with the headers of a key when one is given.
  *
  * @param headers Headers carrying the key, empty for an anonymous reader.
+ * @param address Address of the server to ask, the one of the current page by default.
  * @returns The instance or the reason of the failure.
  * @author Claude
  */
-export const getInstance = async ( headers: Record<string, string> = {} ): Promise<InstanceResult> =>
+export const getInstance = async (
+    headers: Record<string, string> = {},
+    address: string = server.apiUrl
+): Promise<InstanceResult> =>
 {
     try
     {
-        const response = await fetch( `${ server.apiUrl }/v1/instance`, {
+        const response = await fetch( `${ address }/v1/instance`, {
             cache: "no-store",
             headers: { ...headers, "Accept-Language": getLocale() }
         } );

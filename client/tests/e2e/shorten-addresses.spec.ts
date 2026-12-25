@@ -1,5 +1,5 @@
 import type { Locator } from "@playwright/test";
-import { api, test, expect } from "./fixtures.js";
+import { api, test, expect, instanceBody } from "./fixtures.js";
 
 /**
  * Delay after which a custom slug typed by the reader is checked with the API, plus a margin.
@@ -114,7 +114,7 @@ test( "Checks a custom slug once the reader stops typing, asks once per slug, an
 
     const paste = page.getByLabel( "One or more addresses" );
     const slug = page.getByLabel( "Slug for address 1" );
-    const takenMessage = page.getByText( "Another link already uses this slug." );
+    const takenMessage = page.getByText( "This slug is in use, or was used by a former link." );
 
     await paste.fill( "https://www.example.org/guide" );
     await paste.press( "Enter" );
@@ -163,4 +163,62 @@ test( "Checks a custom slug once the reader stops typing, asks once per slug, an
     await page.goBack();
     await expect( slug ).toHaveValue( "docs" );
     expect( checkedSlugs ).toEqual( [ "taken", "docs" ] );
+} );
+
+test( "Follows the longest life and the password limit of the instance", async ( { page } ) =>
+{
+    const instance = instanceBody();
+    const limits = { ...instance.limits, expirationDays: 60, passwordFailures: 4 };
+
+    await page.route( api( "/v1/instance" ), ( route ) => route.fulfill( { json: { ...instance, limits } } ) );
+    await page.goto( "/shorten", { waitUntil: "networkidle" } );
+    await pasteInto( page.getByLabel( "One or more addresses" ), "example.org/a" );
+    await page.getByRole( "button", { name: "Continue to options" } ).click();
+
+    await page.getByRole( "checkbox", { name: "Password", exact: true } ).press( "Space" );
+    await expect( page.getByText( "Wrong tries allowed for each visitor every 15 minutes: 4." ) ).toBeVisible();
+
+    await page.getByRole( "checkbox", { name: "Expiry date" } ).press( "Space" );
+    await expect( page.getByRole( "button", { name: "1 month" } ) ).toBeVisible();
+    await expect( page.getByRole( "button", { name: "6 months" } ) ).toHaveCount( 0 );
+    await expect( page.getByRole( "button", { name: "1 year" } ) ).toHaveCount( 0 );
+
+    const latest = new Intl.DateTimeFormat( "en-GB", { dateStyle: "long" } ).format( Date.now() + ( 60 * 86_400_000 ) );
+    const field = page.getByLabel( "Expires on" );
+    const dayIn = ( days: number ) => `${ new Date( Date.now() + ( days * 86_400_000 ) ).toISOString().slice( 0, 10 ) }T12:00`;
+
+    await expect( page.getByText( `Pick a date from tomorrow to ${ latest }.` ) ).toBeVisible();
+    await field.fill( dayIn( 62 ) );
+    await expect( field ).toHaveAttribute( "aria-invalid", "true" );
+    await field.fill( dayIn( 30 ) );
+    await expect( field ).not.toHaveAttribute( "aria-invalid", "true" );
+} );
+
+test( "Follows the batch and the slug lengths of the instance, and leaves out a closed expiration", async ( { page } ) =>
+{
+    const instance = instanceBody( { expiration: false } );
+    const limits = { ...instance.limits, batchSize: 2, slugMinLength: 4, slugMaxLength: 8, keyValidityMonths: 1, unvisitedDays: 0 };
+
+    await page.route( api( "/v1/instance" ), ( route ) => route.fulfill( { json: { ...instance, limits } } ) );
+    await page.route( api( "/v1/slug" ), ( route ) => route.fulfill( { json: { available: true } } ) );
+    await page.goto( "/shorten", { waitUntil: "networkidle" } );
+
+    const slug = page.getByLabel( "Slug for address 1" );
+
+    await pasteInto( page.getByLabel( "One or more addresses" ), "example.org/a\nexample.org/b\nexample.org/c" );
+    await expect( page.getByText( "2 addresses out of 2" ) ).toBeVisible();
+    await expect( page.getByText( "Slug: letters, digits and hyphens, 4 to 8 characters" ) ).toBeVisible();
+
+    for ( const refused of [ "abc", "nine-char" ] )
+    {
+        await slug.fill( refused );
+        await expect( page.getByText( "Use letters, digits and hyphens only, 4 to 8 characters." ) ).toBeVisible();
+    }
+
+    await slug.fill( "four" );
+    await expect( page.getByText( "Use letters, digits and hyphens only, 4 to 8 characters." ) ).toHaveCount( 0 );
+    await page.getByRole( "button", { name: "Continue to options" } ).click();
+    await expect( page.getByRole( "checkbox", { name: "Password" } ) ).toBeVisible();
+    await expect( page.getByRole( "checkbox", { name: "Expiry date" } ) ).toHaveCount( 0 );
+    await expect( page.getByText( "A link without an expiry date stays online until someone deletes it." ) ).toBeVisible();
 } );

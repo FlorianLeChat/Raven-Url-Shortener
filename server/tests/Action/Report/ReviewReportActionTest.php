@@ -114,7 +114,10 @@ final class ReviewReportActionTest extends WebTestCase
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $link = $entityManager->getRepository(Link::class)->findOneBy(['slug' => 'test3']);
 
-        $entityManager->persist(ReportFactory::create($link, 'Phishing'));
+        for ($report = 0; $report < 3; $report++) {
+            $entityManager->persist(ReportFactory::create($link, 'Phishing'));
+        }
+
         $entityManager->flush();
 
         $content = $this->reviewFixtureReport(['status' => 'accepted']);

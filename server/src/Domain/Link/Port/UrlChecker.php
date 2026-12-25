@@ -13,7 +13,7 @@ interface UrlChecker
 {
     /**
      * @return string URL that answered: the one given, or the one it redirects to.
-     * @throws UnreachableUrl When the URL is unreachable or does not answer with a success.
+     * @throws UnreachableUrl When the URL is unreachable or does not answer with an accepted status.
      */
     public function check(string $url): string;
 }

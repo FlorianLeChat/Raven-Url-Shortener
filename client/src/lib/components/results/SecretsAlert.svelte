@@ -13,6 +13,7 @@
     import Alert from "flowbite-svelte/Alert.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
+    import { keyValidity } from "#lib/utils/limits.js";
     import { celebrate } from "#lib/utils/celebrate.js";
     import { saveSecrets } from "#lib/utils/secrets.js";
     import { shortener } from "#lib/state/shortener.svelte.js";
@@ -25,15 +26,15 @@
     const texts = $derived( onlyKey === null
         ? {
             title: m.results_secrets_title(),
-            text: m.results_secrets_text(),
-            saved: m.results_secrets_saved(),
+            text: m.results_secrets_text( { validity: keyValidity() } ),
+            saved: m.results_secrets_saved( { validity: keyValidity() } ),
             download: m.results_secrets_download(),
             confirm: m.common_saved_them()
         }
         : {
             title: m.results_secret_title(),
-            text: m.results_secret_text(),
-            saved: m.results_secret_saved(),
+            text: m.results_secret_text( { validity: keyValidity() } ),
+            saved: m.results_secret_saved( { validity: keyValidity() } ),
             download: m.results_secret_download(),
             confirm: m.common_saved_it()
         } );

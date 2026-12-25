@@ -19,8 +19,6 @@ final class HttpClientResponseFactory
 
     public const string FORBIDDEN_HOST = 'forbidden.example.com';
 
-    public const string LARGE_PAGE_HOST = 'large-page.example.com';
-
     public const string NO_ECHO_HOST = 'no-echo.example.com';
 
     public const string LARGE_ANSWER_HOST = 'large-answer.example.com';
@@ -100,8 +98,7 @@ final class HttpClientResponseFactory
 
     /**
      * Answers the scenario picked by the host of the URL: a transport error, a 404 status,
-     *  a 403 status with a firewall page, a page reached through a redirection to SUSPECTED_HOST, a 404 status whose challenge keywords lie past the 64 KiB
-     *  read by the check, a 200 status ignoring the challenge of a webhook verification or burying it
+     *  a 403 status with a firewall page, a page reached through a redirection to SUSPECTED_HOST, a 200 status ignoring the challenge of a webhook verification or burying it
      *  in a long body, the answer of ntfy, Mattermost or Discord to a message they accept, or a 200 status for any other host,
      *  echoing the challenge of a verification.
      *
@@ -119,10 +116,6 @@ final class HttpClientResponseFactory
             self::UNREACHABLE_HOST => new MockResponse(info: ['error' => 'Could not resolve host.']),
             self::NOT_FOUND_HOST => new MockResponse(info: ['http_code' => 404]),
             self::FORBIDDEN_HOST => new MockResponse('Access denied', ['http_code' => 403]),
-            self::LARGE_PAGE_HOST => new MockResponse(
-                [str_repeat('a', 65536), 'Verify you are human'],
-                ['http_code' => 404]
-            ),
             self::REDIRECTING_HOST => new MockResponse('OK', ['url' => sprintf('https://%s/', self::SUSPECTED_HOST)]),
             self::NO_ECHO_HOST => new MockResponse('OK'),
             self::LARGE_ANSWER_HOST => new MockResponse([str_repeat('a', 512), (string) self::getChallenge($options)]),

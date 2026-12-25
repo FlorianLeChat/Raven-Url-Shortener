@@ -31,7 +31,7 @@ return [
     'reminder_confirmation.field.links' => 'Liens',
     'reminder_confirmation.footer' => 'Vous recevez ce courriel parce que cette adresse a été indiquée pour les '
         . 'rappels de ces liens.',
-    'reminder_confirmation.heading' => 'Confirmez votre courriel de rappel',
+    'reminder_confirmation.heading' => 'Confirmez votre adresse de rappel',
     'reminder_confirmation.next' => "Si vous n'êtes pas à l'origine de cette demande, ignorez ce courriel : "
         . "l'adresse est effacée après %days% jours sans confirmation.",
     'reminder_confirmation.status' => 'À confirmer',
@@ -65,14 +65,14 @@ return [
     'summary.footer' => "Vous recevez ce résumé quotidien car cette adresse est le compte SMTP de l'API.",
     'summary.status' => 'En attente',
     'summary.subject' => '{1} 1 signalement à examiner|]1,Inf[ %count% signalements à examiner',
-    'test_email.body' => "Le serveur de messagerie enregistré dans les réglages de l'instance a accepté ce courriel. "
+    'test_email.body' => "Le serveur de courriel enregistré dans les réglages de l'instance a accepté ce message. "
         . "Raven Url Shortener peut l'utiliser pour envoyer ses courriels.",
     'test_email.field.sent' => 'Envoyé le',
     'test_email.footer' => "Vous recevez ce courriel car l'administrateur de l'instance a envoyé un test à cette "
         . 'adresse.',
-    'test_email.heading' => 'Le serveur de messagerie fonctionne',
+    'test_email.heading' => 'Le serveur de courriel fonctionne',
     'test_email.status' => 'Test reçu',
-    'test_email.subject' => 'Test du serveur de messagerie',
+    'test_email.subject' => 'Test du serveur de courriel',
     'trust_summary.field.api' => "API d'administration",
     'trust_summary.field.list' => 'Lister les demandes de confiance',
     'trust_summary.field.review' => 'Examiner une demande de confiance',

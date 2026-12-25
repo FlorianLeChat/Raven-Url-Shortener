@@ -50,8 +50,8 @@ final readonly class CaptchaVerifier
     }
 
     /**
-     * Builds the ALTCHA client signing with the key of the settings. The key is drawn when the CAPTCHA is first turned
-     *  on (see InstanceSettings::apply()), and the challenges are only created and checked while it is on.
+     * Builds the ALTCHA client signing with the key of the settings. The key is drawn when the settings are first saved
+     *  with the CAPTCHA on (see InstanceSettings::apply()), and the challenges are only created and checked while it is on.
      *
      * @author Claude
      */
@@ -65,19 +65,20 @@ final readonly class CaptchaVerifier
      */
     public function isRequired(): bool
     {
-        return $this->settings->get()->captcha->enabled;
+        return $this->settings->get()->captcha->isActive();
     }
 
     /**
      * Creates a signed challenge expiring after `CHALLENGE_LIFETIME` seconds, with the keys `altcha-lib` reads.
      *
+     * @param int $difficulty Times the highest number to try is multiplied by (see CaptchaDifficulty).
      * @return array{algorithm: string, challenge: string, maxnumber: int, salt: string, signature: string}
      */
-    public function createChallenge(): array
+    public function createChallenge(int $difficulty = 1): array
     {
         $expires = new DateTimeImmutable()->setTimestamp(time() + self::CHALLENGE_LIFETIME);
         $challenge = $this->createAltcha()->createChallenge(new ChallengeOptions(
-            maxNumber: self::CHALLENGE_MAX_NUMBER,
+            maxNumber: self::CHALLENGE_MAX_NUMBER * $difficulty,
             expires: $expires
         ));
 

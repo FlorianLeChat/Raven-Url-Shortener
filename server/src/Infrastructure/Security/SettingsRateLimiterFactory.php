@@ -12,8 +12,8 @@ use Symfony\Component\RateLimiter\Storage\StorageInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
 /**
- * Sliding window limiter of one minute whose limit is a setting of the instance (see RateLimitSettings), read each
- *  time a limiter is created, so a change of the administrator applies to the next request without a restart.
+ * Limiter whose limit is a setting of the instance (see RateLimit), read each time a limiter is
+ *  created, so a change of the administrator applies to the next request without a restart.
  *  The windows stay in the same storage whatever the limit: lowering it applies to the requests already counted.
  * A limit of 0, which only the webhooks of the links accept, never reaches the factory: LinkDestinationGuard then
  *  skips the limiter.
@@ -39,11 +39,12 @@ final readonly class SettingsRateLimiterFactory implements RateLimiterFactoryInt
      */
     public function create(?string $key = null): LimiterInterface
     {
+        $settings = $this->settings->get();
         $factory = new RateLimiterFactory([
             'id' => $this->rateLimit->value,
-            'policy' => 'sliding_window',
-            'limit' => $this->rateLimit->limitIn($this->settings->get()->rateLimits),
-            'interval' => '1 minute'
+            'policy' => $this->rateLimit->getPolicy(),
+            'limit' => $this->rateLimit->limitIn($settings),
+            'interval' => $this->rateLimit->getInterval($settings)
         ], $this->storage, $this->lockFactory);
 
         return $factory->create($key);

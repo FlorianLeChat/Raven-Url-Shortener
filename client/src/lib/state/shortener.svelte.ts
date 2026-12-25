@@ -1,12 +1,11 @@
 import { access } from "./access.svelte.js";
-import { isLinkIdentifier } from "../../params.js";
 import { solveCaptcha } from "#lib/api/captcha.js";
 import { findWebhookService } from "#lib/config/webhooks.js";
 import { isSuspectedUrl } from "#lib/utils/safe-browsing.js";
 import { createLink, isSlugAvailable } from "#lib/api/links.js";
-import { MAX_ADDRESSES, PASSWORD_BYTES, MAX_VISITS_RANGE } from "#lib/config/shortener.js";
-import { findAddressProblem, splitAddresses, type AddressProblem } from "#lib/utils/url.js";
+import { PASSWORD_BYTES, MAX_VISITS_RANGE } from "#lib/config/shortener.js";
 import { expirationIn, expirationRange, isExpirationAccepted } from "#lib/utils/expiration.js";
+import { isSlugAccepted, splitAddresses, findAddressProblem, type AddressProblem } from "#lib/utils/url.js";
 import type {
     Link,
     ApiError,
@@ -209,10 +208,10 @@ class LinkOptions
         return this.password === this.passwordConfirmation ? null : "mismatch";
     } );
 
-    /** Problem of the expiration section: the API accepts a date between tomorrow and one year from now. */
+    /** Problem of the expiration section: the API accepts a date from tomorrow to the limit of the instance. */
     expirationProblem = $derived.by( (): "missing" | "range" | null =>
     {
-        if ( !this.expirationEnabled )
+        if ( !this.expirationActive )
         {
             return null;
         }
@@ -223,7 +222,7 @@ class LinkOptions
         }
 
         const time = Date.parse( this.expiresAt );
-        const isInRange = isExpirationAccepted( time );
+        const isInRange = isExpirationAccepted( time, access.expirationDays );
 
         return isInRange ? null : "range";
     } );
@@ -242,7 +241,7 @@ class LinkOptions
 
     /** Whether the links end by themselves, on a date or after some visits, both valid. */
     hasEnd = $derived(
-        ( this.expirationEnabled && this.expirationProblem === null )
+        ( this.expirationActive && this.expirationProblem === null )
         || ( this.maxVisitsEnabled && this.maxVisitsProblem === null )
     );
 
@@ -281,19 +280,25 @@ class LinkOptions
     /** Earliest expiration date the API accepts, as a `datetime-local` value. */
     get expirationMin(): string
     {
-        return expirationRange().min;
+        return expirationRange( access.expirationDays ).min;
     }
 
     /** Latest expiration date the API accepts, as a `datetime-local` value. */
     get expirationMax(): string
     {
-        return expirationRange().max;
+        return expirationRange( access.expirationDays ).max;
     }
 
     /** Whether the reminder address is sent: it needs a new key, since one the reader holds keeps its own. */
     get reminderActive(): boolean
     {
         return this.hasNewKey && this.reminderEmail.trim() !== "";
+    }
+
+    /** Whether the links expire: a date chosen before the reader took their administrator key back is not sent. */
+    get expirationActive(): boolean
+    {
+        return this.expirationEnabled && access.canUseExpiration;
     }
 
     /** Whether the webhook is sent: it needs a new key, as the reminder address does. */
@@ -326,7 +331,7 @@ class LinkOptions
     setExpirationIn( days: number )
     {
         this.expirationEnabled = true;
-        this.expiresAt = expirationIn( days );
+        this.expiresAt = expirationIn( days, access.expirationDays );
     }
 
     /**
@@ -345,7 +350,7 @@ class LinkOptions
             input.password = this.password;
         }
 
-        if ( this.expirationEnabled && this.expiresAt !== "" )
+        if ( this.expirationActive && this.expiresAt !== "" )
         {
             input.expiresAt = toIsoDate( this.expiresAt );
         }
@@ -450,8 +455,8 @@ class Shortener
      */
     readonly #slugAnswers = new Map<string, boolean>();
 
-    /** Number of rows that still accept an address. */
-    remaining = $derived( MAX_ADDRESSES - this.rows.length );
+    /** Number of rows that still accept an address, within what the administrator lets one submission hold. */
+    remaining = $derived( Math.max( 0, access.limits.batchSize - this.rows.length ) );
 
     /** Choice of the key narrowed to what applies (see `keyChoice`). */
     readonly #keyChoice = $derived.by( (): KeyChoice =>
@@ -530,14 +535,14 @@ class Shortener
     {
         const isSlugTaken = row.takenSlug !== null && row.takenSlug === row.slug.trim();
 
-        return findAddressProblem( row.url, row.slug ) ?? ( isSlugTaken ? "taken" : null );
+        return findAddressProblem( row.url, row.slug, access.slugLength ) ?? ( isSlugTaken ? "taken" : null );
     }
 
     /**
      * Asks the API whether the custom slug of a row is free, and marks it taken when another link holds it. An empty
-     * or malformed slug is not sent: the row already says what is wrong with it. An answer that comes back after the
-     * reader changed the slug is dropped, and a missing answer marks nothing, since the creation request decides. A
-     * slug already checked reuses its answer without a request.
+     * slug, or one the API would refuse, is not sent: the row already says what is wrong with it. An answer that comes
+     * back after the reader changed the slug is dropped, and a missing answer marks nothing, since the creation request
+     * decides. A slug already checked reuses its answer without a request.
      *
      * @param id Identifier of the row.
      */
@@ -545,7 +550,7 @@ class Shortener
     {
         const slug = this.rows.find( ( row ) => row.id === id )?.slug.trim() ?? "";
 
-        if ( !isLinkIdentifier( slug ) )
+        if ( !isSlugAccepted( slug, access.slugLength ) )
         {
             return;
         }

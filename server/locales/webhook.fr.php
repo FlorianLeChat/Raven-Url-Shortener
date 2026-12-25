@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'api_management_required' => 'Un webhook, un serveur MQTT ou un courriel de rappel nécessite la gestion par '
+    'api_management_required' => 'Un webhook, un serveur MQTT ou une adresse de rappel nécessite la gestion par '
         . 'API : activez l\'option « apiManagement ».',
     'format_mismatch' => 'Cette adresse n\'est pas celle d\'un webhook %service%. '
         . 'Copiez celle que %service% vous donne.',
@@ -22,7 +22,7 @@ return [
     'event.link.expired' => 'Lien court expiré',
     'event.link.api_key_expiring' => 'Clé de gestion bientôt expirée',
     'event.link.api_key_expired' => 'Clé de gestion expirée',
-    'event.link.trusted' => 'Lien court marqué comme fiable',
+    'event.link.trusted' => 'Confiance accordée à un lien court',
     'event.link.reported' => 'Lien court signalé',
     'event.link.report_reviewed' => 'Signalement d\'un lien court traité',
     'event.link.trust_requested' => 'Confiance demandée pour un lien court',
@@ -52,7 +52,7 @@ return [
 
     'changed.id' => 'identifiant',
     'changed.url' => 'adresse cible',
-    'changed.slug' => 'slug',
+    'changed.slug' => 'segment d\'adresse',
     'changed.enabled' => 'activation',
     'changed.trusted' => 'confiance',
     'changed.options.password' => 'mot de passe',
@@ -61,7 +61,7 @@ return [
     'changed.options.maxVisitsAction' => 'action à la limite de visites',
     'changed.options.apiManagement' => 'gestion par clé',
     'changed.options.apiKey' => 'clé de gestion',
-    'changed.options.reminder' => 'courriel de rappel',
+    'changed.options.reminder' => 'adresse de rappel',
     'changed.options.webhook' => 'webhook',
     'changed.options.mqtt' => 'serveur MQTT'
 ];

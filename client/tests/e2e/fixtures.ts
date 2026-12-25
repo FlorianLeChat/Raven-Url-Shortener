@@ -25,6 +25,20 @@ export const TARGET = "https://www.example.org/guide";
 export const api = ( path: string ): string => `${ API_URL }${ path }`;
 
 /**
+ * Builds a page of a list as the API answers it, twenty items at a time.
+ *
+ * @param items Every item of the list.
+ * @param page Page to answer, from 1.
+ * @author Claude
+ */
+export const pageBody = ( items: unknown[], page = 1 ) => ( {
+    items: items.slice( ( page - 1 ) * 20, page * 20 ),
+    total: items.length,
+    page,
+    pageSize: 20
+} );
+
+/**
  * Builds a link as the API describes it: enabled, neither reported nor trusted, without any option.
  *
  * @param overrides Fields that differ, `options` merged into the default options.
@@ -120,11 +134,48 @@ export const serveCaptcha = ( page: Page ) =>
  */
 const ADMIN_SETTINGS = {
     frontendUrl: "https://url.raven.test",
+    expirationDays: 365,
     mqttTlsPortsOnly: true,
     maxLinksPerKey: 100,
+    randomSlugLength: 8,
+    reservedSlugs: [ "login", "paypal" ],
+    trustedDomains: [ "wikipedia.org" ],
+    linkQuotas: {
+        perClient: 10,
+        perBlock: 100,
+        perSite: 10,
+        perClientSite: 5,
+        checksPerClient: 30,
+        checksPerBlock: 300,
+        batchSize: 10
+    },
+    targetCheck: { enabled: true, acceptedStatuses: [ "200-299" ], maxRedirects: 1 },
+    customSlugs: { minLength: 1, maxLength: 50, reuse: false },
+    managementKeys: { validityMonths: 3, graceDays: 30 },
+    reports: {
+        clientDays: 30,
+        perClientDaily: 10,
+        lockingReports: 3,
+        trustedMax: 10,
+        lockOnThreat: true,
+        freezeLinks: true,
+        emailDays: 30,
+        retentionDays: 365
+    },
+    statistics: { retentionDays: 365, referrerHosts: 100 },
+    unvisitedLinks: { enabled: true, days: 365 },
     privateApi: { enabled: false, allowedOrigins: [], hasKey: false },
-    safeBrowsing: { enabled: false, hasApiKey: false, blockWhenUnavailable: true },
-    rateLimits: { enabled: false, readApi: 60, writeApi: 30, webhook: 60 },
+    safeBrowsing: { enabled: false, hasApiKey: false, blockWhenUnavailable: true, checksPerClient: 200 },
+    rateLimits: {
+        enabled: false,
+        readApi: 60,
+        writeApi: 30,
+        webhook: 60,
+        passwordChecks: 20,
+        passwordFailures: 10,
+        linkPasswordFailures: 100
+    },
+    trustRequests: { delayDays: 30, retentionDays: 365 },
     smtp: { enabled: false, host: "", port: 587, implicitTls: false, username: "", hasPassword: false },
     operatorWebhook: { enabled: false, url: "", format: "generic", events: [], hasSecret: false },
     operatorMqtt: {
@@ -145,21 +196,44 @@ const ADMIN_SETTINGS = {
 /**
  * Body of `GET /v1/instance` and `PATCH /v1/instance`: every feature open and an anonymous caller, unless the test
  * says otherwise. The anti-robot check is on, as in production, so its request is exercised, and the analytics are
- * off, so their script is never loaded. An administrator also reads the settings of the instance, at their defaults.
+ * off, so their script is never loaded. The facts of the legal documents are filled in. An administrator also reads the
+ * settings of the instance, at their defaults.
  *
  * @param features Features that differ from an open instance.
  * @param caller Rights of the credential the request sent.
  * @author Claude
  */
 export const instanceBody = (
-    features: Partial<Record<"linkCreation" | "webhooks" | "mqtt", boolean>> = {},
+    features: Partial<Record<"linkCreation" | "webhooks" | "mqtt" | "expiration", boolean>> = {},
     caller: { admin?: boolean; capabilities?: string[] } = {}
 ) => ( {
     initialized: true,
     version: "1.2.3",
-    features: { linkCreation: true, webhooks: true, mqtt: true, ...features },
+    features: { linkCreation: true, webhooks: true, mqtt: true, expiration: true, ...features },
+    limits: {
+        batchSize: 10,
+        slugMinLength: 1,
+        slugMaxLength: 50,
+        expirationDays: 365,
+        passwordFailures: 10,
+        reportEmailDays: 30,
+        reportDays: 365,
+        trustDelayDays: 30,
+        trustDays: 365,
+        keyValidityMonths: 3,
+        keyGraceDays: 30,
+        statisticsDays: 365,
+        unvisitedDays: 365
+    },
     captcha: { enabled: true },
     analytics: { enabled: false, endpoint: "", projectId: "", environment: "", respectDnt: true },
+    legal: {
+        publisher: "Raven Association",
+        contact: "contact@raven.test",
+        host: "Raven Hosting, 1 Nest Street, Paris",
+        country: "FR",
+        jurisdiction: "Paris"
+    },
     caller: { admin: false, capabilities: [], ...caller },
     updatedAt: null,
     ...( caller.admin ? { settings: ADMIN_SETTINGS } : {} )
@@ -200,7 +274,7 @@ const visitStatistics = ( days: number ) => ( {
     browsers: [ { name: "chrome", visits: 5 }, { name: "firefox", visits: 4 } ],
     operatingSystems: [ { name: "android", visits: 5 }, { name: "linux", visits: 4 } ],
     devices: [ { name: "mobile", visits: 5 }, { name: "desktop", visits: 4 } ],
-    referrers: { direct: 4, external: 5, hosts: [ { host: "linkedin.com", visits: 5 } ] }
+    referrers: { direct: 4, external: 5, hosts: [ { host: "linkedin.com", visits: 3 }, { host: "other", visits: 2 } ] }
 } );
 
 /**
@@ -288,8 +362,8 @@ export const test = base.extend<{ isolateNetwork: undefined }>( {
             await route.abort( "blockedbyclient" );
         } );
         await context.route( api( "/v1/instance" ), ( route ) => route.fulfill( { json: instanceBody() } ) );
-        await context.route( api( "/v1/report?status=pending" ), ( route ) => route.fulfill( { json: [] } ) );
-        await context.route( api( "/v1/trust-request?status=pending" ), ( route ) => route.fulfill( { json: [] } ) );
+        await context.route( `${ api( "/v1/report" ) }?*`, ( route ) => route.fulfill( { json: pageBody( [] ) } ) );
+        await context.route( `${ api( "/v1/trust-request" ) }?*`, ( route ) => route.fulfill( { json: pageBody( [] ) } ) );
 
         await use( undefined );
 

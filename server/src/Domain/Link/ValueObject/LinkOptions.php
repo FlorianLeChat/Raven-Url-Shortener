@@ -36,13 +36,13 @@ final readonly class LinkOptions
     /**
      * Message of the `validators` domain for a value too short.
      */
-    private const string TOO_SHORT_MESSAGE = 'This value is too short. It should have {{ limit }} character or more.'
+    public const string TOO_SHORT_MESSAGE = 'This value is too short. It should have {{ limit }} character or more.'
         . '|This value is too short. It should have {{ limit }} characters or more.';
 
     /**
      * Message of the `validators` domain for a value too long.
      */
-    private const string TOO_LONG_MESSAGE = 'This value is too long. It should have {{ limit }} character or less.'
+    public const string TOO_LONG_MESSAGE = 'This value is too long. It should have {{ limit }} character or less.'
         . '|This value is too long. It should have {{ limit }} characters or less.';
 
     /**

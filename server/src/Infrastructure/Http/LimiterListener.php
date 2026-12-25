@@ -18,8 +18,9 @@ use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 /**
  * Limits the number of API requests per client, with separate limits for reads and writes.
  *  A client is an IPv4 address or an IPv6 /64 prefix (see ClientKey).
- * The limits fail open: when Valkey, their only store in production, cannot be reached, the cache reads
- *  an empty window and logs a `warning` on the `cache` channel, so the request passes.
+ * In production, the limits count in Valkey and in the database, which takes over when Valkey is down (see
+ *  `config/packages/cache.php`). They fail open: when neither can be reached, the cache reads an empty window and logs a
+ *  `warning` on the `cache` channel, so the request passes.
  * Only registered in the production environment (see `config/services.php`).
  *
  * @see https://symfony.com/doc/current/rate_limiter.html#rate-limiting-in-action

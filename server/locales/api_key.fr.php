@@ -5,7 +5,7 @@ return [
     'expired' => 'Cette clé de gestion a expiré. '
         . 'Remplacez-la avec « POST /v1/link/{identifier}/api-key/rotate » avant le %deadline%, '
         . 'sans quoi ses liens ne pourront plus être gérés.',
-    'expired_for_good' => 'Cette clé de gestion a expiré il y a plus de 30 jours : ses liens ne peuvent plus '
+    'expired_for_good' => 'Cette clé de gestion a expiré et ne peut plus être remplacée : ses liens ne peuvent plus '
         . 'être gérés.',
     'full' => 'Cette clé de gestion gère déjà %limit% liens courts, le maximum autorisé par cette instance.',
     'invalid' => 'Cette clé n\'est pas valide. Vérifiez-la et réessayez.',

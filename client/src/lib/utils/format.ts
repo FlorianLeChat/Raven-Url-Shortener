@@ -13,6 +13,16 @@ const MICROSECONDS = /\.\d+$/;
 const FORMAT_REGIONS: Record<Locale, string> = { en: "en-GB", fr: "fr-FR" };
 
 /**
+ * Names a country in the reader's language.
+ *
+ * @param code ISO 3166-1 code of two capital letters.
+ * @returns The name, such as "Allemagne", or the code when the browser does not know it.
+ * @author Claude
+ */
+export const formatCountry = ( code: string ): string =>
+    new Intl.DisplayNames( formatLocale(), { type: "region" } ).of( code ) ?? code;
+
+/**
  * A date and its time at minute precision, as every date and time of the site shows them.
  *
  * @author Claude
@@ -58,8 +68,27 @@ export const readApiDate = ( value: ApiDate ): Date =>
  * @returns The date and time, such as "6 janv. 2027, 18:00".
  * @author Claude
  */
-export const formatApiDate = ( value: ApiDate ): string =>
-    new Intl.DateTimeFormat( formatLocale(), { ...DATE_TIME, timeZone: "UTC" } ).format( readApiDate( value ) );
+export const formatApiDate = ( value: ApiDate ): string => formatWallTime( readApiDate( value ) );
+
+/**
+ * Formats a date `readApiDate()` read, or one computed from it, with the wall time of the API.
+ *
+ * @param date Date holding the wall time of the API as UTC.
+ * @returns The date and time, such as "6 Jan 2027, 18:00".
+ * @author Claude
+ */
+export const formatWallTime = ( date: Date ): string =>
+    new Intl.DateTimeFormat( formatLocale(), { ...DATE_TIME, timeZone: "UTC" } ).format( date );
+
+/**
+ * Writes a duration in the language of the site, its unit in full: "3 months", "1 day".
+ *
+ * @param count Number of units.
+ * @param unit Unit counted.
+ * @author Claude
+ */
+export const formatDuration = ( count: number, unit: "day" | "month" ): string =>
+    new Intl.NumberFormat( formatLocale(), { style: "unit", unit, unitDisplay: "long" } ).format( count );
 
 /**
  * Formats a date and time the reader typed, in their locale and their own time zone.

@@ -18,10 +18,12 @@ use App\Domain\Link\Service\ManagementKeys;
 use App\Domain\Link\Exception\InvalidApiKey;
 use App\Domain\Link\Port\LinkEventPublisher;
 use App\Domain\Link\Service\LinkAccessGuard;
+use App\Domain\Report\Port\ReportRepository;
 use App\Tests\Mock\InMemoryApiKeyRepository;
 use App\Domain\Link\Exception\ManagementKeyFull;
-use App\Tests\Mock\InMemoryInstanceSettingsRepository;
+use App\Domain\Trust\Port\TrustRequestRepository;
 use App\Domain\Instance\Service\SafeBrowsingKeyCheck;
+use App\Tests\Mock\InMemoryInstanceSettingsRepository;
 use App\Domain\Instance\Service\InstanceSettingsService;
 
 /**
@@ -64,6 +66,7 @@ final class LinkKeyServiceTest extends TestCase
         $links = new InMemoryLinkRepository();
         $settings = new InstanceSettingsService(
             $this->settings,
+            $links,
             new SafeBrowsingKeyCheck($this->createStub(ThreatChecker::class))
         );
 
@@ -72,7 +75,12 @@ final class LinkKeyServiceTest extends TestCase
             $links,
             $this->apiKeys,
             $this->managementKeys,
-            new LinkAccessGuard($audit),
+            new LinkAccessGuard(
+                $audit,
+                $this->createStub(ReportRepository::class),
+                $this->createStub(TrustRequestRepository::class),
+                $settings
+            ),
             $this->createStub(LinkEventPublisher::class)
         );
     }

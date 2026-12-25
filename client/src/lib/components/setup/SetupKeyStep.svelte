@@ -1,10 +1,11 @@
 <script lang="ts">
     /**
-     * Last step of the setup page: the administrator key, shown this once, in the amber of a secret, with the
-     * copy, download and "I saved it" buttons of every secret (see SecretActions); the last one, or the download, unlocks
-     * the way to the home page. Leaving the page before that is held by SetupPage. The console command that
-     * replaces a lost key moves to a line of its own rather than split at its spaces. Its frame is hand-written: the
-     * Flowbite card always renders a `<div>`, and this one is a labelled `<section>`.
+     * Last step of the setup page: the administrator key, shown this once, in the amber of a secret, with the copy,
+     * download and "I saved it" buttons of every secret (see SecretActions); the last one, or the download, unlocks the
+     * way to the home page. The download is the glowing main button until then, and the way home takes the glow after.
+     * Leaving the page before that is held by SetupPage. The console command that replaces a lost key moves to a line
+     * of its own rather than split at its spaces. Its frame is hand-written: the Flowbite card always renders a
+     * `<div>`, and this one is a labelled `<section>`.
      *
      * @author Claude
      */
@@ -87,6 +88,7 @@
             text={apiKey}
             downloadLabel={m.results_secret_download()}
             savedLabel={m.common_saved_it()}
+            prominent={!saved}
             ondownload={download}
             onsaved={confirm}
         />
@@ -104,9 +106,9 @@
 
             <Button
                 id={finishId}
-                class={`gap-2 ${ GLOW_BUTTON }`}
-                color="primary"
-                shadow
+                class={`gap-2 ${ saved ? GLOW_BUTTON : "" }`}
+                color={saved ? "primary" : "alternative"}
+                shadow={saved}
                 disabled={!saved}
                 aria-describedby={!saved ? hintId : undefined}
                 onclick={onfinish}

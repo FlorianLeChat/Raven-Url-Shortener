@@ -1,14 +1,7 @@
 import * as m from "#lib/locales/messages.js";
 import type { LinkEvent } from "#lib/api/types.js";
+import { describeSlugProblem } from "#lib/utils/limits.js";
 import type { RowProblem } from "#lib/state/shortener.svelte.js";
-
-/**
- * Most addresses one submission accepts. The API takes one link per request, so the limit keeps a
- * submission short; it is not an API rule.
- *
- * @author Claude
- */
-export const MAX_ADDRESSES = 10;
 
 /**
  * Password length the API accepts, counted in UTF-8 bytes as bcrypt reads them.
@@ -72,6 +65,6 @@ export const ADDRESS_PROBLEMS: Record<RowProblem, () => string> = {
     domain: m.addresses_problem_domain,
     scheme: m.addresses_problem_scheme,
     invalid: m.addresses_problem_invalid,
-    slug: m.addresses_problem_slug,
+    slug: describeSlugProblem,
     taken: m.addresses_problem_taken
 };

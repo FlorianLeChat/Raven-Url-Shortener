@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Link\Service;
 
 use DateTimeImmutable;
+use App\Domain\Shared\Page;
 use Random\RandomException;
 use App\Domain\Shared\Caller;
 use App\Domain\Link\Entity\Link;
@@ -12,11 +13,9 @@ use App\Domain\Link\Enum\LinkEvent;
 use App\Domain\Link\Entity\LinkApiKey;
 use App\Domain\Shared\ValidationFailed;
 use App\Domain\Link\Port\LinkRepository;
-use App\Domain\Link\ValueObject\LinkPage;
 use App\Domain\Link\Port\ApiKeyRepository;
 use App\Domain\Link\Exception\InvalidApiKey;
 use App\Domain\Link\Port\LinkEventPublisher;
-use App\Domain\Link\Factory\LinkApiKeyFactory;
 use App\Domain\Link\Exception\LinkApiKeyMissing;
 use App\Domain\Link\Exception\ManagementKeyFull;
 use App\Domain\Link\Exception\LinkAlreadyAttached;
@@ -32,13 +31,6 @@ use App\Domain\Link\Exception\ManagementKeyNotShared;
  */
 final readonly class LinkKeyService
 {
-    /**
-     * Links on a page of the list.
-     *
-     * @author Claude
-     */
-    public const int PAGE_SIZE = 20;
-
     public function __construct(
         private LinkRepository $links,
         private ApiKeyRepository $apiKeys,
@@ -52,20 +44,21 @@ final readonly class LinkKeyService
      * Answers a page of the links managed by the key of this one, itself included, the most recent first, disabled
      *  and reported links among them.
      * @throws LinkApiKeyMissing When an administrator reads the key of a link without API key.
-     * @throws ValidationFailed When the page is below 1.
+     * @throws ValidationFailed When the page is below 1 or above Page::MAX_NUMBER.
+     *
+     * @return Page<Link>
      *
      * @author Claude
      */
-    public function listLinks(Caller $caller, Link $link, int $page): LinkPage
+    public function listLinks(Caller $caller, Link $link, int $page): Page
     {
         $this->accessGuard->checkReading($caller, $link);
 
-        LinkPage::checkPage($page);
-
+        $offset = Page::getOffset($page);
         $apiKey = $link->apiKey ?? throw new LinkApiKeyMissing();
-        $links = $this->apiKeys->findLinks($apiKey, ($page - 1) * self::PAGE_SIZE, self::PAGE_SIZE);
+        $links = $this->apiKeys->findLinks($apiKey, $offset, Page::SIZE);
 
-        return new LinkPage($links, $this->apiKeys->countLinks($apiKey), $page, self::PAGE_SIZE);
+        return new Page($links, $this->apiKeys->countLinks($apiKey), $page);
     }
 
     /**
@@ -131,8 +124,9 @@ final readonly class LinkKeyService
     }
 
     /**
-     * Gives the link a new key of its own, valid for three months, whose clear value is on the returned link, once.
-     *  The webhook, the MQTT broker and the reminder address stay with the shared key: the new one starts without any.
+     * Gives the link a new key of its own, whose clear value is on the returned link, once (see
+     *  ManagementKeys::issue()). The webhook, the MQTT broker and the reminder address stay with the shared key: the
+     *  new one starts without any.
      * @throws LinkApiKeyMissing When an administrator detaches a link without API key.
      * @throws ManagementKeyNotShared When the key manages no other link.
      * @throws RandomException
@@ -152,7 +146,7 @@ final readonly class LinkKeyService
                 throw new ManagementKeyNotShared();
             }
 
-            $this->move($link, LinkApiKeyFactory::create());
+            $this->move($link, $this->managementKeys->issue());
         });
 
         return $link;

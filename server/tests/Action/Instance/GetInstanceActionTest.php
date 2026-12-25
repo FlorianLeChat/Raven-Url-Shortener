@@ -57,12 +57,34 @@ final class GetInstanceActionTest extends WebTestCase
         $anonymous = $this->getInstance();
 
         self::assertTrue($anonymous['initialized']);
-        self::assertSame(['linkCreation' => true, 'webhooks' => true, 'mqtt' => true], $anonymous['features']);
+        self::assertSame(
+            ['linkCreation' => true, 'webhooks' => true, 'mqtt' => true, 'expiration' => true],
+            $anonymous['features']
+        );
+        self::assertSame([
+            'batchSize' => 10,
+            'slugMinLength' => 1,
+            'slugMaxLength' => 50,
+            'expirationDays' => 365,
+            'passwordFailures' => 10,
+            'reportEmailDays' => 30,
+            'reportDays' => 365,
+            'trustDelayDays' => 30,
+            'trustDays' => 365,
+            'keyValidityMonths' => 3,
+            'keyGraceDays' => 30,
+            'statisticsDays' => 365,
+            'unvisitedDays' => 365
+        ], $anonymous['limits']);
         self::assertSame(['admin' => false, 'capabilities' => []], $anonymous['caller']);
         self::assertNull($anonymous['updatedAt']);
         self::assertSame($_ENV['VERSION'], $anonymous['version']);
         self::assertSame(['enabled' => false], $anonymous['captcha']);
         self::assertFalse($anonymous['analytics']['enabled']);
+        self::assertSame(
+            ['publisher' => '', 'contact' => '', 'host' => '', 'country' => '', 'jurisdiction' => ''],
+            $anonymous['legal']
+        );
         self::assertArrayNotHasKey('settings', $anonymous);
 
         $accessKey = $this->getInstance(['HTTP_X-RVN-Api-Key' => 'ysvT1q67SCh7h+jAqC/gbrISbIMsuCBONZL4sK8/Urs=']);

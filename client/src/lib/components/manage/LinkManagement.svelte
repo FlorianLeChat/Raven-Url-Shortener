@@ -19,6 +19,7 @@
     import * as m from "#lib/locales/messages.js";
     import LinkActions from "./LinkActions.svelte";
     import Tabs from "flowbite-svelte/Tabs.svelte";
+    import { keyGrace } from "#lib/utils/limits.js";
     import LinkIdentity from "./LinkIdentity.svelte";
     import LinkOverview from "./LinkOverview.svelte";
     import LinkSettings from "./LinkSettings.svelte";
@@ -106,7 +107,7 @@
     <div class="mt-6">
         <KeyRotationAlert
             title={m.manage_key_expiring_title( { date: formatApiDate( keyExpiresAt ) } )}
-            text={m.manage_key_expiring_text()}
+            text={m.manage_key_expiring_text( { grace: keyGrace() } )}
             label={m.manage_key_expiring_run()}
             run={() => replaceLinkPart( link.id, manager.key, "api-key" )}
             ondone={( data ) => manager.update( data )}

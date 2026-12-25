@@ -13,11 +13,11 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
 /**
- * Gives each client (see ClientKey) 200 checks a day with Google Safe Browsing, whether the API limits are on or not
- *  (see `config/packages/rate_limiter.php`), so one client cannot use up the quota of the instance and close the
- *  creation of links to everyone. Clients spread over many addresses still can.
- * An access key granting `rate_limit_bypass` is not counted, as for the API limits. The limit fails open like them when
- *  Valkey is down (see LimiterListener).
+ * Gives each client (see ClientKey) the checks with Google Safe Browsing the administrator allows over 24 hours (see
+ *  SafeBrowsingSettings), whether the API limits are on or not, so one client cannot use up the quota of the instance
+ *  and close the creation of links to everyone. Clients spread over many addresses still can.
+ * An access key granting `rate_limit_bypass` is not counted, as for the API limits. The limit fails open like them (see
+ *  LimiterListener).
  *
  * @author Claude
  */

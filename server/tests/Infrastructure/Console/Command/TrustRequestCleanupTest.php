@@ -10,6 +10,7 @@ use App\Domain\Link\Entity\Link;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Domain\Trust\Entity\TrustRequest;
 use App\Domain\Trust\Enum\TrustRequestStatus;
+use App\Domain\Instance\Entity\InstanceSettings;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
@@ -35,10 +36,14 @@ final class TrustRequestCleanupTest extends KernelTestCase
 
         self::assertNotNull($link);
 
+        self::changeSettings(static function (InstanceSettings $settings): void {
+            $settings->trustRequests->retentionDays = 200;
+        });
+
         $reviews = [
             'Pending request' => [TrustRequestStatus::Pending, null],
-            'Recent review' => [TrustRequestStatus::Rejected, '-10 days'],
-            'Old review' => [TrustRequestStatus::Accepted, '-400 days']
+            'Recent review' => [TrustRequestStatus::Rejected, '-190 days'],
+            'Old review' => [TrustRequestStatus::Accepted, '-210 days']
         ];
 
         foreach ($reviews as $reason => [$status, $reviewedAt]) {

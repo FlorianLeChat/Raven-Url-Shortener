@@ -63,10 +63,7 @@ final readonly class StatisticsService
     private function summarize(Period $period, ?Link $link = null): VisitSummary
     {
         $daily = self::fillDays($period, $this->visits->countByDay($period, $link));
-        $referrers = $this->visits->countBy(VisitDimension::ReferrerHost, $period, $link);
-        $directVisits = $referrers[''] ?? 0;
-
-        unset($referrers['']);
+        $origins = $this->visits->countOrigins($period, $link);
 
         return new VisitSummary(
             $period,
@@ -75,9 +72,9 @@ final readonly class StatisticsService
             $this->visits->countBy(VisitDimension::Browser, $period, $link),
             $this->visits->countBy(VisitDimension::OperatingSystem, $period, $link),
             $this->visits->countBy(VisitDimension::Device, $period, $link),
-            $directVisits,
-            array_sum($referrers),
-            array_slice($referrers, 0, self::REFERRER_HOSTS, true)
+            $origins['direct'],
+            $origins['external'],
+            $this->visits->findTopReferrers($period, self::REFERRER_HOSTS, $link)
         );
     }
 

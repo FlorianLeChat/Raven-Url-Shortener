@@ -163,6 +163,23 @@ final class PatchLinkActionTest extends WebTestCase
         self::assertStringContainsString('DUPLICATE_SLUG_ERROR', $content);
     }
 
+    public function testPatchUrlPastTheLimitOfTheDay(): void
+    {
+        for ($change = 1; $change <= 10; $change++) {
+            $this->patchField('url', sprintf('https://www.site-%d.com/', $change));
+        }
+
+        $this->client->request('PATCH', '/v1/link/test1', server: [
+            'HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='
+        ] + self::JSON_HEADERS, content: '{"field":"url","value":"https://www.site-11.com/"}');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+        self::assertStringContainsString(
+            'Your network has already created 10 short links, or changed their address',
+            (string) $this->client->getResponse()->getContent()
+        );
+    }
+
     public function testPatchLinkWithValidData(): void
     {
         $this->client->request('PATCH', '/v1/link/0196cb17-b0f8-7e9c-b381-ef17aa05f3d9', server: [

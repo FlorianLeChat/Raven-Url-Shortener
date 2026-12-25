@@ -1,7 +1,8 @@
 <script lang="ts">
     /**
-     * Fields of the rate limits of the API: the read and the write requests a minute of each address. The limit of the
-     * destinations of the links applies whether these are on or not, so it has its own row (see `SettingsForm`).
+     * Fields of the rate limits of the API: the read and the write requests a minute of each address. The limits of
+     * the destinations and of the passwords of the links apply whether these are on or not, so they have their own rows
+     * (see `SettingsForm`).
      *
      * @author Claude
      */

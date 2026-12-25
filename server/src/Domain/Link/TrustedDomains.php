@@ -5,16 +5,23 @@ declare(strict_types=1);
 namespace App\Domain\Link;
 
 /**
- * Domains considered safe: their links skip the warning page, and visitors can still report them.
+ * Recognizes the addresses on a domain the administrator trusts (see LinkSettings::$trustedDomains): their links skip
+ *  the warning page, and visitors can still report them. In the default list, a domain where anybody
+ *  publishes a page, a form or a file, or whose customers have their own subdomain, stays out of the list, however known:
+ *  `sites.google.com` or `forms.microsoft.com` would otherwise carry a phishing page past the warning.
  *
  * @author Florian Trayon
  */
 final class TrustedDomains
 {
-    public const array DOMAINS = [
+    /**
+     * Domains trusted on a new instance.
+     *
+     * @author Claude
+     */
+    public const array DEFAULT_DOMAINS = [
         'dailymotion.com',
         'youtube.com',
-        'google.com',
         'ecosia.org',
         'x.com',
         'facebook.com',
@@ -24,29 +31,19 @@ final class TrustedDomains
         'spotify.com',
         'tiktok.com',
         'soundcloud.com',
-        'linkedin.com',
         'instagram.com',
         'whatsapp.com',
-        'microsoft.com',
         'apple.com',
         'amazon.com',
         'netflix.com',
         'paypal.com',
         'reddit.com',
-        'github.com',
-        'gitlab.com',
         'stackoverflow.com',
         'wikipedia.org',
         'bing.com',
         'yahoo.com',
-        'dropbox.com',
-        'zoom.us',
-        'slack.com',
-        'adobe.com',
-        'icloud.com',
         'pinterest.com',
         'ebay.com',
-        'shopify.com',
         'airbnb.com',
         'uber.com',
         'lyft.com',
@@ -55,24 +52,16 @@ final class TrustedDomains
         'bbc.com',
         'cnn.com',
         'openai.com',
-        'medium.com',
-        'notion.so',
         'quora.com',
         'coursera.org',
         'edx.org',
         'udemy.com',
         'kickstarter.com',
         'deezer.com',
-        'trello.com',
-        'asana.com',
-        'canva.com',
         'fiverr.com',
         'freelancer.com',
-        'wetransfer.com',
-        'tumblr.com',
         'telegram.org',
         'protonmail.com',
-        'icloud.com',
         'ycombinator.com',
         'producthunt.com',
         'hackernews.com',
@@ -80,11 +69,7 @@ final class TrustedDomains
         'rottentomatoes.com',
         'crunchbase.com',
         'indeed.com',
-        'glassdoor.com',
-        'salesforce.com',
-        'zendesk.com',
-        'figma.com',
-        'behance.net'
+        'glassdoor.com'
     ];
 
     /**
@@ -93,7 +78,7 @@ final class TrustedDomains
      *
      * @author Claude
      */
-    private const array REDIRECTOR_PATHS = ['/url', '/redirect', '/l.php', '/away', '/out', '/exit'];
+    private const array REDIRECTOR_PATHS = ['/url', '/redirect', '/l.php', '/away', '/out', '/exit', '/ck/a'];
 
     /**
      * Another URL inside the path, the query or the fragment of a URL: a scheme, or `//` opening an address.
@@ -122,9 +107,11 @@ final class TrustedDomains
      *  redirect elsewhere is never trusted, whatever its host: a trusted domain sending its visitors to any site
      *  would let a link skip the warning page on the way to that site.
      *
+     * @param string[] $domains Trusted domains, in lowercase and without `www.`.
+     *
      * @author Florian Trayon
      */
-    public static function isTrusted(string $url): bool
+    public static function isTrusted(string $url, array $domains): bool
     {
         $host = parse_url($url, PHP_URL_HOST);
 
@@ -136,7 +123,7 @@ final class TrustedDomains
         $host = preg_replace('/^www\./i', '', $host);
 
         return array_any(
-            self::DOMAINS,
+            $domains,
             static fn (string $domain): bool => $host === $domain || str_ends_with($host, '.' . $domain)
         );
     }

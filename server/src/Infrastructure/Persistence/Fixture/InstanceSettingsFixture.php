@@ -49,7 +49,9 @@ final class InstanceSettingsFixture extends Fixture
     {
         $settings = new InstanceSettings();
 
-        $settings->frontendUrl = self::FRONTEND_URL;
+        $settings->website->frontendUrl = self::FRONTEND_URL;
+        $settings->captcha->enabled = false;
+        $settings->rateLimits->enabled = false;
         $settings->rateLimits->webhook = 5;
         $settings->operatorWebhook->enabled = true;
         $settings->operatorWebhook->url = self::OPERATOR_WEBHOOK;

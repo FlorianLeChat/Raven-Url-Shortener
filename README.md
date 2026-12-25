@@ -49,7 +49,7 @@ sequenceDiagram
     participant Redirection as Page de redirection
     participant Administrateur
 
-    Utilisateur->>Raccourcisseur: Je colle jusqu'à dix adresses et je choisis les options (mot de passe, expiration, limite de visites...)
+    Utilisateur->>Raccourcisseur: Je colle une ou plusieurs adresses et je choisis les options (mot de passe, expiration, limite de visites...)
     Utilisateur->>Raccourcisseur: Je prends une nouvelle clé de gestion pour tous mes liens, ou celle que j'ai déjà
     Raccourcisseur-->>Utilisateur: Mes liens courts, leurs QR codes et, si elle est nouvelle, la clé de gestion à enregistrer
 
@@ -98,7 +98,7 @@ sequenceDiagram
     participant Redirection as Redirection page
     participant Administrator
 
-    User->>Shortener: I paste up to ten addresses and pick the options (password, expiration, visit limit...)
+    User->>Shortener: I paste one or more addresses and pick the options (password, expiration, visit limit...)
     User->>Shortener: I take one new management key for all my links, or the one I already have
     Shortener-->>User: My short links, their QR codes and, if it is new, the management key to save
 

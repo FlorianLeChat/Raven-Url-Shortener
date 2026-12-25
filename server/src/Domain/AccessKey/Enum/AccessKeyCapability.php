@@ -16,6 +16,8 @@ enum AccessKeyCapability: string
     case RateLimitBypass = 'rate_limit_bypass';
     case CaptchaBypass = 'captcha_bypass';
     case TrustedLinks = 'trusted_links';
+    case ReservedSlugs = 'reserved_slugs';
+    case UnreachableUrls = 'unreachable_urls';
 
     /**
      * Values of every capability, as the `Choice` constraint of AccessKey lists them.

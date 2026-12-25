@@ -31,6 +31,14 @@ interface ReminderMailer
     public function findQueuedToken(string $email): ?string;
 
     /**
+     * Tells whether a confirmation can go to the address: it receives one a day, whatever the links and the keys that
+     *  name it, so nobody can flood someone else.
+     *
+     * @author Claude
+     */
+    public function canConfirm(string $email): bool;
+
+    /**
      * Queues the email asking to confirm the reminder address of the key, sent once the keys set to the same
      *  address meanwhile could join it (see findQueuedToken()).
      * @param string $token Clear confirmation token, whose hash the key holds.

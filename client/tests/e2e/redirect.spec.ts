@@ -66,6 +66,7 @@ test( "Follows a bare short link through the warning, reports it, then remembers
 
     await expect( page.getByRole( "radio", { name: "Ask me again" } ) ).toBeChecked();
     await expect( page.getByRole( "button", { name: "Continue to www.example.org" } ) ).toBeInViewport( { ratio: 1 } );
+    await expect( page.getByRole( "link", { name: "Don't open it" } ) ).toHaveAttribute( "href", /\/$|^\.\.?$/ );
 
     const reportToggle = page.getByRole( "button", { name: "Report this link" } );
 
@@ -82,7 +83,7 @@ test( "Follows a bare short link through the warning, reports it, then remembers
     await reason.fill( "The page copies the login form of my bank." );
     await page.getByLabel( "Your email address (optional)" ).fill( "jane@example.invalid" );
     await expect( send ).toBeDisabled();
-    await page.getByText( "I agree that my email address is kept" ).click();
+    await page.getByText( "I agree that my email address is kept until 30 days after the review" ).click();
     await send.click();
     await expect( page.getByText( "The domain of this email address cannot receive mail." ) ).toBeVisible();
 
@@ -128,7 +129,11 @@ test( "Follows a bare short link through the warning, reports it, then remembers
         await trustToggle.click();
     }
 
+    const undo = page.getByRole( "region", { name: "This link leads to" } ).getByRole( "link", { name: "Links you trust" } );
+
+    await expect( undo ).toHaveCount( 0 );
     await page.getByText( "Trust every link", { exact: true } ).click();
+    await expect( undo ).toBeVisible();
     await page.getByRole( "button", { name: "Continue to www.example.org" } ).click();
     await expect( page ).toHaveURL( TARGET );
 

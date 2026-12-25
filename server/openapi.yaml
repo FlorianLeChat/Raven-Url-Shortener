@@ -15,8 +15,8 @@ info:
 
         **By using this service, you accept our [legal notice](https://url.florian-dev.fr/legal).**
 
-        The administrator of the instance can turn rate limiting on. Each IPv4 address, or each IPv6 /64 prefix
-        (the block an internet provider gives a single subscriber), can then send a number of read requests and
+        The rate limits are on by default, and the administrator of the instance can turn them off. Each IPv4 address, or each IPv6 /64 prefix
+        (the block an internet provider gives a single subscriber), can send a number of read requests and
         a number of write requests per minute, both set by the administrator (see `PATCH /v1/instance`); the
         `X-RVN-RateLimit-Limit` header of each response gives the current one.
         These limits may change with the use and load of the service. To raise them for your own use,
@@ -48,10 +48,11 @@ info:
           you cannot read it again. You need it to update or delete the link. One key can manage several links:
           send it to `POST /v1/link` to create a link on it, or to `POST /v1/link/{identifier}/api-key/attach` to
           move an existing link to it. Its webhook, MQTT broker, reminder address and expiration date then apply to
-          all of them. It replaces neither the CAPTCHA nor the rate limit. It expires after three months
+          all of them. It replaces neither the CAPTCHA nor the rate limit. It expires after three months by default
           unless you rotate it first. Once expired, it gets `403` everywhere except on its own rotation,
-          which stays open for 30 days: the refusal gives the deadline in the
-          `X-RVN-Api-Key-Rotation-Deadline` header. After those 30 days, the key is replaced for good.
+          which stays open for 30 days by default: the refusal gives the deadline in the
+          `X-RVN-Api-Key-Rotation-Deadline` header. After that deadline, the key is replaced for good. The administrator
+          sets both durations, given by `GET /v1/instance` under `limits`.
         - **Link password** (`Authorization: Password <password>`): required to read the details of a
           password-protected link.
         - **Administrator API key** (`Authorization: Bearer <key>`): required by the administrator endpoints,
@@ -61,8 +62,8 @@ info:
           replaces the private API key and the link's password and API key, skips the CAPTCHA, and counts
           toward neither the rate limit nor the link's visit limit. It goes through the features closed for the
           instance (see `PATCH /v1/instance`), and skips the requests that check the target URL, the webhook and
-          the MQTT broker of a link it creates or updates. A link locked by a pending report still
-          waits for its review.
+          the MQTT broker of a link it creates or updates. A link locked by its pending reports still
+          waits for their review.
           An administrator endpoint checks this key before it looks for the resource: without the key, the answer
           is `401` or `403`, never `404`.
 
@@ -80,6 +81,8 @@ info:
         - `rate_limit_bypass`: the requests don't count toward the rate limit;
         - `captcha_bypass`: the requests need no CAPTCHA;
         - `trusted_links`: the links created or updated with the key are trusted and skip the warning page;
+        - `reserved_slugs`: a link can take a slug that holds a reserved word;
+        - `unreachable_urls`: the target URL of a link does not have to answer. Google Safe Browsing still checks it;
         - `admin`: the key is an administrator API key, sent as `Authorization: Bearer <key>` instead.
 
         In the `X-RVN-Api-Key` header, an access key never opens the administrator endpoints. An expired or
@@ -95,7 +98,7 @@ info:
 
         # CAPTCHA
 
-        When the administrator turns the CAPTCHA on (`captcha.enabled` in `GET /v1/instance`), whether the API
+        While the CAPTCHA is on (`captcha.enabled` in `GET /v1/instance`), as on a new instance, and whether the API
         is private or public, creating and reporting a link require a solved [ALTCHA](https://altcha.org/)
         proof-of-work challenge.
         Get a challenge from `GET /v1/captcha` and find the `number` for which the
@@ -117,7 +120,7 @@ info:
         The `Content-Language` response header gives the language used.
 
         A target URL that fails the check returns `UNREACHABLE_URL_ERROR` with the same message whatever the cause
-        (DNS failure, timeout, TLS error, private address, status other than `200`).
+        (DNS failure, timeout, TLS error, private address, status other than `2xx` or those the administrator accepts).
         A target URL suspected by Google Safe Browsing returns `UNSAFE_URL_ERROR`.
 
         The web server rejects a request body larger than 64 KB with `413`, before it reaches the API.
@@ -135,9 +138,29 @@ info:
         - `X-RVN-RateLimit-Remaining`: number of requests left in the window;
         - `X-RVN-RateLimit-Reset`: Unix timestamp when the window resets.
 
+        The quotas below are the defaults: the administrator changes them with `linkQuotas` in `PATCH /v1/instance`, and
+        they hold whether the rate limits are on or not.
+
+        Each address may also create 10 links over 24 hours, and each IPv6 /48 block 100. Beyond that, creating
+        a link returns `429` with `Retry-After` alone. A refused link does not count, while giving a link another custom slug
+        or another target URL counts as one. The administrator and the access keys
+        that grant `rate_limit_bypass` are not counted: ask an administrator for one to create more links.
+
+        One site may receive 10 new links over 24 hours from all clients together, and 5 from an IPv4 address or IPv6 /48
+        block.
+        Beyond that, creating a link to it, or changing the target URL of a link to it, returns `429` with `Retry-After`
+        alone. A site is a domain with its subdomains, or the part one person holds under a shared host: a subdomain of
+        `github.io`, a page of `docs.google.com`. When the target URL redirects, the site it leads to is counted too. A
+        trusted link is not counted, nor is a request sent with any access key or by the administrator.
+
         While the Google Safe Browsing check is on, each address may also have 200 target URLs checked over 24 hours,
-        whether the rate limits are on or not. Beyond that, creating a link or changing its target URL returns `429` with
-        `Retry-After` alone. The administrator and the access keys that grant `rate_limit_bypass` are not counted.
+        a number the administrator can change, whether the rate limits are on or not. Beyond that, creating a link or
+        changing its target URL returns `429` with `Retry-After` alone. The same keys are not counted.
+
+        Each address may also make the API request 30 target URLs and verify 30 webhooks or MQTT brokers over 24 hours,
+        and each IPv6 /48 block 300. Refused links count here. Beyond that, the request gets
+        `429` with `Retry-After` alone. The same keys are not counted, nor is a target URL sent with an access key that
+        grants `unreachable_urls`.
 
         # Webhooks and MQTT
 
@@ -226,8 +249,9 @@ info:
         A link's webhook must use HTTPS and cannot point to a private network address. It has 3 seconds
         to answer with a 2xx status, and redirections are not followed. It receives at most the number of
         requests per minute the administrator sets (`settings.rateLimits.webhook`, 0 meaning no limit) and
-        10 seconds of delivery per minute, retries included. A `discord` webhook also receives at most 30 messages per
-        minute, shared by the links that use the same address. Events beyond that are dropped, so an endpoint should
+        10 seconds of delivery per minute, retries included. The links that use the same address share that number of
+        requests, whatever its query, and the verification of a new webhook counts toward it. A `discord` webhook also
+        receives at most 30 messages per minute, shared the same way. Events beyond that are dropped, so an endpoint should
         answer at once and do its work afterwards. After 5 failed requests in a row, it stops receiving events until
         its owner updates it or a test request succeeds.
 
@@ -303,6 +327,10 @@ info:
         | `trust`, `untrust` | removes or restores the warning page | `link.updated`, and `link.trusted` on `trust` |
         | `delete` | deletes the link, after a confirmation | `link.deleted` with the reason `admin` |
 
+        `app:link release <slug>`, like `POST /v1/slug/release`, lets a new link take a slug that a deleted or renamed
+        link gave up. Without it, that slug stays refused with `DUPLICATE_SLUG_ERROR`, so a short link already shared
+        never leads to someone else's address.
+
         `app:link search <host>` lists the links to a host and its subdomains: `example.com` finds
         `www.example.com` but not `notexample.com`. With `--disable`, it disables every link it finds.
 
@@ -311,10 +339,10 @@ info:
         for only a few hours. Each check can take up to 5 seconds, so run it by hand at a quiet time.
 
         `app:link-threat-scan` checks the target URLs again with Google Safe Browsing, when the administrator
-        turned the check on, and files a report against each suspected link. The link is then locked until an
-        administrator reviews the report. The command leaves out the disabled, trusted and already reported links,
-        and, for 30 days, a link whose Safe Browsing report an administrator rejected, as long as its target URL
-        stays the same. It sends up to 500 URLs in a single request. It skips the links of a request Google gives no answer for, stops after three such
+        turned the check on, and files a report against each suspected link, trusted ones included. The link then loses its
+        trust and is locked until an administrator reviews the report. The command leaves out the disabled links and those
+        their reports already lock, and, for 30 days, a link whose Safe Browsing report an administrator rejected, as long as
+        its target URL stays the same. It sends up to 500 URLs in a single request. It skips the links of a request Google gives no answer for, stops after three such
         requests in a row, and then fails; the next run starts over.
 
         ## Reports
@@ -363,18 +391,19 @@ info:
         | `app:link-expiration-notice` | every hour | sends `link.expiring` and `link.expired` |
         | `app:api-key-expiration-notice` | every hour | sends `link.api_key_expiring` and `link.api_key_expired` |
         | `app:shortcut-cleanup` | every day | deletes the expired, unvisited or exhausted links |
-        | `app:api-keys-rotation` | every day | replaces the link API keys expired for more than 30 days |
+        | `app:api-keys-rotation` | every day | replaces the link API keys past their grace period, 30 days by default |
         | `app:reminder-emails-cleanup` | every day | erases the reminder emails left unconfirmed for 7 days |
         | `app:link-threat-scan` | every day, at 23:00 | reports the links suspected by Google Safe Browsing |
         | `app:reports-summary` | every day | emails the administrator the pending reports and suspected links |
-        | `app:reports-cleanup` | every day | erases reporter emails after 30 days, deletes reports after a year |
+        | `app:reports-cleanup` | every day | erases reporter emails after 30 days and reports after a year by default |
         | `app:trust-requests-summary` | every day | emails the administrator the number of pending trust requests |
-        | `app:trust-requests-cleanup` | every day | deletes the trust requests reviewed for more than a year |
+        | `app:trust-requests-cleanup` | every day | deletes the trust requests a year after their review by default |
         | `app:failed-messages-cleanup` | every day | deletes the failed messages kept for more than 30 days |
 
         `app:shortcut-cleanup` deletes a link expired for more than a day, a link left unvisited for a year
-        (counted from its creation if it was never visited), and a link out of visits whose creator chose
-        deletion in that case. `--dry-run` lists these links without deleting them. `app:reports-cleanup` counts
+        (counted from its creation if it was never visited; the administrator can change this delay or keep these
+        links), and a link out of visits whose creator chose deletion in that case. It leaves a link with a pending
+        report until the review. `--dry-run` lists these links without deleting them. `app:reports-cleanup` counts
         both delays from a report's review and keeps a pending report whatever its age. `app:api-keys-rotation`
         erases the reminder email of the keys it replaces, since their owner does not have the new key.
 servers:
@@ -399,8 +428,8 @@ tags:
         description: 'Proof-of-work challenges that write requests need when the CAPTCHA is enabled.'
     -   name: Report
         description: >-
-            Reports of malicious links. A link with a pending report is locked until an administrator
-            accepts or rejects the report.
+            Reports of malicious links. Three pending reports, or the number the administrator set, lock a link until
+            the review.
     -   name: Trust request
         description: >-
             Link owners ask an administrator to trust their link, so it skips the warning page.
@@ -464,7 +493,9 @@ paths:
             summary: 'Check slug availability'
             description: >-
                 Check that a custom slug is still free before you create a link with it. A missing or malformed slug,
-                which no link could use, gets `400` with the violations of the `slug` field.
+                which no link could use, gets `400` with the violations of the `slug` field. So does a slug that holds a
+                reserved word, unless the request sends the administrator API key or an access key that grants
+                `reserved_slugs`.
                 The answer is only a hint: another link can take the slug before yours is created.
             security:
                 -   {}
@@ -520,6 +551,77 @@ paths:
                     $ref: '#/components/responses/ValidationFailed'
                 '403':
                     $ref: '#/components/responses/PrivateApiForbidden'
+                '413':
+                    $ref: '#/components/responses/PayloadTooLarge'
+                '415':
+                    $ref: '#/components/responses/UnsupportedMediaType'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+    /v1/slug/release:
+        post:
+            tags:
+                - Slug
+            operationId: releaseSlug
+            summary: 'Release a slug a link gave up'
+            description: |
+                Make a slug available again after a deleted or renamed link gave it up. Without it, that slug is refused
+                for good, unless `customSlugs.reuse` is on in `PATCH /v1/instance`: the short links already shared could
+                otherwise lead to the address of someone else. The case of the slug counts. The console command
+                `app:link release` does the same. Administrators only: the request requires the administrator API key.
+            security:
+                -   AdminApiKeyAuth: []
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl -X POST https://api.url.florian-dev.fr/v1/slug/release \
+                            -H "Authorization: Bearer <administrator API key>" \
+                            -H "Content-Type: application/json" \
+                            -d '{"slug": "my-link"}'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required:
+                                - slug
+                            properties:
+                                slug:
+                                    $ref: '#/components/schemas/LinkSlug'
+                        example:
+                            slug: my-link
+            responses:
+                '204':
+                    description: 'Slug that a link can take again'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                '400':
+                    $ref: '#/components/responses/ValidationFailed'
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    $ref: '#/components/responses/AdminApiKeyInvalid'
+                '409':
+                    description: 'Slug that no link gave up'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                code: 409
+                                message: 'No link gave up this slug: it is free, or a link uses it.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '413':
                     $ref: '#/components/responses/PayloadTooLarge'
                 '415':
@@ -617,7 +719,7 @@ paths:
                     name: state
                     required: false
                     description: >-
-                        State of the links to list, all links when empty: `reported` (a report waits for its review),
+                        State of the links to list, all links when empty: `reported` (its reports lock it until their review),
                         `disabled`, `expired` (its expiration date has passed or its visit limit is reached),
                         `trusted` or `protected` (by a password).
                     schema:
@@ -637,6 +739,7 @@ paths:
                     schema:
                         type: integer
                         minimum: 1
+                        maximum: 1000000
                         default: 1
             x-codeSamples:
                 -   lang: Shell
@@ -704,7 +807,7 @@ paths:
                                 page: 1
                                 pageSize: 20
                 '400':
-                    description: 'Query too long, unknown state or page below 1'
+                    description: 'Query too long, unknown state, or page below 1 or above 1,000,000'
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
@@ -755,10 +858,21 @@ paths:
                 expiration date, visit limit, API management, webhook and MQTT broker.
                 A form body sends them as `options[password]`, `options[maxVisits]`...
 
-                Before saving the link, the API requests the target URL. It must answer with a `200` status,
-                after at most one redirection. A target behind a firewall or a bot challenge
-                is accepted. Private network addresses are rejected, and so is an address that leads back to the
-                shortener, its website or this API, which answers `418`.
+                A custom slug cannot hold a word reserved by the administrator (`reservedSlugs` in `PATCH /v1/instance`),
+                alone, between two dashes or cut by one: `paypal-login` and `pay-pal` are refused while `paypal` is reserved.
+                A word of six characters or more is refused anywhere in the slug, as in `paypallogin`, except the common ones
+                such as `support`. A shorter one is also refused when it is glued to a word phishing often adds, as in
+                `applelogin` or `appleid`. From four characters, digits and letters that look like those of the word do not
+                hide it: `paypa1` and `rnicrosoft` are refused. An access key that grants `reserved_slugs` lifts this
+                restriction. By default, an address can create 10 links over 24 hours, unless it sends an
+                access key that grants `rate_limit_bypass`.
+
+                Before saving the link, the API requests the target URL. By default, it must answer with a `2xx` status,
+                after at most one redirection. The administrator can accept other statuses, follow up to five
+                redirections or turn this request off (`targetCheck` in `PATCH /v1/instance`). A target whose firewall
+                or bot challenge refuses the request is rejected, unless the access key grants `unreachable_urls`.
+                Private network addresses are rejected, and so is an address that leads back to the shortener, its
+                website or this API, which answers `418`.
 
                 When the administrator turns the check on (`safeBrowsing` in `PATCH /v1/instance`), the API then asks
                 Google Safe Browsing about the target URL, and about the URL it redirects to. Google receives
@@ -985,8 +1099,12 @@ paths:
                   Each link accepts 10 wrong passwords per 15 minutes from a client (its IPv4 address or IPv6
                   /64 prefix), and 100 in total, whatever the API rate limit. Beyond that, it returns `429`
                   with a `Retry-After` header, even for the right password.
+                  A client can also send 20 passwords a minute, right or wrong, over all links. The administrator can
+                  change these three limits (see `rateLimits` in `PATCH /v1/instance`). Access keys that grant
+                  `rate_limit_bypass` are not held to this limit.
                 - A disabled link, or a reported link waiting for its review, returns `403` before any
-                  password check, and records no visit. Only an administrator still reads it.
+                  password check, and records no visit. Only an administrator still reads it. A report does not
+                  block a trusted link.
 
                 The request records the visit, at most once a day, or on every counted visit for a link with
                 a visit limit. The `visitedAt` field of the response holds the date of the previous visit.
@@ -995,10 +1113,13 @@ paths:
                 read from the `User-Agent` header, and the host of the page that led the visitor there, which the
                 client sends in the `referrer` query parameter.
 
-                On a link with a visit limit, every request that passes the password check counts as a visit, except
-                an administrator's. `options.visits` includes the current visit. The request that uses
+                On a link with a visit limit, a request that passes the password check counts as a visit, except an
+                administrator's, once every 30 days for an IPv4 address or IPv6 /48 block: opening the link again uses
+                up no other visit. An access key that grants `rate_limit_bypass` counts at each request.
+                `options.visits` includes the current visit. The request that uses
                 the last visit still gets the link. Then, depending on `options.maxVisitsAction`, the link returns
                 `410` until its owner raises the limit (`expire`), or is deleted at once and returns `404` (`delete`).
+                With a pending report, it returns `410` and is deleted after the review.
 
                 A visit sends `link.visited`, then `link.max_visits_reached` and `link.deleted` when they apply.
                 An administrator visit sends no event.
@@ -1181,7 +1302,8 @@ paths:
                                         requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '429':
                     description: >-
-                        Rate limit exceeded, or too many wrong passwords sent to the link. The `X-RVN-RateLimit-*`
+                        Rate limit exceeded, too many wrong passwords sent to the link, or too many passwords sent
+                        by the client. The `X-RVN-RateLimit-*`
                         headers are only sent for the rate limit.
                     headers:
                         X-RVN-Request-Id:
@@ -1213,6 +1335,12 @@ paths:
                                         code: 429
                                         message: 'Too many wrong passwords for this short link. Try again later.'
                                         requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                                tooManyPasswords:
+                                    summary: 'Too many passwords, right or wrong'
+                                    value:
+                                        code: 429
+                                        message: 'Too many passwords sent in a short time. Try again in a minute.'
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '500':
                     $ref: '#/components/responses/InternalServerError'
         put:
@@ -1225,7 +1353,8 @@ paths:
                 A field or option you leave out keeps its current value. An empty `options.password`,
                 `options.expiresAt` or `options.maxVisits` removes that option.
 
-                The target URL is checked again, as on creation. A disabled or reported link cannot be updated.
+                The target URL is checked again, as on creation. A disabled link, a link with a
+                pending report, or one waiting for the review of its trust request, cannot be updated.
                 Raising `options.maxVisits` above `options.visits` reopens a link that ran out of visits.
 
                 Setting `options.apiManagement` to `false` takes the link off its API key, deleted with its webhook and
@@ -1302,6 +1431,8 @@ paths:
                     $ref: '#/components/responses/ManagementForbidden'
                 '404':
                     $ref: '#/components/responses/LinkNotFound'
+                '409':
+                    $ref: '#/components/responses/LinkAwaitingTrust'
                 '413':
                     $ref: '#/components/responses/PayloadTooLarge'
                 '415':
@@ -1323,7 +1454,8 @@ paths:
                 Update a single field of a short link, by its UUID or custom slug. Options use the same names
                 as in the `options` object of the `PUT` request. This request cannot remove them.
 
-                The target URL is checked again, as on creation. A disabled or reported link cannot be updated.
+                The target URL is checked again, as on creation. A disabled link, a link with a
+                pending report, or one waiting for the review of its trust request, cannot be updated.
                 Any other `field` returns `400` without `errors`, with a message listing the fields it accepts.
                 The update sends `link.updated`, and `link.trusted` when the link becomes trusted.
             security:
@@ -1405,6 +1537,8 @@ paths:
                     $ref: '#/components/responses/ManagementForbidden'
                 '404':
                     $ref: '#/components/responses/LinkNotFound'
+                '409':
+                    $ref: '#/components/responses/LinkAwaitingTrust'
                 '413':
                     $ref: '#/components/responses/PayloadTooLarge'
                 '415':
@@ -1424,9 +1558,10 @@ paths:
             summary: 'Delete a short link'
             description: >-
                 Delete a short link by its UUID or custom slug, along with its reports. Its API key, webhook and MQTT
-                broker go with it when the key manages no other link. The webhook and broker receive `link.deleted` first. A disabled link
-                can be deleted. A reported link cannot be until its review, nor can its owner delete a link an
-                administrator disabled by accepting a report.
+                broker go with it when the key manages no other link. The webhook and broker receive
+                `link.deleted` first. A disabled link can be deleted. Its owner cannot delete a link, even a trusted one,
+                while a report of it waits for its review, nor a link an administrator disabled by accepting a report. Once its reports lock the link, the
+                administrator deletes it after the review too.
             security:
                 -   ApiKeyAuth: []
                 -   AdminApiKeyAuth: []
@@ -1556,7 +1691,7 @@ paths:
                 The test counts toward the webhook's limit of requests per minute (see the Webhooks and MQTT section).
                 Beyond that limit, the test gets `429` with a `Retry-After` header, without the API rate limit
                 headers, and a message saying the destination has received its events for this minute.
-                A disabled or reported link cannot be tested.
+                A disabled link, or a link with a pending report, cannot be tested.
             security:
                 -   ApiKeyAuth: []
                 -   AdminApiKeyAuth: []
@@ -1662,7 +1797,7 @@ paths:
                 The test counts toward the broker's limit of events per minute (see the Webhooks and MQTT section).
                 Beyond that limit, the test gets `429` with a `Retry-After` header, without the API rate limit
                 headers, and a message saying the destination has received its events for this minute.
-                A disabled or reported link cannot be tested.
+                A disabled link, or a link with a pending report, cannot be tested.
             security:
                 -   ApiKeyAuth: []
                 -   AdminApiKeyAuth: []
@@ -1737,10 +1872,13 @@ paths:
             operationId: regenerateLinkSlug
             summary: 'Replace a short link''s slug with a random one'
             description: |
-                Replace a short link's slug with 8 random letters and digits, as when a link is created
-                without a slug. The old short URL stops working at once, and another link may take it later.
+                Replace a short link's slug with random letters and digits, 8 by default, as when a link is created
+                without a slug. The old short URL stops working at once, and no link can take it again
+                (`app:link release <slug>` on the server lifts this).
 
-                A disabled or reported link cannot be regenerated. The request sends `link.updated`
+                A disabled link, a link with a pending report, or one waiting for the review of its trust request,
+                cannot be regenerated.
+                The request sends `link.updated`
                 with the `slug` field. In the unlikely case that 5 random slugs in a row are already taken,
                 the request gets `400` and the link keeps its slug. Send the request again.
             security:
@@ -1812,7 +1950,7 @@ paths:
                                     slug:
                                         -   code: DUPLICATE_SLUG_ERROR
                                             value: qd3woJh6
-                                            message: 'Another link already uses this slug. Choose another one.'
+                                            message: 'This slug is in use, or was used by a former link. Choose another one.'
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '401':
                     $ref: '#/components/responses/ApiKeyMissing'
@@ -1820,6 +1958,8 @@ paths:
                     $ref: '#/components/responses/ManagementForbidden'
                 '404':
                     $ref: '#/components/responses/LinkNotFound'
+                '409':
+                    $ref: '#/components/responses/LinkAwaitingTrust'
                 '429':
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
@@ -1837,7 +1977,9 @@ paths:
                 stops working at once. The slug, options, API key, webhook, MQTT broker and reports stay
                 on the link. The operator's MQTT broker publishes later events under the new UUID.
 
-                A disabled or reported link cannot be regenerated. The request sends `link.updated` with
+                A disabled link, a link with a pending report, or one waiting for the review of its trust request,
+                cannot be regenerated.
+                The request sends `link.updated` with
                 the `id` field, and the link in the event has its new UUID.
             security:
                 -   ApiKeyAuth: []
@@ -1896,6 +2038,8 @@ paths:
                     $ref: '#/components/responses/ManagementForbidden'
                 '404':
                     $ref: '#/components/responses/LinkNotFound'
+                '409':
+                    $ref: '#/components/responses/LinkAwaitingTrust'
                 '429':
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
@@ -1914,7 +2058,9 @@ paths:
                 asks for no password and sends no event.
 
                 A disabled link is returned, so its owner can enable it again. A reported link is returned too,
-                with `reported` set: its owner reads it while it waits for the review, but cannot change it.
+                with `reported` set: its owner reads it while it waits for the review, but cannot change it. A single
+                pending report refuses the changes too, though `reported` stays off, unless the administrator turned
+                `reports.freezeLinks` off (see `PATCH /v1/instance`).
             security:
                 -   ApiKeyAuth: []
                 -   AdminApiKeyAuth: []
@@ -1996,11 +2142,14 @@ paths:
                 Read a short link's visits over the last `days` days, today (UTC) included: the total, the count
                 for each day (days without visits included, oldest first), and the breakdown by browser,
                 operating system, device and referrer, each sorted from most visits to fewest. The referrers
-                count direct and external visits, and list the ten hosts that sent the most visitors.
+                count direct and external visits, and list the ten hosts that sent the most visitors. A link counts
+                100 hosts apart each day by default: the visits of any further host are counted together, as the host `other`.
 
                 The statistics count the `GET /v1/link/{identifier}` visits that pass the password check, except
                 an administrator's. They store no IP address and no user agent: only the browser, operating system
-                and device families, per UTC day, and the referrer's host. Each day is kept for a year.
+                and device families, per UTC day, and the referrer's host. Each day is kept for a
+                year by default: the administrator sets this period, which `GET /v1/instance` gives under `limits`, and
+                the number of hosts.
 
                 Like `GET /v1/link/{identifier}/manage`, the request requires the link's API key, returns
                 a disabled or reported link.
@@ -2110,7 +2259,7 @@ paths:
                 state changes nothing and sends no event. Otherwise the request sends `link.updated` with
                 the `enabled` field.
 
-                A reported link waits for its report to be reviewed. If an administrator disabled the link by
+                A link with a pending report waits for its review. If an administrator disabled the link by
                 accepting a report, its owner cannot enable it again: the request gets `403`.
             security:
                 -   ApiKeyAuth: []
@@ -2182,18 +2331,18 @@ paths:
             operationId: rotateLinkApiKey
             summary: 'Replace a short link''s API key'
             description: |
-                Replace a short link's API key with a new one, valid for three months from now, and return
+                Replace a short link's API key with a new one, valid for three months from now by default, and return
                 it once in `options.apiKey`. Store it: it cannot be read again. The old key is rejected
                 from then on. The webhook and MQTT broker of the key stay as they are, and the new key manages every
                 link the old one did.
 
-                Rotate the key before it expires to keep managing the link. For 30 days, an expired key is rejected
-                everywhere except here, with its rotation deadline in the `X-RVN-Api-Key-Rotation-Deadline` header.
-                After that, the key is replaced by one that is never disclosed, and its links can no longer
+                Rotate the key before it expires to keep managing the link. For 30 days by default, an expired key is
+                rejected everywhere except here, with its rotation deadline in the `X-RVN-Api-Key-Rotation-Deadline`
+                header. After that, the key is replaced by one that is never disclosed, and its links can no longer
                 be managed through the API.
 
-                A disabled or reported link cannot be rotated. The request sends `link.updated` with
-                the `options.apiKey` field, so the owner learns that the key changed.
+                A disabled link, or a link with a pending report, cannot be rotated. The request sends `link.updated`
+                with the `options.apiKey` field, so the owner learns that the key changed.
             security:
                 -   ApiKeyAuth: []
                 -   AdminApiKeyAuth: []
@@ -2289,6 +2438,7 @@ paths:
                     schema:
                         type: integer
                         minimum: 1
+                        maximum: 1000000
                         default: 1
             x-codeSamples:
                 -   lang: Shell
@@ -2385,7 +2535,7 @@ paths:
                                 page: 1
                                 pageSize: 20
                 '400':
-                    description: 'Page below 1, or link without API key read by the administrator'
+                    description: 'Page below 1 or above 1,000,000, or link without API key read by the administrator'
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
@@ -2442,8 +2592,9 @@ paths:
                 one** (see `GET /v1/link/{identifier}/api-key/links`).
 
                 The administrator can move any link, one without an API key included, but still sends the target key. A
-                disabled or reported link cannot be moved, and neither key can be expired. The request sends `link.updated`
-                with the `options.apiKey` field to the webhook and broker of the key the link leaves.
+                disabled link, or a link with a pending report, cannot be moved, and neither key can be expired. The
+                request sends `link.updated` with the `options.apiKey` field to the webhook and broker of the key the
+                link leaves.
             security:
                 -   ApiKeyAuth: []
                 -   AdminApiKeyAuth: []
@@ -2544,7 +2695,7 @@ paths:
                                                 -   code: EXPIRED_API_KEY_ERROR
                                                     value: null
                                                     message: >-
-                                                        This management key has expired. Rotate it before you attach a
+                                                        This management key has expired. Replace it before you attach a
                                                         short link to it.
                                         requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '401':
@@ -2596,11 +2747,12 @@ paths:
             operationId: detachLink
             summary: 'Give a short link its own management key'
             description: |
-                Take a short link off the API key it shares and give it a new key of its own, valid for three months and
-                returned once in `options.apiKey`. Store it: it cannot be read again.
+                Take a short link off the API key it shares and give it a new key of its own, valid for three months by
+                default and returned once in `options.apiKey`. Store it: it cannot be read again.
 
                 The webhook, MQTT broker and reminder address stay with the shared key: the new one starts without any. A key
-                that manages a single link answers `409`: rotate it instead. A disabled or reported link cannot be detached.
+                that manages a single link answers `409`: rotate it instead. A disabled link, or a link with a
+                pending report, cannot be detached.
                 The request sends `link.updated` with the `options.apiKey` field to the webhook and broker of the shared key.
             security:
                 -   ApiKeyAuth: []
@@ -2687,7 +2839,7 @@ paths:
                                 $ref: '#/components/schemas/Error'
                             example:
                                 code: 409
-                                message: 'This management key manages this short link only. Rotate it to get a new one.'
+                                message: 'This management key manages this short link only. Replace it to get a new one.'
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '429':
                     $ref: '#/components/responses/TooManyRequests'
@@ -2702,11 +2854,19 @@ paths:
             operationId: reportLink
             summary: 'Report a short link'
             description: |
-                Report a malicious short link by its UUID or custom slug. Once reported, the link is
-                locked until an administrator reviews the report: it can no longer be updated or deleted.
+                Report a malicious short link by its UUID or custom slug. Once it holds 3 pending reports, the link is
+                locked until an administrator reviews them: it can no longer be visited. A single report of the daily
+                Google Safe Browsing check locks it too. From the first pending report, its owner can no longer change,
+                test or delete it. The numbers and delays below are the defaults of `reports` in `PATCH /v1/instance`.
 
                 - A trusted link can be reported like any other, since a trusted domain can still host a harmful page.
-                - A link accepts at most 3 pending reports (`429`, without rate limit headers).
+                  Its reports wait for a review too, but do not lock the link: visitors still reach it. If the link
+                  loses its trust with 3 reports waiting, it is locked at once.
+                - A link accepts at most 3 pending reports, a trusted one 10 (`429`, without rate limit headers).
+                - An IPv4 address or IPv6 /48 block can report the same link once every 30 days, and 10 links
+                  over 24 hours, whether the rate limits are on or not. Beyond that, the request gets `429` with
+                  `Retry-After` alone. The administrator and the access keys that grant `rate_limit_bypass` are not
+                  counted.
                 - An email address can report the same link only once, even after the review: a second report
                   from it gets the same `201` but is neither saved nor sent, so the answer never tells whether an
                   address already reported the link. Its domain must be able to receive mail.
@@ -2770,7 +2930,7 @@ paths:
                                     slug: my-link
                                     enabled: true
                                     trusted: false
-                                    reported: true
+                                    reported: false
                                     options:
                                         passwordProtected: false
                                         expiresAt: null
@@ -2789,6 +2949,7 @@ paths:
                                     updatedAt: null
                                     visitedAt: null
                                 source: visitor
+                                suspectedUrl: 'https://www.example.org/a/very/long/path'
                                 reason: 'This link leads to a phishing page.'
                                 email: jane.doe@example.org
                                 status: pending
@@ -2809,7 +2970,7 @@ paths:
                 '415':
                     $ref: '#/components/responses/UnsupportedMediaType'
                 '429':
-                    description: 'Rate limit exceeded, or maximum number of reports reached'
+                    description: 'Rate limit exceeded, link already reported, too many reports sent, or maximum number of reports reached'
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
@@ -2834,13 +2995,28 @@ paths:
                                         code: 429
                                         message: 'Too many requests from your network. Try again in 42 seconds.'
                                         requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                                alreadyReported:
+                                    summary: 'Link already reported'
+                                    value:
+                                        code: 429
+                                        message: >-
+                                            Your network has already reported this link in the last 30 days.
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                                tooManyReports:
+                                    summary: 'Too many reports sent'
+                                    value:
+                                        code: 429
+                                        message: >-
+                                            Your network has already reported 10 links in the last 24 hours. Try again
+                                            later.
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                                 maximumReports:
                                     summary: 'Maximum number of reports reached'
                                     value:
                                         code: 429
                                         message: >-
-                                            This link has reached its maximum of 3 reports and cannot be reported
-                                            again.
+                                            This link has reached its maximum number of reports (3) and cannot be
+                                            reported again.
                                         requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '500':
                     $ref: '#/components/responses/InternalServerError'
@@ -2926,7 +3102,7 @@ paths:
             operationId: listReports
             summary: 'List reports'
             description: |
-                List reports with their link, oldest first. By default, only pending reports are listed.
+                List reports with their link, oldest first, 20 per page. By default, only pending reports are listed.
                 Administrators only: the request requires the administrator API key.
             security:
                 -   AdminApiKeyAuth: []
@@ -2943,6 +3119,15 @@ paths:
                             - accepted
                             - rejected
                         default: pending
+                -   in: query
+                    name: page
+                    required: false
+                    description: 'Page number, starting at 1.'
+                    schema:
+                        type: integer
+                        minimum: 1
+                        maximum: 1000000
+                        default: 1
             x-codeSamples:
                 -   lang: Shell
                     label: cURL
@@ -2951,7 +3136,7 @@ paths:
                             -H "Authorization: Bearer <administrator API key>"
             responses:
                 '200':
-                    description: 'Reports with this status'
+                    description: 'Page of reports with this status'
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
@@ -2960,11 +3145,33 @@ paths:
                     content:
                         application/json:
                             schema:
-                                type: array
-                                items:
-                                    $ref: '#/components/schemas/Report'
+                                type: object
+                                required:
+                                    - items
+                                    - total
+                                    - page
+                                    - pageSize
+                                properties:
+                                    items:
+                                        type: array
+                                        items:
+                                            $ref: '#/components/schemas/Report'
+                                    total:
+                                        type: integer
+                                        description: 'Number of reports with this status, across all pages.'
+                                    page:
+                                        type: integer
+                                        description: 'Number of the returned page.'
+                                    pageSize:
+                                        type: integer
+                                        description: 'Maximum number of reports per page.'
+                            example:
+                                items: []
+                                total: 0
+                                page: 1
+                                pageSize: 20
                 '400':
-                    description: 'Unknown status'
+                    description: 'Unknown status, or page below 1 or above 1,000,000'
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
@@ -3012,8 +3219,8 @@ paths:
                 reviews reports from the server.
 
                 - `accepted`: the link is disabled.
-                - `rejected`: the report no longer locks the link, which is released once no other report
-                  is pending. With `trusted` set to `true`, the link is also marked as trusted and skips
+                - `rejected`: the report no longer counts against the link, which is released once fewer than 3 reports
+                  are pending. With `trusted` set to `true`, the link is also marked as trusted and skips
                   the warning page. `trusted` is ignored for an accepted report.
 
                 Each report is reviewed once: a report already accepted or rejected returns `409`.
@@ -3100,6 +3307,7 @@ paths:
                                     updatedAt: null
                                     visitedAt: null
                                 source: visitor
+                                suspectedUrl: 'https://www.example.org/a/very/long/path'
                                 reason: 'This link leads to a phishing page.'
                                 email: jane.doe@example.org
                                 status: accepted
@@ -3192,9 +3400,12 @@ paths:
                 the number of pending requests every day.
 
                 A link can have one pending request at a time: a second one gets `409` until the first is
-                reviewed, and so does a request for a link that is already trusted. Trust cannot be requested for
-                a disabled or reported link. The request sends `link.trust_requested` with its reason to the operator
-                only.
+                reviewed, and so does a request for a link that is already trusted. A link can send one request every
+                30 days by default, whatever the outcome of the previous one. A request sent too early gets `429`, with
+                the seconds to wait in `Retry-After`. Trust cannot be requested for a disabled link, or a link with a
+                pending report. Until the review, only an administrator can change the fields of the link: its
+                owner gets `409`, but can still disable or delete it. The request sends `link.trust_requested` with its
+                reason to the operator only.
             security:
                 -   ApiKeyAuth: []
                 -   AdminApiKeyAuth: []
@@ -3319,7 +3530,37 @@ paths:
                 '415':
                     $ref: '#/components/responses/UnsupportedMediaType'
                 '429':
-                    $ref: '#/components/responses/TooManyRequests'
+                    description: 'Rate limit exceeded, or a request of the link sent less than 30 days ago by default'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                        Retry-After:
+                            $ref: '#/components/headers/Retry-After'
+                        X-RVN-RateLimit-Limit:
+                            $ref: '#/components/headers/X-RVN-RateLimit-Limit'
+                        X-RVN-RateLimit-Remaining:
+                            $ref: '#/components/headers/X-RVN-RateLimit-Remaining'
+                        X-RVN-RateLimit-Reset:
+                            $ref: '#/components/headers/X-RVN-RateLimit-Reset'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            examples:
+                                rateLimit:
+                                    summary: 'Rate limit exceeded'
+                                    value:
+                                        code: 429
+                                        message: 'Too many requests from your network. Try again in 42 seconds.'
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                                tooSoon:
+                                    summary: 'Previous request less than 30 days old'
+                                    value:
+                                        code: 429
+                                        message: 'You can request trust for this short link once every 30 days.'
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '500':
                     $ref: '#/components/responses/InternalServerError'
     /v1/trust-request:
@@ -3329,7 +3570,8 @@ paths:
             operationId: listTrustRequests
             summary: 'List trust requests'
             description: |
-                List trust requests with their link, oldest first. By default, only pending requests are listed.
+                List trust requests with their link, oldest first, 20 per page. By default, only pending requests are
+                listed.
                 Administrators only: the request requires the administrator API key.
             security:
                 -   AdminApiKeyAuth: []
@@ -3346,6 +3588,15 @@ paths:
                             - accepted
                             - rejected
                         default: pending
+                -   in: query
+                    name: page
+                    required: false
+                    description: 'Page number, starting at 1.'
+                    schema:
+                        type: integer
+                        minimum: 1
+                        maximum: 1000000
+                        default: 1
             x-codeSamples:
                 -   lang: Shell
                     label: cURL
@@ -3354,7 +3605,7 @@ paths:
                             -H "Authorization: Bearer <administrator API key>"
             responses:
                 '200':
-                    description: 'Trust requests with this status'
+                    description: 'Page of requests with this status'
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
@@ -3363,11 +3614,33 @@ paths:
                     content:
                         application/json:
                             schema:
-                                type: array
-                                items:
-                                    $ref: '#/components/schemas/TrustRequest'
+                                type: object
+                                required:
+                                    - items
+                                    - total
+                                    - page
+                                    - pageSize
+                                properties:
+                                    items:
+                                        type: array
+                                        items:
+                                            $ref: '#/components/schemas/TrustRequest'
+                                    total:
+                                        type: integer
+                                        description: 'Number of requests with this status, across all pages.'
+                                    page:
+                                        type: integer
+                                        description: 'Number of the returned page.'
+                                    pageSize:
+                                        type: integer
+                                        description: 'Maximum number of requests per page.'
+                            example:
+                                items: []
+                                total: 0
+                                page: 1
+                                pageSize: 20
                 '400':
-                    description: 'Unknown status'
+                    description: 'Unknown status, or page below 1 or above 1,000,000'
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
@@ -3704,6 +3977,8 @@ paths:
                                         - rate_limit_bypass
                                         - captcha_bypass
                                         - trusted_links
+                                        - reserved_slugs
+                                        - unreachable_urls
                                     allowedOrigins: []
                                     active: false
                                     createdAt:
@@ -3792,6 +4067,8 @@ paths:
                                 capabilities:
                                     - captcha_bypass
                                     - trusted_links
+                                    - reserved_slugs
+                                    - unreachable_urls
                                 allowedOrigins:
                                     - 'https://partner.example.org'
                                 active: true
@@ -3899,7 +4176,8 @@ paths:
             description: |
                 Read whether the instance is set up, its version, the features it offers, which the administrator
                 opens or closes with `PATCH /v1/instance`, its public settings (the CAPTCHA and the analytics the
-                website loads), and what the credential of the request unlocks: `caller.admin` is `true` for
+                website loads, and the facts its legal documents state), and what the credential of the request
+                unlocks: `caller.admin` is `true` for
                 the administrator API key, and `caller.capabilities` lists the capabilities of an access key sent in
                 the `X-RVN-Api-Key` header. A client can call it to tell the two kinds of key apart before it uses one.
                 The website reads `initialized` to send the first visitor of a new instance to its setup page.
@@ -3935,6 +4213,21 @@ paths:
                                     linkCreation: true
                                     webhooks: true
                                     mqtt: true
+                                    expiration: true
+                                limits:
+                                    batchSize: 10
+                                    slugMinLength: 1
+                                    slugMaxLength: 50
+                                    expirationDays: 365
+                                    passwordFailures: 10
+                                    reportEmailDays: 30
+                                    reportDays: 365
+                                    trustDelayDays: 30
+                                    trustDays: 365
+                                    keyValidityMonths: 3
+                                    keyGraceDays: 30
+                                    statisticsDays: 365
+                                    unvisitedDays: 365
                                 captcha:
                                     enabled: false
                                 analytics:
@@ -3943,6 +4236,12 @@ paths:
                                     projectId: ''
                                     environment: ''
                                     respectDnt: true
+                                legal:
+                                    publisher: 'Example Association'
+                                    contact: 'contact@example.org'
+                                    host: 'Example Hosting, 1 Example Street, 75001 Paris, France'
+                                    country: 'FR'
+                                    jurisdiction: 'Paris'
                                 updatedAt: null
                                 caller:
                                     admin: false
@@ -3972,24 +4271,77 @@ paths:
                 - `webhooks: false`: a request setting `options.webhookUrl`, or testing a webhook, answers `403`.
                   The existing webhooks of the links receive no event until the webhooks open again.
                 - `mqtt: false`: the same for `options.mqttUrl` and the MQTT brokers of the links.
+                - `expiration: false`: a request giving a link an expiration date answers `403`. The dates already set
+                  still apply, and their owner can remove them.
+                - `expirationDays`: the furthest expiration date of a link, in days from now, 7 to 3650 and 365 by
+                  default. The dates already set do not change, and the administrator may go up to 3650 days.
                 - `mqttTlsPortsOnly: false`: the MQTT brokers of the links may listen on any port, not only 8883 and
                   443. On by default: the API resolves the host of a broker again at each connection, so another
                   port lets a changed DNS answer point it at a service of the private network. While it is on, a
                   broker saved on another port receives no event.
                 - `maxLinksPerKey`: the links one management key can manage, 100 by default. A key above a lowered limit
                   keeps its links but accepts no more.
+                - `randomSlugLength`: the letters and digits of a random slug, 6 to 50 and 8 by default. The links keep
+                  the slug they have.
+                - `reservedSlugs`: words the custom slugs cannot hold, whatever their case (see `POST /v1/link`). The
+                  list replaces the current one, and links that already use a word keep their slug.
+                - `trustedDomains`: domains whose links skip the warning page of the website, their subdomains
+                  included. The list replaces the current one and applies when a link is created or gets another target
+                  URL. An address that may redirect elsewhere is never trusted on its domain alone.
+                - `linkQuotas`: the links and the checks each address, each IPv6 /48 block and each site gets over
+                  24 hours (see Rate limiting), and the addresses the website shortens at once. A lowered quota also
+                  applies to what the last 24 hours already counted.
+                - `targetCheck`: the request the API sends to a target URL before it saves the link: `enabled` turns it
+                  on (the default) or off, `acceptedStatuses` lists the statuses that let the URL pass, one by one or
+                  as ranges (`200-299` by default), and `maxRedirects` the redirections it follows, 1 by default and 0
+                  to 5. A site can answer `403` or `429` to this request on purpose: if you accept them, its page is
+                  never checked.
+                - `customSlugs`: the shortest and the longest custom slug (`minLength` and `maxLength`, 1 to 50), and
+                  whether a link may take a slug another one gave up (`reuse`, off by default). The links keep the slug
+                  they have, and the administrator is exempt from these lengths.
+                - `managementKeys`: the months a management key is valid from its creation or its rotation
+                  (`validityMonths`, 3 by default), and the days its owner can still rotate it once expired
+                  (`graceDays`, 30 by default). A new validity applies to the next keys and rotations, a new grace
+                  period to the expired keys too.
+                - `reports`: the days before a client can report the same link again (`clientDays`), the links it can
+                  report in a day (`perClientDaily`), the pending reports that lock a link (`lockingReports`), those a
+                  trusted link takes at most (`trustedMax`), whether a single report of the daily Google Safe Browsing
+                  check locks a link (`lockOnThreat`), and whether the owner of a link can neither change nor delete it
+                  while a report waits for its review (`freezeLinks`). Changing them locks or releases at once the links
+                  that hold pending reports. With `freezeLinks` off, deleting a link also deletes its pending reports.
+                  The group also sets how long the email address of a reporter is kept after the review (`emailDays`, 1
+                  to 365 days and 30 by default, never more than `retentionDays`) and how long a reviewed report is kept
+                  (`retentionDays`, 30 to 3650 days and 365 by default). Raising `emailDays` also keeps longer the
+                  addresses given under the previous delay.
+                - `statistics`: the days the visits are kept (`retentionDays`, 7 to 365) and the referrer hosts counted
+                  apart for a link on a day (`referrerHosts`, 0 to 1000). A shorter retention deletes the older days at
+                  the next daily cleanup, for good.
+                - `unvisitedLinks`: whether the daily cleanup deletes the links left unvisited (`enabled`, on by
+                  default), and after how many days without a visit (`days`, 30 to 3650, 365 by default). For a link
+                  never visited, the days run from its creation. A shorter delay deletes more links at the next cleanup,
+                  for good.
+                  Turned off, a link without an expiration date stays until someone deletes it.
+                - `trustRequests`: the days a link waits between two trust requests (`delayDays`, 1 to 365 and 30 by
+                  default), and those a reviewed request is kept (`retentionDays`, 30 to 3650 and 365 by default, never
+                  fewer than `delayDays`). A shorter retention deletes the older requests at the next daily cleanup, for
+                  good.
                 - `frontendUrl`: address of the website, used for the links in the emails.
-                - `captcha`: turns the CAPTCHA on or off. The server draws the key signing the challenges the first
-                  time it is turned on; a body cannot set it.
+                - `captcha`: turns the CAPTCHA on (the default) or off. The server draws the key signing the
+                  challenges the first time it is on; a body cannot set it.
                 - `safeBrowsing`: checks the target URLs with Google Safe Browsing, before a link is saved and once a
                   day. It needs a Google Cloud API key with the Safe Browsing API enabled, which Google offers for
                   non-commercial use only: turning it on without a key, or with a new key Google refuses, returns
                   `400` on `safeBrowsing.apiKey`.
                   `blockWhenUnavailable` (on by default) refuses a target URL Google cannot check with `503`.
+                  `checksPerClient` (1 to 100000, 200 by default) is the number of target URLs each address may have
+                  checked over 24 hours.
                 - `privateApi`: makes the API private, with the browser origins allowed to call it (`*` for any) and
                   the private API key the requests send in `X-RVN-Api-Key`.
-                - `rateLimits`: the requests per minute of each address, and the events per minute of the webhook
-                  and the MQTT broker of each link (`0` for no limit).
+                - `rateLimits`: the requests per minute of each address (limited by default), and the events per minute
+                  of the webhook and the MQTT broker of each link (`0` for no limit). It also limits the link passwords,
+                  even with `enabled` off: those checked in a minute for an address (`passwordChecks`), and the wrong
+                  ones in 15 minutes from an address on a link (`passwordFailures`) and on the link in all
+                  (`linkPasswordFailures`, which must be higher).
                 - `smtp`: the mail server. The account in `username` sends the emails and receives the summaries of
                   the administrator. `implicitTls` opens the connection in TLS (usually port 465);
                   otherwise the API upgrades it with STARTTLS when the server offers it.
@@ -3998,6 +4350,11 @@ paths:
                   of the webhook goes back to `generic` when `operatorWebhook` leaves it out.
                 - `analytics`: the Umami analytics the website loads, never for a visitor who sends Do Not Track
                   or Global Privacy Control when `respectDnt` is on.
+                - `legal`: the facts the legal notice, the terms of use and the privacy policy of the website state: the
+                  `publisher`, the `contact` email address, the `host` with its address, the country whose law
+                  governs the terms (`country`, an ISO 3166-1 code of two capital letters), and the city whose courts
+                  settle a dispute (`jurisdiction`). All are empty on a new instance, and `GET /v1/instance` gives them
+                  to everyone.
 
                 Removing a webhook or an MQTT broker stays possible while its feature is closed.
             security:
@@ -4035,6 +4392,21 @@ paths:
                                     linkCreation: true
                                     webhooks: false
                                     mqtt: true
+                                    expiration: true
+                                limits:
+                                    batchSize: 10
+                                    slugMinLength: 1
+                                    slugMaxLength: 50
+                                    expirationDays: 365
+                                    passwordFailures: 10
+                                    reportEmailDays: 30
+                                    reportDays: 365
+                                    trustDelayDays: 30
+                                    trustDays: 365
+                                    keyValidityMonths: 3
+                                    keyGraceDays: 30
+                                    statisticsDays: 365
+                                    unvisitedDays: 365
                                 captcha:
                                     enabled: true
                                 analytics:
@@ -4043,6 +4415,12 @@ paths:
                                     projectId: 'raven'
                                     environment: 'production'
                                     respectDnt: true
+                                legal:
+                                    publisher: 'Example Association'
+                                    contact: 'contact@example.org'
+                                    host: 'Example Hosting, 1 Example Street, 75001 Paris, France'
+                                    country: 'FR'
+                                    jurisdiction: 'Paris'
                                 updatedAt:
                                     date: '2026-12-15 20:19:24.141011'
                                     timezone_type: 3
@@ -4052,12 +4430,56 @@ paths:
                                     capabilities: []
                                 settings:
                                     frontendUrl: 'https://url.example.org'
+                                    expirationDays: 365
                                     mqttTlsPortsOnly: true
                                     maxLinksPerKey: 100
+                                    randomSlugLength: 8
+                                    reservedSlugs:
+                                        - login
+                                        - paypal
+                                    trustedDomains:
+                                        - wikipedia.org
+                                        - youtube.com
+                                    linkQuotas:
+                                        perClient: 10
+                                        perBlock: 100
+                                        perSite: 10
+                                        perClientSite: 5
+                                        checksPerClient: 30
+                                        checksPerBlock: 300
+                                        batchSize: 10
+                                    targetCheck:
+                                        enabled: true
+                                        acceptedStatuses:
+                                            - 200-299
+                                        maxRedirects: 1
+                                    customSlugs:
+                                        minLength: 1
+                                        maxLength: 50
+                                        reuse: false
+                                    managementKeys:
+                                        validityMonths: 3
+                                        graceDays: 30
+                                    reports:
+                                        clientDays: 30
+                                        perClientDaily: 10
+                                        lockingReports: 3
+                                        trustedMax: 10
+                                        lockOnThreat: true
+                                        freezeLinks: true
+                                        emailDays: 30
+                                        retentionDays: 365
+                                    statistics:
+                                        retentionDays: 365
+                                        referrerHosts: 100
+                                    unvisitedLinks:
+                                        enabled: true
+                                        days: 365
                                     safeBrowsing:
                                         enabled: false
                                         hasApiKey: false
                                         blockWhenUnavailable: true
+                                        checksPerClient: 200
                                     privateApi:
                                         enabled: false
                                         allowedOrigins: []
@@ -4067,6 +4489,12 @@ paths:
                                         readApi: 60
                                         writeApi: 30
                                         webhook: 60
+                                        passwordChecks: 20
+                                        passwordFailures: 10
+                                        linkPasswordFailures: 100
+                                    trustRequests:
+                                        delayDays: 30
+                                        retentionDays: 365
                                     smtp:
                                         enabled: true
                                         host: 'smtp.example.com'
@@ -4119,7 +4547,7 @@ paths:
                 The request needs a setup token, printed on the server by `php bin/console app:setup-token`, valid
                 for 60 minutes and used once: a new instance cannot be taken by its first visitor. The body may also
                 hold every setting of `PATCH /v1/instance`: the features left out stay open, the other settings left
-                out keep their defaults (CAPTCHA, Safe Browsing check, private API, rate limits, SMTP, operator
+                out keep their defaults (CAPTCHA and rate limits on; Safe Browsing check, private API, SMTP, operator
                 destinations and analytics off). The instance is set up while an access key granting `admin` is neither revoked nor expired: it
                 then answers `409`, and a lost administrator key is replaced with the `app:access-key` console
                 command.
@@ -4166,8 +4594,10 @@ paths:
                                     - initialized
                                     - version
                                     - features
+                                    - limits
                                     - captcha
                                     - analytics
+                                    - legal
                                     - updatedAt
                                     - settings
                                 properties:
@@ -4185,10 +4615,14 @@ paths:
                                         title: 'Version of the API'
                                     features:
                                         $ref: '#/components/schemas/InstanceFeatures'
+                                    limits:
+                                        $ref: '#/components/schemas/InstanceLimits'
                                     captcha:
                                         $ref: '#/components/schemas/InstanceCaptcha'
                                     analytics:
                                         $ref: '#/components/schemas/InstanceAnalytics'
+                                    legal:
+                                        $ref: '#/components/schemas/InstanceLegal'
                                     updatedAt:
                                         allOf:
                                             -   $ref: '#/components/schemas/DateTime'
@@ -4203,6 +4637,21 @@ paths:
                                     linkCreation: true
                                     webhooks: true
                                     mqtt: true
+                                    expiration: true
+                                limits:
+                                    batchSize: 10
+                                    slugMinLength: 1
+                                    slugMaxLength: 50
+                                    expirationDays: 365
+                                    passwordFailures: 10
+                                    reportEmailDays: 30
+                                    reportDays: 365
+                                    trustDelayDays: 30
+                                    trustDays: 365
+                                    keyValidityMonths: 3
+                                    keyGraceDays: 30
+                                    statisticsDays: 365
+                                    unvisitedDays: 365
                                 captcha:
                                     enabled: false
                                 analytics:
@@ -4211,18 +4660,68 @@ paths:
                                     projectId: ''
                                     environment: ''
                                     respectDnt: true
+                                legal:
+                                    publisher: ''
+                                    contact: ''
+                                    host: ''
+                                    country: ''
+                                    jurisdiction: ''
                                 updatedAt:
                                     date: '2026-12-13 17:02:41.000000'
                                     timezone_type: 3
                                     timezone: Europe/Paris
                                 settings:
                                     frontendUrl: 'https://url.example.org'
+                                    expirationDays: 365
                                     mqttTlsPortsOnly: true
                                     maxLinksPerKey: 100
+                                    randomSlugLength: 8
+                                    reservedSlugs:
+                                        - login
+                                        - paypal
+                                    trustedDomains:
+                                        - wikipedia.org
+                                        - youtube.com
+                                    linkQuotas:
+                                        perClient: 10
+                                        perBlock: 100
+                                        perSite: 10
+                                        perClientSite: 5
+                                        checksPerClient: 30
+                                        checksPerBlock: 300
+                                        batchSize: 10
+                                    targetCheck:
+                                        enabled: true
+                                        acceptedStatuses:
+                                            - 200-299
+                                        maxRedirects: 1
+                                    customSlugs:
+                                        minLength: 1
+                                        maxLength: 50
+                                        reuse: false
+                                    managementKeys:
+                                        validityMonths: 3
+                                        graceDays: 30
+                                    reports:
+                                        clientDays: 30
+                                        perClientDaily: 10
+                                        lockingReports: 3
+                                        trustedMax: 10
+                                        lockOnThreat: true
+                                        freezeLinks: true
+                                        emailDays: 30
+                                        retentionDays: 365
+                                    statistics:
+                                        retentionDays: 365
+                                        referrerHosts: 100
+                                    unvisitedLinks:
+                                        enabled: true
+                                        days: 365
                                     safeBrowsing:
                                         enabled: false
                                         hasApiKey: false
                                         blockWhenUnavailable: true
+                                        checksPerClient: 200
                                     privateApi:
                                         enabled: false
                                         allowedOrigins: []
@@ -4232,6 +4731,12 @@ paths:
                                         readApi: 60
                                         writeApi: 30
                                         webhook: 60
+                                        passwordChecks: 20
+                                        passwordFailures: 10
+                                        linkPasswordFailures: 100
+                                    trustRequests:
+                                        delayDays: 30
+                                        retentionDays: 365
                                     smtp:
                                         enabled: false
                                         host: ''
@@ -4799,7 +5304,9 @@ components:
                                     url:
                                         -   code: UNREACHABLE_URL_ERROR
                                             value: 'https://www.example.org/missing'
-                                            message: 'This URL could not be reached.'
+                                            message: >-
+                                                This URL could not be reached or answered with an error. Check it, or ask an
+                                                administrator for an access key that lifts this check.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         unsafeUrl:
                             summary: 'URL suspected by Google Safe Browsing'
@@ -4823,7 +5330,7 @@ components:
                                     slug:
                                         -   code: DUPLICATE_SLUG_ERROR
                                             value: my-link
-                                            message: 'Another link already uses this slug. Choose another one.'
+                                            message: 'This slug is in use, or was used by a former link. Choose another one.'
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         invalidSlug:
                             summary: 'Invalid slug'
@@ -4850,7 +5357,21 @@ components:
                                                 timezone: Europe/Paris
                                             message: >-
                                                 This value should be between Nov 29, 2026, 12:00 AM
-                                                and Nov 28, 2027, 9:06 AM.
+                                                and Nov 25, 2036, 9:06 AM.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        expirationTooFar:
+                            summary: 'Expiration date further than the administrator allows'
+                            value:
+                                code: 400
+                                message: 'An error occurred during data validation.'
+                                errors:
+                                    expiresAt:
+                                        -   code: NOT_IN_RANGE_ERROR
+                                            value:
+                                                date: '2029-01-01 00:00:00.000000'
+                                                timezone_type: 3
+                                                timezone: Europe/Paris
+                                            message: 'The expiration date must fall within the next 365 days.'
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         invalidExpiration:
                             summary: 'Expiration date not understood'
@@ -5053,17 +5574,17 @@ components:
                             value:
                                 code: 403
                                 message: >-
-                                    This management key has expired. Rotate it with
+                                    This management key has expired. Replace it with
                                     "POST /v1/link/{identifier}/api-key/rotate" before 2027-01-11T09:12:43+01:00,
                                     or its links can no longer be managed.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         expiredApiKeyForGood:
-                            summary: 'API key expired more than 30 days ago'
+                            summary: 'API key past its grace period'
                             value:
                                 code: 403
                                 message: >-
-                                    This management key expired more than 30 days ago, so its links can no longer be
-                                    managed.
+                                    This management key has expired and can no longer be replaced, so its links can no
+                                    longer be managed.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         invalidPrivateApiKey:
                             summary: 'Private API key or access key rejected'
@@ -5131,6 +5652,14 @@ components:
                                     The administrator has turned off the creation of short links on this instance.
                                     Try again later.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        expirationDisabled:
+                            summary: 'Expiration dates closed'
+                            value:
+                                code: 403
+                                message: >-
+                                    The administrator has turned off the expiration of the short links on this instance:
+                                    leave the "expiresAt" field out or empty.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         webhooksDisabled:
                             summary: 'Webhooks closed'
                             value:
@@ -5163,7 +5692,8 @@ components:
         ManagementForbidden:
             description: >-
                 Invalid or expired API key, disabled or reported link, owner enabling or deleting a link disabled
-                after a review, webhook or MQTT broker closed for the instance, or private API key or origin rejected
+                after a review, owner changing or deleting one with a pending report, expiration date, webhook or MQTT
+                broker closed for the instance, or private API key or origin rejected
             headers:
                 X-RVN-Request-Id:
                     $ref: '#/components/headers/X-RVN-Request-Id'
@@ -5203,6 +5733,22 @@ components:
                                 message: >-
                                     This short link was reported and is waiting for an administrator to review it.
                                     It cannot be reached until then.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        frozen:
+                            summary: 'Owner changing or deleting a link with a pending report'
+                            value:
+                                code: 403
+                                message: >-
+                                    This short link was reported. You can change or delete it once an administrator has
+                                    reviewed the report.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        expirationDisabled:
+                            summary: 'Expiration dates closed'
+                            value:
+                                code: 403
+                                message: >-
+                                    The administrator has turned off the expiration of the short links on this instance:
+                                    leave the "expiresAt" field out or empty.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         webhooksDisabled:
                             summary: 'Webhooks closed'
@@ -5269,9 +5815,25 @@ components:
                         code: 404
                         message: 'The requested resource was not found.'
                         requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+        LinkAwaitingTrust:
+            description: 'Trust request of the link waiting for its review'
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Error'
+                    example:
+                        code: 409
+                        message: 'This short link cannot be changed while its trust request waits for an administrator.'
+                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         TooManyLinkRequests:
             description: >-
-                Rate limit exceeded, or too many target URLs checked with Google Safe Browsing. The
+                Rate limit exceeded, too many target URLs requested or checked with Google Safe Browsing, too many webhooks or
+                MQTT brokers verified, too many links created or changed, too many links to one site, or too many events sent to the webhook. The
                 `X-RVN-RateLimit-*` headers are only sent for the rate limit.
             headers:
                 X-RVN-Request-Id:
@@ -5296,6 +5858,38 @@ components:
                             value:
                                 code: 429
                                 message: 'Too many requests from your network. Try again in 42 seconds.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        links:
+                            summary: 'Too many links created'
+                            value:
+                                code: 429
+                                message: >-
+                                    Your network has already created 10 short links, or changed their address, in the last
+                                    24 hours. Try again later, or ask an administrator for an access key that lifts this limit.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        siteLinks:
+                            summary: 'Too many links to one site'
+                            value:
+                                code: 429
+                                message: >-
+                                    This site has already received 10 new short links in the last 24 hours. Try again
+                                    later, or ask an administrator for an access key that lifts this limit.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        clientSiteLinks:
+                            summary: 'Too many links from one client to one site'
+                            value:
+                                code: 429
+                                message: >-
+                                    Your network has already created 5 short links to this site in the last 24 hours. Try
+                                    again later, or ask an administrator for an access key that lifts this limit.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        destinationChecks:
+                            summary: 'Too many webhooks or MQTT brokers verified'
+                            value:
+                                code: 429
+                                message: >-
+                                    Your network has sent too many webhooks or MQTT brokers to check today. Try again
+                                    later.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         threatChecks:
                             summary: 'Too many target URLs checked'
@@ -5518,13 +6112,15 @@ components:
                     description: >-
                         True when the target URL belongs to a trusted domain, when an administrator trusted the link
                         while rejecting a report, or when the request that created or updated the link sent an access
-                        key that grants `trusted_links`.
+                        key that grants `trusted_links`. The sites where anybody publishes a page, a form or a file,
+                        such as Google or GitHub, are not trusted domains.
                 reported:
                     type: boolean
                     title: 'Whether the link is reported'
                     description: >-
-                        True when at least one report on the link is waiting for an administrator.
-                        A reported link cannot be updated or deleted.
+                        True when 3 reports on the link are waiting for an administrator, or a single one of the
+                        daily Google Safe Browsing check; the administrator can change both rules. Until the review, a
+                        reported link cannot be visited, unless it is `trusted`.
                 options:
                     $ref: '#/components/schemas/LinkOptions'
                 createdAt:
@@ -5592,7 +6188,7 @@ components:
                     description: >-
                         Shown to the link owner (who sent its API key) and to the administrator. `null` when
                         the link has no API key, when anyone else reads the link, and in events. The key can still
-                        be rotated for 30 days after this date.
+                        be rotated for 30 days after this date by default.
                 webhook:
                     allOf:
                         -   $ref: '#/components/schemas/NullableLinkWebhook'
@@ -5788,7 +6384,8 @@ components:
                         `apiManagement` (`API_MANAGEMENT_REQUIRED_ERROR` otherwise) and a server that can send emails
                         (`REMINDER_UNAVAILABLE_ERROR` otherwise). Its domain must be able to receive mail. A new address
                         receives a confirmation email in the language of the request, shared by all links given the
-                        same address within 2 minutes. It gets no reminder until it is confirmed (see
+                        same address within 2 minutes. An address gets one confirmation email in 24 hours: past it, a
+                        new key cannot name it (`REMINDER_LIMITED_ERROR`). It gets no reminder until it is confirmed (see
                         `POST /v1/reminder-email/confirm`). Sending the same address changes nothing, and an
                         empty string removes it. The address belongs to the key: one email names all its links. It is
                         stored encrypted and deleted with the key.
@@ -5867,8 +6464,8 @@ components:
             format: uri
             maxLength: 2048
             description: >-
-                URL to shorten, with a top-level domain. It must answer with a `200` status
-                (after at most one redirection).
+                URL to shorten, with a top-level domain. By default, it must answer with a `2xx`
+                status (after at most one redirection).
             example: 'https://www.example.org/a/very/long/path'
         LinkSlug:
             type: string
@@ -5876,7 +6473,8 @@ components:
             maxLength: 50
             pattern: '^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$'
             description: >-
-                Custom slug for the short link: letters and digits, in groups joined by single dashes.
+                Custom slug for the short link: letters and digits, in groups joined by single dashes. The administrator
+                can narrow its length, which `GET /v1/instance` gives under `limits`; a random slug ignores it.
                 If you leave it out on creation, a random slug of 8 letters and digits is generated.
             example: my-link
         LinkPassword:
@@ -5891,7 +6489,8 @@ components:
         LinkExpiration:
             type: string
             description: >-
-                Expiration date of the short link, between tomorrow and one year from now.
+                Expiration date of the short link, between tomorrow and one year from now, or the number of days the
+                administrator set (`limits.expirationDays` of `GET /v1/instance`).
                 Any date PHP understands is accepted. Prefer ISO 8601 with a time zone offset.
                 An empty string means no expiration date.
             example: '2027-06-30T23:59:59+02:00'
@@ -5901,6 +6500,7 @@ components:
                 - id
                 - link
                 - source
+                - suspectedUrl
                 - reason
                 - email
                 - status
@@ -5921,6 +6521,15 @@ components:
                         - safe_browsing
                     title: 'Who filed the report'
                     description: '`safe_browsing` for a link suspected by the daily check with Google Safe Browsing.'
+                suspectedUrl:
+                    type: string
+                    format: uri
+                    nullable: true
+                    title: 'Target URL of the link when it was reported'
+                    description: >-
+                        The owner can change the target URL before the review: compare it with `link.url`. It is null on
+                        a report filed before the API recorded it.
+                    example: 'https://www.example.org/a/very/long/path'
                 reason:
                     $ref: '#/components/schemas/ReportReason'
                 email:
@@ -5935,7 +6544,7 @@ components:
                         - accepted
                         - rejected
                     title: 'Review status of the report'
-                    description: 'A pending report locks its link until an administrator accepts or rejects it.'
+                    description: 'Three pending reports lock their link by default, until an administrator accepts or rejects them.'
                 reviewedAt:
                     allOf:
                         -   $ref: '#/components/schemas/NullableDateTime'
@@ -6047,7 +6656,9 @@ components:
                             description: 'Visits that came from another site.'
                         hosts:
                             type: array
-                            description: 'The ten hosts that sent the most visits, without their `www.` label.'
+                            description: >-
+                                The ten hosts that sent the most visits, without their `www.` label. `other` counts the
+                                visits of every host past the first 100 of a link on a day.
                             maxItems: 10
                             items:
                                 type: object
@@ -6224,8 +6835,10 @@ components:
                 - initialized
                 - version
                 - features
+                - limits
                 - captcha
                 - analytics
+                - legal
                 - updatedAt
                 - caller
             properties:
@@ -6238,10 +6851,14 @@ components:
                     example: '1.4.0'
                 features:
                     $ref: '#/components/schemas/InstanceFeatures'
+                limits:
+                    $ref: '#/components/schemas/InstanceLimits'
                 captcha:
                     $ref: '#/components/schemas/InstanceCaptcha'
                 analytics:
                     $ref: '#/components/schemas/InstanceAnalytics'
+                legal:
+                    $ref: '#/components/schemas/InstanceLegal'
                 updatedAt:
                     allOf:
                         -   $ref: '#/components/schemas/NullableDateTime'
@@ -6267,6 +6884,8 @@ components:
                                     - rate_limit_bypass
                                     - captcha_bypass
                                     - trusted_links
+                                    - reserved_slugs
+                                    - unreachable_urls
                 settings:
                     $ref: '#/components/schemas/InstanceAdminSettings'
         InstanceFeatures:
@@ -6276,6 +6895,7 @@ components:
                 - linkCreation
                 - webhooks
                 - mqtt
+                - expiration
             properties:
                 linkCreation:
                     type: boolean
@@ -6286,6 +6906,66 @@ components:
                 mqtt:
                     type: boolean
                     title: 'Whether links can have an MQTT broker, and their brokers receive events'
+                expiration:
+                    type: boolean
+                    title: 'Whether links can be given an expiration date'
+        InstanceLimits:
+            type: object
+            title: 'Limits the website shows and follows'
+            required:
+                - batchSize
+                - slugMinLength
+                - slugMaxLength
+                - expirationDays
+                - passwordFailures
+                - reportEmailDays
+                - reportDays
+                - trustDelayDays
+                - trustDays
+                - keyValidityMonths
+                - keyGraceDays
+                - statisticsDays
+                - unvisitedDays
+            properties:
+                batchSize:
+                    type: integer
+                    title: 'Addresses the website shortens at once'
+                slugMinLength:
+                    type: integer
+                    title: 'Shortest custom slug'
+                slugMaxLength:
+                    type: integer
+                    title: 'Longest custom slug'
+                expirationDays:
+                    type: integer
+                    title: 'Furthest expiration date of a link, in days from now'
+                passwordFailures:
+                    type: integer
+                    title: 'Wrong passwords a link accepts from an address in 15 minutes'
+                reportEmailDays:
+                    type: integer
+                    title: 'Days the email address of a reporter is kept after the review'
+                reportDays:
+                    type: integer
+                    title: 'Days a reviewed report is kept'
+                trustDelayDays:
+                    type: integer
+                    title: 'Days a link waits between two trust requests'
+                trustDays:
+                    type: integer
+                    title: 'Days a reviewed trust request is kept'
+                keyValidityMonths:
+                    type: integer
+                    title: 'Months a management key is valid from its creation or its rotation'
+                keyGraceDays:
+                    type: integer
+                    title: 'Days an expired management key can still be rotated'
+                statisticsDays:
+                    type: integer
+                    title: 'Days the visits stay in the statistics'
+                unvisitedDays:
+                    type: integer
+                    title: 'Days without a visit after which a link is deleted, or 0 when it never is'
         InstanceCaptcha:
             type: object
             title: 'CAPTCHA of the instance'
@@ -6325,16 +7005,64 @@ components:
                 respectDnt:
                     type: boolean
                     title: 'Whether a visitor sending Do Not Track or Global Privacy Control is never tracked'
+        InstanceLegal:
+            type: object
+            title: 'Facts the legal documents of the website state, each empty until the administrator gives it'
+            required:
+                - publisher
+                - contact
+                - host
+                - country
+                - jurisdiction
+            properties:
+                publisher:
+                    type: string
+                    maxLength: 200
+                    default: ''
+                    title: 'Person or company publishing the website'
+                contact:
+                    type: string
+                    maxLength: 254
+                    default: ''
+                    title: 'Email address the readers write to'
+                host:
+                    type: string
+                    maxLength: 500
+                    default: ''
+                    title: 'Name and address of the hosting company'
+                country:
+                    type: string
+                    maxLength: 2
+                    pattern: '^([A-Z]{2})?$'
+                    default: ''
+                    title: 'ISO 3166-1 code of the country whose law governs the terms of use'
+                jurisdiction:
+                    type: string
+                    maxLength: 100
+                    default: ''
+                    title: 'City whose courts settle a dispute about the terms of use'
         InstanceAdminSettings:
             type: object
             title: 'Settings of the instance only the administrator reads, without their secrets'
             required:
                 - frontendUrl
+                - expirationDays
                 - mqttTlsPortsOnly
                 - maxLinksPerKey
+                - randomSlugLength
+                - reservedSlugs
+                - trustedDomains
+                - linkQuotas
+                - targetCheck
+                - customSlugs
+                - managementKeys
+                - reports
+                - statistics
+                - unvisitedLinks
                 - safeBrowsing
                 - privateApi
                 - rateLimits
+                - trustRequests
                 - smtp
                 - operatorWebhook
                 - operatorMqtt
@@ -6342,6 +7070,11 @@ components:
                 frontendUrl:
                     type: string
                     title: 'Address of the website, empty for none'
+                expirationDays:
+                    type: integer
+                    minimum: 7
+                    maximum: 3650
+                    title: 'Furthest expiration date of a link, in days from now'
                 mqttTlsPortsOnly:
                     type: boolean
                     title: 'Whether the MQTT brokers of the links must listen on port 8883 or 443'
@@ -6350,12 +7083,42 @@ components:
                     minimum: 1
                     maximum: 10000
                     title: 'Links one management key can manage'
+                randomSlugLength:
+                    type: integer
+                    minimum: 6
+                    maximum: 50
+                    title: 'Letters and digits of a random slug'
+                reservedSlugs:
+                    type: array
+                    title: 'Words the custom slugs cannot hold, in lowercase'
+                    items:
+                        type: string
+                trustedDomains:
+                    type: array
+                    title: 'Domains whose links skip the warning page, in lowercase and without `www.`'
+                    items:
+                        type: string
+                linkQuotas:
+                    $ref: '#/components/schemas/InstanceLinkQuotas'
+                targetCheck:
+                    $ref: '#/components/schemas/InstanceTargetCheck'
+                customSlugs:
+                    $ref: '#/components/schemas/InstanceCustomSlugs'
+                managementKeys:
+                    $ref: '#/components/schemas/InstanceManagementKeys'
+                reports:
+                    $ref: '#/components/schemas/InstanceReports'
+                statistics:
+                    $ref: '#/components/schemas/InstanceStatisticsSettings'
+                unvisitedLinks:
+                    $ref: '#/components/schemas/InstanceUnvisitedLinks'
                 safeBrowsing:
                     type: object
                     required:
                         - enabled
                         - hasApiKey
                         - blockWhenUnavailable
+                        - checksPerClient
                     properties:
                         enabled:
                             type: boolean
@@ -6366,6 +7129,11 @@ components:
                         blockWhenUnavailable:
                             type: boolean
                             title: 'Whether a target URL is refused while Google cannot check it'
+                        checksPerClient:
+                            type: integer
+                            minimum: 1
+                            maximum: 100000
+                            title: 'Target URLs each address may have checked over 24 hours'
                 privateApi:
                     type: object
                     required:
@@ -6384,6 +7152,8 @@ components:
                             title: 'Whether a private API key is set'
                 rateLimits:
                     $ref: '#/components/schemas/InstanceRateLimits'
+                trustRequests:
+                    $ref: '#/components/schemas/InstanceTrustRequests'
                 smtp:
                     type: object
                     required:
@@ -6466,14 +7236,254 @@ components:
                             type: boolean
                         events:
                             $ref: '#/components/schemas/InstanceOperatorEvents'
+        InstanceLinkQuotas:
+            type: object
+            title: 'Links and checks allowed over 24 hours'
+            required:
+                - perClient
+                - perBlock
+                - perSite
+                - perClientSite
+                - checksPerClient
+                - checksPerBlock
+                - batchSize
+            properties:
+                perClient:
+                    type: integer
+                    minimum: 1
+                    maximum: 100000
+                    default: 10
+                    title: 'Links each address creates'
+                perBlock:
+                    type: integer
+                    minimum: 1
+                    maximum: 100000
+                    default: 100
+                    title: 'Links each IPv6 /48 block creates'
+                perSite:
+                    type: integer
+                    minimum: 1
+                    maximum: 100000
+                    default: 10
+                    title: 'New links one site receives from all clients together'
+                perClientSite:
+                    type: integer
+                    minimum: 1
+                    maximum: 100000
+                    default: 5
+                    title: 'New links one site receives from the same IPv4 address or IPv6 /48 block'
+                checksPerClient:
+                    type: integer
+                    minimum: 1
+                    maximum: 100000
+                    default: 30
+                    title: 'Target URLs the API requests for each address, and as many webhooks or MQTT brokers'
+                checksPerBlock:
+                    type: integer
+                    minimum: 1
+                    maximum: 100000
+                    default: 300
+                    title: 'The same checks for each IPv6 /48 block'
+                batchSize:
+                    type: integer
+                    minimum: 1
+                    maximum: 50
+                    default: 10
+                    title: 'Addresses the website shortens at once'
+        InstanceTargetCheck:
+            type: object
+            title: 'Request the API sends to a target URL before it saves the link'
+            required:
+                - enabled
+                - acceptedStatuses
+                - maxRedirects
+            properties:
+                enabled:
+                    type: boolean
+                    default: true
+                    title: 'Whether the API requests the target URL'
+                acceptedStatuses:
+                    type: array
+                    minItems: 1
+                    maxItems: 50
+                    default:
+                        - 200-299
+                    title: 'Statuses that let the target URL pass, one by one or as ranges'
+                    items:
+                        type: string
+                        pattern: '^[2-5]\d{2}(-[2-5]\d{2})?$'
+                maxRedirects:
+                    type: integer
+                    minimum: 0
+                    maximum: 5
+                    default: 1
+                    title: 'Redirections followed before the answer counts'
+        InstanceCustomSlugs:
+            type: object
+            title: 'Rules of the custom slugs'
+            required:
+                - minLength
+                - maxLength
+                - reuse
+            properties:
+                minLength:
+                    type: integer
+                    minimum: 1
+                    maximum: 50
+                    default: 1
+                    title: 'Shortest custom slug, never above `maxLength`'
+                maxLength:
+                    type: integer
+                    minimum: 1
+                    maximum: 50
+                    default: 50
+                    title: 'Longest custom slug'
+                reuse:
+                    type: boolean
+                    default: false
+                    title: 'Whether a link may take a slug another one gave up'
+        InstanceManagementKeys:
+            type: object
+            title: 'Lifetime of the management keys'
+            required:
+                - validityMonths
+                - graceDays
+            properties:
+                validityMonths:
+                    type: integer
+                    minimum: 1
+                    maximum: 60
+                    default: 3
+                    title: 'Months a key is valid from its creation or its rotation'
+                graceDays:
+                    type: integer
+                    minimum: 1
+                    maximum: 365
+                    default: 30
+                    title: 'Days an expired key can still be rotated by its owner'
+        InstanceReports:
+            type: object
+            title: 'Rules of the reports'
+            required:
+                - clientDays
+                - perClientDaily
+                - lockingReports
+                - trustedMax
+                - lockOnThreat
+                - freezeLinks
+                - emailDays
+                - retentionDays
+            properties:
+                clientDays:
+                    type: integer
+                    minimum: 1
+                    maximum: 365
+                    default: 30
+                    title: 'Days before a client can report the same link again'
+                perClientDaily:
+                    type: integer
+                    minimum: 1
+                    maximum: 1000
+                    default: 10
+                    title: 'Links a client can report in a day'
+                lockingReports:
+                    type: integer
+                    minimum: 1
+                    maximum: 1000
+                    default: 3
+                    title: 'Pending reports that lock a link that is not trusted'
+                trustedMax:
+                    type: integer
+                    minimum: 1
+                    maximum: 1000
+                    default: 10
+                    title: 'Pending reports a trusted link can have, which never lock it'
+                lockOnThreat:
+                    type: boolean
+                    default: true
+                    title: 'Whether a single report of the daily Google Safe Browsing check locks a link'
+                freezeLinks:
+                    type: boolean
+                    default: true
+                    title: 'Whether the owner of a link can neither change nor delete it while a report is pending'
+                emailDays:
+                    type: integer
+                    minimum: 1
+                    maximum: 365
+                    default: 30
+                    title: 'Days the email address of a reporter is kept after the review, retentionDays at most'
+                retentionDays:
+                    type: integer
+                    minimum: 30
+                    maximum: 3650
+                    default: 365
+                    title: 'Days a reviewed report is kept after its review'
+        InstanceStatisticsSettings:
+            type: object
+            title: 'What the visit statistics keep'
+            required:
+                - retentionDays
+                - referrerHosts
+            properties:
+                retentionDays:
+                    type: integer
+                    minimum: 7
+                    maximum: 365
+                    default: 365
+                    title: 'Days the visits are kept'
+                referrerHosts:
+                    type: integer
+                    minimum: 0
+                    maximum: 1000
+                    default: 100
+                    title: 'Referrer hosts counted apart for a link on a day'
+        InstanceUnvisitedLinks:
+            type: object
+            title: 'Deletion of the links left unvisited'
+            required:
+                - enabled
+                - days
+            properties:
+                enabled:
+                    type: boolean
+                    default: true
+                    title: 'Whether the daily cleanup deletes the links left unvisited'
+                days:
+                    type: integer
+                    minimum: 30
+                    maximum: 3650
+                    default: 365
+                    title: 'Days without a visit after which a link is deleted'
+        InstanceTrustRequests:
+            type: object
+            title: 'Trust requests of the links'
+            required:
+                - delayDays
+                - retentionDays
+            properties:
+                delayDays:
+                    type: integer
+                    minimum: 1
+                    maximum: 365
+                    default: 30
+                    title: 'Days a link waits between two requests, retentionDays at most'
+                retentionDays:
+                    type: integer
+                    minimum: 30
+                    maximum: 3650
+                    default: 365
+                    title: 'Days a reviewed request is kept after its review'
         InstanceRateLimits:
             type: object
-            title: 'Rate limits of the instance'
+            title: 'Rate limits of the instance, those of the link passwords included'
             required:
                 - enabled
                 - readApi
                 - writeApi
                 - webhook
+                - passwordChecks
+                - passwordFailures
+                - linkPasswordFailures
             properties:
                 enabled:
                     type: boolean
@@ -6496,6 +7506,24 @@ components:
                     maximum: 100000
                     default: 60
                     title: 'Events per minute of the webhook and the MQTT broker of each link, 0 for no limit'
+                passwordChecks:
+                    type: integer
+                    minimum: 1
+                    maximum: 1000
+                    default: 20
+                    title: 'Link passwords checked per minute for each address, right or wrong'
+                passwordFailures:
+                    type: integer
+                    minimum: 1
+                    maximum: 1000
+                    default: 10
+                    title: 'Wrong passwords a link accepts from an address in 15 minutes, below linkPasswordFailures'
+                linkPasswordFailures:
+                    type: integer
+                    minimum: 2
+                    maximum: 100000
+                    default: 100
+                    title: 'Wrong passwords a link accepts from everyone in 15 minutes'
         InstanceOperatorEvents:
             type: array
             title: 'Events the destination of the operator receives, all of them when empty'
@@ -6536,6 +7564,16 @@ components:
                     type: boolean
                     nullable: true
                     description: 'Opens or closes the MQTT brokers of the links.'
+                expiration:
+                    type: boolean
+                    nullable: true
+                    description: 'Opens or closes the expiration dates of the links.'
+                expirationDays:
+                    type: integer
+                    nullable: true
+                    minimum: 7
+                    maximum: 3650
+                    description: 'Furthest expiration date of a link, in days from now, 365 by default.'
                 mqttTlsPortsOnly:
                     type: boolean
                     nullable: true
@@ -6548,6 +7586,74 @@ components:
                     minimum: 1
                     maximum: 10000
                     description: 'Links one management key can manage, 100 by default.'
+                randomSlugLength:
+                    type: integer
+                    nullable: true
+                    minimum: 6
+                    maximum: 50
+                    description: 'Letters and digits of a random slug, 8 by default.'
+                reservedSlugs:
+                    type: array
+                    nullable: true
+                    maxItems: 500
+                    description: >-
+                        Words the custom slugs cannot hold, saved in lowercase. The default list holds the words of a
+                        sign-in page and brands phishing often imitates.
+                    items:
+                        type: string
+                        maxLength: 50
+                        pattern: '^[A-Za-z0-9]+$'
+                    example:
+                        - login
+                        - paypal
+                trustedDomains:
+                    type: array
+                    nullable: true
+                    maxItems: 500
+                    description: >-
+                        Domains whose links skip the warning page, saved in lowercase and without `www.`. The default
+                        list holds well-known sites where nobody else publishes a page.
+                    items:
+                        type: string
+                        maxLength: 253
+                    example:
+                        - wikipedia.org
+                        - youtube.com
+                linkQuotas:
+                    type: object
+                    allOf:
+                        -   $ref: '#/components/schemas/InstanceLinkQuotas'
+                    nullable: true
+                targetCheck:
+                    type: object
+                    allOf:
+                        -   $ref: '#/components/schemas/InstanceTargetCheck'
+                    nullable: true
+                customSlugs:
+                    type: object
+                    allOf:
+                        -   $ref: '#/components/schemas/InstanceCustomSlugs'
+                    nullable: true
+                managementKeys:
+                    type: object
+                    allOf:
+                        -   $ref: '#/components/schemas/InstanceManagementKeys'
+                    nullable: true
+                reports:
+                    type: object
+                    allOf:
+                        -   $ref: '#/components/schemas/InstanceReports'
+                    nullable: true
+                statistics:
+                    type: object
+                    allOf:
+                        -   $ref: '#/components/schemas/InstanceStatisticsSettings'
+                    nullable: true
+                unvisitedLinks:
+                    type: object
+                    allOf:
+                        -   $ref: '#/components/schemas/InstanceUnvisitedLinks'
+                    nullable: true
                 frontendUrl:
                     type: string
                     nullable: true
@@ -6581,6 +7687,12 @@ components:
                             description: >-
                                 Refuses a target URL Google cannot check (`true`), or saves the link and leaves it to
                                 the daily check (`false`).
+                        checksPerClient:
+                            type: integer
+                            minimum: 1
+                            maximum: 100000
+                            default: 200
+                            description: 'Target URLs each address may have checked over 24 hours.'
                 privateApi:
                     type: object
                     nullable: true
@@ -6606,6 +7718,11 @@ components:
                     type: object
                     allOf:
                         -   $ref: '#/components/schemas/InstanceRateLimits'
+                    nullable: true
+                trustRequests:
+                    type: object
+                    allOf:
+                        -   $ref: '#/components/schemas/InstanceTrustRequests'
                     nullable: true
                 smtp:
                     type: object
@@ -6712,6 +7829,11 @@ components:
                     allOf:
                         -   $ref: '#/components/schemas/InstanceAnalytics'
                     nullable: true
+                legal:
+                    type: object
+                    allOf:
+                        -   $ref: '#/components/schemas/InstanceLegal'
+                    nullable: true
             example:
                 webhooks: false
                 captcha:
@@ -6788,6 +7910,8 @@ components:
                     - rate_limit_bypass
                     - captcha_bypass
                     - trusted_links
+                    - reserved_slugs
+                    - unreachable_urls
             example:
                 - rate_limit_bypass
                 - trusted_links
@@ -6839,7 +7963,9 @@ components:
                     description: 'Hash to find, in hexadecimal.'
                 maxnumber:
                     type: integer
-                    description: 'Highest number to try.'
+                    description: >-
+                        Highest number to try: 100000, and up to 500000 while many links are created on the instance. It
+                        grows by 100000 every 50 links created in the last hour.
                 salt:
                     type: string
                     description: 'Salt to put before the number. It contains the expiration timestamp.'
@@ -6893,7 +8019,7 @@ components:
                     description: >-
                         Machine-readable violation code, such as `INVALID_URL_ERROR`, `MISSING_TLD_ERROR`,
                         `UNREACHABLE_URL_ERROR`, `UNSAFE_URL_ERROR`, `INVALID_KEY_ERROR`,
-                        `DUPLICATE_SLUG_ERROR`, `REGEX_FAILED_ERROR`, `TOO_SHORT_ERROR`, `IS_BLANK_ERROR`,
+                        `DUPLICATE_SLUG_ERROR`, `RESERVED_SLUG_ERROR`, `REMINDER_LIMITED_ERROR`, `REGEX_FAILED_ERROR`, `TOO_SHORT_ERROR`, `IS_BLANK_ERROR`,
                         `TOO_LONG_ERROR`, `NOT_IN_RANGE_ERROR`, `INVALID_DATE_ERROR`, `INVALID_FORMAT_ERROR`,
                         `INVALID_TYPE_ERROR` (a JSON value whose type does not match its schema, or an object
                         expected), `UNDELIVERABLE_ERROR`, `NO_SUCH_CHOICE_ERROR`, `TOO_FEW_ERROR`, `TOO_MANY_ERROR`,

@@ -1,13 +1,14 @@
 <script lang="ts">
     /**
-     * One address the API refused, with the reason it gave. The reader can correct the address and its custom
-     * slug in place, an empty slug asking for a random one, and send it again; the links already created stay as they
-     * are, which a line under the message says only when there are some. From 768px its columns follow those of a
-     * created link, the badge under theirs; below, the badge and the buttons share one line under the message.
-     * An address leading back to the shortener (`418` from the API) keeps the plain message of the API, below a line
-     * of the raven beside its peeking mark, and its badge names the status, "I'm a teapot", instead of "Failed".
-     * The fields form a form, so Enter sends the address again, and Cancel puts back what was refused. What the site can
-     * already tell is wrong shows under them. When the key the reader holds was refused, the retry creates the link with a new key, and its button says so.
+     * One address the API refused, with the reason it gave. The reader can correct the address and its custom slug in
+     * place, an empty slug asking for a random one, and send it again. A suspected address and one leading back to the
+     * shortener would be refused again as they are, so their retry shows only with the fields open. From 768px its
+     * columns follow those of a created link, the badge under theirs; below, the badge and the buttons share one line
+     * under the message. An address leading back to the shortener (`418` from the API) keeps the plain message of the
+     * API, below a line of the raven beside its peeking mark, and its badge names the status, "I'm a teapot", instead
+     * of "Failed". The fields form a form, so Enter sends the address again, and Cancel puts back what was refused.
+     * What the site can already tell is wrong shows under them. When the key the reader holds was refused, the retry
+     * creates the link with a new key, and its button says so.
      *
      * @author Claude
      */
@@ -19,6 +20,7 @@
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
+    import { access } from "#lib/state/access.svelte.js";
     import { focusAfterUpdate } from "#lib/utils/browser.js";
     import { ADDRESS_PROBLEMS } from "#lib/config/shortener.js";
     import type { LinkResult } from "#lib/state/shortener.svelte.js";
@@ -29,9 +31,8 @@
         result = $bindable(),
         busy,
         sending,
-        othersKept,
         onretry
-    }: { result: LinkResult; busy: boolean; sending: boolean; othersKept: boolean; onretry: () => void } = $props();
+    }: { result: LinkResult; busy: boolean; sending: boolean; onretry: () => void } = $props();
 
     let editing = $state( false );
     let refused = { url: "", slug: "" };
@@ -40,7 +41,8 @@
     const urlId = `${ messageId }-url`;
     const editId = `${ messageId }-edit`;
     const problemId = `${ messageId }-problem`;
-    const problem = $derived( findAddressProblem( result.row.url, result.row.slug ) );
+    const problem = $derived( findAddressProblem( result.row.url, result.row.slug, access.slugLength ) );
+    const needsCorrection = $derived( result.isSuspected || result.isSelfReference );
     const canRetry = $derived( !busy && problem === null );
     const retryLabel = $derived( result.errorCode === "key" ? m.results_key_retry() : m.common_retry() );
     const codeMessages = { network: m.common_error_network, captcha: m.common_error_captcha, key: m.results_key_refused };
@@ -150,15 +152,11 @@
             {#if result.isSuspected}
                 <SafeBrowsingAdvisory contestable />
             {/if}
-
-            {#if othersKept}
-                <P class="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">{m.results_others_kept()}</P>
-            {/if}
         </div>
 
         <div class="flex items-center justify-between gap-3 md:contents">
             <div>
-                <Badge color="red" rounded>
+                <Badge class="whitespace-nowrap" color="red" rounded>
                     {result.isSelfReference ? m.results_state_teapot() : m.results_state_failed()}
                 </Badge>
             </div>
@@ -182,7 +180,7 @@
                     </Button>
                 {/if}
 
-                {#if editing || !result.isSuspected}
+                {#if editing || !needsCorrection}
                     <Button
                         class="min-h-11 gap-1.5 sm:min-h-0"
                         type="submit"

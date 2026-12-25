@@ -41,4 +41,14 @@ final class SafeBrowsingSettings
      */
     #[ORM\Column(type: Types::BOOLEAN, options: ['default' => true])]
     public bool $blockWhenUnavailable = true;
+
+    /**
+     * Target URLs one client may have checked over 24 hours, so that it cannot use up the quota Google gives the
+     *  instance (see ThreatCheckLimiter).
+     *
+     * @author Claude
+     */
+    #[ORM\Column(type: Types::INTEGER, options: ['default' => 200])]
+    #[Assert\Range(min: 1, max: 100_000)]
+    public int $checksPerClient = 200;
 }

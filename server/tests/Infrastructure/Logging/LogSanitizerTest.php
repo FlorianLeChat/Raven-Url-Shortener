@@ -73,8 +73,18 @@ final class LogSanitizerTest extends TestCase
             '{"url":"https://example.com/***","options":{"password":"***"}}',
             LogSanitizer::body('{"url": "https://example.com/?a=1", "options": {"password": "secret"}}')
         );
-        self::assertSame('plain text', LogSanitizer::body("plain\ntext"));
-        self::assertSame('42', LogSanitizer::body('42'));
+        self::assertSame(
+            '{"field":"password","value":"***"}',
+            LogSanitizer::body('{"field": "password", "value": "MySecretPass99"}')
+        );
+        self::assertSame(
+            '{"field":"slug","value":"my-link"}',
+            LogSanitizer::body('{"field": "slug", "value": "my-link"}')
+        );
+        self::assertSame('', LogSanitizer::body(''));
+        self::assertSame('[unreadable body, 27 bytes]', LogSanitizer::body('{"password":"MySecretPass99'));
+        self::assertSame('[unreadable body, 23 bytes]', LogSanitizer::body('password=MySecretPass99'));
+        self::assertSame('[unreadable body, 2 bytes]', LogSanitizer::body('42'));
         self::assertSame('***', PersonalDataMasker::maskEmail('not an address'));
     }
 }

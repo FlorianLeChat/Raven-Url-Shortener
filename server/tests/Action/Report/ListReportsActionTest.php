@@ -65,25 +65,67 @@ final class ListReportsActionTest extends WebTestCase
         $body = $this->listReports('');
 
         self::assertResponseIsSuccessful();
-        self::assertSame(['test3', 'test1'], array_column(array_column($body, 'link'), 'slug'));
+        self::assertSame(['test3', 'test1'], array_column(array_column($body['items'], 'link'), 'slug'));
+        self::assertSame([2, 1, 20], [$body['total'], $body['page'], $body['pageSize']]);
         self::assertSame(
-            ['id', 'link', 'source', 'reason', 'email', 'status', 'reviewedAt', 'createdAt', 'updatedAt'],
-            array_keys($body[0])
+            [
+                'id', 'link', 'source', 'suspectedUrl', 'reason', 'email', 'status', 'reviewedAt', 'createdAt',
+                'updatedAt'
+            ],
+            array_keys($body['items'][0])
         );
-        self::assertSame('johndoe@domain.com', $body[0]['email']);
-        self::assertNull($body[1]['link']['options']['webhook']);
+        self::assertSame('johndoe@domain.com', $body['items'][0]['email']);
+        self::assertNull($body['items'][1]['link']['options']['webhook']);
 
         $this->client->request('PATCH', '/v1/report/' . $report->id, [
             'status' => 'rejected'
         ], server: self::ADMIN_HEADERS + self::FORM_HEADERS);
 
-        self::assertCount(1, $this->listReports('?status=pending'));
-        self::assertSame([$report->id->toRfc4122()], array_column($this->listReports('?status=rejected'), 'id'));
-        self::assertCount(2, $this->listReports('?status='));
+        self::assertSame(1, $this->listReports('?status=pending')['total']);
+        self::assertSame(
+            [$report->id->toRfc4122()],
+            array_column($this->listReports('?status=rejected')['items'], 'id')
+        );
+        self::assertCount(2, $this->listReports('?status=')['items']);
 
         $body = $this->listReports('?status=unknown');
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
         self::assertSame('NO_SUCH_CHOICE_ERROR', $body['errors']['status'][0]['code']);
+
+        $body = $this->listReports('?page=0');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertSame('TOO_LOW_ERROR', $body['errors']['page'][0]['code']);
+    }
+
+    /**
+     * Twenty reports fill the first page, the oldest first, and the last ones follow on the second.
+     *
+     * @author Claude
+     */
+    public function testListReportsByPage(): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $link = $entityManager->getRepository(Link::class)->findOneBy(['slug' => 'test1']);
+
+        for ($index = 0; $index < 21; $index++) {
+            $entityManager->persist(ReportFactory::create($link, sprintf('Report %02d', $index)));
+        }
+
+        $entityManager->flush();
+
+        $first = $this->listReports('');
+        $second = $this->listReports('?page=2');
+
+        self::assertCount(20, $first['items']);
+        self::assertCount(2, $second['items']);
+        self::assertSame([22, 22], [$first['total'], $second['total']]);
+        self::assertSame(2, $second['page']);
+        self::assertSame([], array_intersect(
+            array_column($first['items'], 'id'),
+            array_column($second['items'], 'id')
+        ));
+        self::assertSame([], $this->listReports('?page=3')['items']);
     }
 }

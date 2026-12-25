@@ -13,11 +13,11 @@
     import P from "flowbite-svelte/P.svelte";
     import AttachForm from "./AttachForm.svelte";
     import KeyLinkRow from "./KeyLinkRow.svelte";
+    import PageFooter from "./PageFooter.svelte";
     import * as m from "#lib/locales/messages.js";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import Heading from "flowbite-svelte/Heading.svelte";
-    import LinkPageFooter from "./LinkPageFooter.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { formatApiDate } from "#lib/utils/format.js";
     import { ISSUED_KEYS_ID } from "#lib/config/manage.js";
@@ -198,7 +198,7 @@
                 {/each}
             </ul>
 
-            <LinkPageFooter {results} disabled={loading} onturn={( pageNumber ) => void load( pageNumber )} />
+            <PageFooter {results} disabled={loading} onturn={( pageNumber ) => void load( pageNumber )} />
         {:else}
             <P class="flex items-center gap-2 px-4 py-6 text-sm text-zinc-600 dark:text-zinc-400" role="status">
                 <Spinner size="4" color="gray" />

@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'api_management_required' => 'A webhook, an MQTT broker or a reminder email requires API management: '
+    'api_management_required' => 'A webhook, an MQTT broker or a reminder address requires API management: '
         . 'enable the "apiManagement" option.',
     'format_mismatch' => 'This is not the address of a %service% webhook. Copy the one %service% gives you.',
     'missing' => 'This short link has no webhook.',

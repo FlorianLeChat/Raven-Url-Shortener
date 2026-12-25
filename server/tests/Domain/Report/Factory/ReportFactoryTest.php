@@ -14,12 +14,26 @@ use App\Domain\Report\Factory\ReportFactory;
  */
 final class ReportFactoryTest extends TestCase
 {
+    /**
+     * Link to report.
+     *
+     * @author Claude
+     */
+    private static function createLink(): Link
+    {
+        $link = new Link();
+        $link->url = 'https://www.example.com/reported';
+
+        return $link;
+    }
+
     public function testCreateUserReport(): void
     {
-        $report = ReportFactory::create(new Link(), 'Spam', 'test@domain.com', 'fr');
+        $report = ReportFactory::create(self::createLink(), 'Spam', 'test@domain.com', 'fr');
 
         self::assertSame('test@domain.com', $report->email);
         self::assertSame('Spam', $report->reason);
+        self::assertSame('https://www.example.com/reported', $report->suspectedUrl);
         self::assertSame('fr', $report->locale);
         self::assertSame(ReportStatus::Pending, $report->status);
         self::assertNotNull($report->createdAt);
@@ -28,7 +42,7 @@ final class ReportFactoryTest extends TestCase
 
     public function testReviewAcceptedReportDisablesLink(): void
     {
-        $link = new Link();
+        $link = self::createLink();
         $report = ReportFactory::review(ReportFactory::create($link, 'Spam'), ReportStatus::Accepted, true);
 
         self::assertSame(ReportStatus::Accepted, $report->status);
@@ -40,7 +54,7 @@ final class ReportFactoryTest extends TestCase
 
     public function testReviewRejectedReportCanTrustLink(): void
     {
-        $link = new Link();
+        $link = self::createLink();
         $report = ReportFactory::review(ReportFactory::create($link, 'Spam'), ReportStatus::Rejected, true);
 
         self::assertSame(ReportStatus::Rejected, $report->status);

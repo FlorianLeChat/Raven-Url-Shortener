@@ -2,7 +2,8 @@
     /**
      * Where the visits come from: the share of direct visits against visits sent by another site, as one bar split in
      * two steps of the primary ink with a 2px gap between them, then the sites that sent the most. The legend prints
-     * both counts beside a swatch, so the split never relies on colour alone.
+     * both counts beside a swatch, so the split never relies on colour alone. The API counts the sites beyond a hundred a
+     * day together, under `other` in place of a host.
      *
      * Flowbite has no stacked bar, so the bar and its legend are hand-written.
      *
@@ -25,7 +26,10 @@
         { label: m.statistics_external(), value: referrers.external, swatch: "bg-primary-300 dark:bg-primary-700" }
     ] );
 
-    const hosts = $derived( referrers.hosts.map( ( host ) => ( { label: host.host, value: host.visits } ) ) );
+    const hosts = $derived( referrers.hosts.map( ( { host, visits } ) => ( {
+        label: host === "other" ? m.statistics_referrer_others() : host,
+        value: visits
+    } ) ) );
 </script>
 
 <section class="grid content-start gap-5" aria-labelledby={titleId}>

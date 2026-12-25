@@ -85,6 +85,30 @@ final class DeleteLinkActionTest extends WebTestCase
         self::assertErrorBody('{"code":403,"message":"This short link was reported and is waiting for an administrator to review it. It cannot be reached until then."}', $content);
     }
 
+    public function testDeleteLinkWithPendingReport(): void
+    {
+        $this->client->request('POST', '/v1/link/test1/report', ['reason' => 'Phishing page']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $this->client->request('DELETE', '/v1/link/test1', server: [
+            'HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        self::assertErrorBody(
+            '{"code":403,"message":"This short link was reported. You can change or delete it once an administrator '
+            . 'has reviewed the report."}',
+            (string) $this->client->getResponse()->getContent()
+        );
+
+        $this->client->request('DELETE', '/v1/link/test1', server: [
+            'HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+    }
+
     public function testDeleteLinkWithInvalidUuid(): void
     {
         $this->client->request('DELETE', '/v1/link/phpunit', server: [

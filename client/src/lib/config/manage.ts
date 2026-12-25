@@ -74,7 +74,7 @@ export const REPORT_DECISIONS: ReviewDecision[] = [
     {
         label: m.manage_reviews_keep_trust,
         question: m.manage_reviews_keep_trust_question,
-        scanNote: m.manage_reviews_keep_trust_scan,
+        scanNote: m.manage_reviews_keep_scan,
         done: m.manage_reviews_keep_trust_done,
         status: "rejected",
         trusted: true,

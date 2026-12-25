@@ -10,6 +10,7 @@ use App\Tests\TestHelperTrait;
 use App\Domain\Link\Entity\Link;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Domain\Link\Enum\MaxVisitsAction;
+use App\Domain\Instance\Entity\InstanceSettings;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
@@ -39,6 +40,8 @@ final class OutdatedShortcutCleanupTest extends KernelTestCase
             $link->maxVisits = 2;
             $link->maxVisitsAction = $action;
         }
+
+        $repository->findOneBy(['slug' => 'test3'])->expiresAt = new DateTimeImmutable('-2 days');
 
         for ($index = 0; $index < 100; $index++) {
             $link = new Link();
@@ -87,8 +90,45 @@ final class OutdatedShortcutCleanupTest extends KernelTestCase
 
         self::assertNull($repository->findOneBy(['slug' => 'test1']));
         self::assertNotNull($repository->findOneBy(['slug' => 'test4']));
+        self::assertNotNull($repository->findOneBy(['slug' => 'test3']), 'A pending report keeps its link.');
         self::assertNull($repository->findOneBy(['slug' => 'expired-99']));
         self::assertNull($repository->findOneBy(['slug' => 'forgotten']));
         self::assertNotNull($repository->findOneBy(['slug' => 'unvisited']));
+    }
+
+    public function testUnvisitedLinks(): void
+    {
+        $kernel = self::bootKernel();
+
+        self::loadFixtures($kernel->getProjectDir());
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $link = new Link();
+        $link->url = 'https://www.example.com/';
+        $link->slug = 'quiet';
+
+        $entityManager->persist($link);
+        $entityManager->flush();
+
+        $tester = new CommandTester(new Application($kernel)->find('app:shortcut-cleanup'));
+
+        foreach ([[true, 60, 50, false], [true, 40, 50, true], [false, 40, 900, false]] as $case) {
+            [$enabled, $days, $age, $isDeleted] = $case;
+
+            self::changeSettings(static function (InstanceSettings $settings) use ($enabled, $days): void {
+                $settings->links->unvisitedLinks->enabled = $enabled;
+                $settings->links->unvisitedLinks->days = $days;
+            });
+
+            $entityManager->getConnection()->executeStatement(
+                'UPDATE link SET created_at = :createdAt WHERE slug = :slug',
+                ['createdAt' => new DateTimeImmutable(sprintf('-%d days', $age)), 'slug' => 'quiet'],
+                ['createdAt' => Types::DATETIMETZ_IMMUTABLE]
+            );
+
+            $tester->execute(['--dry-run' => true]);
+
+            self::assertSame($isDeleted, str_contains($tester->getDisplay(), "shortcut 'quiet'"));
+        }
     }
 }

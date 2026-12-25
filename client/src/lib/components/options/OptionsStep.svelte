@@ -1,17 +1,18 @@
 <script lang="ts">
     /**
      * Second step: the raven's good practice banner, then the options shared by every address, one switchable section
-     * per option of the API, beside the summary. The password carries the "Recommended" badge, the disclosure of the
-     * webhook and the MQTT broker the "Advanced" one. The webhook and the MQTT broker, which only developers wire up,
-     * sit behind a disclosure at the bottom of the card, closed unless one of them is on, so a reader who wants a plain
-     * link faces four options. They need the link management, so their switches are disabled without it. The link
-     * management holds the choice of the key and the optional reminder address. Links joining a key the reader holds
-     * follow its webhook and its broker, so their switches are disabled then too, and say so. The options cannot
-     * change while the links are being created. Below the options, a hint says how long a link lives when
-     * nothing ends it sooner. The webhook and the MQTT broker are left out while the administrator has closed them on
-     * the instance, unless the reader applied the administrator API key in the summary, and the disclosure goes with
-     * them when both are closed.
-     * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a labelled `<section>`.
+     * per option of the API, beside the summary. The link management comes first with the "Recommended" badge: it is
+     * the only option that cannot be added once the links are created. The disclosure of the webhook and the MQTT
+     * broker carries the "Advanced" one. The webhook and the MQTT broker, which only developers wire up, sit behind a
+     * disclosure at the bottom of the card, closed unless one of them is on, so a reader who wants a plain link faces
+     * four options. They need the link management, so their switches are disabled without it. The link management holds
+     * the choice of the key and the optional reminder address. Links joining a key the reader holds follow its webhook
+     * and its broker, so their switches are disabled then too, and say so. The options cannot change while the links
+     * are being created. Below the options, a hint says how long a link lives when nothing ends it sooner. The
+     * expiration, the webhook and the MQTT broker are left out while the administrator has closed them on the instance,
+     * unless the reader applied the administrator API key in the summary, and the disclosure goes with the last two
+     * when both are closed. Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a
+     * labelled `<section>`.
      *
      * @author Claude
      */
@@ -33,9 +34,11 @@
     import ExpirationFields from "./ExpirationFields.svelte";
     import VisitLimitFields from "./VisitLimitFields.svelte";
     import { shortener } from "#lib/state/shortener.svelte.js";
+    import { keyValidity, unvisitedRetention } from "#lib/utils/limits.js";
     import StepHeader from "#lib/components/shortener/StepHeader.svelte";
 
     const options = $derived( shortener.options );
+    const unvisited = $derived( unvisitedRetention() );
     const hosts = $derived( [ ...new Set( shortener.rows.map( ( row ) => hostOf( row.url ) ) ) ] );
     const advancedId = $props.id();
 
@@ -88,22 +91,34 @@
             </div>
 
             <OptionSection
+                bind:checked={options.apiManagement}
+                title={m.options_api_title()}
+                description={m.options_api_description()}
+                details={options.joinsExistingKey ? undefined : m.options_api_details( { validity: keyValidity() } )}
+                badge={m.options_badge_recommended()}
+            >
+                <KeyFields />
+            </OptionSection>
+
+            <OptionSection
                 bind:checked={options.passwordEnabled}
                 title={m.common_password()}
                 description={m.options_password_description()}
-                details={m.options_password_details()}
+                details={m.options_password_details( { attempts: access.limits.passwordFailures } )}
             >
                 <PasswordFields />
             </OptionSection>
 
-            <OptionSection
-                bind:checked={options.expirationEnabled}
-                title={m.options_expiration_title()}
-                description={m.options_expiration_description()}
-                details={m.options_expiration_details()}
-            >
-                <ExpirationFields />
-            </OptionSection>
+            {#if access.canUseExpiration}
+                <OptionSection
+                    bind:checked={options.expirationEnabled}
+                    title={m.options_expiration_title()}
+                    description={m.options_expiration_description()}
+                    details={m.options_expiration_details()}
+                >
+                    <ExpirationFields />
+                </OptionSection>
+            {/if}
 
             <OptionSection
                 bind:checked={options.maxVisitsEnabled}
@@ -112,16 +127,6 @@
                 details={m.options_max_visits_details()}
             >
                 <VisitLimitFields />
-            </OptionSection>
-
-            <OptionSection
-                bind:checked={options.apiManagement}
-                title={m.options_api_title()}
-                description={m.options_api_description()}
-                details={options.joinsExistingKey ? undefined : m.options_api_details()}
-                badge={m.options_badge_recommended()}
-            >
-                <KeyFields />
             </OptionSection>
 
             {#if hasAdvanced}
@@ -172,7 +177,7 @@
 
         <P class="mt-3.5 flex items-start gap-1.5 text-sm text-zinc-600 dark:text-zinc-400">
             <Icon name="clock" class="mt-0.75 size-3.5 shrink-0" />
-            {m.options_retention()}
+            {unvisited === null ? m.options_retention_unlimited() : m.options_retention( { delay: unvisited } )}
         </P>
     </div>
 

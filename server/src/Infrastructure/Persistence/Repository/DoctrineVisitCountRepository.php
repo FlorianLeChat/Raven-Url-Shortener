@@ -19,6 +19,7 @@ use App\Domain\Statistics\ValueObject\TopLink;
 use App\Domain\Statistics\ValueObject\Visitor;
 use App\Domain\Statistics\Enum\VisitDimension;
 use App\Domain\Statistics\Port\VisitCountRepository;
+use App\Domain\Instance\Port\InstanceSettingsRepository;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 
 /**
@@ -31,7 +32,7 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
  */
 final class DoctrineVisitCountRepository extends ServiceEntityRepository implements VisitCountRepository
 {
-    public function __construct(ManagerRegistry $registry)
+    public function __construct(ManagerRegistry $registry, private readonly InstanceSettingsRepository $settings)
     {
         parent::__construct($registry, VisitCount::class);
     }
@@ -71,13 +72,26 @@ final class DoctrineVisitCountRepository extends ServiceEntityRepository impleme
     }
 
     /**
-     * Inserts the group with one visit, or adds one to the group already counted (PostgreSQL, SQLite 3.24+).
+     * Inserts the group with one visit, or adds one to the group already counted (PostgreSQL, SQLite 3.24+). The hosts
+     *  of the day are only counted for a host the link has not met yet. Two new hosts counted at the same instant may
+     *  each pass the limit, which bounds the rows and needs no exact count.
      * @throws Exception
      */
     public function record(Link $link, Visitor $visitor, DateTimeImmutable $day): void
     {
         $sql = 'INSERT INTO visit_count (link_id, day, browser, operating_system, device, referrer_host, visits)
-            VALUES (:link, :day, :browser, :system, :device, :referrer, 1)
+            VALUES (:link, :day, :browser, :system, :device, CASE
+                WHEN CAST(:referrer AS VARCHAR(253)) = \'\' THEN \'\'
+                WHEN EXISTS (
+                    SELECT 1 FROM visit_count
+                    WHERE link_id = :link AND day = :day AND referrer_host = :referrer
+                ) THEN CAST(:referrer AS VARCHAR(253))
+                WHEN (
+                    SELECT COUNT(DISTINCT referrer_host) FROM visit_count
+                    WHERE link_id = :link AND day = :day AND referrer_host NOT IN (\'\', :other)
+                ) < :limit THEN CAST(:referrer AS VARCHAR(253))
+                ELSE CAST(:other AS VARCHAR(253))
+            END, 1)
             ON CONFLICT (link_id, day, browser, operating_system, device, referrer_host)
             DO UPDATE SET visits = visit_count.visits + 1';
 
@@ -89,9 +103,11 @@ final class DoctrineVisitCountRepository extends ServiceEntityRepository impleme
                 'browser' => $visitor->browser->value,
                 'system' => $visitor->operatingSystem->value,
                 'device' => $visitor->device->value,
-                'referrer' => $visitor->referrerHost
+                'referrer' => $visitor->referrerHost,
+                'other' => VisitCount::OTHER_REFERRERS,
+                'limit' => $this->settings->get()->links->statistics->referrerHosts
             ],
-            ['link' => UuidType::NAME, 'day' => Types::DATE_IMMUTABLE]
+            ['link' => UuidType::NAME, 'day' => Types::DATE_IMMUTABLE, 'limit' => Types::INTEGER]
         );
     }
 
@@ -119,6 +135,40 @@ final class DoctrineVisitCountRepository extends ServiceEntityRepository impleme
             ->groupBy($column)
             ->orderBy('visits', 'DESC')
             ->addOrderBy($column, 'ASC');
+
+        return self::fetchSums($query);
+    }
+
+    /**
+     * @throws Exception
+     *
+     * @author Claude
+     */
+    public function countOrigins(Period $period, ?Link $link = null): array
+    {
+        $query = $this->createPeriodQuery($period, $link)
+            ->select("CASE WHEN visit.referrer_host = '' THEN 'direct' ELSE 'external' END AS label")
+            ->addSelect('SUM(visit.visits) AS visits')
+            ->groupBy('label');
+
+        return array_merge(['direct' => 0, 'external' => 0], self::fetchSums($query));
+    }
+
+    /**
+     * Equal counts are ordered by host, so the list never changes between two readings.
+     * @throws Exception
+     *
+     * @author Claude
+     */
+    public function findTopReferrers(Period $period, int $limit, ?Link $link = null): array
+    {
+        $query = $this->createPeriodQuery($period, $link)
+            ->select('visit.referrer_host AS label', 'SUM(visit.visits) AS visits')
+            ->andWhere("visit.referrer_host <> ''")
+            ->groupBy('visit.referrer_host')
+            ->orderBy('visits', 'DESC')
+            ->addOrderBy('visit.referrer_host', 'ASC')
+            ->setMaxResults($limit);
 
         return self::fetchSums($query);
     }

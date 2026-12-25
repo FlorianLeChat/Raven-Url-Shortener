@@ -3,10 +3,10 @@
      * First step: the addresses to shorten. An address is added with the field at the top. A paste adds one row per
      * line at once, as does a valid address pasted in the empty field, and an address still typed in the field joins
      * the list when the reader continues, so nothing they wrote is lost. The addresses beyond the limit stay in that
-     * field, which waits for a free row or for the next submission. Removing an address, or all of them, can be undone. The empty row is offered only under a list,
-     * since the field above already plays its part before. The short link prefix depends on the host serving the site,
-     * so it is read once mounted. Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one
-     * is a labelled `<section>`.
+     * field, which waits for a free row or for the next submission. Removing an address, or all of them, can be undone.
+     * The empty row is offered only under a list, since the field above already plays its part before. The short link
+     * prefix depends on the host serving the site, so it is read once mounted. Its frame is hand-written: the Flowbite
+     * card always renders a `<div>`, and this one is a labelled `<section>`.
      *
      * @author Claude
      */
@@ -16,6 +16,7 @@
     import Kbd from "flowbite-svelte/Kbd.svelte";
     import StepHeader from "./StepHeader.svelte";
     import * as m from "#lib/locales/messages.js";
+    import { slugHint } from "#lib/utils/limits.js";
     import ClosedNotice from "./ClosedNotice.svelte";
     import Input from "flowbite-svelte/Input.svelte";
     import Label from "flowbite-svelte/Label.svelte";
@@ -23,8 +24,8 @@
     import { isSingular } from "#lib/utils/format.js";
     import Button from "flowbite-svelte/Button.svelte";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
+    import { access } from "#lib/state/access.svelte.js";
     import { shortUrlPrefix } from "#lib/utils/links.js";
-    import { MAX_ADDRESSES } from "#lib/config/shortener.js";
     import { focusAfterUpdate } from "#lib/utils/browser.js";
     import { continueToOptions } from "#lib/utils/history.js";
     import { shortener } from "#lib/state/shortener.svelte.js";
@@ -45,8 +46,8 @@
     const showProblemCount = $derived( shortener.invalidRows.length > 0 && ( shortener.attempted || hasTypedAddress ) );
     const countLabel = $derived(
         isSingular( shortener.rows.length )
-            ? m.addresses_count_one( { count: shortener.rows.length, max: MAX_ADDRESSES } )
-            : m.addresses_count_other( { count: shortener.rows.length, max: MAX_ADDRESSES } )
+            ? m.addresses_count_one( { count: shortener.rows.length, max: access.limits.batchSize } )
+            : m.addresses_count_other( { count: shortener.rows.length, max: access.limits.batchSize } )
     );
     const problemLabel = $derived(
         isSingular( shortener.invalidRows.length )
@@ -239,14 +240,14 @@
     <div class="grid gap-1.5 text-sm text-zinc-600 dark:text-zinc-400">
         <span class="flex items-start gap-1.5"><Icon name="lines" class="mt-0.75 size-3.5 shrink-0" /><span class="text-pretty">{m.addresses_hint_lines()}</span></span>
 
-        <span class="flex items-start gap-1.5"><Icon name="text" class="mt-0.75 size-3.5 shrink-0" /><span class="text-pretty">{m.addresses_hint_slug()}</span></span>
+        <span class="flex items-start gap-1.5"><Icon name="text" class="mt-0.75 size-3.5 shrink-0" /><span class="text-pretty">{slugHint()}</span></span>
 
         <div role="status">
             {#if skipped > 0}
-                <span class="text-red-700 dark:text-red-400">
+                <span class="font-medium text-zinc-950 dark:text-zinc-50">
                     {isSingular( skipped )
-                        ? m.addresses_skipped_one( { count: skipped, max: MAX_ADDRESSES } )
-                        : m.addresses_skipped_other( { count: skipped, max: MAX_ADDRESSES } )}
+                        ? m.addresses_skipped_one( { count: skipped, max: access.limits.batchSize } )
+                        : m.addresses_skipped_other( { count: skipped, max: access.limits.batchSize } )}
                 </span>
             {/if}
         </div>

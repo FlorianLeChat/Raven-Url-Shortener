@@ -26,7 +26,8 @@ use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
  * Checks the services the API depends on and counts what it holds, for the administrator or a monitoring probe:
  *  `app:status [--format=json]`. The command fails when a check fails, so a probe reads its exit code.
  * - `database`: the connection answers;
- * - `cache`: Valkey stores an item, through the pool of the rate limiters, which has no fallback;
+ * - `cache`: Valkey and the database store an item, through the pool of the rate limiters, whose saves fail as soon as one
+ *    of them does;
  * - `encryption`: `ENCRYPTION_KEY` is set, and no link secret is left in clear (see LinkSecretsEncryption);
  * - `failed messages`: the messages waiting in the `failed` queue, a warning only, since one failed email
  *    does not stop the API.
@@ -47,7 +48,7 @@ final class StatusCommand extends Command
     private const string CACHE_PROBE_KEY = 'app_status_probe';
 
     /**
-     * @param CacheItemPoolInterface $cache The pool of the rate limiters, stored in Valkey alone in production.
+     * @param CacheItemPoolInterface $cache The pool of the rate limiters, stored in Valkey and in the database in production.
      * @param MessageCountAwareInterface $failedTransport The `failed` queue.
      */
     public function __construct(

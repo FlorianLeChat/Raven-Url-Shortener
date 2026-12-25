@@ -41,7 +41,7 @@
 
     let step = $state<SetupStep>( "token" );
     let token = $state( "" );
-    let features = $state<InstanceFeatures>( { linkCreation: true, webhooks: true, mqtt: true } );
+    let features = $state<InstanceFeatures>( { linkCreation: true, webhooks: true, mqtt: true, expiration: true } );
     let settings = $state<InstanceSettingsInput>( structuredClone( DEFAULT_SETTINGS ) );
     let saving = $state( false );
     let checking = $state( false );

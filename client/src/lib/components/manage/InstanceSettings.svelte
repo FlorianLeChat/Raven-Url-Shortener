@@ -104,14 +104,14 @@
     };
 </script>
 
-<P class="max-w-reading text-zinc-600 dark:text-zinc-400">{m.manage_instance_lead()}</P>
+<Heading class="text-xl font-semibold text-zinc-950 dark:text-zinc-50" tag="h2" id={titleId}>{m.manage_instance_title()}</Heading>
+
+<P class="mt-1 max-w-reading text-zinc-600 dark:text-zinc-400">{m.manage_instance_lead()}</P>
 
 <section
     class="mt-4 rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
     aria-labelledby={titleId}
 >
-    <Heading class="sr-only" tag="h2" id={titleId}>{m.manage_instance_title()}</Heading>
-
     {#if features}
         <ul class="divide-y divide-zinc-200 dark:divide-zinc-800">
             {#each FEATURES as feature ( feature.key )}
@@ -176,7 +176,7 @@
 </section>
 
 {#if instance?.settings}
-    <div class="mt-6">
+    <div class="mt-10">
         <AdminSettings {instance} adminSettings={instance.settings} />
     </div>
 {/if}

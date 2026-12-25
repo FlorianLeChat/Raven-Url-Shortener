@@ -2,9 +2,10 @@
     /**
      * Trust of a managed link: a trusted link skips the warning page of its visitors. The creator of a link nobody
      * vouched for asks the administrator to trust it, with a reason of 10 to 500 characters; the panel then shows
-     * the request until its review, and after a rejection lets the creator ask again. The API refuses a request on a
-     * disabled link, or on a reported one waiting for its review, so the form stays locked meanwhile and says why. The
-     * administrator, who would be asking themselves, reads the state of the link without the form.
+     * the request until its review, and lets the creator ask again 30 days after the last request. The API refuses a
+     * request before that date, on a disabled link and on a reported one waiting for its review, so the form stays
+     * locked meanwhile and says why. The administrator, who would be asking themselves, reads the state of the link
+     * without the form.
      *
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
      *
@@ -18,16 +19,17 @@
     import { requestTrust } from "#lib/api/manage.js";
     import Button from "flowbite-svelte/Button.svelte";
     import Helper from "flowbite-svelte/Helper.svelte";
-    import { isLinkLocked } from "#lib/utils/manage.js";
     import Heading from "flowbite-svelte/Heading.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import type { ManagedLink } from "#lib/api/types.js";
     import { NEUTRAL_BADGE } from "#lib/config/badges.js";
     import Textarea from "flowbite-svelte/Textarea.svelte";
+    import { trustDelay } from "#lib/utils/limits.js";
     import { manager } from "#lib/state/manager.svelte.js";
     import { focusAfterUpdate } from "#lib/utils/browser.js";
     import { TRUST_REASON_LENGTH } from "#lib/config/manage.js";
-    import { formatApiDate, formatNumber } from "#lib/utils/format.js";
+    import { formatApiDate, formatNumber, formatWallTime } from "#lib/utils/format.js";
+    import { isLinkLocked, isUnderReview, isAwaitingTrust, getNextTrustRequestDate } from "#lib/utils/manage.js";
 
     let { link }: { link: ManagedLink } = $props();
 
@@ -40,16 +42,22 @@
 
     const latest = $derived( link.trustRequest );
     const isPending = $derived( latest?.status === "pending" );
-    const isLocked = $derived( isLinkLocked( link ) );
+    const nextDate = $derived( getNextTrustRequestDate( link ) );
+    const isLocked = $derived( isLinkLocked( link ) || nextDate !== null );
     const reasonLength = $derived( reason.trim().length );
     const isReasonValid = $derived( reasonLength >= TRUST_REASON_LENGTH.min && reasonLength <= TRUST_REASON_LENGTH.max );
     const needsReason = $derived( !isReasonValid && !sending && !isLocked );
 
     const help = $derived.by( () =>
     {
-        if ( isLocked )
+        if ( isLinkLocked( link ) )
         {
-            return link.reported ? m.manage_settings_under_review() : m.manage_trust_locked();
+            return isUnderReview( link ) ? m.manage_settings_under_review() : m.manage_trust_locked();
+        }
+
+        if ( nextDate !== null )
+        {
+            return m.manage_trust_wait( { period: trustDelay(), date: formatWallTime( nextDate ) } );
         }
 
         return m.manage_trust_reason_help( TRUST_REASON_LENGTH );
@@ -116,6 +124,9 @@
             <P class="flex flex-wrap items-center gap-2 text-sm text-zinc-950 dark:text-zinc-100">
                 <Badge class={NEUTRAL_BADGE} color="gray" rounded>{m.manage_trust_pending()}</Badge>
                 {m.manage_trust_sent( { date: formatApiDate( latest.createdAt ) } )}
+                {#if isAwaitingTrust( link )}
+                    {m.manage_trust_locks()}
+                {/if}
             </P>
 
             <blockquote class="border-s border-zinc-200 ps-3 text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">

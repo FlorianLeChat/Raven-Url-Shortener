@@ -17,9 +17,10 @@ use App\Infrastructure\Persistence\Repository\DoctrineAccessKeyRepository;
 /**
  * Keeps the active access keys in the application cache (Valkey in production), so the requests sending one
  *  cost no database query. Entries are found by the hash of the key and hold a CachedAccessKey.
- * Only active keys are cached: an unknown, expired or revoked key reaches the database each time, where
- *  the rate limiter counts the attempts, as caching it would let random values fill the cache.
- *  A malformed value is refused before any lookup.
+ * Only active keys are cached: an unknown, expired or revoked key reaches the database each time, as caching it would
+ *  let random values fill the cache. This lookup runs before the rate limiter, which needs the key to know whether it
+ *  grants `rate_limit_bypass`: an attempt over the limit is refused, but still costs one query on a unique index. A
+ *  malformed value is refused before any lookup.
  * It also keeps the browser origins declared by the active keys granting `private_api`, which the preflight
  *  requests are checked against, as they never carry the key.
  * A creation or a revocation forgets the entries at once (see AccessKeyService); an expiration is checked

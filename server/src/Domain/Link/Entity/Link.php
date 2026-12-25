@@ -9,6 +9,7 @@ use Doctrine\DBAL\Types\Types;
 use Symfony\Component\Uid\Uuid;
 use Doctrine\ORM\Mapping as ORM;
 use App\Domain\Link\Enum\MaxVisitsAction;
+use App\Domain\Instance\Entity\LinkSettings;
 use Symfony\Bridge\Doctrine\Types\UuidType;
 use Symfony\Component\Routing\Requirement\Requirement;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -31,6 +32,7 @@ class Link
      *  is saved with can be requested. A dash only joins letters and digits.
      */
     public const string SLUG_PATTERN = '/^' . Requirement::ASCII_SLUG . '$/D';
+
 
     #[ORM\Id]
     #[ORM\Column(type: UuidType::NAME, unique: true)]
@@ -67,8 +69,14 @@ class Link
     #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
     public ?DateTimeImmutable $visitedAt = null;
 
+    /**
+     * The creators are held to the nearer limit the administrator sets (see
+     *  InstanceSettingsService::ensureExpiration()).
+     *
+     * @author Claude
+     */
     #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
-    #[Assert\Range(min: 'tomorrow', max: '+1 year')]
+    #[Assert\Range(min: 'tomorrow', max: '+' . LinkSettings::MAX_EXPIRATION_DAYS . ' days')]
     public ?DateTimeImmutable $expiresAt = null;
 
     /**
@@ -85,9 +93,10 @@ class Link
     public MaxVisitsAction $maxVisitsAction = MaxVisitsAction::Expire;
 
     /**
-     * Whether a report still waits for an administrator: the link is locked until then. Kept on the link,
-     *  so reading or visiting it never queries the reports: set by ReportFactory::create(), and computed again
-     *  from the reports after a review (see LinkRepository::updateReported()).
+     * Whether the pending reports are enough to lock the link, unless it is trusted (see isUnderReview()):
+     *  as many as the administrator set, or a single one of the daily check of the target URLs (see ReportSettings).
+     *  Kept on the link, so reading or visiting it never queries the reports: computed again from them each time one is
+     *  filed or reviewed, and when these settings change (see LinkRepository::updateReported()).
      */
     #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
     public bool $reported = false;
@@ -120,5 +129,17 @@ class Link
     public function hasReachedMaxVisits(): bool
     {
         return $this->maxVisits !== null && $this->visits >= $this->maxVisits;
+    }
+
+    /**
+     * Tells whether the reports lock the link until their review. Those of a trusted link wait for their review too, but
+     *  lock nothing: anyone can file one, and an administrator, a trusted domain or an access key vouched for the link.
+     *  The lock follows the trust, so a link that loses it with enough reports waiting is locked at once.
+     *
+     * @author Claude
+     */
+    public function isUnderReview(): bool
+    {
+        return $this->reported && !$this->trusted;
     }
 }

@@ -3,22 +3,25 @@
      * Warning shown before following a link nobody vouched for: where it leads, when it was made, and the button that
      * goes there. The host is printed on its own, large and in mono, since it decides whether the address can be
      * trusted; the browser gives it in punycode, so a look-alike name in another alphabet shows as what it is. Above
-     * the button the visitor picks whether to see this page again, for this link or for every link, in this browser. On a
-     * phone these choices wait behind a button, so the address and the way on fit the first screen.
-     * Beside it, a button opens the report form under the card, and closes it. Once the report is sent, the choice and
-     * the buttons go and the lead changes: the page no longer invites the visitor into the site they just reported. On
-     * a phone the buttons stick to the bottom of the screen while the card scrolls, so the way on is always in view.
-     * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
-     * Inside a frame of another site, the trust choice and the buttons give way to a notice that opens the page on its
-     * own: a framing page could otherwise lure the visitor into trusting every link. The check runs once mounted,
-     * since the prerendered page cannot know where it is shown, and GitLab Pages cannot send `frame-ancestors`.
-     * A link kept on another server says so and offers no trust choice: nobody but its operator vouches for its links,
-     * so this page always shows.
+     * the button the visitor picks whether to see this page again, for this link or for every link, in this browser. On
+     * a phone these choices wait behind a button, so the address and the way on fit the first screen. A choice that
+     * skips the page names, under the three, where it can be undone. Beside the main button, one opens the report form
+     * under the card, and closes it, and another leaves for the home page without opening the link. Once the report is
+     * sent, the choice and the buttons go and the lead changes: the page no longer invites the visitor into the site
+     * they just reported. On a phone the buttons stick to the bottom of the screen while the card scrolls, so the way
+     * on is always in view. Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a
+     * `<section>`. Inside a frame of another site, the trust choice and the buttons give way to a notice that opens the
+     * page on its own: a framing page could otherwise lure the visitor into trusting every link. The check runs once
+     * mounted, since the prerendered page cannot know where it is shown, and GitLab Pages cannot send
+     * `frame-ancestors`. A link kept on another server says so and offers no trust choice: nobody but its operator
+     * vouches for its links, so this page always shows.
      *
      * @author Claude
      */
     import { onMount } from "svelte";
     import { page } from "$app/state";
+    import { resolve } from "$app/paths";
+    import A from "flowbite-svelte/A.svelte";
     import P from "flowbite-svelte/P.svelte";
     import ReportForm from "./ReportForm.svelte";
     import * as m from "#lib/locales/messages.js";
@@ -30,6 +33,7 @@
     import Heading from "flowbite-svelte/Heading.svelte";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import { formatApiDate } from "#lib/utils/format.js";
+    import { TRUSTED_LINKS_ID } from "#lib/config/legal.js";
     import PageTitle from "#lib/components/ui/PageTitle.svelte";
     import RadioCard from "#lib/components/ui/RadioCard.svelte";
     import { rememberTrust, type TrustChoice } from "#lib/utils/trust.js";
@@ -110,7 +114,7 @@
     <div class="border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
         <Heading class="text-sm text-zinc-600 dark:text-zinc-400 font-normal" tag="h2" id={titleId}>{m.redirect_destination()}</Heading>
 
-        <P class="mt-1 font-mono text-xl font-medium break-all text-zinc-950 dark:text-zinc-50">{destination.hostname}</P>
+        <P class="mt-1 font-mono text-xl font-medium wrap-anywhere text-zinc-950 dark:text-zinc-50">{destination.hostname}</P>
 
         <P class="mt-1 text-sm break-all text-zinc-600 dark:text-zinc-400">{destination.href}</P>
     </div>
@@ -181,6 +185,15 @@
                             />
                         {/each}
                     </div>
+
+                    {#if trust !== "once"}
+                        <P class="mt-2.5 text-sm text-zinc-600 dark:text-zinc-400">
+                            {m.redirect_trust_undo()}
+                            <A class="inline font-medium text-primary-700 dark:text-primary-400" href={resolve( `/privacy#${ TRUSTED_LINKS_ID }` )}>
+                                {m.privacy_trusted_title()}
+                            </A>
+                        </P>
+                    {/if}
                 </fieldset>
             {/if}
 
@@ -192,18 +205,22 @@
                 ]}
                 data-bottom-bar
             >
-                <Button
-                    class="gap-2"
-                    type="button"
-                    id={reportId}
-                    color="alternative"
-                    onclick={() => ( isReporting = !isReporting )}
-                    aria-expanded={isReporting}
-                    aria-controls={isReporting ? "report" : undefined}
-                >
-                    <Icon name="flag" />
-                    {m.report_title()}
-                </Button>
+                <div class="flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2">
+                    <Button
+                        class="gap-2 max-sm:px-2"
+                        type="button"
+                        id={reportId}
+                        color="alternative"
+                        onclick={() => ( isReporting = !isReporting )}
+                        aria-expanded={isReporting}
+                        aria-controls={isReporting ? "report" : undefined}
+                    >
+                        <Icon name="flag" class="size-4 max-sm:hidden" />
+                        {m.report_title()}
+                    </Button>
+
+                    <Button class="max-sm:px-2" color="alternative" href={resolve( "/" )}>{m.redirect_decline()}</Button>
+                </div>
 
                 <Button class={`gap-2 ${ GLOW_BUTTON }`} type="submit" color="primary" shadow>
                     {m.redirect_continue( { host: destination.hostname } )}

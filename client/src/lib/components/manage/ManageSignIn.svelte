@@ -20,6 +20,7 @@
     import P from "flowbite-svelte/P.svelte";
     import IssuedKeys from "./IssuedKeys.svelte";
     import * as m from "#lib/locales/messages.js";
+    import { keyGrace } from "#lib/utils/limits.js";
     import Input from "flowbite-svelte/Input.svelte";
     import Label from "flowbite-svelte/Label.svelte";
     import ManageHeader from "./ManageHeader.svelte";
@@ -334,7 +335,7 @@
 </form>
 
 {#if isOwner}
-    <P class="mt-4 max-w-reading text-sm text-zinc-600 dark:text-zinc-400">{m.manage_key_lost()}</P>
+    <P class="mt-4 max-w-reading text-sm text-zinc-600 dark:text-zinc-400">{m.manage_key_lost( { grace: keyGrace() } )}</P>
 {/if}
 
 {#if expired && isOwner}

@@ -7,6 +7,7 @@ namespace App\Infrastructure\Console\Command;
 use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use App\Domain\Trust\Enum\TrustRequestStatus;
+use App\Domain\Instance\Port\InstanceSettingsRepository;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -16,8 +17,8 @@ use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 use App\Infrastructure\Persistence\Repository\DoctrineTrustRequestRepository;
 
 /**
- * Daily task deleting a reviewed trust request RETENTION_DAYS days after its review. A pending request is kept
- *  whatever its age: it still waits for the administrator.
+ * Daily task deleting a reviewed trust request once the days the administrator sets have passed since its review (see
+ *  TrustRequestSettings). A pending request is kept whatever its age: it still waits for the administrator.
  *
  * @author Claude
  */
@@ -25,18 +26,16 @@ use App\Infrastructure\Persistence\Repository\DoctrineTrustRequestRepository;
 #[AsCommand('app:trust-requests-cleanup', 'Deletes the old reviewed trust requests.')]
 final class TrustRequestCleanup extends Command
 {
-    /**
-     * Days a reviewed request is kept after its review.
-     */
-    private const int RETENTION_DAYS = 365;
-
-    public function __construct(private readonly DoctrineTrustRequestRepository $repository)
-    {
+    public function __construct(
+        private readonly DoctrineTrustRequestRepository $repository,
+        private readonly InstanceSettingsRepository $settings
+    ) {
         parent::__construct();
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
+        $retentionDays = $this->settings->get()->trustRequests->retentionDays;
         $deleted = $this->repository->createQueryBuilder('request')
             ->delete()
             ->where('request.status != :pending')
@@ -44,7 +43,7 @@ final class TrustRequestCleanup extends Command
             ->setParameter('pending', TrustRequestStatus::Pending->value)
             ->setParameter(
                 'reviewedBefore',
-                new DateTimeImmutable(sprintf('-%d days', self::RETENTION_DAYS)),
+                new DateTimeImmutable()->setTimestamp(time() - $retentionDays * 86_400),
                 Types::DATETIMETZ_IMMUTABLE
             )
             ->getQuery()

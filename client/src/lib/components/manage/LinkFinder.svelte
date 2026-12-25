@@ -17,6 +17,7 @@
     import { untrack } from "svelte";
     import { page } from "$app/state";
     import P from "flowbite-svelte/P.svelte";
+    import PageFooter from "./PageFooter.svelte";
     import * as m from "#lib/locales/messages.js";
     import type { Link } from "#lib/api/types.js";
     import { SvelteSet } from "svelte/reactivity";
@@ -30,7 +31,6 @@
     import Select from "flowbite-svelte/Select.svelte";
     import { openAsAdmin } from "#lib/utils/manage.js";
     import Heading from "flowbite-svelte/Heading.svelte";
-    import LinkPageFooter from "./LinkPageFooter.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { recordManage } from "#lib/utils/history.js";
     import { manager } from "#lib/state/manager.svelte.js";
@@ -257,5 +257,5 @@
         </ul>
     {/if}
 
-    <LinkPageFooter {results} disabled={searching} onturn={( pageNumber ) => void search( pageNumber )} />
+    <PageFooter {results} disabled={searching} onturn={( pageNumber ) => void search( pageNumber )} />
 </section>

@@ -33,15 +33,17 @@ final class ListReportsAction extends AbstractController
     }
 
     /**
-     * Answers the reports of the `status` query parameter, `pending` when it is missing and every report when
+     * Answers the page of the `page` query parameter, the first by default, of the reports of the `status` query parameter, `pending` when it is missing and every report when
      *  it is empty.
      *
      * @author Claude
      */
-    public function __invoke(#[MapQueryParameter] string $status = 'pending'): JsonResponse
-    {
-        $reports = $this->service->listReports(ReviewReportService::parseStatus($status));
+    public function __invoke(
+        #[MapQueryParameter] string $status = 'pending',
+        #[MapQueryParameter] int $page = 1
+    ): JsonResponse {
+        $reports = $this->service->listReports(ReviewReportService::parseStatus($status), $page);
 
-        return $this->responder->list($reports);
+        return $this->responder->page($reports);
     }
 }

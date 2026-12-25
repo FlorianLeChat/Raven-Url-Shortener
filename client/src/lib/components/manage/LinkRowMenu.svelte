@@ -69,7 +69,7 @@
         {#if running}
             <Spinner size="4" color="gray" />
         {:else}
-            <Icon name="more" class="size-4" />
+            <Icon name="more" class="size-5" />
         {/if}
     </Button>
 

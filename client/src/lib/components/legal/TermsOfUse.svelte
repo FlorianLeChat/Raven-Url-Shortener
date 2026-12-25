@@ -1,7 +1,8 @@
 <script lang="ts">
     /**
      * Text of the terms of use: the service, what is forbidden, moderation, link management and lifetime,
-     * the servers other people host, liability and the applicable law, with the city whose courts settle a dispute.
+     * the servers other people host, liability and the applicable law, with the country and the city whose courts settle
+     * a dispute once the administrator named them.
      *
      * @author Claude
      */
@@ -9,8 +10,10 @@
     import Li from "flowbite-svelte/Li.svelte";
     import * as m from "#lib/locales/messages.js";
     import List from "flowbite-svelte/List.svelte";
+    import LegalFact from "./LegalFact.svelte";
     import LegalSection from "./LegalSection.svelte";
-    import { LEGAL_FACTS } from "#lib/config/legal.js";
+    import { siteLegal } from "#lib/state/site-legal.svelte.js";
+    import { keyGrace, keyValidity, unvisitedRetention } from "#lib/utils/limits.js";
 
     const rules = $derived( [
         m.terms_rule_phishing(),
@@ -20,7 +23,9 @@
         m.terms_rule_bypass()
     ] );
 
-    const lawText = $derived( m.terms_law_text( { jurisdiction: LEGAL_FACTS.jurisdiction } ) );
+    const unvisited = $derived( unvisitedRetention() );
+    const jurisdiction = $derived( siteLegal.facts?.jurisdiction ?? "" );
+
 </script>
 
 <LegalSection title={m.terms_service_title()}>
@@ -42,11 +47,13 @@
 </LegalSection>
 
 <LegalSection title={m.terms_management_title()}>
-    <P class="leading-7">{m.terms_management_text()}</P>
+    <P class="leading-7">{m.terms_management_text( { validity: keyValidity(), grace: keyGrace() } )}</P>
 </LegalSection>
 
 <LegalSection title={m.terms_lifetime_title()}>
-    <P class="leading-7">{m.terms_lifetime_text()}</P>
+    <P class="leading-7">
+        {unvisited === null ? m.terms_lifetime_text_unlimited() : m.terms_lifetime_text( { delay: unvisited } )}
+    </P>
 </LegalSection>
 
 <LegalSection title={m.terms_server_title()}>
@@ -58,7 +65,15 @@
 </LegalSection>
 
 <LegalSection title={m.terms_law_title()}>
-    <P class="leading-7">{lawText}</P>
+    <P class="leading-7">
+        {m.terms_law_country()}
+
+        <LegalFact name="country" />
+    </P>
+
+    <P class="leading-7">
+        {jurisdiction === "" ? m.terms_law_courts() : m.terms_law_courts_city( { jurisdiction } )}
+    </P>
 </LegalSection>
 
 <LegalSection title={m.legal_changes_title()}>

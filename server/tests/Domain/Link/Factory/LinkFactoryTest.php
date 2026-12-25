@@ -6,11 +6,16 @@ namespace App\Tests\Domain\Link\Factory;
 
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
+use App\Domain\Link\Port\ThreatChecker;
 use App\Tests\Mock\PlainPasswordHasher;
 use App\Domain\Link\Factory\LinkFactory;
 use App\Domain\Link\Enum\MaxVisitsAction;
+use App\Tests\Mock\InMemoryLinkRepository;
 use App\Domain\Link\ValueObject\LinkOptions;
 use App\Domain\Link\Exception\UnknownPatchField;
+use App\Domain\Instance\Service\SafeBrowsingKeyCheck;
+use App\Tests\Mock\InMemoryInstanceSettingsRepository;
+use App\Domain\Instance\Service\InstanceSettingsService;
 
 /**
  * Tests of LinkFactory, with a hasher that only marks the passwords it hashes.
@@ -23,7 +28,11 @@ final class LinkFactoryTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->factory = new LinkFactory(new PlainPasswordHasher());
+        $this->factory = new LinkFactory(new PlainPasswordHasher(), new InstanceSettingsService(
+            new InMemoryInstanceSettingsRepository(),
+            new InMemoryLinkRepository(),
+            new SafeBrowsingKeyCheck($this->createStub(ThreatChecker::class))
+        ));
     }
 
     public function testCreateLink(): void

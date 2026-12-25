@@ -20,10 +20,13 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use App\Infrastructure\Mailer\ReminderEmailMailer;
 use App\Infrastructure\Messaging\SendApiKeyReminder;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use App\Domain\Instance\Port\InstanceSettingsRepository;
 use App\Infrastructure\Mailer\ReminderConfirmationBatch;
 use App\Infrastructure\Messaging\SendReminderConfirmation;
+use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
 use App\Infrastructure\Persistence\Repository\LinkApiKeyRepository;
 
 /**
@@ -87,7 +90,7 @@ final class ReminderEmailMailerTest extends KernelTestCase
     ): ReminderEmailMailer {
         self::changeSmtp($isSmtpEnabled);
         self::changeSettings(static function (InstanceSettings $settings) use ($siteUrl): void {
-            $settings->frontendUrl = $siteUrl;
+            $settings->website->frontendUrl = $siteUrl;
         });
 
         $bus = $this->createStub(MessageBusInterface::class);
@@ -104,7 +107,13 @@ final class ReminderEmailMailerTest extends KernelTestCase
             self::getContainer()->get(TranslatorInterface::class),
             $bus,
             self::getContainer()->get(LinkApiKeyRepository::class),
-            new ReminderConfirmationBatch(new ArrayAdapter())
+            new ReminderConfirmationBatch(new ArrayAdapter(), new RateLimiterFactory([
+                'id' => 'reminder_confirmation',
+                'policy' => 'fixed_window',
+                'limit' => 1,
+                'interval' => '1 day'
+            ], new InMemoryStorage())),
+            self::getContainer()->get(InstanceSettingsRepository::class)
         );
     }
 
@@ -123,12 +132,15 @@ final class ReminderEmailMailerTest extends KernelTestCase
         $apiKey = $this->requestReminder('en');
 
         self::assertTrue($service->isAvailable());
+        self::assertTrue($service->canConfirm('owner@example.com'));
 
         $service->queueConfirmation($apiKey, self::TOKEN);
         $service->queueReminder($apiKey);
 
         self::assertSame(SecretKey::hash(self::TOKEN), $service->findQueuedToken('Owner@Example.com'));
         self::assertNull($service->findQueuedToken('other@example.com'));
+        self::assertFalse($service->canConfirm('Owner+again@example.com'));
+        self::assertTrue($service->canConfirm('other@example.com'));
 
         $service->dispatchQueuedEmails();
         $service->sendConfirmation($this->dispatched[0]);

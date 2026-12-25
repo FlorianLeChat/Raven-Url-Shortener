@@ -17,6 +17,7 @@
     import Button from "flowbite-svelte/Button.svelte";
     import Heading from "flowbite-svelte/Heading.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
+    import { access } from "#lib/state/access.svelte.js";
     import type { ManageResult } from "#lib/api/manage.js";
     import type { StatisticsDays } from "#lib/api/types.js";
     import { DEFAULT_STATISTICS_DAYS } from "#lib/config/statistics.js";
@@ -35,7 +36,7 @@
 
     const titleId = $props.id();
 
-    let days = $state<StatisticsDays>( DEFAULT_STATISTICS_DAYS );
+    let days = $state<StatisticsDays>( access.limits.statisticsDays < DEFAULT_STATISTICS_DAYS ? 7 : DEFAULT_STATISTICS_DAYS );
     let data = $state<T | null>( null );
     let loading = $state( true );
     let error = $state<string | null>( null );

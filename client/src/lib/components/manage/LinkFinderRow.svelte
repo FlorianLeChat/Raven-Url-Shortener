@@ -1,10 +1,10 @@
 <script lang="ts">
     /**
-     * One link of the administrator's search: the box that selects it for the actions on several links, its slug, its target address and its states, the button opening its
-     * management, and the menu of quick actions that spare opening it (see LinkRowMenu). Deleting asks once more on the
-     * row itself, as the actions of a managed link do: its buttons give way to the question, a cancel button and the
-     * confirmation. The outcome of an action shows on the row, in a region that stays mounted so screen readers
-     * announce it.
+     * One link of the administrator's search: the box that selects it for the actions on several links, its slug, its
+     * target address and its states, the button opening its management, and the menu of quick actions that spare
+     * opening it (see LinkRowMenu). Deleting asks once more on the row itself, as the actions of a managed link do: its
+     * buttons give way to the question, a cancel button and the confirmation. The outcome of an action shows on the
+     * row, in a region that stays mounted so screen readers announce it.
      *
      * @author Claude
      */
@@ -226,7 +226,7 @@
         <div class="flex flex-wrap items-center gap-3 max-md:col-start-2 md:justify-end">
             <LinkBadges {link} />
 
-            <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-1.5 max-md:ms-auto">
                 <Button
                     id={openId}
                     class="min-h-11 gap-1.5 sm:min-h-0"

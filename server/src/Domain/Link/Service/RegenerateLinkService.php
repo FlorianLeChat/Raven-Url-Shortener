@@ -14,7 +14,6 @@ use App\Domain\Link\Enum\LinkEvent;
 use App\Domain\Link\Factory\LinkFactory;
 use App\Domain\Link\Port\LinkRepository;
 use App\Domain\Link\Port\LinkEventPublisher;
-use App\Domain\Link\Factory\LinkApiKeyFactory;
 use App\Domain\Link\Exception\LinkApiKeyMissing;
 
 /**
@@ -29,6 +28,7 @@ final readonly class RegenerateLinkService
         private LinkAccessGuard $accessGuard,
         private SlugGenerator $slugGenerator,
         private SlugAvailability $slugAvailability,
+        private ManagementKeys $managementKeys,
         private LinkEventPublisher $publisher
     ) {
     }
@@ -39,7 +39,7 @@ final readonly class RegenerateLinkService
      */
     public function regenerateSlug(Caller $caller, Link $link): Link
     {
-        $this->accessGuard->checkManagement($caller, $link);
+        $this->accessGuard->checkEditing($caller, $link);
 
         $slug = $this->slugGenerator->generate();
         $this->slugAvailability->ensureAvailable($slug);
@@ -61,7 +61,7 @@ final readonly class RegenerateLinkService
      */
     public function regenerateId(Caller $caller, Link $link): Link
     {
-        $this->accessGuard->checkManagement($caller, $link);
+        $this->accessGuard->checkEditing($caller, $link);
 
         $link->updatedAt = new DateTimeImmutable();
 
@@ -74,7 +74,7 @@ final readonly class RegenerateLinkService
     }
 
     /**
-     * Replaces the API key of the link once the current one is checked, and extends its validity by three months:
+     * Replaces the API key of the link once the current one is checked, and extends its validity (see ManagementKeys):
      *  the former key is refused from then on, and the new one is returned once. A key expired for less than its
      *  grace period can still be rotated (see LinkAccessGuard::checkRotation()). The webhook and the MQTT broker
      *  stay on the key, and the new key manages every link the former one did. `link.updated` warns the owner, whose
@@ -90,7 +90,7 @@ final readonly class RegenerateLinkService
             throw new LinkApiKeyMissing();
         }
 
-        LinkApiKeyFactory::rotate($link->apiKey);
+        $this->managementKeys->rotate($link->apiKey);
 
         $this->repository->save($link);
         $this->publisher->notify(LinkEvent::Updated, $link, ['fields' => ['options.apiKey']]);

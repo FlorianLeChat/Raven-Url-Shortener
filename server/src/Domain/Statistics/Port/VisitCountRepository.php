@@ -21,6 +21,8 @@ interface VisitCountRepository
 {
     /**
      * Adds a visit to the group of the visitor on the day, in a single write: two concurrent visits both count.
+     *  Past the hosts a link counts apart on a day (see StatisticsSettings), a new host counts as
+     *  VisitCount::OTHER_REFERRERS.
      */
     public function record(Link $link, Visitor $visitor, DateTimeImmutable $day): void;
 
@@ -37,6 +39,24 @@ interface VisitCountRepository
      * @return array<string, int>
      */
     public function countBy(VisitDimension $dimension, Period $period, ?Link $link = null): array;
+
+    /**
+     * Counts the visits over the period without a referrer host, then those with one.
+     *
+     * @return array{direct: int, external: int}
+     *
+     * @author Claude
+     */
+    public function countOrigins(Period $period, ?Link $link = null): array;
+
+    /**
+     * Finds the referrer hosts that sent the most visits over the period, the most visits first.
+     *
+     * @return array<string, int> Visits by referrer host.
+     *
+     * @author Claude
+     */
+    public function findTopReferrers(Period $period, int $limit, ?Link $link = null): array;
 
     /**
      * Finds the links visited the most over the period, the most visited first.

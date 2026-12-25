@@ -1,10 +1,9 @@
 <script lang="ts">
     /**
      * Segmented progress bar of the steps of a page, those of the shortener unless the page gives its own: three
-     * columns, or four for the setup page. A finished
-     * step carries a check mark and the current one is announced with `aria-current`. From 640px it keeps its width
-     * whatever the length of the lead beside it, so it stays in place from one step to the next, and a label never
-     * wraps.
+     * columns, or four for the setup page. A finished step carries a check mark in place of its number and the current
+     * one is announced with `aria-current`. From 640px it keeps its width whatever the length of the lead beside it, so
+     * it stays in place from one step to the next, and a label never wraps.
      *
      * @author Claude
      */
@@ -32,8 +31,10 @@
             <span class={[ "inline-flex items-center gap-1 whitespace-nowrap", isCurrent && "font-medium" ]}>
                 {#if isDone}
                     <Icon name="check" class="size-3" />
+                {:else}
+                    {index + 1}.
                 {/if}
-                {index + 1}. {step.label()}
+                {step.label()}
             </span>
         </li>
     {/each}

@@ -7,6 +7,7 @@ namespace App\Infrastructure\Console\Command;
 use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use App\Domain\Report\Enum\ReportStatus;
+use App\Domain\Instance\Port\InstanceSettingsRepository;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -16,27 +17,18 @@ use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 use App\Infrastructure\Persistence\Repository\DoctrineReportRepository;
 
 /**
- * Daily task applying the retention of the reports: the email address of a reporter is erased EMAIL_RETENTION_DAYS
- *  days after the review, once the outcome email and its retries are long done (see FailedMessageCleanup),
- *  and a reviewed report is deleted REPORT_RETENTION_DAYS days after its review. A pending report is kept
- *  whatever its age: it still waits for the administrator.
+ * Daily task applying the retention of the reports the administrator sets (see ReportSettings): the email address of a
+ *  reporter is erased some days after the review, once the outcome email and its retries are done, and a reviewed
+ *  report is deleted later. A pending report is kept whatever its age: it still waits for the administrator.
  */
 #[AsPeriodicTask('1 day', from: 'midnight', schedule: 'raven')]
 #[AsCommand('app:reports-cleanup', 'Erases the reporter emails and deletes the old reviewed reports.')]
 final class ReportCleanup extends Command
 {
-    /**
-     * Days an email address is kept after the review of its report.
-     */
-    private const int EMAIL_RETENTION_DAYS = 30;
-
-    /**
-     * Days a reviewed report is kept after its review.
-     */
-    private const int REPORT_RETENTION_DAYS = 365;
-
-    public function __construct(private readonly DoctrineReportRepository $repository)
-    {
+    public function __construct(
+        private readonly DoctrineReportRepository $repository,
+        private readonly InstanceSettingsRepository $settings
+    ) {
         parent::__construct();
     }
 
@@ -80,8 +72,10 @@ final class ReportCleanup extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $deleted = $this->deleteReports(new DateTimeImmutable(sprintf('-%d days', self::REPORT_RETENTION_DAYS)));
-        $erased = $this->eraseEmails(new DateTimeImmutable(sprintf('-%d days', self::EMAIL_RETENTION_DAYS)));
+        $reports = $this->settings->get()->links->reports;
+        $now = new DateTimeImmutable();
+        $deleted = $this->deleteReports($now->setTimestamp(time() - $reports->retentionDays * 86_400));
+        $erased = $this->eraseEmails($now->setTimestamp(time() - $reports->emailDays * 86_400));
 
         new SymfonyStyle($input, $output)->success(
             sprintf('Deleted %d reviewed report(s) and erased %d reporter email(s).', $deleted, $erased)

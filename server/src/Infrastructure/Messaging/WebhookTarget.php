@@ -76,6 +76,20 @@ final readonly class WebhookTarget
     }
 
     /**
+     * Hash of the endpoint, the same for every webhook pointing at it: the port, the query, the case of the host, the
+     *  encoding of the path and its last slash are left out, since they often lead to the same place. Hashed, since the
+     *  path may carry a token.
+     *
+     * @author Claude
+     */
+    public function getEndpointKey(): string
+    {
+        $path = rawurldecode((string) parse_url($this->url, PHP_URL_PATH));
+
+        return hash('sha256', strtolower($this->getHost()) . rtrim($path, '/'));
+    }
+
+    /**
      * Host of the endpoint, the only part of its URL the logs show: its path or query may carry a token.
      */
     public function getHost(): string

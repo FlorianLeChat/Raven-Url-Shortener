@@ -28,6 +28,14 @@ use App\Domain\Statistics\Enum\OperatingSystem;
 #[ORM\Index(name: 'visit_count_day_idx', fields: ['day'])]
 class VisitCount
 {
+    /**
+     * Referrer host of the visits sent by the hosts beyond the limit of the day (see StatisticsSettings): without a
+     *  dot, it is no host name.
+     *
+     * @author Claude
+     */
+    public const string OTHER_REFERRERS = 'other';
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column(type: Types::INTEGER)]
@@ -50,8 +58,8 @@ class VisitCount
     public Device $device = Device::Desktop;
 
     /**
-     * Host of the page that led to the link, empty for a direct visit: an empty string rather than `NULL`, which
-     *  the unique index would hold as distinct from any other row.
+     * Host of the page that led to the link, OTHER_REFERRERS past the limit of the day, or empty for a direct visit: an
+     *  empty string rather than `NULL`, which the unique index would hold as distinct from any other row.
      */
     #[ORM\Column(type: Types::STRING, length: 253, options: ['default' => ''])]
     public string $referrerHost = '';

@@ -35,6 +35,7 @@
     "reason": "This link leads to a phishing page.",
     "email": "reporter@example.com",
     "status": "accepted",
+    "suspectedUrl": "https://www.youtube.com/watch?v=oo46pJIPZtk",
     "reviewedAt": {
         "date": "<date>",
         "timezone_type": 3,

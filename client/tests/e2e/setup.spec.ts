@@ -107,7 +107,7 @@ test( "Sends a fresh instance to its setup, which refuses a wrong token at once 
     expect( tokens ).toEqual( [ "wrong-token", "good-token" ] );
     expect( bodies ).toMatchObject( [
         { token: "good-token", linkCreation: true, webhooks: false, mqtt: true, smtp: { host: "smtp.example.com", username: "" } },
-        { token: "good-token", smtp: { username: "raven@example.com", password: null }, captcha: { enabled: false } }
+        { token: "good-token", smtp: { username: "raven@example.com", password: null }, captcha: { enabled: true }, rateLimits: { enabled: true } }
     ] );
 } );
 

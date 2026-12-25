@@ -7,6 +7,8 @@ namespace App\Infrastructure\Mailer;
 use LogicException;
 use Twig\Environment;
 use Twig\Error\Error;
+use DateTimeImmutable;
+use IntlDateFormatter;
 use Symfony\Component\Mime\Email;
 use App\Infrastructure\Deployment;
 use Symfony\Component\Mime\Address;
@@ -22,7 +24,7 @@ use App\Domain\Instance\Port\InstanceSettingsRepository;
  * The raven mark travels inside the message as the `raven.png` inline part: a remote image would be blocked by most
  *  clients and would tell the server who opened the email.
  * The sender is the account of the mail server (see SmtpSettings), named after the application, and the footer links
- *  to the website (see InstanceSettings::$frontendUrl): both are read from the settings of the instance at each email.
+ *  to the website (see WebsiteSettings::$frontendUrl): both are read from the settings of the instance at each email.
  * Outside production, the subject starts with `[TEST]` or `[DEV]` and the layout opens with a banner naming the
  *  deployment, so a test email is never taken for a real one.
  */
@@ -75,6 +77,18 @@ final readonly class EmailRenderer
     }
 
     /**
+     * Writes a date in the locale of the email, with its time: "5 March 2027 at 20:09".
+     *
+     * @author Claude
+     */
+    public static function formatDate(DateTimeImmutable $date, string $locale): string
+    {
+        $formatter = new IntlDateFormatter($locale, IntlDateFormatter::LONG, IntlDateFormatter::SHORT);
+
+        return (string) $formatter->format($date);
+    }
+
+    /**
      * Tells whether emails can go out: SMTP is on, with a server and a sender (see SmtpSettings::canSend()).
      *
      * @author Claude
@@ -91,7 +105,7 @@ final readonly class EmailRenderer
      */
     public function getSiteUrl(): string
     {
-        return $this->settings->get()->frontendUrl;
+        return $this->settings->get()->website->frontendUrl;
     }
 
     /**
@@ -114,7 +128,7 @@ final readonly class EmailRenderer
     {
         $settings = $this->settings->get();
         $context['subject'] = $subject;
-        $context['site_url'] = $settings->frontendUrl;
+        $context['site_url'] = $settings->website->frontendUrl;
         $context['environment'] = $this->deployment->isProduction() ? '' : $this->deployment->environment;
 
         return new Email()

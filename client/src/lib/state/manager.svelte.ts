@@ -2,6 +2,7 @@ import type { ManageEntry } from "#lib/utils/history.js";
 import { remembered } from "#lib/state/remembered.svelte.js";
 import type {
     Link,
+    Page,
     LinkPage,
     AccessKey,
     LinkField,
@@ -45,6 +46,13 @@ export type LinkTab = "overview" | "settings" | "key" | "statistics";
 export type IssuedKey = { kind: "rotated" | "detached" | "access"; name: string; key: string };
 
 /**
+ * Pages in view of the reports and of the trust requests waiting for a review.
+ *
+ * @author Claude
+ */
+export type ReviewPages = { reports: Page<LinkReport>; trustRequests: Page<TrustRequest> };
+
+/**
  * Value typed in a setting of a link and not saved yet.
  *
  * @author Claude
@@ -72,8 +80,8 @@ class Manager
     /** State the last search is narrowed to, empty for every link. */
     stateFilter = $state<LinkStateFilter>( "" );
 
-    /** Reports and trust requests waiting for a review, or `null` until they are read. */
-    reviews = $state<{ reports: LinkReport[]; trustRequests: TrustRequest[] } | null>( null );
+    /** Reports and trust requests waiting for a review, a page of each, or `null` until they are read. */
+    reviews = $state<ReviewPages | null>( null );
 
     /** Number of the latest change of the queue: the answer to a reading started before it is out of date. */
     reviewsRevision = 0;
@@ -392,7 +400,7 @@ class Manager
     }
 
     /**
-     * Takes a report or a trust request out of the queue once it is reviewed, and shows its link in the search as the
+     * Takes a report or a trust request out of the queue and of its count once it is reviewed, and shows its link in the search as the
      * review left it, as do the other rows of the queue about it.
      *
      * @param id UUID of the report or of the request.
@@ -401,9 +409,16 @@ class Manager
      */
     closeReview( id: string, link: Link )
     {
-        const refresh = <T extends TrustRequest>( items: T[] ): T[] => items
-            .filter( ( item ) => item.id !== id )
-            .map( ( item ) => ( item.link.id === link.id ? { ...item, link } : item ) );
+        const refresh = <T extends TrustRequest>( page: Page<T> ): Page<T> =>
+        {
+            const items = page.items.filter( ( item ) => item.id !== id );
+
+            return {
+                ...page,
+                items: items.map( ( item ) => ( item.link.id === link.id ? { ...item, link } : item ) ),
+                total: page.total - ( page.items.length - items.length )
+            };
+        };
 
         this.reviewsRevision++;
 

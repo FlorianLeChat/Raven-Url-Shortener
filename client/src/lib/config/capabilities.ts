@@ -17,6 +17,12 @@ export const CAPABILITIES: Capability[] = [
     { value: "admin", label: m.keys_capability_admin, description: m.keys_capability_admin_help },
     { value: "private_api", label: m.keys_capability_private_api, description: m.keys_capability_private_api_help },
     { value: "trusted_links", label: m.keys_capability_trusted_links, description: m.keys_capability_trusted_links_help },
+    { value: "reserved_slugs", label: m.keys_capability_reserved_slugs, description: m.keys_capability_reserved_slugs_help },
+    {
+        value: "unreachable_urls",
+        label: m.keys_capability_unreachable_urls,
+        description: m.keys_capability_unreachable_urls_help
+    },
     { value: "captcha_bypass", label: m.keys_capability_captcha_bypass, description: m.keys_capability_captcha_bypass_help },
     {
         value: "rate_limit_bypass",

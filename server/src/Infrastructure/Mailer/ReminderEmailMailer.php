@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Mailer;
 
-use DateTimeImmutable;
-use IntlDateFormatter;
 use Psr\Log\LoggerInterface;
 use App\Domain\Shared\SecretKey;
 use Symfony\Component\Mime\Email;
@@ -17,6 +15,7 @@ use Symfony\Component\Mailer\MailerInterface;
 use App\Infrastructure\Messaging\SendApiKeyReminder;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use App\Domain\Instance\Port\InstanceSettingsRepository;
 use App\Infrastructure\Messaging\SendReminderConfirmation;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\Exception\ExceptionInterface;
@@ -52,12 +51,13 @@ final class ReminderEmailMailer implements ReminderMailer
         private readonly TranslatorInterface $translator,
         private readonly MessageBusInterface $bus,
         private readonly LinkApiKeyRepository $repository,
-        private readonly ReminderConfirmationBatch $batch
+        private readonly ReminderConfirmationBatch $batch,
+        private readonly InstanceSettingsRepository $settings
     ) {
     }
 
     /**
-     * Address of a page of the website, without the trailing slash of its address (see InstanceSettings::$frontendUrl).
+     * Address of a page of the website, without the trailing slash of its address (see WebsiteSettings::$frontendUrl).
      *
      * @author Claude
      */
@@ -66,17 +66,6 @@ final class ReminderEmailMailer implements ReminderMailer
         return rtrim($this->renderer->getSiteUrl(), '/') . $path;
     }
 
-    /**
-     * Writes a date in the locale of the address, with its time: "5 March 2027 at 20:09".
-     *
-     * @author Claude
-     */
-    private static function formatDate(DateTimeImmutable $date, string $locale): string
-    {
-        $formatter = new IntlDateFormatter($locale, IntlDateFormatter::LONG, IntlDateFormatter::SHORT);
-
-        return (string) $formatter->format($date);
-    }
 
     /**
      * Builds an email of the template pair to the address of the key, its subject read from `<prefix>.subject`.
@@ -132,7 +121,17 @@ final class ReminderEmailMailer implements ReminderMailer
     }
 
     /**
-     * Opens the batch of the address for the delay of the email.
+     * Reads the confirmation of the day of the mailbox, without counting one.
+     *
+     * @author Claude
+     */
+    public function canConfirm(string $email): bool
+    {
+        return $this->batch->canOpen($email);
+    }
+
+    /**
+     * Opens the batch of the address for the delay of the email, and counts its confirmation of the day.
      * @throws InvalidArgumentException
      *
      * @author Claude
@@ -229,10 +228,11 @@ final class ReminderEmailMailer implements ReminderMailer
         }
 
         $locale = $apiKey->reminderLocale ?? 'en';
+        $gracePeriod = $this->settings->get()->links->managementKeys->getGracePeriod();
 
         $this->mailer->send($this->createEmail($apiKey, $address, $apiKey->getSlugs(), 'api_key_reminder', [
-            'expires_on' => self::formatDate($apiKey->expiresAt, $locale),
-            'rotation_deadline' => self::formatDate($apiKey->getRotationDeadline(), $locale),
+            'expires_on' => EmailRenderer::formatDate($apiKey->expiresAt, $locale),
+            'rotation_deadline' => EmailRenderer::formatDate($apiKey->getRotationDeadline($gracePeriod), $locale),
             'manage_url' => $this->getPageUrl('/manage?link=' . rawurlencode($link->slug))
         ]));
     }

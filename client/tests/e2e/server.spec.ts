@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { API_URL } from "./environment.js";
 import type { Page } from "@playwright/test";
-import { api, test, expect, TARGET, LINK_ID, linkBody, goToOptions, fulfillError, instanceBody } from "./fixtures.js";
+import { api, test, expect, TARGET, linkBody, goToOptions, fulfillError, instanceBody } from "./fixtures.js";
 
 /**
  * Address of the server the reader hosts, under a path as behind a shared reverse proxy.
@@ -34,6 +34,13 @@ const LINK_KEY = "a".repeat( 64 );
 const serveOwnInstance = ( page: Page, initialized = true ) =>
     page.route( `${ OWN_SERVER }/v1/instance`, ( route ) => route.fulfill( { json: {
         ...instanceBody(),
+        legal: {
+            publisher: "Jane",
+            contact: "jane@links.jane.test",
+            host: "Jane",
+            country: "FR",
+            jurisdiction: "Lyon"
+        },
         version: "2.0.0",
         initialized,
         analytics: { enabled: true, endpoint: "https://stats.jane.test", projectId: "own", environment: "e2e", respectDnt: false }
@@ -118,6 +125,11 @@ test( "Refuses an address that is no usable server, connects to a valid one, the
     const banner = page.getByRole( "complementary", { name: "Server in use" } );
 
     await expect( banner ).toContainText( OWN_NAME );
+
+    await page.getByRole( "contentinfo" ).getByRole( "link", { name: "Legal notice" } ).click();
+    await expect( page.getByText( "Raven Association" ) ).toBeVisible();
+    await expect( page.getByText( "jane@links.jane.test" ) ).toHaveCount( 0 );
+
     await banner.getByRole( "link", { name: "Change" } ).click();
     await page.getByRole( "button", { name: "Use this site's server" } ).click();
     await expect( page.getByRole( "button", { name: "Use this site's server" } ) ).toHaveCount( 0 );
@@ -126,7 +138,7 @@ test( "Refuses an address that is no usable server, connects to a valid one, the
     await expect( field ).toHaveValue( "" );
 } );
 
-test( "Shortens and manages links on the server of the reader, whose keys never reach the server of the site", async ( { page } ) =>
+test( "Shortens and manages links on the server of the reader, whose keys never reach the server of the site, and still opens a short link of the site there", async ( { page, isMobile } ) =>
 {
     const siteRequests: string[] = [];
     const link = linkBody( { options: { apiKey: LINK_KEY } } );
@@ -152,7 +164,7 @@ test( "Shortens and manages links on the server of the reader, whose keys never 
     siteRequests.length = 0;
 
     await goToOptions( page, [ TARGET ] );
-    await page.getByRole( "checkbox", { name: /legal notice/ } ).check();
+    await page.getByRole( "checkbox", { name: "I have read and accept these documents" } ).check();
     await page.getByRole( "button", { name: /^Create/ } ).last().click();
 
     const shortLink = page.getByRole( "link", { name: /redirect\/docs/ } );
@@ -171,6 +183,18 @@ test( "Shortens and manages links on the server of the reader, whose keys never 
     await page.getByRole( "button", { name: "Open the link" } ).click();
     await expect( page.getByRole( "heading", { level: 2, name: `/redirect/docs?api=${ OWN_NAME }` } ) ).toBeVisible();
     expect( siteRequests ).toEqual( [] );
+
+    await page.route( api( "/v1/link/*" ), ( route ) => route.fulfill( { json: linkBody() } ) );
+    await page.goto( "/redirect/docs" );
+    await expect( page.getByRole( "heading", { name: "Hold on. Check where this link leads" } ) ).toBeVisible();
+    await expect( page.getByRole( "note" ) ).toHaveCount( 0 );
+
+    if ( isMobile )
+    {
+        await page.getByRole( "button", { name: "Skip this page next time?" } ).click();
+    }
+
+    await expect( page.getByRole( "radio", { name: "Ask me again" } ) ).toBeChecked();
 
     await page.goto( "/manage", { waitUntil: "networkidle" } );
     await expect( page.getByText( "Remembered on this device" ) ).toBeVisible();
@@ -241,21 +265,4 @@ test( "Opens a link kept on another server behind its warning, whatever that ser
     await page.getByRole( "main" ).getByRole( "link", { name: "Back to the home page" } ).click();
     await siteInstance;
     await expect( page.getByRole( "contentinfo" ).getByText( "Version 1.2.3." ) ).toBeVisible();
-} );
-
-test( "Opens a short link of the site on its own server, even for a reader who chose another one", async ( { page, isMobile } ) =>
-{
-    await serveOwnInstance( page );
-    await connect( page );
-    await page.route( api( "/v1/link/*" ), ( route ) => route.fulfill( { json: linkBody( { id: LINK_ID } ) } ) );
-    await page.goto( "/redirect/docs" );
-    await expect( page.getByRole( "heading", { name: "Hold on. Check where this link leads" } ) ).toBeVisible();
-    await expect( page.getByRole( "note" ) ).toHaveCount( 0 );
-
-    if ( isMobile )
-    {
-        await page.getByRole( "button", { name: "Skip this page next time?" } ).click();
-    }
-
-    await expect( page.getByRole( "radio", { name: "Ask me again" } ) ).toBeChecked();
 } );

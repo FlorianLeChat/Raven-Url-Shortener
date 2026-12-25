@@ -14,8 +14,8 @@
     import Button from "flowbite-svelte/Button.svelte";
     import { loadReviews } from "#lib/utils/manage.js";
     import Spinner from "flowbite-svelte/Spinner.svelte";
-    import { manager } from "#lib/state/manager.svelte.js";
     import { reviewReport, reviewTrustRequest } from "#lib/api/manage.js";
+    import { manager, type ReviewPages } from "#lib/state/manager.svelte.js";
     import { TRUST_DECISIONS, REPORT_DECISIONS } from "#lib/config/manage.js";
 
     let loading = $state( true );
@@ -24,13 +24,14 @@
     /**
      * Reads the queue, or says why it could not.
      *
+     * @param pages Page to open in a list, from 1.
      * @author Claude
      */
-    const load = async (): Promise<void> =>
+    const load = async ( pages?: Partial<Record<keyof ReviewPages, number>> ): Promise<void> =>
     {
         loading = true;
 
-        const failure = await loadReviews();
+        const failure = await loadReviews( pages );
 
         loading = false;
         error = failure === "network" ? m.common_error_network() : failure?.message ?? null;
@@ -51,7 +52,7 @@
             {error}
         </P>
 
-        <Button class="gap-2" size="sm" color="alternative" disabled={loading} onclick={load}>
+        <Button class="gap-2" size="sm" color="alternative" disabled={loading} onclick={() => load()}>
             <Icon name="refresh" class="size-3.5" />
             {m.common_retry()}
         </Button>
@@ -63,17 +64,21 @@
         <ReviewList
             title={m.manage_reviews_reports()}
             empty={m.manage_reviews_reports_empty()}
-            items={manager.reviews.reports}
+            page={manager.reviews.reports}
+            {loading}
             decisions={REPORT_DECISIONS}
             review={( id, { status, trusted } ) => reviewReport( manager.key, id, status, trusted )}
+            onread={( reports ) => load( { reports } )}
         />
 
         <ReviewList
             title={m.manage_reviews_trust()}
             empty={m.manage_reviews_trust_empty()}
-            items={manager.reviews.trustRequests}
+            page={manager.reviews.trustRequests}
+            {loading}
             decisions={TRUST_DECISIONS}
             review={( id, { status } ) => reviewTrustRequest( manager.key, id, status )}
+            onread={( trustRequests ) => load( { trustRequests } )}
         />
     </div>
 {:else if !error}

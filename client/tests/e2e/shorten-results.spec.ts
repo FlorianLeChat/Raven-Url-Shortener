@@ -89,7 +89,7 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
     } );
 
     await goToOptions( page, [ "https://www.example.org/guide", "https://docs.example.org/" ] );
-    await page.getByRole( "checkbox", { name: "I have read and accept the legal notice" } ).check();
+    await page.getByRole( "checkbox", { name: "I have read and accept these documents" } ).check();
     await page.getByRole( "button", { name: "Create the 2 links" } ).click();
 
     await expect( page.getByRole( "heading", { level: 1, name: "Thank you! Your links are ready" } ) ).toBeFocused();
@@ -134,7 +134,7 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
 
     await page.getByRole( "button", { name: "Download the keys (.txt)" } ).click();
     await expect( page.getByRole( "button", { name: "Download again (.txt)" } ) ).toBeVisible();
-    await expect( page.getByText( "You saved them. The keys expire in three months." ) ).toBeVisible();
+    await expect( page.getByText( "You saved them. The keys expire in 3 months." ) ).toBeVisible();
     expect( await holdsClosing( page ) ).toBe( false );
     expect( ( await secretsFile ).suggestedFilename() ).toBe( "raven-links.txt" );
     expect( await readDownload( await secretsFile ) ).toBe( [
@@ -204,51 +204,22 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
         .toHaveAttribute( "aria-current", "step" );
 } );
 
-test( "Credits Google when Safe Browsing suspects an address, and only then", async ( { page } ) =>
-{
-    await serveCaptcha( page );
-    await page.route( api( "/v1/link" ), async ( route ) =>
-    {
-        const { url } = route.request().postDataJSON() as { url: string };
-
-        await ( url.endsWith( "/login" )
-            ? refuseUnsafeUrl( route )
-            : fulfillError( route, 400, "The request is invalid.", { url: "The address does not answer (error 404)." } ) );
-    } );
-
-    await goToOptions( page, [ "https://www.example.org/login", "https://www.example.org/missing" ] );
-    await page.getByRole( "checkbox", { name: "I have read and accept the legal notice" } ).check();
-    await page.getByRole( "button", { name: "Create the 2 links" } ).click();
-
-    const suspected = page.getByRole( "listitem" ).filter( { hasText: UNSAFE_URL_MESSAGE } );
-    const advisory = page.getByRole( "link", { name: "Advisory provided by Google (opens in a new tab)" } );
-
-    await expect( suspected.getByText( "Failed" ) ).toBeVisible();
-    await expect( suspected.getByRole( "button", { name: "Fix" } ) ).toBeVisible();
-    await expect( advisory ).toHaveCount( 1 );
-    await expect( advisory ).toHaveAttribute( "href", "https://developers.google.com/safe-browsing/v4/advisory" );
-    await expect( suspected.getByRole( "link", { name: "Report a mistake to Google (opens in a new tab)" } ) ).toBeVisible();
-    await expect( suspected.getByRole( "button", { name: "Try again" } ) ).toHaveCount( 0 );
-    await suspected.getByRole( "button", { name: "Fix" } ).click();
-    await expect( suspected.getByRole( "button", { name: "Try again" } ) ).toBeVisible();
-} );
-
-test( "Lets the reader fix and retry the refused addresses, and says so when no link was created", async ( { page, baseURL } ) =>
+test( "Lets the reader fix and retry the refused addresses, credits Google for the one it suspects, and says so when no link was created", async ( { page, baseURL } ) =>
 {
     let isNetworkDown = true;
-    let isCaptchaDown = false;
+    let captchaFailures = 0;
 
     await serveCaptcha( page );
     await page.route( api( "/v1/captcha" ), async ( route ) =>
     {
-        if ( !isCaptchaDown )
+        if ( captchaFailures === 0 )
         {
             await route.fallback();
 
             return;
         }
 
-        isCaptchaDown = false;
+        captchaFailures--;
         await fulfillError( route, 500, "The server failed." );
     } );
     await page.route( api( "/v1/link" ), async ( route ) =>
@@ -258,6 +229,13 @@ test( "Lets the reader fix and retry the refused addresses, and says so when no 
         if ( url.endsWith( "/missing" ) )
         {
             await fulfillError( route, 400, "The request is invalid.", { url: "The address does not answer (error 404)." } );
+
+            return;
+        }
+
+        if ( url.endsWith( "/login" ) )
+        {
+            await refuseUnsafeUrl( route );
 
             return;
         }
@@ -280,17 +258,24 @@ test( "Lets the reader fix and retry the refused addresses, and says so when no 
         await route.fulfill( { status: 201, json: linkBody( { url, slug: slug ?? new URL( url ).pathname.slice( 1 ) } ) } );
     } );
 
-    await goToOptions( page, [ "https://www.example.org/guide", "https://www.example.org/missing", "https://www.example.org/later" ] );
-    await page.getByRole( "checkbox", { name: "I have read and accept the legal notice" } ).check();
-    await page.getByRole( "button", { name: "Create the 3 links" } ).click();
+    await goToOptions( page, [
+        "https://www.example.org/guide",
+        "https://www.example.org/missing",
+        "https://www.example.org/later",
+        "https://www.example.org/login"
+    ] );
+    await page.getByRole( "checkbox", { name: "I have read and accept these documents" } ).check();
+    await page.getByRole( "button", { name: "Create the 4 links" } ).click();
 
     await expect( page.getByRole( "heading", { level: 1, name: "Almost. Some of your links are ready" } ) ).toBeFocused();
-    await expect( page.getByText( "1 of 3 links created. Fix the others below and try again." ) ).toBeVisible();
-    await expect( page.getByText( "This does not affect the other links." ) ).toHaveCount( 2 );
+    await expect( page.getByText( "1 of 4 links created. Fix the others below and try again." ) ).toBeVisible();
 
     const refused = page.getByRole( "listitem" ).filter( { hasText: "The address does not answer (error 404)." } );
     const unreachable = page.getByRole( "listitem" ).filter( { hasText: "https://www.example.org/later" } );
+    const suspected = page.getByRole( "listitem" ).filter( { hasText: UNSAFE_URL_MESSAGE } );
+    const advisory = page.getByRole( "link", { name: "Advisory provided by Google (opens in a new tab)" } );
 
+    await expect( advisory ).toHaveCount( 1 );
     await expect( refused.getByText( "https://www.example.org/missing" ) ).toBeVisible();
     await expect( refused.getByText( "Failed" ) ).toBeVisible();
     await refused.getByRole( "button", { name: "Fix" } ).click();
@@ -300,37 +285,50 @@ test( "Lets the reader fix and retry the refused addresses, and says so when no 
     await expect( page.getByRole( "link", { name: "https://www.example.org/found" } ) ).toBeVisible();
     await expect( page.getByText( "/found-it" ) ).toBeVisible();
 
+    await expect( suspected.getByText( "Failed" ) ).toBeVisible();
+    await expect( advisory ).toHaveAttribute( "href", "https://developers.google.com/safe-browsing/v4/advisory" );
+    await expect( suspected.getByRole( "link", { name: "Report a mistake to Google (opens in a new tab)" } ) ).toBeVisible();
+    await expect( suspected.getByRole( "button", { name: "Try again" } ) ).toHaveCount( 0 );
+    await suspected.getByRole( "button", { name: "Fix" } ).click();
+    await suspected.getByRole( "textbox", { name: "Corrected address" } ).fill( "https://www.example.org/safe" );
+    await suspected.getByRole( "button", { name: "Try again" } ).click();
+    await expect( page.getByRole( "link", { name: "https://www.example.org/safe" } ) ).toBeVisible();
+    await expect( advisory ).toHaveCount( 0 );
+
     await expect( unreachable.getByText( "The server could not be reached or did not answer properly. Check your connection, then try again in a moment." ) ).toBeVisible();
     await unreachable.getByRole( "button", { name: "Try again" } ).click();
-    await expect( page.getByText( "All 3 links are ready and the raven is on watch." ) ).toBeVisible();
+    await expect( page.getByText( "All 4 links are ready and the raven is on watch." ) ).toBeVisible();
     await expect( page.getByRole( "heading", { level: 1, name: "Thank you! Your links are ready" } ) ).toBeVisible();
     await expect( page.getByText( "Failed" ) ).toBeHidden();
 
-    isCaptchaDown = true;
+    captchaFailures = 2;
     await page.getByRole( "button", { name: "Shorten more links" } ).click();
 
     const paste = page.getByLabel( "One or more addresses" );
 
-    for ( const address of [ "https://www.example.org/guide", `${ baseURL }/redirect/docs` ] )
+    for ( const address of [ "https://www.example.org/guide", "https://www.example.org/contact", `${ baseURL }/redirect/docs` ] )
     {
         await paste.fill( address );
         await paste.press( "Enter" );
     }
 
     await page.getByRole( "button", { name: "Continue to options" } ).click();
-    await page.getByRole( "button", { name: "Create the 2 links" } ).click();
+    await page.getByRole( "button", { name: "Create the 3 links" } ).click();
 
     await expect( page.getByRole( "heading", { level: 1, name: "Caw... No link was created" } ) ).toBeFocused();
-    await expect( page.getByText( "The raven could not create either link. Fix them below and try again." ) ).toBeVisible();
-    await expect( page.getByText( "The anti-robot check failed. Try again." ) ).toBeVisible();
+    await expect( page.getByText( "The raven could not create any of the 3 links. Fix them below and try again." ) ).toBeVisible();
+    await expect( page.getByText( "The anti-robot check failed. Try again." ) ).toHaveCount( 2 );
     await expect( page.getByText( "The specified URL leads to the URL shortener itself." ) ).toBeVisible();
-    await expect( page.getByText( "A short link cannot lead back to this site." ) ).toBeVisible();
-    await expect( page.getByText( "418 I'm a teapot" ) ).toBeVisible();
-    await expect( page.getByText( "This does not affect the other links." ) ).toBeHidden();
+
+    const teapot = page.getByRole( "listitem" ).filter( { hasText: "418 I'm a teapot" } );
+
+    await expect( teapot.getByText( "Enter an address outside this site." ) ).toBeVisible();
+    await expect( teapot.getByRole( "button", { name: "Fix" } ) ).toBeVisible();
+    await expect( teapot.getByRole( "button", { name: "Try again" } ) ).toHaveCount( 0 );
 
     await page.getByRole( "button", { name: "Try all again" } ).click();
     await expect( page.getByRole( "heading", { level: 1, name: "Almost. Some of your links are ready" } ) ).toBeVisible();
     await expect( page.getByText( "The anti-robot check failed. Try again." ) ).toHaveCount( 0 );
-    await expect( page.getByText( "418 I'm a teapot" ) ).toBeVisible();
+    await expect( teapot ).toBeVisible();
     await expect( page.getByRole( "button", { name: "Try all again" } ) ).toHaveCount( 0 );
 } );

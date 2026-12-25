@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Action\Instance;
 
+use DateTimeImmutable;
 use App\Tests\TestHelperTrait;
 use App\Tests\Mock\HttpClientResponseFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -85,6 +87,12 @@ final class UpdateInstanceActionTest extends WebTestCase
         $this->patchInstance(['maxLinksPerKey' => 0]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+
+        foreach ([['my-bank'], [''], [null], [42], [['bank']]] as $reservedSlugs) {
+            $this->patchInstance(['reservedSlugs' => $reservedSlugs]);
+
+            self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        }
     }
 
     public function testUpdateInstance(): void
@@ -93,17 +101,23 @@ final class UpdateInstanceActionTest extends WebTestCase
             'linkCreation' => false,
             'webhooks' => false,
             'mqtt' => false,
+            'expiration' => false,
             'mqttTlsPortsOnly' => false,
-            'maxLinksPerKey' => 25
+            'maxLinksPerKey' => 25,
+            'reservedSlugs' => ['Bank', 'bank', '3ds']
         ]);
 
         self::assertResponseIsSuccessful();
 
         $body = json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
 
-        self::assertSame(['linkCreation' => false, 'webhooks' => false, 'mqtt' => false], $body['features']);
+        self::assertSame(
+            ['linkCreation' => false, 'webhooks' => false, 'mqtt' => false, 'expiration' => false],
+            $body['features']
+        );
         self::assertFalse($body['settings']['mqttTlsPortsOnly']);
         self::assertSame(25, $body['settings']['maxLinksPerKey']);
+        self::assertSame(['bank', '3ds'], $body['settings']['reservedSlugs']);
         self::assertTrue($body['caller']['admin']);
         self::assertNotNull($body['updatedAt']);
 
@@ -153,6 +167,7 @@ final class UpdateInstanceActionTest extends WebTestCase
             self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         }
     }
+
     public function testUpdateSettings(): void
     {
         $this->patchInstance([
@@ -193,7 +208,12 @@ final class UpdateInstanceActionTest extends WebTestCase
                 'allowedOrigins' => ['https://app.example.org', 'https://app.example.org'],
                 'key' => 'private-api-key-of-at-least-32-characters'
             ],
-            'safeBrowsing' => ['enabled' => true, 'apiKey' => 'google-api-key', 'blockWhenUnavailable' => false],
+            'safeBrowsing' => [
+                'enabled' => true,
+                'apiKey' => 'google-api-key',
+                'blockWhenUnavailable' => false,
+                'checksPerClient' => 50
+            ],
             'rateLimits' => ['enabled' => false, 'readApi' => 120, 'writeApi' => 40, 'webhook' => 0],
             'smtp' => [
                 'enabled' => true,
@@ -228,7 +248,7 @@ final class UpdateInstanceActionTest extends WebTestCase
         self::assertSame(['https://app.example.org'], $settings['privateApi']['allowedOrigins']);
         self::assertTrue($settings['privateApi']['hasKey']);
         self::assertSame(
-            ['enabled' => true, 'hasApiKey' => true, 'blockWhenUnavailable' => false],
+            ['enabled' => true, 'hasApiKey' => true, 'blockWhenUnavailable' => false, 'checksPerClient' => 50],
             $settings['safeBrowsing']
         );
         self::assertStringNotContainsString('google-api-key', (string) $this->client->getResponse()->getContent());
@@ -240,7 +260,7 @@ final class UpdateInstanceActionTest extends WebTestCase
         self::assertTrue($settings['operatorWebhook']['hasSecret']);
         self::assertTrue($settings['operatorMqtt']['hasPassword']);
         self::assertSame('https://analytics.example.org', $body['analytics']['endpoint']);
-        self::assertStringNotContainsString('password', (string) $this->client->getResponse()->getContent());
+        self::assertStringNotContainsString('-password', (string) $this->client->getResponse()->getContent());
 
         $this->patchInstance(['smtp' => [
             'enabled' => true,
@@ -269,5 +289,290 @@ final class UpdateInstanceActionTest extends WebTestCase
 
         self::assertFalse($body['settings']['operatorWebhook']['hasSecret']);
         self::assertTrue($body['settings']['smtp']['hasPassword']);
+    }
+
+    /**
+     * Each group replaces the previous one, its missing fields back to their defaults, and the public limits follow.
+     */
+    public function testUpdateLinkRules(): void
+    {
+        $rules = [
+            'expirationDays' => 60,
+            'randomSlugLength' => 12,
+            'trustedDomains' => ['example.org'],
+            'linkQuotas' => [
+                'perClient' => 20,
+                'perBlock' => 200,
+                'perSite' => 30,
+                'perClientSite' => 6,
+                'checksPerClient' => 40,
+                'checksPerBlock' => 400,
+                'batchSize' => 15
+            ],
+            'targetCheck' => ['enabled' => true, 'acceptedStatuses' => ['200-299', '403'], 'maxRedirects' => 0],
+            'customSlugs' => ['minLength' => 3, 'maxLength' => 20, 'reuse' => true],
+            'managementKeys' => ['validityMonths' => 6, 'graceDays' => 10],
+            'reports' => [
+                'clientDays' => 7,
+                'perClientDaily' => 4,
+                'lockingReports' => 5,
+                'trustedMax' => 12,
+                'lockOnThreat' => false,
+                'freezeLinks' => false,
+                'emailDays' => 5,
+                'retentionDays' => 100
+            ],
+            'statistics' => ['retentionDays' => 90, 'referrerHosts' => 20],
+            'unvisitedLinks' => ['enabled' => true, 'days' => 180],
+            'rateLimits' => [
+                'enabled' => false,
+                'readApi' => 60,
+                'writeApi' => 30,
+                'webhook' => 5,
+                'passwordChecks' => 50,
+                'passwordFailures' => 4,
+                'linkPasswordFailures' => 40
+            ],
+            'trustRequests' => ['delayDays' => 15, 'retentionDays' => 200]
+        ];
+
+        $this->patchInstance([...$rules, 'trustedDomains' => ['WWW.Example.org', 'example.org']]);
+
+        self::assertResponseIsSuccessful();
+
+        $body = json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+
+        self::assertEquals($rules, array_intersect_key($body['settings'], $rules));
+        self::assertSame([
+            'batchSize' => 15,
+            'slugMinLength' => 3,
+            'slugMaxLength' => 20,
+            'expirationDays' => 60,
+            'passwordFailures' => 4,
+            'reportEmailDays' => 5,
+            'reportDays' => 100,
+            'trustDelayDays' => 15,
+            'trustDays' => 200,
+            'keyValidityMonths' => 6,
+            'keyGraceDays' => 10,
+            'statisticsDays' => 90,
+            'unvisitedDays' => 180
+        ], $body['limits']);
+
+        $this->patchInstance(['linkQuotas' => ['perClient' => 25]]);
+
+        $body = json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+
+        self::assertSame(25, $body['settings']['linkQuotas']['perClient']);
+        self::assertSame(10, $body['settings']['linkQuotas']['batchSize']);
+        self::assertSame(90, $body['settings']['statistics']['retentionDays']);
+
+        $this->patchInstance(['unvisitedLinks' => ['enabled' => false]]);
+
+        $body = json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+
+        self::assertSame(0, $body['limits']['unvisitedDays']);
+        self::assertSame(['enabled' => false, 'days' => 365], $body['settings']['unvisitedLinks']);
+    }
+
+    /**
+     * Every visitor reads the facts the administrator gave, and an address nobody can write to is refused.
+     */
+    public function testUpdateLegalFacts(): void
+    {
+        $legal = [
+            'publisher' => 'Example Association',
+            'contact' => 'contact@example.org',
+            'host' => 'Example Hosting, 1 Example Street, 75001 Paris, France',
+            'country' => 'BE',
+            'jurisdiction' => 'Brussels'
+        ];
+
+        $this->patchInstance(['legal' => $legal]);
+
+        self::assertResponseIsSuccessful();
+
+        $this->client->request('GET', '/v1/instance');
+
+        $body = json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+
+        self::assertSame($legal, $body['legal']);
+
+        $this->patchInstance(['legal' => ['contact' => 'contact']]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString('"legal.contact"', (string) $this->client->getResponse()->getContent());
+
+        $this->patchInstance(['legal' => ['country' => 'be']]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString('"legal.country"', (string) $this->client->getResponse()->getContent());
+    }
+
+    /**
+     * Rules the API refuses, with the field its answer names.
+     *
+     * @return array<string, array{array<string, mixed>, string}>
+     *
+     * @author Claude
+     */
+    public static function provideRefusedRules(): array
+    {
+        return [
+            'quota' => [['linkQuotas' => ['perClient' => 0]], 'linkQuotas.perClient'],
+            'batch' => [['linkQuotas' => ['batchSize' => 51]], 'linkQuotas.batchSize'],
+            'no status' => [['targetCheck' => ['acceptedStatuses' => []]], 'targetCheck.acceptedStatuses'],
+            'status' => [['targetCheck' => ['acceptedStatuses' => ['2xx']]], 'targetCheck.acceptedStatuses'],
+            'redirections' => [['targetCheck' => ['maxRedirects' => 6]], 'targetCheck.maxRedirects'],
+            'domain' => [['trustedDomains' => ['https://example.org']], 'trustedDomains'],
+            'lengths' => [['customSlugs' => ['minLength' => 10, 'maxLength' => 5]], 'customSlugs.minLength'],
+            'validity' => [['managementKeys' => ['validityMonths' => 61]], 'managementKeys.validityMonths'],
+            'grace' => [['managementKeys' => ['graceDays' => 0]], 'managementKeys.graceDays'],
+            'reports' => [['reports' => ['lockingReports' => 0]], 'reports.lockingReports'],
+            'retention' => [['statistics' => ['retentionDays' => 6]], 'statistics.retentionDays'],
+            'hosts' => [['statistics' => ['referrerHosts' => 1001]], 'statistics.referrerHosts'],
+            'unvisited links' => [['unvisitedLinks' => ['days' => 29]], 'unvisitedLinks.days'],
+            'Google checks' => [['safeBrowsing' => ['checksPerClient' => 0]], 'safeBrowsing.checksPerClient'],
+            'random slug' => [['randomSlugLength' => 5], 'randomSlugLength'],
+            'expiration' => [['expirationDays' => 3651], 'expirationDays'],
+            'reporter emails' => [['reports' => ['emailDays' => 31, 'retentionDays' => 30]], 'reports.emailDays'],
+            'kept reports' => [['reports' => ['retentionDays' => 29]], 'reports.retentionDays'],
+            'trust delay' => [
+                ['trustRequests' => ['delayDays' => 31, 'retentionDays' => 30]],
+                'trustRequests.delayDays'
+            ],
+            'kept trust requests' => [['trustRequests' => ['retentionDays' => 29]], 'trustRequests.retentionDays'],
+            'password checks' => [['rateLimits' => ['passwordChecks' => 0]], 'rateLimits.passwordChecks'],
+            'wrong passwords' => [
+                ['rateLimits' => ['passwordFailures' => 20, 'linkPasswordFailures' => 20]],
+                'rateLimits.passwordFailures'
+            ]
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $rules
+     */
+    #[DataProvider('provideRefusedRules')]
+    public function testRefusedLinkRules(array $rules, string $field): void
+    {
+        $this->patchInstance($rules);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString('"' . $field, (string) $this->client->getResponse()->getContent());
+    }
+
+    public function testExpirationClosed(): void
+    {
+        $this->patchInstance(['expiration' => false]);
+
+        $options = ['expiresAt' => new DateTimeImmutable('+1 month')->format(DATE_ATOM)];
+
+        $this->createLink('https://www.google.com/', $options);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        self::assertStringContainsString('turned off the expiration', (string) $this->client->getResponse()->getContent());
+
+        $this->createLink('https://www.google.com/', $options, self::ADMIN_SERVER);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        foreach (['+1 month' => Response::HTTP_FORBIDDEN, '' => Response::HTTP_OK] as $date => $status) {
+            $this->client->request('PATCH', '/v1/link/test1', [
+                'field' => 'expiresAt',
+                'value' => $date
+            ], server: self::OWNER_SERVER + self::FORM_HEADERS);
+
+            self::assertResponseStatusCodeSame($status);
+        }
+    }
+
+    /**
+     * The creators follow the limit of the instance and the administrator the one of the API, on a new link as on a
+     *  changed date.
+     */
+    public function testExpirationTooFar(): void
+    {
+        $this->patchInstance(['expirationDays' => 60]);
+
+        $cases = [
+            ['+59 days', self::JSON_HEADERS, Response::HTTP_CREATED],
+            ['+61 days', self::JSON_HEADERS, Response::HTTP_BAD_REQUEST],
+            ['+61 days', self::ADMIN_SERVER, Response::HTTP_CREATED],
+            ['+3651 days', self::ADMIN_SERVER, Response::HTTP_BAD_REQUEST]
+        ];
+
+        foreach ($cases as [$date, $server, $status]) {
+            $options = ['expiresAt' => new DateTimeImmutable($date)->format(DATE_ATOM)];
+
+            $this->createLink('https://www.google.com/', $options, $server);
+
+            self::assertResponseStatusCodeSame($status);
+        }
+
+        foreach (['+61 days' => Response::HTTP_BAD_REQUEST, '+59 days' => Response::HTTP_OK] as $date => $status) {
+            $this->client->request('PATCH', '/v1/link/test1', [
+                'field' => 'expiresAt',
+                'value' => $date
+            ], server: self::OWNER_SERVER + self::FORM_HEADERS);
+
+            self::assertResponseStatusCodeSame($status);
+
+            $this->client->request('PUT', '/v1/link/test1', [
+                'options' => ['expiresAt' => $date]
+            ], server: self::OWNER_SERVER + self::FORM_HEADERS);
+
+            self::assertResponseStatusCodeSame($status);
+        }
+
+        $this->createLink('https://www.google.com/', [
+            'expiresAt' => new DateTimeImmutable('+61 days')->format(DATE_ATOM)
+        ]);
+
+        $content = (string) $this->client->getResponse()->getContent();
+        $violation = json_decode($content, true, flags: JSON_THROW_ON_ERROR)['errors']['expiresAt'][0];
+
+        self::assertSame('NOT_IN_RANGE_ERROR', $violation['code']);
+        self::assertSame('The expiration date must fall within the next 60 days.', $violation['message']);
+    }
+
+    public function testTargetCheckRules(): void
+    {
+        $url = 'https://' . HttpClientResponseFactory::FORBIDDEN_HOST;
+
+        $this->createLink($url);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+
+        $this->patchInstance(['targetCheck' => ['acceptedStatuses' => ['403']]]);
+        $this->createLink($url);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $this->patchInstance(['targetCheck' => ['enabled' => false]]);
+        $this->createLink('https://' . HttpClientResponseFactory::UNREACHABLE_HOST);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+    }
+
+    /**
+     * New report rules apply to the reports already waiting.
+     */
+    public function testReportRulesApplyToPendingReports(): void
+    {
+        $this->client->request('POST', '/v1/link/test1/report', ['reason' => 'Phishing page']);
+        $this->client->request('GET', '/v1/link/test1');
+
+        self::assertResponseIsSuccessful();
+
+        $this->patchInstance(['reports' => ['lockingReports' => 1]]);
+        $this->client->request('GET', '/v1/link/test1');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+
+        $this->patchInstance(['reports' => ['lockingReports' => 2]]);
+        $this->client->request('GET', '/v1/link/test1');
+
+        self::assertResponseIsSuccessful();
     }
 }

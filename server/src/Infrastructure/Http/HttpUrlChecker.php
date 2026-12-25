@@ -8,14 +8,13 @@ use Psr\Log\LoggerInterface;
 use App\Domain\Link\Port\UrlChecker;
 use Symfony\Component\Stopwatch\Stopwatch;
 use App\Domain\Link\Exception\UnreachableUrl;
-use Symfony\Contracts\HttpClient\ResponseInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
+use App\Domain\Instance\Port\InstanceSettingsRepository;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 
 /**
- * Makes sure the target URL of a link answers before the link is saved, following at most one redirection.
- * The body of a 200 response is never downloaded, and only the start of any other one is read. A site refusing
- *  the check itself (firewall, rate limiting, bot challenge) counts as reachable.
+ * Makes sure the target URL of a link answers before the link is saved, with a status the administrator accepts, after
+ *  the redirections they allow (see TargetCheckSettings). The body is never downloaded.
  * The HTTP client refuses private network addresses outside the test environment (see `config/services.php`).
  * The check is logged with the host of the URL only, at `debug`, or at `warning` when it fails.
  * Every failure answers the same message: the errors of the HTTP client tell a private host refused
@@ -28,73 +27,31 @@ final readonly class HttpUrlChecker implements UrlChecker
      */
     private const array REQUEST_OPTIONS = [
         'timeout' => 3,
-        'max_duration' => 5,
-        'max_redirects' => 1
+        'max_duration' => 5
     ];
-
-    /**
-     * Bytes of the body read to recognize a firewall page (64 KiB).
-     */
-    private const int MAX_BODY_LENGTH = 65536;
 
     public function __construct(
         private LoggerInterface $logger,
-        private HttpClientInterface $httpClient
+        private HttpClientInterface $httpClient,
+        private InstanceSettingsRepository $settings
     ) {
     }
 
     /**
-     * Reads the start of the body, then drops the rest of the download.
-     * @throws ExceptionInterface
-     */
-    private function readBodyStart(ResponseInterface $response): string
-    {
-        $body = '';
-
-        foreach ($this->httpClient->stream($response) as $chunk) {
-            $body .= $chunk->getContent();
-
-            if (strlen($body) >= self::MAX_BODY_LENGTH) {
-                $response->cancel();
-                break;
-            }
-        }
-
-        return substr($body, 0, self::MAX_BODY_LENGTH);
-    }
-
-    /**
-     * Tells whether the target site refused the check itself rather than being unreachable.
-     *  Only the start of the body is searched for the challenge keywords.
-     * @throws ExceptionInterface
-     */
-    private function isBlockedRequest(string $host, ResponseInterface $response): bool
-    {
-        $content = strtolower($this->readBodyStart($response));
-        $keywords = str_contains($content, 'access denied') || str_contains($content, 'verify you are human');
-        $isBlocked = in_array($response->getStatusCode(), [403, 429], true) || $keywords;
-
-        if ($isBlocked) {
-            $this->logger->warning('URL check of {host} blocked by a firewall or a rate limit.', ['host' => $host]);
-        }
-
-        return $isBlocked;
-    }
-
-    /**
-     * @return string URL that answered, after the redirection if there was one.
-     * @throws UnreachableUrl When the URL is unreachable or does not answer with a 200 status.
+     * @return string URL that answered, after the redirections if there were any.
+     * @throws UnreachableUrl When the URL is unreachable or does not answer with an accepted status.
      */
     public function check(string $url): string
     {
         $timer = new Stopwatch(true)->start('url_check');
         $host = (string) parse_url($url, PHP_URL_HOST);
+        $targetCheck = $this->settings->get()->links->targetCheck;
+        $options = self::REQUEST_OPTIONS + ['max_redirects' => $targetCheck->maxRedirects];
 
         try {
-            $response = $this->httpClient->request('GET', $url, self::REQUEST_OPTIONS);
+            $response = $this->httpClient->request('GET', $url, $options);
             $statusCode = $response->getStatusCode();
             $finalUrl = $response->getInfo('url');
-            $isFailed = $statusCode !== 200 && !$this->isBlockedRequest($host, $response);
 
             $response->cancel();
         } catch (ExceptionInterface $exception) {
@@ -113,7 +70,7 @@ final readonly class HttpUrlChecker implements UrlChecker
             'duration_ms' => $timer->getDuration()
         ]);
 
-        if ($isFailed) {
+        if (!$targetCheck->accepts($statusCode)) {
             throw new UnreachableUrl($url);
         }
 

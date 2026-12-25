@@ -9,15 +9,15 @@ use App\Tests\TestHelperTrait;
 use Symfony\Component\Uid\Uuid;
 use App\Domain\Link\Enum\LinkEvent;
 use App\Domain\Link\Enum\WebhookFormat;
+use App\Infrastructure\Messaging\WebhookTarget;
 use App\Domain\Instance\Entity\InstanceSettings;
 use App\Infrastructure\Messaging\WebhookPayload;
-use App\Infrastructure\Messaging\WebhookTarget;
 use App\Infrastructure\Messaging\LinkEventMessage;
 use App\Infrastructure\Messaging\WebhookNoticeWriter;
+use Symfony\Contracts\Translation\TranslatorInterface;
+use App\Infrastructure\Messaging\WebhookPayloadFactory;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use App\Domain\Instance\Port\InstanceSettingsRepository;
-use App\Infrastructure\Messaging\WebhookPayloadFactory;
-use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\Component\Translation\TranslatorBagInterface;
 
 /**
@@ -184,7 +184,7 @@ final class WebhookPayloadFactoryTest extends KernelTestCase
     public function testWithoutWebsiteAddress(): void
     {
         self::changeSettings(static function (InstanceSettings $settings): void {
-            $settings->frontendUrl = '';
+            $settings->website->frontendUrl = '';
         });
 
         $message = self::createMessage(LinkEvent::Visited);

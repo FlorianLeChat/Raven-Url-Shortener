@@ -10,8 +10,8 @@ use Doctrine\ORM\EntityManagerInterface;
 use App\Domain\Trust\Entity\TrustRequest;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
-use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
  * Tests of the `app:trust-request` command on a pending request of `test1`.
@@ -53,6 +53,16 @@ final class TrustRequestCommandTest extends KernelTestCase
         $this->tester->assertCommandIsSuccessful();
         self::assertStringContainsString('www.youtube.com', $this->tester->getDisplay());
         self::assertStringContainsString('My own video channel', $this->tester->getDisplay());
+        self::assertStringContainsString('Page 1, total: 1.', $this->tester->getDisplay());
+
+        $this->tester->execute(['action' => 'list', '--page' => '2']);
+
+        self::assertStringNotContainsString('test1', $this->tester->getDisplay());
+
+        $this->tester->execute(['action' => 'list', '--page' => 'last']);
+
+        self::assertSame(Command::FAILURE, $this->tester->getStatusCode());
+        self::assertStringContainsString('from 1 to 1000000.', $this->tester->getDisplay());
 
         $this->tester->execute(['action' => 'list', '--status' => 'accepted']);
 

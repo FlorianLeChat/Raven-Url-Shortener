@@ -5,13 +5,13 @@
      * button of the page and "Shorten more links" a secondary one; leaving the results asks once more in the leave
      * dialog. When the links carry a reminder address, a line says one confirmation email is on its way to it. Another
      * says when the links share one new key, or joined the one the reader holds, which is not shown again. When only
-     * some addresses were created, the header says "Almost." instead of its thanks; when none was, it says so, the
-     * failed rows stop promising that the other links were kept, and the badge beside the heading counts the created
-     * links out of the addresses sent. From two failures, one button sends them all again. The line at the bottom says
-     * what the reader can still do with their links: only a management key opens them, and without one nobody but the
-     * administrator can. From 768px the list holds the three columns its rows share as a subgrid, so the badges of a
-     * failed row line up under those of the created links whatever the width of their buttons. Its frame is hand-written: the Flowbite card always renders a
-     * `<div>`, and this one is a labelled `<section>`.
+     * some addresses were created, the header says "Almost." instead of its thanks; when none was, it says so. The
+     * badge beside the heading counts the created links out of the addresses sent. From two failures that sending again
+     * can lift, one button sends them all; an address refused for what it is waits for its own correction. The line at
+     * the bottom says what the reader can still do with their links: only a management key opens them, and without one
+     * nobody but the administrator can. From 768px the list holds the three columns its rows share as a subgrid, so the
+     * badges of a failed row line up under those of the created links whatever the width of their buttons. Its frame is
+     * hand-written: the Flowbite card always renders a `<div>`, and this one is a labelled `<section>`.
      *
      * @author Claude
      */
@@ -31,6 +31,7 @@
     import Heading from "flowbite-svelte/Heading.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
+    import { access } from "#lib/state/access.svelte.js";
     import { NEUTRAL_BADGE } from "#lib/config/badges.js";
     import { findAddressProblem } from "#lib/utils/url.js";
     import { focusAfterUpdate } from "#lib/utils/browser.js";
@@ -42,6 +43,7 @@
 
     const created = $derived( shortener.results.flatMap( ( result ) => ( result.link ? [ result.link ] : [] ) ) );
     const failed = $derived( shortener.results.filter( ( result ) => result.link === null ) );
+    const retryable = $derived( failed.filter( ( result ) => !result.isSuspected && !result.isSelfReference ) );
     const total = $derived( shortener.results.length );
     const hasSecrets = $derived( shortener.linksWithSecrets.length > 0 );
     const reminderEmail = $derived( shortener.options.reminderActive
@@ -70,7 +72,9 @@
     const hasNone = $derived( created.length === 0 );
     const hasKeys = $derived( newKeys.length > 0 || joined.length > 0 );
     const isPartial = $derived( !hasNone && created.length < total );
-    const canRetryAll = $derived( failed.length > 1 && failed.every( ( { row } ) => findAddressProblem( row.url, row.slug ) === null ) );
+    const canRetryAll = $derived(
+        retryable.every( ( { row } ) => findAddressProblem( row.url, row.slug, access.slugLength ) === null )
+    );
     const badge = $derived( created.length === total ? String( total ) : `${ created.length } / ${ total }` );
     const againIsMain = $derived( !shortener.hasUnsavedSecrets && !hasNone );
 
@@ -165,14 +169,14 @@
     };
 
     /**
-     * Sends every refused address again, one after the other. The focus goes to the first link created that way, or stays
-     * on the button when none was.
+     * Sends again every address that may pass unchanged, one after the other. The focus goes to the first link created
+     * that way, or stays on the button when none was.
      *
      * @author Claude
      */
     const retryAll = async (): Promise<void> =>
     {
-        const indexes = failed.map( ( result ) => shortener.results.indexOf( result ) );
+        const indexes = retryable.map( ( result ) => shortener.results.indexOf( result ) );
 
         for ( const index of indexes )
         {
@@ -232,11 +236,11 @@
     <div class="flex items-center gap-2 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
         <Heading class="flex items-center gap-2 font-semibold text-base text-inherit dark:text-inherit" tag="h2" id={titleId}>
             {m.common_links()}
-            <Badge class={NEUTRAL_BADGE} color="gray" rounded>{badge}</Badge>
+            <Badge class={[ "shrink-0 whitespace-nowrap", NEUTRAL_BADGE ]} color="gray" rounded>{badge}</Badge>
         </Heading>
 
         <span class="ms-auto flex flex-wrap justify-end gap-1.5">
-            {#if failed.length > 1}
+            {#if retryable.length > 1}
                 <Button class="min-h-11 gap-1.5 sm:min-h-0" size="xs" color="alternative" disabled={shortener.submitting || !canRetryAll} onclick={retryAll}>
                     {#if shortener.submitting}
                         <Spinner size="4" color="gray" />
@@ -269,7 +273,6 @@
                     bind:result={shortener.results[ index ]}
                     busy={shortener.submitting}
                     sending={shortener.retrying === index}
-                    othersKept={!hasNone}
                     onretry={() => void retry( index )}
                 />
             {/if}

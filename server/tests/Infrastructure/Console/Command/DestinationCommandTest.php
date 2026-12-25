@@ -130,12 +130,12 @@ final class DestinationCommandTest extends KernelTestCase
         $this->connection->executeStatement('UPDATE link_webhook SET url = ?', [self::LINK_WEBHOOK]);
         $entityManager->clear();
 
-        for ($ping = 1; $ping < 5; $ping++) {
+        for ($ping = 1; $ping <= 5; $ping++) {
             $this->tester->execute(['action' => 'ping', 'id' => $id]);
         }
 
         $this->tester->assertCommandIsSuccessful();
-        self::assertCount(4, self::getWebhookRequests(self::LINK_WEBHOOK));
+        self::assertCount(5, self::getWebhookRequests(self::LINK_WEBHOOK));
 
         $this->tester->execute(['action' => 'ping', 'id' => $id]);
 

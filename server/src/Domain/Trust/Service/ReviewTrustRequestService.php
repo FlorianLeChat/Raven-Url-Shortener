@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Trust\Service;
 
 use DateTimeImmutable;
+use App\Domain\Shared\Page;
 use App\Domain\Shared\ValidationFailed;
 use App\Domain\Trust\Entity\TrustRequest;
 use App\Domain\Trust\Enum\TrustRequestStatus;
@@ -47,15 +48,19 @@ final readonly class ReviewTrustRequestService
     }
 
     /**
-     * Lists the requests of the status, every request when none is given, the oldest first.
+     * Answers a page of the requests of the status, every request when none is given, the oldest first.
+     * @throws ValidationFailed When the page is below 1 or above Page::MAX_NUMBER.
      *
-     * @return TrustRequest[]
+     * @return Page<TrustRequest>
      *
      * @author Claude
      */
-    public function listRequests(?TrustRequestStatus $status): array
+    public function listRequests(?TrustRequestStatus $status, int $page): Page
     {
-        return $this->repository->findByStatus($status);
+        $repository = $this->repository;
+        $requests = $repository->findByStatus($status, Page::getOffset($page), Page::SIZE);
+
+        return new Page($requests, $repository->countByStatus($status), $page);
     }
 
     /**

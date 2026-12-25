@@ -1,15 +1,18 @@
 <script lang="ts">
     /**
      * Summary of the options turned on beside the form, or a line saying the links have none, with the button creating
-     * the links. It stays in view while the options scroll on wide screens. Between the options and the consent, the
-     * key entry takes an administrator API key or an access key, as a checkout takes a promo code (see `SummaryKey`).
-     * The button waits for the acceptance of the legal documents, asked just above it so the reader agrees at the
-     * moment they create the links. An option turned on and not filled in is listed as "To complete", and a button under
-     * the reason leads to its field, unfolding the advanced options when it is one of them. What the button waits for, options to fix or the consent, given for the first time
-     * or again after the documents changed, sits right under it and describes it, so a screen reader hears why it is
-     * disabled. The note on the anti-robot check shows only when the check is enabled and the key applied in the
-     * summary does not lift it, as the ALTCHA line of the footer does. Links created without their management can never
-     * be changed by the reader, so the summary says so above the consent while the option is off. With it on, a row
+     * the links. It stays in view while the options scroll on wide screens. The key entry, which takes an administrator
+     * API key or an access key (see `SummaryKey`), closes the card, since few readers hold a key. While the creation of
+     * links is closed when the step opens, it comes before the consent instead, since nothing goes on without it. The
+     * button waits for the acceptance of the legal documents, asked just above it so the reader agrees at the moment
+     * they create the links. An option turned on and not filled in is listed as "To complete", and a button under the
+     * reason leads to its field, unfolding the advanced options when it is one of them. What the button waits for,
+     * options to fix or the consent, given for the first time or again after the documents changed, sits right under it
+     * and describes it, so a screen reader hears why it is disabled. The note on the anti-robot check shows only when
+     * the check is enabled and the key applied in the summary does not lift it, as the ALTCHA line of the footer does.
+     * Links created without their management can never be changed by the reader, so the summary says so above the
+     * consent while the option is off, with a button turning it on. The line under the main button turns red for a
+     * value typed wrong or a full key, and stays muted for an option still to fill in. With the management on, a row
      * says which key manages the links, unless a single link gets its own. While the administrator has closed the
      * creation of links, the button waits for their key. On a narrow screen, where the summary comes after every
      * option, a bar pinned to the bottom leads to it. Its frame is hand-written: the Flowbite card always renders a
@@ -36,6 +39,8 @@
     import { isSingular, formatNumber, formatLocalDateTime } from "#lib/utils/format.js";
 
     const titleId = $props.id();
+
+    const leadsWithKey = !access.canCreate;
 
     let summary = $state<HTMLElement>();
 
@@ -78,12 +83,17 @@
     };
 
     const problems = $derived( [
-        { label: m.common_password(), field: options.passwordProblem === "mismatch" ? "password-confirmation" : "password", problem: options.passwordProblem },
-        { label: m.options_expiration_title(), field: "expires-at", problem: options.expirationProblem },
-        { label: m.common_visit_limit(), field: "max-visits", problem: options.maxVisitsProblem },
-        { label: m.manage_setting_reminder(), field: "reminder-email", problem: options.reminderProblem },
-        { label: m.options_webhook_title(), field: "webhook-url", problem: options.webhookProblem },
-        { label: m.options_mqtt_title(), field: options.mqttProblem === "topic" ? "mqtt-topic" : "mqtt-url", problem: options.mqttProblem }
+        { label: m.common_password(), field: options.passwordProblem === "mismatch" ? "password-confirmation" : "password", problem: options.passwordProblem, isEmpty: options.password === "" },
+        { label: m.options_expiration_title(), field: "expires-at", problem: options.expirationProblem, isEmpty: options.expirationProblem === "missing" },
+        { label: m.common_visit_limit(), field: "max-visits", problem: options.maxVisitsProblem, isEmpty: false },
+        { label: m.manage_setting_reminder(), field: "reminder-email", problem: options.reminderProblem, isEmpty: options.reminderEmail.trim() === "" },
+        { label: m.options_webhook_title(), field: "webhook-url", problem: options.webhookProblem, isEmpty: options.webhookUrl.trim() === "" },
+        {
+            label: m.options_mqtt_title(),
+            field: options.mqttProblem === "topic" ? "mqtt-topic" : "mqtt-url",
+            problem: options.mqttProblem,
+            isEmpty: ( options.mqttProblem === "topic" ? options.mqttTopic : options.mqttUrl ).trim() === ""
+        }
     ].filter( ( { problem } ) => problem !== null ) );
 
     /**
@@ -100,6 +110,18 @@
         }
 
         void focusAfterUpdate( field );
+    };
+
+    /**
+     * Turns the link management on from the summary and moves the focus to its title, since the button goes with the
+     * warning.
+     *
+     * @author Claude
+     */
+    const turnOnManagement = (): void =>
+    {
+        options.apiManagement = true;
+        void focusAfterUpdate( titleId );
     };
 
     const describeVisitLimit = (): string =>
@@ -137,7 +159,7 @@
         { label: m.common_password(), value: describeOption( options.passwordEnabled, options.passwordProblem, m.common_yes ) },
         {
             label: m.options_expiration_title(),
-            value: describeOption( options.expirationEnabled, options.expirationProblem, () => formatLocalDateTime( options.expiresAt ) )
+            value: describeOption( options.expirationActive, options.expirationProblem, () => formatLocalDateTime( options.expiresAt ) )
         },
         { label: m.common_visit_limit(), value: describeOption( options.maxVisitsEnabled, options.maxVisitsProblem, describeVisitLimit ) },
         { label: m.options_api_title(), value: describeOption( options.apiManagement, options.reminderProblem, () => apiManagement ) },
@@ -176,7 +198,8 @@
     const blockerId = `${ titleId }-blocker`;
     const createId = `${ titleId }-create`;
 
-    const isBlockedByOptions = $derived( access.canCreate && ( !options.isValid || shortener.keyProblem === "full" ) );
+    const hasWrongValue = $derived( problems.some( ( { isEmpty } ) => !isEmpty ) );
+    const isMistake = $derived( access.canCreate && ( hasWrongValue || shortener.keyProblem === "full" ) );
 
     const blocker = $derived.by( () =>
     {
@@ -214,7 +237,7 @@
     bind:this={summary}
 >
     <div class="border-b border-zinc-200 px-4 pt-4 pb-3 dark:border-zinc-800">
-        <Heading class="font-semibold text-base text-inherit dark:text-inherit" tag="h2" id={titleId}>{m.summary_title()}</Heading>
+        <Heading class="font-semibold text-base text-inherit dark:text-inherit" tag="h2" id={titleId} tabindex={-1}>{m.summary_title()}</Heading>
 
         <P class="text-sm text-zinc-600 dark:text-zinc-400">
             {isSingular( count ) ? m.summary_lead_one( { count } ) : m.summary_lead_other( { count } )}
@@ -234,7 +257,9 @@
         <P class="px-4 py-3 text-sm text-zinc-600 dark:text-zinc-400">{m.summary_none()}</P>
     {/if}
 
-    <SummaryKey />
+    {#if leadsWithKey}
+        <SummaryKey />
+    {/if}
 
     <div class="grid gap-2 border-t border-zinc-200 p-4 dark:border-zinc-800">
         {#if !options.apiManagement}
@@ -242,6 +267,10 @@
                 <Icon name="lock" class="mt-0.75 size-3.5 shrink-0" />
                 {m.summary_no_management()}
             </P>
+
+            <Button class="mb-1 justify-self-start" size="xs" color="alternative" disabled={shortener.submitting} onclick={turnOnManagement}>
+                {m.summary_turn_on_management()}
+            </Button>
         {/if}
 
         <div class="mb-2">
@@ -266,7 +295,7 @@
         </Button>
 
         <P
-            class={[ "text-center text-xs empty:hidden", isBlockedByOptions ? "text-red-700 dark:text-red-400" : "text-zinc-600 dark:text-zinc-400" ]}
+            class={[ "text-center text-xs empty:hidden", isMistake ? "text-red-700 dark:text-red-400" : "text-zinc-600 dark:text-zinc-400" ]}
             id={blockerId}
             role="status"
         >
@@ -293,6 +322,10 @@
             </P>
         {/if}
     </div>
+
+    {#if !leadsWithKey}
+        <SummaryKey />
+    {/if}
 </aside>
 
 <SummaryJump target={summary} {createId} />

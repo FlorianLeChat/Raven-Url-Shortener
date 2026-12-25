@@ -13,6 +13,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use App\Domain\Link\Enum\MaxVisitsAction;
 use App\Domain\Statistics\Entity\VisitCount;
 use Symfony\Component\HttpFoundation\Response;
+use App\Domain\Instance\Entity\InstanceSettings;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
@@ -95,6 +96,30 @@ final class GetLinkActionTest extends WebTestCase
         );
     }
 
+    public function testCountOneVisitPerClient(): void
+    {
+        $this->setVisitLimit('test1', MaxVisitsAction::Expire, 2);
+
+        foreach (['203.0.113.1' => 1, '203.0.113.2' => 2] as $address => $visits) {
+            $this->client->request('GET', '/v1/link/test1', server: ['REMOTE_ADDR' => $address]);
+
+            self::assertResponseIsSuccessful();
+            self::assertSame($visits, $this->getResponseOptions()['visits']);
+
+            if ($visits === 1) {
+                $this->client->request('GET', '/v1/link/test1', server: ['REMOTE_ADDR' => $address]);
+
+                self::assertResponseIsSuccessful();
+                self::assertSame(1, $this->getResponseOptions()['visits']);
+                self::assertSame(2, $this->getVisitCounts('test1')['other other desktop ']);
+            }
+        }
+
+        $this->client->request('GET', '/v1/link/test1', server: ['REMOTE_ADDR' => '203.0.113.1']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_GONE);
+    }
+
     public function testGetLinkDetailsWithVisitLimitDeletion(): void
     {
         $this->setVisitLimit('test1', MaxVisitsAction::Delete);
@@ -125,14 +150,28 @@ final class GetLinkActionTest extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
+    public function testKeepReportedLinkOnLastVisit(): void
+    {
+        $this->setVisitLimit('test1', MaxVisitsAction::Delete);
+        $this->client->request('POST', '/v1/link/test1/report', ['reason' => 'Phishing page']);
+        $this->client->request('GET', '/v1/link/test1');
+
+        self::assertResponseIsSuccessful();
+        self::assertNotContains('link.deleted', self::getWebhookEvents(self::OPERATOR_WEBHOOK));
+
+        $this->client->request('GET', '/v1/link/test1');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_GONE);
+    }
+
     /**
-     * Gives the link a limit of one visit, none counted yet, and a last visit two days ago.
+     * Gives the link a visit limit, one by default, none counted yet, and a last visit two days ago.
      */
-    private function setVisitLimit(string $slug, MaxVisitsAction $action): Link
+    private function setVisitLimit(string $slug, MaxVisitsAction $action, int $maxVisits = 1): Link
     {
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $link = $entityManager->getRepository(Link::class)->findOneBy(['slug' => $slug]);
-        $link->maxVisits = 1;
+        $link->maxVisits = $maxVisits;
         $link->maxVisitsAction = $action;
         $link->visitedAt = new DateTimeImmutable('-2 days');
         $entityManager->flush();
@@ -199,6 +238,22 @@ final class GetLinkActionTest extends WebTestCase
 
         self::assertJson($content);
         self::assertErrorBody('{"code":401,"message":"This short link is protected by a password. Send it in the \"Authorization\" HTTP header."}', $content);
+    }
+
+    /**
+     * The limits of the passwords come from the settings: a second wrong one locks the link for its client.
+     */
+    public function testWrongPasswordsPastTheLimitOfTheInstance(): void
+    {
+        self::changeSettings(static function (InstanceSettings $settings): void {
+            $settings->rateLimits->passwordFailures = 2;
+        });
+
+        foreach ([Response::HTTP_FORBIDDEN, Response::HTTP_FORBIDDEN, Response::HTTP_TOO_MANY_REQUESTS] as $status) {
+            $this->client->request('GET', '/v1/link/test5', server: ['HTTP_Authorization' => 'Password haha']);
+
+            self::assertResponseStatusCodeSame($status);
+        }
     }
 
     public function testGetLinkDetailsWithInvalidPassword(): void
@@ -294,7 +349,7 @@ final class GetLinkActionTest extends WebTestCase
 
         $settingsReads = array_filter(
             $reads,
-            static fn (LogRecord $record): bool => str_contains($record->context['sql'], 'instance_settings')
+            static fn (LogRecord $record): bool => str_contains($record->context['sql'], 'link_creation')
         );
 
         self::assertResponseIsSuccessful();
@@ -385,6 +440,31 @@ final class GetLinkActionTest extends WebTestCase
         $entityManager->clear();
 
         return $entityManager->getRepository(Link::class)->findOneBy(['slug' => $slug])->visitedAt;
+    }
+
+    /**
+     * The right password counts too: each check costs a bcrypt computation.
+     *
+     * @author Claude
+     */
+    public function testGetLinkDetailsWithTooManyPasswords(): void
+    {
+        $server = ['HTTP_Authorization' => 'Password password123', 'REMOTE_ADDR' => '203.0.113.8'];
+
+        for ($visit = 1; $visit <= 20; $visit++) {
+            $this->client->request('GET', '/v1/link/test5', server: $server);
+
+            self::assertResponseIsSuccessful();
+        }
+
+        $this->client->request('GET', '/v1/link/test5', server: $server);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+        self::assertGreaterThan(0, (int) $this->client->getResponse()->headers->get('Retry-After'));
+        self::assertErrorBody(
+            '{"code":429,"message":"Too many passwords sent in a short time. Try again in a minute."}',
+            $this->client->getResponse()->getContent()
+        );
     }
 
     public function testGetLinkDetailsWithValidPassword(): void

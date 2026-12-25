@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Domain\Instance\ValueObject;
 
-use App\Domain\Instance\Entity\LinkSettings;
 use App\Domain\Instance\Entity\SmtpSettings;
+use App\Domain\Instance\Entity\LegalSettings;
 use App\Domain\Instance\Entity\CaptchaSettings;
 use App\Domain\Instance\Entity\AnalyticsSettings;
 use App\Domain\Instance\Entity\RateLimitSettings;
 use App\Domain\Instance\Entity\PrivateApiSettings;
 use App\Domain\Instance\Entity\OperatorMqttSettings;
-use App\Domain\Instance\Entity\SafeBrowsingSettings;
+use App\Domain\Instance\Entity\TrustRequestSettings;
 use Symfony\Component\Validator\Constraints as Assert;
 use App\Domain\Instance\Entity\OperatorWebhookSettings;
 
@@ -23,18 +23,13 @@ use App\Domain\Instance\Entity\OperatorWebhookSettings;
  *
  * @author Claude
  */
-class InstanceSettingsUpdate
+class InstanceSettingsUpdate extends LinkSettingsUpdate
 {
     public ?bool $linkCreation = null;
 
     public ?bool $webhooks = null;
 
     public ?bool $mqtt = null;
-
-    public ?bool $mqttTlsPortsOnly = null;
-
-    #[Assert\Range(min: 1, max: LinkSettings::MAX_LINKS_PER_KEY)]
-    public ?int $maxLinksPerKey = null;
 
     #[Assert\Length(max: 2048)]
     #[Assert\Url(requireTld: false)]
@@ -44,13 +39,13 @@ class InstanceSettingsUpdate
     public ?CaptchaSettings $captcha = null;
 
     #[Assert\Valid]
-    public ?SafeBrowsingSettings $safeBrowsing = null;
-
-    #[Assert\Valid]
     public ?PrivateApiSettings $privateApi = null;
 
     #[Assert\Valid]
     public ?RateLimitSettings $rateLimits = null;
+
+    #[Assert\Valid]
+    public ?TrustRequestSettings $trustRequests = null;
 
     #[Assert\Valid]
     public ?SmtpSettings $smtp = null;
@@ -63,4 +58,7 @@ class InstanceSettingsUpdate
 
     #[Assert\Valid]
     public ?AnalyticsSettings $analytics = null;
+
+    #[Assert\Valid]
+    public ?LegalSettings $legal = null;
 }

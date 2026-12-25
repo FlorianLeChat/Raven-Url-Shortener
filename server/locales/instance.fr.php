@@ -2,13 +2,16 @@
 
 return [
     'already_initialized' => 'Cette instance est déjà initialisée : une clé d\'administrateur est active.',
-    'invalid_setup_token' => 'Le jeton d\'initialisation est erroné ou expiré. Demandez-en un nouveau au serveur avec '
+    'expiration_disabled' => 'L\'administrateur a désactivé l\'expiration des liens courts sur cette instance : laissez '
+        . 'le champ « expiresAt » vide ou retirez-le.',
+    'expiration_too_far' => 'La date d\'expiration doit tomber dans les %days% prochains jours.',
+    'invalid_setup_token' => 'Le jeton d\'installation est erroné ou expiré. Demandez-en un nouveau au serveur avec '
         . '« php bin/console app:setup-token ».',
     'link_creation_disabled' => 'L\'administrateur a désactivé la création de liens courts sur cette instance. '
         . 'Réessayez plus tard.',
-    'mail_server_failed' => 'Le serveur de messagerie n\'a pas accepté le courriel. Vérifiez son hôte, son port, le '
+    'mail_server_failed' => 'Le serveur de courriel n\'a pas accepté le message. Vérifiez son hôte, son port, le '
         . 'chiffrement et les identifiants du compte.',
-    'mail_server_not_configured' => 'Aucun serveur de messagerie n\'est activé sur cette instance. Enregistrez '
+    'mail_server_not_configured' => 'Aucun serveur de courriel n\'est activé sur cette instance. Enregistrez '
         . 'd\'abord ses réglages, puis relancez le test.',
     'mqtt_disabled' => 'L\'administrateur a désactivé les serveurs MQTT sur cette instance : retirez l\'option '
         . '« mqttUrl ».',
