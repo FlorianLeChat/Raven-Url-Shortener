@@ -74,10 +74,10 @@ final class LinkEventNotifier implements LinkEventPublisher, DestinationVerifier
      * Queues the delivery of the event to the webhook of a link, within its limit.
      * @throws ExceptionInterface When the queue cannot be reached.
      */
-    private function dispatchToWebhook(Uuid $webhookId, WebhookTarget $target, LinkEventMessage $message): void
+    private function dispatchToWebhook(WebhookTarget $target, LinkEventMessage $message): void
     {
         try {
-            $this->guard->consumeWebhook($webhookId, $target);
+            $this->guard->consumeWebhook($target);
         } catch (DestinationRateLimited) {
             $this->logger->warning('Webhook {host} rate limited: {event} is dropped.', [
                 'host' => $target->getHost(),
@@ -116,23 +116,28 @@ final class LinkEventNotifier implements LinkEventPublisher, DestinationVerifier
 
     /**
      * Sends `link.ping` to a new webhook of the link at once, with a random challenge in `data.challenge`,
-     *  and tells whether the endpoint answered with it (see WebhookSender::verify()). The verification is
-     *  not limited and not counted against the webhook: the creation of links is limited already.
+     *  and tells whether the endpoint answered with it (see WebhookSender::verify()). The verification
+     *  uses an event of the endpoint, which may belong to someone else, but a failed one does not count against the
+     *  webhook.
      *  The challenge is a UUID v4, 122 random bits, that a webhook of a service only answers with when the service
      *  can (see WebhookSender::isVerified()).
+     * @throws DestinationRateLimited When the endpoint has used its events of the minute.
      */
     public function verify(Link $link, LinkWebhook $webhook): bool
     {
+        $target = WebhookTarget::fromWebhook($webhook);
+        $this->guard->consumeWebhook($target);
+
         $challenge = Uuid::v4()->toRfc4122();
         $message = $this->createMessage(LinkEvent::Ping, $link, ['challenge' => $challenge]);
 
-        return $this->webhookSender->verify(WebhookTarget::fromWebhook($webhook), $message, $challenge);
+        return $this->webhookSender->verify($target, $message, $challenge);
     }
 
     /**
      * Publishes `link.ping` on a new or changed broker of the link at once, and tells whether the broker accepted
      *  the connection and acknowledged the event. MQTT has no answer channel: accepting the credentials
-     *  and the publication is the proof. Not limited and not counted against the broker, like verify().
+     *  and the publication is the proof. Not limited, and not counted against the broker.
      */
     public function verifyMqtt(Link $link, LinkMqttBroker $broker): bool
     {
@@ -149,7 +154,7 @@ final class LinkEventNotifier implements LinkEventPublisher, DestinationVerifier
     public function ping(Link $link, LinkWebhook $webhook): WebhookPing
     {
         $target = WebhookTarget::fromWebhook($webhook);
-        $this->guard->consumeWebhook($webhook->id, $target);
+        $this->guard->consumeWebhook($target);
 
         $message = $this->createMessage(LinkEvent::Ping, $link);
         $ping = new WebhookPing($this->webhookSender->send($target, $message));
@@ -212,7 +217,7 @@ final class LinkEventNotifier implements LinkEventPublisher, DestinationVerifier
             }
 
             if ($settings->webhooks && $webhookTarget?->webhookId !== null) {
-                $this->dispatchToWebhook($webhookTarget->webhookId, $webhookTarget, $message);
+                $this->dispatchToWebhook($webhookTarget, $message);
             }
 
             if ($operatorMqtt->isActive() && self::isSubscribed($operatorMqtt->events, $message->event)) {

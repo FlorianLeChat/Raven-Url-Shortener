@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Link\Entity;
 
+use DateInterval;
 use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Symfony\Component\Uid\Uuid;
@@ -19,9 +20,9 @@ use App\Infrastructure\Persistence\Type\EncryptedStringType;
  * Key granting access to the management API of one or more links: it always manages at least one, and is deleted with
  *  its last link (see ApiKeyRepository::removeEmptied()).
  * Only its SHA-256 hash is stored: the clear value is known to the request that created it, then lost.
- * It expires three months after its creation or its last rotation, asked by its owner. Once expired, it is refused
- *  everywhere but on its own rotation for GRACE_PERIOD_DAYS, after which the `app:api-keys-rotation` command
- *  replaces it.
+ * It expires a few months after its creation or its last rotation, asked by its owner (see ManagementKeySettings). Once
+ *  expired, it is refused everywhere but on its own rotation during its grace period, after which the
+ *  `app:api-keys-rotation` command replaces it.
  * The webhook and the MQTT broker belong to the key: one configuration covers every link of the key, and goes away
  *  with it.
  * Its owner may leave an address to be reminded by email before the key expires, once they confirmed it from the
@@ -38,13 +39,6 @@ use App\Infrastructure\Persistence\Type\EncryptedStringType;
 #[ORM\Index(name: 'link_api_key_reminder_token_idx', fields: ['reminderToken'])]
 class LinkApiKey
 {
-    /**
-     * Days an expired key can still be rotated by its owner, counted from its expiration date.
-     *
-     * @author Claude
-     */
-    public const int GRACE_PERIOD_DAYS = 30;
-
     /**
      * Days the owner has to confirm a reminder address before it is erased.
      *
@@ -192,12 +186,13 @@ class LinkApiKey
 
     /**
      * Last moment the owner can rotate the expired key: the end of its grace period.
+     * @param DateInterval $gracePeriod Length of that period (see ManagementKeySettings).
      *
      * @author Claude
      */
-    public function getRotationDeadline(): DateTimeImmutable
+    public function getRotationDeadline(DateInterval $gracePeriod): DateTimeImmutable
     {
-        return $this->expiresAt->modify(sprintf('+%d days', self::GRACE_PERIOD_DAYS));
+        return $this->expiresAt->add($gracePeriod);
     }
 
     /**

@@ -111,6 +111,21 @@ final class CreateLinkActionTest extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
     }
 
+    public function testCreateLinkWithARandomSlugOfTheInstance(): void
+    {
+        self::changeSettings(static function (InstanceSettings $settings): void {
+            $settings->links->randomSlugLength = 12;
+        });
+
+        $this->client->request('POST', '/v1/link', ['url' => 'https://www.google.com/']);
+
+        self::assertResponseIsSuccessful();
+        self::assertMatchesRegularExpression(
+            '/"slug":"[A-Za-z0-9]{12}"/',
+            (string) $this->client->getResponse()->getContent()
+        );
+    }
+
     public function testCreateLinkWithExistingSlug(): void
     {
         $this->client->request('POST', '/v1/link', [
@@ -133,6 +148,77 @@ final class CreateLinkActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
         self::assertStringContainsString('REGEX_FAILED_ERROR', $this->client->getResponse()->getContent());
+    }
+
+    public function testCreateLinkPastTheLimitOfTheDay(): void
+    {
+        $create = fn (string $slug, array $server = []) => $this->client->request('POST', '/v1/link', [
+            'url' => sprintf('https://www.%s.com/', $slug),
+            'slug' => $slug
+        ], server: $server);
+
+        $create('paypal-login');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString('RESERVED_SLUG_ERROR', (string) $this->client->getResponse()->getContent());
+
+        for ($link = 1; $link <= 10; $link++) {
+            $create('link-' . $link);
+
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        }
+
+        $create('link-11');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+        self::assertResponseHasHeader('Retry-After');
+        self::assertErrorBody(
+            '{"code":429,"message":"Your network has already created 10 short links, or changed their address, in the '
+            . 'last 24 hours. Try again later, or ask an administrator for an access key that lifts this limit."}',
+            (string) $this->client->getResponse()->getContent()
+        );
+
+        $this->client->request('PATCH', '/v1/link/test1', ['field' => 'slug', 'value' => 'renamed'], server: [
+            'HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28=',
+            'CONTENT_TYPE' => 'application/x-www-form-urlencoded'
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+
+        $create('link-11', ['HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+    }
+
+    public function testCreateLinkPastTheLimitsOfTheSite(): void
+    {
+        $create = function (string $address, string $url = 'https://www.example.com/', array $server = []): string {
+            $this->client->request('POST', '/v1/link', ['url' => $url], server: ['REMOTE_ADDR' => $address] + $server);
+
+            return (string) $this->client->getResponse()->getContent();
+        };
+
+        foreach (['203.0.113.1', '203.0.113.2'] as $address) {
+            for ($link = 1; $link <= 5; $link++) {
+                $create($address, sprintf('https://page-%d.example.com/', $link));
+
+                self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+            }
+        }
+
+        self::assertStringContainsString('Your network has already created 5 short links to this site', $create('203.0.113.1'));
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+        self::assertResponseHasHeader('Retry-After');
+        self::assertStringContainsString('This site has already received 10 new short links', $create('203.0.113.3'));
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+
+        $create('203.0.113.1', 'https://www.example.net/');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $create('203.0.113.3', server: ['HTTP_X_RVN_API_KEY' => '91NknkOqck0+Jv0/7NUBBfixUKEjPwfY4ADVG4EmJpw=']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
     }
 
     public function testCreateLinkWithInvalidExpirationDate(): void
@@ -213,7 +299,7 @@ final class CreateLinkActionTest extends WebTestCase
         self::assertJson($content);
         self::assertStringStartsWith('{"code":400,"message":"An error occurred during data validation."', $content);
         self::assertStringContainsString('"code":"UNREACHABLE_URL_ERROR","value":"https:', $content);
-        self::assertStringContainsString('"message":"This URL could not be reached."', $content);
+        self::assertStringContainsString('"message":"This URL could not be reached or answered with an error.', $content);
     }
 
     public function testCreateLinkSuccessfully(): void
@@ -546,19 +632,20 @@ final class CreateLinkActionTest extends WebTestCase
         $content = $this->client->getResponse()->getContent();
 
         self::assertStringContainsString('UNREACHABLE_URL_ERROR', $content);
-        self::assertStringContainsString('This URL could not be reached.', $content);
-
-        $this->client->request('POST', '/v1/link', [
-            'url' => 'https://' . HttpClientResponseFactory::LARGE_PAGE_HOST . '/page'
-        ]);
-
-        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString('This URL could not be reached or answered with an error.', $content);
     }
 
     public function testCreateLinkWithBlockedUrl(): void
     {
-        $this->client->request('POST', '/v1/link', [
-            'url' => 'https://' . HttpClientResponseFactory::FORBIDDEN_HOST . '/page'
+        $body = ['url' => 'https://' . HttpClientResponseFactory::FORBIDDEN_HOST . '/page'];
+
+        $this->client->request('POST', '/v1/link', $body);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString('UNREACHABLE_URL_ERROR', (string) $this->client->getResponse()->getContent());
+
+        $this->client->request('POST', '/v1/link', $body, server: [
+            'HTTP_X_RVN_API_KEY' => 'ysvT1q67SCh7h+jAqC/gbrISbIMsuCBONZL4sK8/Urs='
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);

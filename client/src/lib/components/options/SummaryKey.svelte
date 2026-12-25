@@ -1,7 +1,7 @@
 <script lang="ts">
     /**
      * Key entry of the options summary, set out as the promo code of a checkout: a discreet "Administrator or access
-     * key" row that opens a field and an "Apply" button, between the options turned on and the consent. An
+     * key" row that opens a field and an "Apply" button, placed by the summary. An
      * administrator types the administrator API key there, the holder of an access key their own; the API tells which
      * kind it is (see `identifyKey()`). The administrator API key lifts every closed feature, the anti-robot check, the
      * rate limit and the checks of the addresses, and an access key lifts what its capabilities say. The row opens by
@@ -112,7 +112,7 @@
     {:else}
         <Button
             id={toggleId}
-            class="w-full justify-between gap-3 rounded-none border-0 px-4 py-3 text-start text-sm font-medium text-zinc-600 focus-within:ring-inset dark:text-zinc-400"
+            class="w-full justify-between gap-3 rounded-none border-0 in-[aside>div:last-child]:not-aria-expanded:rounded-b-xl px-4 py-3 text-start text-sm font-medium text-zinc-600 focus-within:ring-inset dark:text-zinc-400"
             color="alternative"
             aria-expanded={open}
             aria-controls={regionId}

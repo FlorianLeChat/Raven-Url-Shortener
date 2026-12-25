@@ -77,7 +77,7 @@ final class DetachLinkActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertErrorBody(
-            '{"code":409,"message":"This management key manages this short link only. Rotate it to get a new one."}',
+            '{"code":409,"message":"This management key manages this short link only. Replace it to get a new one."}',
             (string) $this->client->getResponse()->getContent()
         );
     }

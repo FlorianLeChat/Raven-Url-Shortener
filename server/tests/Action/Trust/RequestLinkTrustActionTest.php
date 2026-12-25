@@ -4,8 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Action\Trust;
 
+use DateTimeImmutable;
+use Doctrine\DBAL\Connection;
 use App\Tests\TestHelperTrait;
+use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
+use App\Domain\Instance\Entity\InstanceSettings;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
@@ -82,5 +87,45 @@ final class RequestLinkTrustActionTest extends WebTestCase
         self::assertSame($body['id'], $managed['trustRequest']['id']);
         self::assertSame('pending', $managed['trustRequest']['status']);
         self::assertArrayNotHasKey('link', $managed['trustRequest']);
+    }
+
+    public function testRequestTrustAgainAfterTheDelay(): void
+    {
+        $this->client->request('POST', '/v1/link/test1/trust-request', ['reason' => 'My own video channel'], server: self::LINK1_HEADERS);
+
+        $id = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR)['id'];
+
+        $this->client->request('PATCH', '/v1/trust-request/' . $id, ['status' => 'rejected'], server: [
+            'CONTENT_TYPE' => 'application/x-www-form-urlencoded',
+            'HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY
+        ]);
+
+        self::assertResponseIsSuccessful();
+
+        $this->client->request('POST', '/v1/link/test1/trust-request', ['reason' => 'My own video channel'], server: self::LINK1_HEADERS);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+        self::assertErrorBody('{"code":429,"message":"You can request trust for this short link once every 30 days."}', $this->client->getResponse()->getContent());
+        self::assertEqualsWithDelta(30 * 86_400, (int) $this->client->getResponse()->headers->get('Retry-After'), 60);
+
+        self::changeSettings(static function (InstanceSettings $settings): void {
+            $settings->trustRequests->delayDays = 10;
+        });
+
+        $this->client->request('POST', '/v1/link/test1/trust-request', ['reason' => 'My own video channel'], server: self::LINK1_HEADERS);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+        self::assertEqualsWithDelta(10 * 86_400, (int) $this->client->getResponse()->headers->get('Retry-After'), 60);
+
+        self::getContainer()->get(Connection::class)->executeStatement(
+            'UPDATE trust_request SET created_at = :date',
+            ['date' => new DateTimeImmutable('-11 days')],
+            ['date' => Types::DATETIMETZ_IMMUTABLE]
+        );
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+
+        $this->client->request('POST', '/v1/link/test1/trust-request', ['reason' => 'My own video channel'], server: self::LINK1_HEADERS);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
     }
 }

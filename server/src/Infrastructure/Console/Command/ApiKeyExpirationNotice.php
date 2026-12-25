@@ -18,13 +18,14 @@ use Symfony\Component\Console\Attribute\AsCommand;
 use App\Infrastructure\Messaging\LinkEventNotifier;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+use App\Domain\Instance\Port\InstanceSettingsRepository;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 use App\Infrastructure\Persistence\Repository\LinkApiKeyRepository;
 
 /**
  * Hourly task warning the owners of the links before their API key expires: `link.api_key_expiring` once a week before
  *  the expiration and once a day before, then `link.api_key_expired` once it has passed, with the deadline of its
- *  rotation (see LinkApiKey::GRACE_PERIOD_DAYS). The events never carry the key. A key managing several links sends
+ *  rotation (see ManagementKeySettings). The events never carry the key. A key managing several links sends
  *  each event once, describing its oldest link and naming every slug in its details: one event a link would use up
  *  the limit of its destinations. A key whose owner confirmed a reminder address also gets the two warnings by email
  *  (see ReminderEmailMailer).
@@ -46,7 +47,8 @@ final class ApiKeyExpirationNotice extends Command
         private readonly CacheInterface $cache,
         private readonly LinkEventNotifier $notifier,
         private readonly ReminderEmailMailer $reminderMailer,
-        private readonly LinkApiKeyRepository $repository
+        private readonly LinkApiKeyRepository $repository,
+        private readonly InstanceSettingsRepository $settings
     ) {
         parent::__construct();
     }
@@ -84,7 +86,7 @@ final class ApiKeyExpirationNotice extends Command
      *
      * @return array<string, string|list<string>>
      */
-    private static function describe(LinkApiKey $apiKey, LinkEvent $event): array
+    private function describe(LinkApiKey $apiKey, LinkEvent $event): array
     {
         $data = [
             'slugs' => $apiKey->getSlugs(),
@@ -92,7 +94,8 @@ final class ApiKeyExpirationNotice extends Command
         ];
 
         if ($event === LinkEvent::ApiKeyExpired) {
-            $data['rotationDeadline'] = $apiKey->getRotationDeadline()->format(DateTimeInterface::ATOM);
+            $gracePeriod = $this->settings->get()->links->managementKeys->getGracePeriod();
+            $data['rotationDeadline'] = $apiKey->getRotationDeadline($gracePeriod)->format(DateTimeInterface::ATOM);
         }
 
         return $data;
@@ -113,7 +116,7 @@ final class ApiKeyExpirationNotice extends Command
             $link = $apiKey->getOldestLink();
 
             if ($link !== null && $this->markAsSent($apiKey, $notice)) {
-                $this->notifier->notify($event, $link, self::describe($apiKey, $event));
+                $this->notifier->notify($event, $link, $this->describe($apiKey, $event));
 
                 if ($event === LinkEvent::ApiKeyExpiring) {
                     $this->reminderMailer->queueReminder($apiKey);

@@ -6,7 +6,7 @@
         "slug": "test2",
         "enabled": false,
         "trusted": false,
-        "reported": true,
+        "reported": false,
         "options": {
             "passwordProtected": false,
             "expiresAt": null,
@@ -35,6 +35,7 @@
     "reason": "This link leads to a phishing page.",
     "email": "reporter@example.com",
     "status": "pending",
+    "suspectedUrl": "https://www.youtube.com/watch?v=oo46pJIPZtk",
     "reviewedAt": null,
     "createdAt": {
         "date": "<date>",

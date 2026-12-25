@@ -20,12 +20,12 @@ use App\Infrastructure\Messaging\MqttTarget;
 use App\Tests\Mock\HttpClientResponseFactory;
 use App\Infrastructure\Messaging\WebhookTarget;
 use App\Domain\Instance\Entity\InstanceSettings;
-use App\Domain\Link\Exception\DestinationRateLimited;
 use App\Infrastructure\Messaging\LinkEventMessage;
 use App\Infrastructure\Messaging\DeliverLinkEvent;
 use App\Infrastructure\Messaging\MqttClientFactory;
 use App\Infrastructure\Messaging\PublishLinkEvents;
 use Symfony\Component\Messenger\MessageBusInterface;
+use App\Domain\Link\Exception\DestinationRateLimited;
 use App\Infrastructure\Messaging\LinkDestinationGuard;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use App\Infrastructure\Messaging\LinkEventDeliveryHandler;
@@ -216,15 +216,35 @@ final class LinkEventDeliveryHandlerTest extends KernelTestCase
         for ($event = 0; $event < 30; ++$event) {
             $webhookId = Uuid::v7();
             $target = new WebhookTarget($url . '?thread_id=' . $event, '', $webhookId, 0, WebhookFormat::Discord);
-            $guard->consumeWebhook($webhookId, $target);
+            $guard->consumeWebhook($target);
         }
 
         $genericId = Uuid::v7();
-        $guard->consumeWebhook($genericId, new WebhookTarget($url, '', $genericId));
+        $guard->consumeWebhook(new WebhookTarget($url, '', $genericId));
 
         $this->expectException(DestinationRateLimited::class);
 
-        $guard->consumeWebhook($genericId, new WebhookTarget($url, '', $genericId, 0, WebhookFormat::Discord));
+        $guard->consumeWebhook(new WebhookTarget($url, '', $genericId, 0, WebhookFormat::Discord));
+    }
+
+    public function testEndpointLimit(): void
+    {
+        $kernel = self::bootKernel();
+
+        self::loadFixtures($kernel->getProjectDir());
+        self::changeSettings(static function (InstanceSettings $settings): void {
+            $settings->rateLimits->webhook = 2;
+        });
+
+        /** @var LinkDestinationGuard $guard */
+        $guard = self::getContainer()->get(LinkDestinationGuard::class);
+        $guard->consumeWebhook(new WebhookTarget('https://ntfy.sh/topic', '', Uuid::v7()));
+        $guard->consumeWebhook(new WebhookTarget('https://NTFY.sh:443/t%6Fpic/?priority=5', '', Uuid::v7()));
+        $guard->consumeWebhook(new WebhookTarget('https://ntfy.sh/other', '', Uuid::v7()));
+
+        $this->expectException(DestinationRateLimited::class);
+
+        $guard->consumeWebhook(new WebhookTarget('https://ntfy.sh/topic', '', Uuid::v7()));
     }
 
     public function testDeliveryTimeBudget(): void

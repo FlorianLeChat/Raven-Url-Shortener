@@ -126,6 +126,57 @@ test( "Opens each legal document from the footer, under a header that stays in v
     await expect( page ).toHaveTitle( "Raven Url Shortener" );
 } );
 
+test( "States in the legal documents what the administrator set, and says what is missing", async ( { page } ) =>
+{
+    let legal = instanceBody().legal;
+    let unvisitedDays = 180;
+    const kept = { reportEmailDays: 5, reportDays: 100, trustDays: 200 };
+    let isDown = false;
+
+    await page.route( api( "/v1/instance" ), async ( route ) =>
+    {
+        const instance = instanceBody();
+
+        await ( isDown
+            ? route.abort()
+            : route.fulfill( { json: { ...instance, legal, limits: { ...instance.limits, ...kept, unvisitedDays } } } ) );
+    } );
+
+    await page.goto( "/legal" );
+    await expect( page.getByText( "Raven Association" ) ).toBeVisible();
+    await expect( page.getByText( "Raven Hosting, 1 Nest Street, Paris" ) ).toBeVisible();
+    await expect( page.getByRole( "link", { name: "contact@raven.test" } ) ).toHaveAttribute( "href", "mailto:contact@raven.test" );
+    await page.goto( "/privacy" );
+    await expect( page.getByRole( "link", { name: "contact@raven.test" } ) ).toBeVisible();
+    await expect( page.getByText( "after 180 days without a visit" ) ).toBeVisible();
+    await expect( page.getByText( "keeps the email address for 5 days and the report for 100 days" ) ).toBeVisible();
+    await expect( page.getByText( "deletes a reviewed request 200 days after its review" ) ).toBeVisible();
+    await expect( page.getByText( "complain to the CNIL" ) ).toBeVisible();
+    await page.goto( "/terms" );
+    await expect( page.getByText( "The law of this country governs these terms: France" ) ).toBeVisible();
+    await expect( page.getByText( "The competent courts of Paris settle" ) ).toBeVisible();
+    await expect( page.getByText( "after 180 days without a visit" ) ).toBeVisible();
+
+    legal = { publisher: "Raven Association", contact: "", host: "", country: "", jurisdiction: "" };
+    unvisitedDays = 0;
+
+    await page.reload();
+    await expect( page.getByText( "The law of this country governs these terms: Not provided yet" ) ).toBeVisible();
+    await expect( page.getByText( "The competent courts settle" ) ).toBeVisible();
+    await expect( page.getByText( "A link without one stays until its creator or the administrator deletes it." ) ).toBeVisible();
+    await page.goto( "/privacy" );
+    await expect( page.getByText( "A link without one stays until its creator or the administrator deletes it." ) ).toBeVisible();
+    await expect( page.getByText( "the data protection authority of your country" ) ).toBeVisible();
+    await page.goto( "/legal" );
+    await expect( page.getByText( "Raven Association" ) ).toBeVisible();
+    await expect( page.getByText( "Not provided yet" ) ).toHaveCount( 2 );
+
+    isDown = true;
+
+    await page.reload();
+    await expect( page.getByText( "The server did not answer. Reload the page to try again." ) ).toHaveCount( 3 );
+} );
+
 test( "Shows the error page on an unknown address, then leads back to the home page", async ( { page } ) =>
 {
     await page.goto( "/nowhere/at-all", { waitUntil: "networkidle" } );

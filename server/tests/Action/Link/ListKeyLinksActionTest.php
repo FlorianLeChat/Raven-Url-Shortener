@@ -51,6 +51,13 @@ final class ListKeyLinksActionTest extends WebTestCase
 
         $this->client->request('GET', '/v1/link/test1/api-key/links?page=0', server: self::OWNER_HEADERS);
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+
+        $this->client->request('GET', '/v1/link/test1/api-key/links?page=1000001', server: self::OWNER_HEADERS);
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString(
+            '"code":"TOO_HIGH_ERROR","value":1000001,"message":"This value should be less than or equal to 1000000."',
+            (string) $this->client->getResponse()->getContent()
+        );
     }
 
     public function testListKeyLinksWithSuccess(): void

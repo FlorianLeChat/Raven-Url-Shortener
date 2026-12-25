@@ -4,16 +4,22 @@ declare(strict_types=1);
 
 namespace App\Domain\Link\Service;
 
+use DateTimeImmutable;
+use App\Domain\Shared\Caller;
 use App\Domain\Link\Entity\Link;
+use App\Domain\Shared\RateLimited;
 use App\Domain\Link\Port\UrlChecker;
+use App\Domain\Shared\DomainException;
 use App\Domain\Shared\ValidationFailed;
 use App\Domain\Link\Exception\UnsafeUrl;
 use App\Domain\Link\Port\ShortenerAddresses;
 use App\Domain\Link\Exception\UnreachableUrl;
+use App\Domain\Link\Port\OutboundCheckLimiter;
 use App\Domain\Link\Exception\SelfReferencingUrl;
 use App\Domain\Link\ValueObject\ShortenerAddress;
-use App\Domain\Link\Exception\TooManyThreatChecks;
+use App\Domain\AccessKey\Enum\AccessKeyCapability;
 use App\Domain\Link\Exception\ThreatCheckUnavailable;
+use App\Domain\Instance\Service\InstanceSettingsService;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
@@ -39,8 +45,11 @@ final readonly class LinkCheck
     public function __construct(
         private ValidatorInterface $validator,
         private UrlChecker $urlChecker,
+        private OutboundCheckLimiter $outboundLimiter,
         private ThreatCheck $threatCheck,
-        private ShortenerAddresses $shortenerAddresses
+        private NewLinkCount $newLinkCount,
+        private ShortenerAddresses $shortenerAddresses,
+        private InstanceSettingsService $instanceSettings
     ) {
     }
 
@@ -50,31 +59,75 @@ final readonly class LinkCheck
      *  no quota of Google.
      *  The URL of a changed link is checked only when it differs from the previous one: the stored one was checked
      *  when it was set. The shortener is ruled out before any request leaves for it.
-     *  The administrator skips the last two checks: they may shorten an address the API cannot reach.
+     *  The administrator skips the last two checks: they may shorten an address the API cannot reach. An access key
+     *  granting `unreachable_urls` skips the request to the target URL only, so Google never learns where it redirects.
+     *  The administrator can turn that request off for everyone (see TargetCheckSettings).
      * @param string|null $previousUrl URL of the link before the change, null for a new link.
-     * @param bool $isUrlChecked Whether the target URL must answer and be safe, false for the administrator.
+     * @return string URL the target URL redirects to, the target URL itself without a redirection or without a request.
      * @throws ValidationFailed When at least one constraint fails, with every violation by field.
      * @throws SelfReferencingUrl When the target URL leads to the website or the API of the shortener.
+     * @throws RateLimited When the client has used its requests of the day to target URLs, or its checks of the day with
+     *  Google Safe Browsing.
      * @throws UnreachableUrl When the target URL does not answer.
      * @throws UnsafeUrl When Google Safe Browsing suspects the target URL.
-     * @throws TooManyThreatChecks When the client has used its checks of the day with Google Safe Browsing.
      * @throws ThreatCheckUnavailable When the target URL could not be checked and the instance refuses it then.
      */
-    public function check(Link $link, ?string $previousUrl = null, bool $isUrlChecked = true): void
+    public function check(Caller $caller, Link $link, ?string $previousUrl = null): string
     {
         ValidationFailed::throwOnViolations($this->validator->validate($link), self::DESTINATION_FIELDS);
 
         if ($link->url === $previousUrl) {
-            return;
+            return $link->url;
         }
 
         if ($this->isShortenerUrl($link->url)) {
             throw new SelfReferencingUrl();
         }
 
-        if ($isUrlChecked) {
-            $finalUrl = $this->urlChecker->check($link->url);
-            $this->threatCheck->ensureSafe($link->url, $finalUrl);
+        if ($caller->isAdmin) {
+            return $link->url;
+        }
+
+        $isUnreachableAllowed = !$this->instanceSettings->getSettings()->links->targetCheck->enabled
+            || $caller->hasCapability(AccessKeyCapability::UnreachableUrls);
+
+        if (!$isUnreachableAllowed) {
+            $this->outboundLimiter->consumeUrl();
+        }
+
+        $finalUrl = $isUnreachableAllowed ? $link->url : $this->urlChecker->check($link->url);
+
+        $this->threatCheck->ensureSafe($link->url, $finalUrl);
+
+        return $finalUrl;
+    }
+
+    /**
+     * Refuses a new expiration date the administrator does not allow, before the link is built with it.
+     * @throws DomainException When the expiration of the links is closed or the date too far (see
+     *  InstanceSettingsService::ensureExpiration()).
+     *
+     * @author Claude
+     */
+    public function checkExpiration(Caller $caller, ?DateTimeImmutable $expiresAt): void
+    {
+        $this->instanceSettings->ensureExpiration($caller, $expiresAt);
+    }
+
+    /**
+     * Checks a changed link (see check()), and counts a new target URL as a new link (see NewLinkCount): a single
+     *  link changed at will could otherwise use up the links of a site, or serve one page after another.
+     * @param string $previousUrl URL of the link before the change.
+     * @throws DomainException When the link is refused.
+     *
+     * @author Claude
+     */
+    public function checkChange(Caller $caller, Link $link, string $previousUrl): void
+    {
+        $finalUrl = $this->check($caller, $link, $previousUrl);
+
+        if ($link->url !== $previousUrl) {
+            $this->newLinkCount->consume($caller, $link, $finalUrl);
         }
     }
 

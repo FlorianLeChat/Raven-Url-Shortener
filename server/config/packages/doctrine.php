@@ -8,9 +8,8 @@ use App\Infrastructure\Persistence\Type\EncryptedStringType;
 
 /**
  * In production, the mapping metadata keeps the default cache of DoctrineBundle, a PHP file warmed in the build
- *  directory, and the DQL to SQL cache uses the system pool: both are rebuilt with each image. Stored in Valkey,
+ *  directory, and the DQL to SQL cache uses the system cache: both are rebuilt with each image. Stored in Valkey,
  *  which outlives a deployment under the same namespace, they would describe the entities of the previous version.
- * Only the query results go to the shared pool.
  * An action receives a link through LinkValueResolver, from the `{identifier}` of its route, and another entity
  *  through its `{id}`, never through guessed criteria.
  * The logging of DoctrineBundle is off: it writes the parameters in clear. QueryLogMiddleware writes the SQL log.
@@ -76,11 +75,7 @@ return App::config([
                     'default' => [
                         'query_cache_driver' => [
                             'type' => 'pool',
-                            'pool' => 'doctrine.system_cache_pool',
-                        ],
-                        'result_cache_driver' => [
-                            'type' => 'pool',
-                            'pool' => 'app.shared_cache_pool',
+                            'pool' => 'cache.doctrine_query',
                         ],
                     ],
                 ],

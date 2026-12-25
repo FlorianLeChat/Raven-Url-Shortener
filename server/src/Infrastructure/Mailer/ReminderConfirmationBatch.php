@@ -8,11 +8,14 @@ use App\Domain\Shared\SecretKey;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Cache\InvalidArgumentException;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
+use Symfony\Component\RateLimiter\LimiterInterface;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
 /**
  * Remembers, for BATCH_SECONDS, the token of the confirmation of an address waiting to be sent, so the keys set to
  *  the same address meanwhile share it (see ReminderEmailMailer). The cache is shared by the replicas, and holds the
  *  hash of the address, never the address itself.
+ * A mailbox receives one confirmation a day, whatever the links and the keys that name it.
  *
  * @author Claude
  */
@@ -23,8 +26,23 @@ final readonly class ReminderConfirmationBatch
      */
     public const int BATCH_SECONDS = 120;
 
-    public function __construct(private CacheItemPoolInterface $cache)
+    public function __construct(
+        private CacheItemPoolInterface $cache,
+        private RateLimiterFactoryInterface $confirmationLimiter
+    ) {
+    }
+
+    /**
+     * Limiter of the confirmations sent to the mailbox of the address: its case and what follows a `+` are left out,
+     *  since `owner+1@example.com` reaches the same person.
+     *
+     * @author Claude
+     */
+    private function getLimiter(string $email): LimiterInterface
     {
+        $mailbox = (string) preg_replace('/\+.*(?=@)/', '', mb_strtolower($email));
+
+        return $this->confirmationLimiter->create(SecretKey::hash($mailbox));
     }
 
     /**
@@ -61,7 +79,17 @@ final readonly class ReminderConfirmationBatch
     }
 
     /**
-     * Opens the batch of the address with the token hash of its confirmation.
+     * Tells whether the mailbox of the address has not received its confirmation of the day, without counting one.
+     *
+     * @author Claude
+     */
+    public function canOpen(string $email): bool
+    {
+        return $this->getLimiter($email)->consume(0)->getRemainingTokens() > 0;
+    }
+
+    /**
+     * Opens the batch of the address with the token hash of its confirmation, counted as the one of the day.
      * @throws InvalidArgumentException
      *
      * @author Claude
@@ -71,5 +99,6 @@ final readonly class ReminderConfirmationBatch
         $item = $this->cache->getItem(self::getKey($email));
 
         $this->cache->save($item->set($tokenHash)->expiresAfter(self::BATCH_SECONDS));
+        $this->getLimiter($email)->consume();
     }
 }

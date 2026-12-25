@@ -6,13 +6,14 @@ namespace App\Responder;
 
 use App\Domain\Shared\Caller;
 use Symfony\Component\HttpFoundation\Response;
+use App\Domain\Instance\Entity\LinkSettings;
 use App\Domain\Instance\Entity\InstanceSettings;
 use App\Domain\Instance\ValueObject\InstanceSetup;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
 /**
  * Builds the response of the instance endpoints: the features the instance offers, the settings the website needs
- *  (CAPTCHA, analytics, version), and what the credential of the caller unlocks, so a client can tell an
+ *  (CAPTCHA, analytics, legal facts, version), and what the credential of the caller unlocks, so a client can tell an
  *  administrator API key from an access key without guessing, and whether the instance is set up, so the website
  *  shows its setup page to the first visitor of a new one.
  * The administrator also receives every other setting, under `settings`. No secret ever leaves the API: a client
@@ -32,8 +33,8 @@ final readonly class InstanceResponder
     }
 
     /**
-     * Describes what every visitor may read: whether the instance is set up, its features and the settings of the
-     *  website.
+     * Describes what every visitor may read: whether the instance is set up, its features, the limits the website
+     *  shows and the settings it needs.
      *
      * @return array<string, mixed>
      *
@@ -41,7 +42,9 @@ final readonly class InstanceResponder
      */
     private function normalize(InstanceSettings $settings, bool $initialized): array
     {
-        $analytics = $settings->analytics;
+        $analytics = $settings->website->analytics;
+        $legal = $settings->website->legal;
+        $unvisitedLinks = $settings->links->unvisitedLinks;
 
         return [
             'initialized' => $initialized,
@@ -49,10 +52,26 @@ final readonly class InstanceResponder
             'features' => [
                 'linkCreation' => $settings->linkCreation,
                 'webhooks' => $settings->webhooks,
-                'mqtt' => $settings->mqtt
+                'mqtt' => $settings->mqtt,
+                'expiration' => $settings->links->expiration
+            ],
+            'limits' => [
+                'batchSize' => $settings->links->quotas->batchSize,
+                'slugMinLength' => $settings->links->customSlugs->minLength,
+                'slugMaxLength' => $settings->links->customSlugs->maxLength,
+                'expirationDays' => $settings->links->expirationDays,
+                'passwordFailures' => $settings->rateLimits->passwordFailures,
+                'reportEmailDays' => $settings->links->reports->emailDays,
+                'reportDays' => $settings->links->reports->retentionDays,
+                'trustDelayDays' => $settings->trustRequests->delayDays,
+                'trustDays' => $settings->trustRequests->retentionDays,
+                'keyValidityMonths' => $settings->links->managementKeys->validityMonths,
+                'keyGraceDays' => $settings->links->managementKeys->graceDays,
+                'statisticsDays' => $settings->links->statistics->retentionDays,
+                'unvisitedDays' => $unvisitedLinks->enabled ? $unvisitedLinks->days : 0
             ],
             'captcha' => [
-                'enabled' => $settings->captcha->enabled
+                'enabled' => $settings->captcha->isActive()
             ],
             'analytics' => [
                 'enabled' => $analytics->enabled,
@@ -61,7 +80,80 @@ final readonly class InstanceResponder
                 'environment' => $analytics->environment,
                 'respectDnt' => $analytics->respectDnt
             ],
+            'legal' => [
+                'publisher' => $legal->publisher,
+                'contact' => $legal->contact,
+                'host' => $legal->host,
+                'country' => $legal->country,
+                'jurisdiction' => $legal->jurisdiction
+            ],
             'updatedAt' => $settings->updatedAt
+        ];
+    }
+
+    /**
+     * Describes the rules of the links only the administrator reads (see LinkSettings).
+     *
+     * @return array<string, mixed>
+     *
+     * @author Claude
+     */
+    private static function normalizeLinkSettings(LinkSettings $links): array
+    {
+        return [
+            'expirationDays' => $links->expirationDays,
+            'mqttTlsPortsOnly' => $links->mqttTlsPortsOnly,
+            'maxLinksPerKey' => $links->maxLinksPerKey,
+            'randomSlugLength' => $links->randomSlugLength,
+            'reservedSlugs' => $links->reservedSlugs,
+            'trustedDomains' => $links->trustedDomains,
+            'linkQuotas' => [
+                'perClient' => $links->quotas->perClient,
+                'perBlock' => $links->quotas->perBlock,
+                'perSite' => $links->quotas->perSite,
+                'perClientSite' => $links->quotas->perClientSite,
+                'checksPerClient' => $links->quotas->checksPerClient,
+                'checksPerBlock' => $links->quotas->checksPerBlock,
+                'batchSize' => $links->quotas->batchSize
+            ],
+            'targetCheck' => [
+                'enabled' => $links->targetCheck->enabled,
+                'acceptedStatuses' => $links->targetCheck->acceptedStatuses,
+                'maxRedirects' => $links->targetCheck->maxRedirects
+            ],
+            'customSlugs' => [
+                'minLength' => $links->customSlugs->minLength,
+                'maxLength' => $links->customSlugs->maxLength,
+                'reuse' => $links->customSlugs->reuse
+            ],
+            'managementKeys' => [
+                'validityMonths' => $links->managementKeys->validityMonths,
+                'graceDays' => $links->managementKeys->graceDays
+            ],
+            'reports' => [
+                'clientDays' => $links->reports->clientDays,
+                'perClientDaily' => $links->reports->perClientDaily,
+                'lockingReports' => $links->reports->lockingReports,
+                'trustedMax' => $links->reports->trustedMax,
+                'lockOnThreat' => $links->reports->lockOnThreat,
+                'freezeLinks' => $links->reports->freezeLinks,
+                'emailDays' => $links->reports->emailDays,
+                'retentionDays' => $links->reports->retentionDays
+            ],
+            'statistics' => [
+                'retentionDays' => $links->statistics->retentionDays,
+                'referrerHosts' => $links->statistics->referrerHosts
+            ],
+            'unvisitedLinks' => [
+                'enabled' => $links->unvisitedLinks->enabled,
+                'days' => $links->unvisitedLinks->days
+            ],
+            'safeBrowsing' => [
+                'enabled' => $links->safeBrowsing->enabled,
+                'hasApiKey' => $links->safeBrowsing->apiKey !== null,
+                'blockWhenUnavailable' => $links->safeBrowsing->blockWhenUnavailable,
+                'checksPerClient' => $links->safeBrowsing->checksPerClient
+            ]
         ];
     }
 
@@ -79,14 +171,7 @@ final readonly class InstanceResponder
         $mqtt = $settings->operatorMqtt;
 
         return [
-            'frontendUrl' => $settings->frontendUrl,
-            'mqttTlsPortsOnly' => $settings->links->mqttTlsPortsOnly,
-            'maxLinksPerKey' => $settings->links->maxLinksPerKey,
-            'safeBrowsing' => [
-                'enabled' => $settings->links->safeBrowsing->enabled,
-                'hasApiKey' => $settings->links->safeBrowsing->apiKey !== null,
-                'blockWhenUnavailable' => $settings->links->safeBrowsing->blockWhenUnavailable
-            ],
+            'frontendUrl' => $settings->website->frontendUrl,
             'privateApi' => [
                 'enabled' => $settings->privateApi->enabled,
                 'allowedOrigins' => $settings->privateApi->allowedOrigins,
@@ -96,7 +181,14 @@ final readonly class InstanceResponder
                 'enabled' => $settings->rateLimits->enabled,
                 'readApi' => $settings->rateLimits->readApi,
                 'writeApi' => $settings->rateLimits->writeApi,
-                'webhook' => $settings->rateLimits->webhook
+                'webhook' => $settings->rateLimits->webhook,
+                'passwordChecks' => $settings->rateLimits->passwordChecks,
+                'passwordFailures' => $settings->rateLimits->passwordFailures,
+                'linkPasswordFailures' => $settings->rateLimits->linkPasswordFailures
+            ],
+            'trustRequests' => [
+                'delayDays' => $settings->trustRequests->delayDays,
+                'retentionDays' => $settings->trustRequests->retentionDays
             ],
             'smtp' => [
                 'enabled' => $smtp->enabled,
@@ -126,7 +218,7 @@ final readonly class InstanceResponder
                 'retain' => $mqtt->retain,
                 'events' => $mqtt->events
             ]
-        ];
+        ] + self::normalizeLinkSettings($settings->links);
     }
 
     /**

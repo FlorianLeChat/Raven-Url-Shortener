@@ -5,24 +5,30 @@ declare(strict_types=1);
 namespace App\Infrastructure\Persistence\Repository;
 
 use DateTimeImmutable;
+use Doctrine\DBAL\LockMode;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Types\Types;
 use Symfony\Component\Uid\Uuid;
 use App\Domain\Link\Entity\Link;
+use App\Domain\Link\Exception\SlugTaken;
 use App\Domain\Link\Port\LinkRepository;
+use App\Domain\Report\Enum\ReportSource;
 use App\Domain\Report\Enum\ReportStatus;
 use Doctrine\ORM\Exception\ORMException;
+use Doctrine\ORM\OptimisticLockException;
 use Doctrine\Persistence\ManagerRegistry;
 use App\Domain\Link\Port\ApiKeyRepository;
 use Doctrine\ORM\Mapping\MappingException;
 use Symfony\Bridge\Doctrine\Types\UuidType;
 use Doctrine\ORM\Mapping\ToOneOwningSideMapping;
 use Symfony\Component\Routing\Requirement\Requirement;
+use App\Domain\Instance\Port\InstanceSettingsRepository;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 
 /**
- * Doctrine storage of the links.
+ * Doctrine storage of the links. A slug a link gives up is retired in the same transaction (see RetiredSlugRepository):
+ *  the links deleted, and those given another slug.
  *
  * @extends ServiceEntityRepository<Link>
  */
@@ -33,8 +39,37 @@ final class DoctrineLinkRepository extends ServiceEntityRepository implements Li
      */
     private const string UUID_PATTERN = '{^' . Requirement::UUID_V7 . '$}D';
 
-    public function __construct(ManagerRegistry $registry, private readonly ApiKeyRepository $apiKeys)
-    {
+    /**
+     * Violation of the unique index of the slug, as PostgreSQL (`Key (slug)=(...) already exists`) and SQLite
+     *  (`UNIQUE constraint failed: link.slug`) name it.
+     *
+     * @author Claude
+     */
+    private const string SLUG_VIOLATION_PATTERN = '/\(slug\)=|failed: link\.slug/';
+
+    /**
+     * Types of the numbers given to REPORTED_SQL.
+     *
+     * @author Claude
+     */
+    private const array REPORTED_TYPES = ['locking' => Types::INTEGER, 'lockingScans' => Types::INTEGER];
+
+    /**
+     * Computes the flag of a link from its pending reports, with the parameters of getReportedParameters().
+     *
+     * @author Claude
+     */
+    private const string REPORTED_SQL = 'UPDATE link SET reported = (
+            SELECT COUNT(*) >= :locking OR COUNT(CASE WHEN report.source = :scan THEN 1 END) >= :lockingScans
+            FROM report WHERE report.link_id = link.id AND report.status = :pending
+        )';
+
+    public function __construct(
+        ManagerRegistry $registry,
+        private readonly ApiKeyRepository $apiKeys,
+        private readonly RetiredSlugRepository $retiredSlugs,
+        private readonly InstanceSettingsRepository $settings
+    ) {
         parent::__construct($registry, Link::class);
     }
 
@@ -83,18 +118,50 @@ final class DoctrineLinkRepository extends ServiceEntityRepository implements Li
         }));
     }
 
-    public function isSlugTaken(string $slug): bool
+    public function isSlugTaken(string $slug, bool $canReuse = false): bool
     {
-        return $this->count(['slug' => $slug]) > 0;
+        return $this->count(['slug' => $slug]) > 0 || (!$canReuse && $this->retiredSlugs->isRetired($slug));
     }
 
     /**
-     * @throws UniqueConstraintViolationException|ORMException
+     * Writes the managed entities, and retires the former slug of the link when it was given another one, in one
+     *  transaction.
+     * @throws UniqueConstraintViolationException|ORMException|Exception
+     *
+     * @author Claude
+     */
+    private function flushLink(Link $link): void
+    {
+        $formerSlug = $this->getEntityManager()->getUnitOfWork()->getOriginalEntityData($link)['slug'] ?? null;
+
+        if (!is_string($formerSlug) || $formerSlug === $link->slug) {
+            $this->getEntityManager()->flush();
+
+            return;
+        }
+
+        $this->getEntityManager()->getConnection()->transactional(function () use ($formerSlug): void {
+            $this->retiredSlugs->retire($formerSlug);
+            $this->getEntityManager()->flush();
+        });
+    }
+
+    /**
+     * Writes the link. Its slug was free when the request checked it (see SlugAvailability), but another request may
+     *  have taken it since: the unique index then refuses the write, which is told as any slug already used.
+     * @throws SlugTaken When another link took the slug meanwhile.
+     * @throws UniqueConstraintViolationException|ORMException|Exception
      */
     public function save(Link $link): void
     {
-        $this->getEntityManager()->persist($link);
-        $this->getEntityManager()->flush();
+        try {
+            $this->getEntityManager()->persist($link);
+            $this->flushLink($link);
+        } catch (UniqueConstraintViolationException $exception) {
+            $isSlugTaken = preg_match(self::SLUG_VIOLATION_PATTERN, $exception->getMessage()) === 1;
+
+            throw $isSlugTaken ? new SlugTaken($link->slug) : $exception;
+        }
     }
 
     /**
@@ -234,24 +301,64 @@ final class DoctrineLinkRepository extends ServiceEntityRepository implements Li
     }
 
     /**
-     * Written in SQL for `EXISTS` and `RETURNING`.
-     * @throws Exception
+     * Gives the parameters of REPORTED_SQL. A report of the daily check of the target URLs locks a link alone, or
+     *  counts as any other one when the administrator turned that rule off.
+     *
+     * @return array<string, int|string>
+     *
+     * @author Claude
      */
-    public function updateReported(Link $link): void
+    private function getReportedParameters(): array
     {
-        $sql = 'UPDATE link SET reported = EXISTS (
-                SELECT 1 FROM report WHERE report.link_id = link.id AND report.status = :pending
-            )
-            WHERE id = :id
-            RETURNING reported';
+        $reports = $this->settings->get()->links->reports;
 
-        $reported = $this->getEntityManager()->getConnection()->executeQuery(
-            $sql,
-            ['pending' => ReportStatus::Pending->value, 'id' => $link->id],
-            ['id' => UuidType::NAME]
-        )->fetchOne();
+        return [
+            'locking' => $reports->lockingReports,
+            'scan' => ReportSource::SafeBrowsing->value,
+            'lockingScans' => $reports->lockOnThreat ? 1 : $reports->lockingReports,
+            'pending' => ReportStatus::Pending->value
+        ];
+    }
 
-        $link->reported = (bool) $reported;
+    /**
+     * Written in SQL for `RETURNING`. The row of the link is locked first, so two reports filed at once are counted one
+     *  after the other: each would otherwise miss the other, and leave the link online.
+     * @throws Exception
+     * @throws OptimisticLockException Never: the link holds no version.
+     */
+    public function updateReported(?Link $link = null): void
+    {
+        if ($link === null) {
+            $this->updateAllReported();
+
+            return;
+        }
+
+        $sql = self::REPORTED_SQL . ' WHERE id = :id RETURNING reported';
+        $parameters = [...$this->getReportedParameters(), 'id' => $link->id];
+        $connection = $this->getEntityManager()->getConnection();
+
+        $link->reported = $connection->transactional(function () use ($connection, $link, $sql, $parameters): bool {
+            $this->getEntityManager()->lock($link, LockMode::PESSIMISTIC_WRITE);
+
+            return (bool) $connection
+                ->executeQuery($sql, $parameters, [...self::REPORTED_TYPES, 'id' => UuidType::NAME])
+                ->fetchOne();
+        });
+    }
+
+    /**
+     * Computes again the flag of every link holding a pending report: the others are never flagged.
+     * @throws Exception
+     *
+     * @author Claude
+     */
+    private function updateAllReported(): void
+    {
+        $sql = self::REPORTED_SQL . ' WHERE id IN (SELECT report.link_id FROM report WHERE report.status = :pending)';
+
+        $this->getEntityManager()->getConnection()
+            ->executeStatement($sql, $this->getReportedParameters(), self::REPORTED_TYPES);
     }
 
     /**
@@ -288,8 +395,8 @@ final class DoctrineLinkRepository extends ServiceEntityRepository implements Li
     }
 
     /**
-     * Deletes the links and the API keys they leave without any link, in one transaction holding these keys, so two
-     *  links deleted at once never leave their key behind.
+     * Deletes the links and the API keys they leave without any link, and retires the slugs, in one transaction holding
+     *  these keys, so two links deleted at once never leave their key behind.
      * @throws UniqueConstraintViolationException|ORMException
      *
      * @author Claude
@@ -305,7 +412,10 @@ final class DoctrineLinkRepository extends ServiceEntityRepository implements Li
         }
 
         $this->apiKeys->lock(array_values($apiKeys), function () use ($links, $apiKeys): void {
-            array_walk($links, $this->getEntityManager()->remove(...));
+            foreach ($links as $link) {
+                $this->retiredSlugs->retire($link->slug);
+                $this->getEntityManager()->remove($link);
+            }
 
             $this->getEntityManager()->flush();
             $this->apiKeys->removeEmptied(array_values($apiKeys));

@@ -1,7 +1,8 @@
 <script lang="ts">
     /**
-     * One kind of review, the reports or the trust requests: its title with the number waiting, then a row each. Once a
-     * row is reviewed it goes away, so the title takes the focus and a line under it tells the outcome.
+     * One kind of review, the reports or the trust requests: its title with the number waiting, then a row each, by page.
+     * Once a row is reviewed it goes away, so the title takes the focus and a line under it tells the outcome, and the next
+     * items of the queue move up.
      *
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
      *
@@ -9,9 +10,10 @@
      */
     import P from "flowbite-svelte/P.svelte";
     import ReviewRow from "./ReviewRow.svelte";
+    import PageFooter from "./PageFooter.svelte";
+    import * as m from "#lib/locales/messages.js";
     import Badge from "flowbite-svelte/Badge.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
-    import { loadReviews } from "#lib/utils/manage.js";
     import { formatNumber } from "#lib/utils/format.js";
     import Heading from "flowbite-svelte/Heading.svelte";
     import { NEUTRAL_BADGE } from "#lib/config/badges.js";
@@ -19,28 +21,34 @@
     import { manager } from "#lib/state/manager.svelte.js";
     import { focusAfterUpdate } from "#lib/utils/browser.js";
     import type { ReviewDecision } from "#lib/config/manage.js";
-    import type { LinkReport, TrustRequest } from "#lib/api/types.js";
+    import type { Page, LinkReport, TrustRequest } from "#lib/api/types.js";
 
     let {
         title,
         empty,
-        items,
+        page,
+        loading,
         decisions,
-        review
+        review,
+        onread
     }: {
         title: string;
         empty: string;
-        items: ( TrustRequest | LinkReport )[];
+        page: Page<TrustRequest | LinkReport>;
+        loading: boolean;
         decisions: ReviewDecision[];
         review: ( id: string, decision: ReviewDecision ) => Promise<ManageResult<TrustRequest>>;
+        onread: ( pageNumber: number ) => Promise<void>;
     } = $props();
 
     const titleId = $props.id();
 
+    const hasOtherPages = $derived( page.total > page.items.length );
+
     let outcome = $state<{ text: string; failed: boolean } | null>( null );
 
     /**
-     * Takes the reviewed row out of the queue and tells its outcome.
+     * Takes the reviewed row out of the queue, tells its outcome, then reads the page again when others follow it.
      *
      * @param answer Report or request as the API answered it.
      * @param decision Decision taken.
@@ -51,6 +59,11 @@
         manager.closeReview( answer.id, answer.link );
         outcome = { text: decision.done( { slug: answer.link.slug } ), failed: false };
         await focusAfterUpdate( titleId );
+
+        if ( hasOtherPages )
+        {
+            await onread( page.page );
+        }
     };
 
     /**
@@ -61,7 +74,7 @@
      */
     const refresh = async ( reason: string ): Promise<void> =>
     {
-        await loadReviews();
+        await onread( page.page );
         outcome = { text: reason, failed: true };
         await focusAfterUpdate( titleId );
     };
@@ -79,7 +92,7 @@
             tabindex={-1}
         >
             {title}
-            <Badge class={NEUTRAL_BADGE} color="gray" rounded>{formatNumber( items.length )}</Badge>
+            <Badge class={NEUTRAL_BADGE} color="gray" rounded>{formatNumber( page.total )}</Badge>
         </Heading>
 
         <div role="status">
@@ -95,11 +108,11 @@
         </div>
     </div>
 
-    {#if items.length === 0}
-        <P class="px-4 py-6 text-zinc-600 dark:text-zinc-400">{empty}</P>
+    {#if page.items.length === 0}
+        <P class="px-4 py-6 text-zinc-600 dark:text-zinc-400">{hasOtherPages ? m.manage_reviews_loading() : empty}</P>
     {:else}
         <ul class="divide-y divide-zinc-200 dark:divide-zinc-800">
-            {#each items as item ( item.id )}
+            {#each page.items as item ( item.id )}
                 <ReviewRow
                     {item}
                     {decisions}
@@ -109,5 +122,14 @@
                 />
             {/each}
         </ul>
+    {/if}
+
+    {#if hasOtherPages}
+        <PageFooter
+            results={page}
+            disabled={loading}
+            countsLinks={false}
+            onturn={( pageNumber ) => void onread( pageNumber )}
+        />
     {/if}
 </section>

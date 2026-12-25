@@ -20,8 +20,11 @@ final class ReminderMailerSpy implements ReminderMailer
      */
     public private(set) array $confirmations = [];
 
-    public function __construct(private readonly bool $isAvailable = true, private readonly ?string $queuedToken = null)
-    {
+    public function __construct(
+        private readonly bool $isAvailable = true,
+        private readonly ?string $queuedToken = null,
+        private readonly bool $canConfirm = true
+    ) {
     }
 
     public function isAvailable(): bool
@@ -32,6 +35,11 @@ final class ReminderMailerSpy implements ReminderMailer
     public function findQueuedToken(string $email): ?string
     {
         return $this->queuedToken;
+    }
+
+    public function canConfirm(string $email): bool
+    {
+        return $this->canConfirm;
     }
 
     public function queueConfirmation(LinkApiKey $apiKey, string $token): void

@@ -3,9 +3,10 @@
      * Settings of a managed link, one field a row: the target address, the slug, the password, the expiration date
      * and the visit limit, then the reminder address of a link with an API key, which says whether it is confirmed.
      * The API refuses to change a disabled link, or a reported one waiting for its review, so its fields stay locked
-     * meanwhile, and the card says why. The current password is never shown: only whether the link has one. The date and
+     * meanwhile, and the card says why. They also stay locked for the creator while a trust request waits for its review. The current password is never shown: only whether the link has one. The date and
      * the visit limit keep to the bounds of the API, and the date offers the durations of the shortener. A last line says
-     * where the webhook and the MQTT broker of the key are changed, since this page does not.
+     * where the webhook and the MQTT broker of the key are changed, since this page does not. While the administrator
+     * has closed the expiration, a creator only sees a date set before, to remove it.
      *
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
      *
@@ -14,27 +15,35 @@
     import A from "flowbite-svelte/A.svelte";
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
-    import type { Link } from "#lib/api/types.js";
     import SettingField from "./SettingField.svelte";
-    import { isLinkLocked } from "#lib/utils/manage.js";
     import Heading from "flowbite-svelte/Heading.svelte";
+    import type { ManagedLink } from "#lib/api/types.js";
+    import { access } from "#lib/state/access.svelte.js";
     import { manager } from "#lib/state/manager.svelte.js";
     import { server } from "#lib/state/api-server.svelte.js";
     import { MAX_VISITS_RANGE } from "#lib/config/shortener.js";
     import NewTabMark from "#lib/components/ui/NewTabMark.svelte";
     import DurationPresets from "#lib/components/ui/DurationPresets.svelte";
-    import { expirationIn, expirationRange } from "#lib/utils/expiration.js";
+    import { isLinkLocked, isUnderReview, isAwaitingTrust } from "#lib/utils/manage.js";
     import { readApiDate, formatNumber, formatApiDate, toDateTimeInput, formatLocalDateTime } from "#lib/utils/format.js";
+    import {
+        expirationIn,
+        expirationRange,
+        EXPIRATION_DAYS_MAX,
+        describeExpirationRange
+    } from "#lib/utils/expiration.js";
 
-    let { link }: { link: Link } = $props();
+    let { link }: { link: ManagedLink } = $props();
 
     const titleId = $props.id();
-    const range = expirationRange();
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
     const expiresAt = $derived( link.options.expiresAt );
     const maxVisits = $derived( link.options.maxVisits );
     const reminder = $derived( link.options.reminder );
-    const isLocked = $derived( isLinkLocked( link ) );
+    const canSetExpiration = $derived( access.features.expiration || manager.role === "admin" );
+    const longest = $derived( manager.role === "admin" ? EXPIRATION_DAYS_MAX : access.limits.expirationDays );
+    const range = $derived( expirationRange( longest ) );
+    const isLocked = $derived( isLinkLocked( link ) || isAwaitingTrust( link ) );
 
     /**
      * What the expiry field holds: the date typed, spelled out, or the saved one, then the dates the API accepts.
@@ -44,7 +53,7 @@
     const expiryHelp = $derived.by( () =>
     {
         const typed = manager.draftOf( "expiresAt" );
-        const bounds = m.options_expiration_help( { timeZone } );
+        const bounds = describeExpirationRange( longest );
 
         if ( typed )
         {
@@ -60,12 +69,17 @@
 
     const lead = $derived.by( () =>
     {
-        if ( link.reported )
+        if ( isUnderReview( link ) )
         {
             return m.manage_settings_under_review();
         }
 
-        return link.enabled ? m.manage_settings_lead() : m.manage_settings_locked();
+        if ( !link.enabled )
+        {
+            return m.manage_settings_locked();
+        }
+
+        return isAwaitingTrust( link ) ? m.manage_settings_awaiting_trust() : m.manage_settings_lead();
     } );
 
     const reminderHelp = $derived.by( () =>
@@ -120,21 +134,29 @@
             disabled={isLocked}
         />
 
-        <SettingField
-            field="expiresAt"
-            type="datetime-local"
-            label={m.manage_setting_expires()}
-            min={range.min}
-            max={range.max}
-            help={expiryHelp}
-            initial={expiresAt ? toDateTimeInput( readApiDate( expiresAt ) ) : ""}
-            isSet={expiresAt !== null}
-            disabled={isLocked}
-        >
-            {#snippet shortcuts( write )}
-                <DurationPresets disabled={isLocked} onpick={( days ) => write( expirationIn( days ) )} />
-            {/snippet}
-        </SettingField>
+        {#if canSetExpiration || expiresAt !== null}
+            <SettingField
+                field="expiresAt"
+                type="datetime-local"
+                label={m.manage_setting_expires()}
+                min={range.min}
+                max={range.max}
+                help={canSetExpiration ? expiryHelp : m.manage_setting_expires_closed()}
+                initial={expiresAt ? toDateTimeInput( readApiDate( expiresAt ) ) : ""}
+                isSet={expiresAt !== null}
+                disabled={isLocked}
+            >
+                {#snippet shortcuts( write )}
+                    {#if canSetExpiration}
+                        <DurationPresets
+                            {longest}
+                            disabled={isLocked}
+                            onpick={( days ) => write( expirationIn( days, longest ) )}
+                        />
+                    {/if}
+                {/snippet}
+            </SettingField>
+        {/if}
 
         <SettingField
             field="maxVisits"

@@ -30,7 +30,7 @@
 
     const reviewCount = $derived( manager.reviews === null
         ? 0
-        : manager.reviews.reports.length + manager.reviews.trustRequests.length );
+        : manager.reviews.reports.total + manager.reviews.trustRequests.total );
 
     const reviewTitle = $derived( reviewCount === 0
         ? m.manage_admin_tab_reviews()

@@ -10,7 +10,7 @@ use App\Infrastructure\Persistence\Type\EncryptedStringType;
 
 /**
  * ALTCHA proof of work asked before a link is created or reported. The key signing the challenges is drawn by the
- *  API the first time the administrator turns the CAPTCHA on (see InstanceSettingsService), stored encrypted, and
+ *  API the first time the settings are saved with the CAPTCHA on (see InstanceSettings::apply()), stored encrypted, and
  *  never sent to a client: a request body cannot set it.
  *
  * @author Claude
@@ -18,14 +18,30 @@ use App\Infrastructure\Persistence\Type\EncryptedStringType;
 #[ORM\Embeddable]
 final class CaptchaSettings
 {
-    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
-    public bool $enabled = false;
+    /**
+     * Whether the administrator wants the CAPTCHA, as on a new instance. It runs once its key is drawn (see isActive()).
+     *
+     * @author Claude
+     */
+    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => true])]
+    public bool $enabled = true;
 
     /**
-     * Secret signing the challenges, null until the CAPTCHA is turned on for the first time.
+     * Secret signing the challenges, null until the settings are first saved with the CAPTCHA on.
      *
      * @author Claude
      */
     #[ORM\Column(type: EncryptedStringType::NAME, nullable: true)]
     public ?string $hmacKey = null;
+
+    /**
+     * Tells whether the write requests need a solved challenge: the CAPTCHA is on and its key drawn. An instance whose
+     *  settings were never saved holds no key, and anyone could sign a challenge with an empty one.
+     *
+     * @author Claude
+     */
+    public function isActive(): bool
+    {
+        return $this->enabled && $this->hmacKey !== null;
+    }
 }

@@ -31,7 +31,9 @@ use App\Infrastructure\Persistence\Repository\DoctrineLinkRepository;
  * Daily task checking again the target URLs of the links with Google Safe Browsing, since a safe site may be hacked or
  *  bought back later. It files a report against each suspected link: the link is locked at once, and waits for the
  *  administrator in the list of reports and in the daily summary, sent an hour later (see UserReportSummary).
- * Trusted, disabled and already reported links are left out, and so are, for REVIEW_GRACE_DAYS, those whose report the
+ * A trusted link is checked too, and loses its trust when it is suspected (see ReportLinkService::reportThreat()):
+ *  nobody watches the page behind it once it is trusted.
+ * Links disabled or locked by their reports are left out, and so are, for REVIEW_GRACE_DAYS, those whose report the
  *  administrator rejected, as long as their URL stays the same: Google may keep a wrong suspicion for days.
  * Each batch costs a single request of the quota. Only the identifier and the URL of its links are read, after the
  *  identifier of the last link of the one before, as OutdatedShortcutCleanup does. A batch Google gives no
@@ -83,22 +85,21 @@ final class LinkThreatScan extends Command
      */
     private function getLinks(?Uuid $afterId): array
     {
-        $cleared = $this->entityManager->createQueryBuilder()
+        $settled = $this->entityManager->createQueryBuilder()
             ->select('1')
             ->from(Report::class, 'report')
             ->where('report.link = link')
             ->andWhere('report.source = :source')
             ->andWhere('report.suspectedUrl = link.url')
-            ->andWhere('report.status = :rejected')
-            ->andWhere('report.reviewedAt > :reviewedAfter');
+            ->andWhere('report.status = :pending OR (report.status = :rejected AND report.reviewedAt > :reviewedAfter)');
 
         $query = $this->repository->createQueryBuilder('link');
         $query->select('link.id', 'link.url')
             ->where('link.enabled = true')
-            ->andWhere('link.trusted = false')
-            ->andWhere('link.reported = false')
-            ->andWhere($query->expr()->not($query->expr()->exists($cleared->getDQL())))
+            ->andWhere('link.trusted = true OR link.reported = false')
+            ->andWhere($query->expr()->not($query->expr()->exists($settled->getDQL())))
             ->setParameter('source', ReportSource::SafeBrowsing->value)
+            ->setParameter('pending', ReportStatus::Pending->value)
             ->setParameter('rejected', ReportStatus::Rejected->value)
             ->setParameter(
                 'reviewedAfter',

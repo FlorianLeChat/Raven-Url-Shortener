@@ -53,10 +53,25 @@ final class ReminderEmailSettingTest extends TestCase
         self::assertNull($apiKey->reminderEmail);
         self::assertNull($apiKey->reminderToken);
 
-        $joining = new ReminderEmailSetting(new ReminderMailerSpy(queuedToken: SecretKey::hash($token)));
+        $queuedToken = SecretKey::hash($token);
+        $joining = new ReminderEmailSetting(new ReminderMailerSpy(queuedToken: $queuedToken, canConfirm: false));
 
         self::assertNull($joining->apply($this->link, 'owner@example.com', 'en'));
         self::assertSame(SecretKey::hash($token), $apiKey->reminderToken);
+    }
+
+    public function testReminderEmailAlreadyConfirmedToday(): void
+    {
+        $setting = new ReminderEmailSetting(new ReminderMailerSpy(canConfirm: false));
+
+        try {
+            $setting->apply($this->link, 'owner@example.com', 'en');
+            self::fail('A mailbox receives a second confirmation in a day.');
+        } catch (ValidationFailed $exception) {
+            self::assertSame('REMINDER_LIMITED_ERROR', $exception->violations['reminderEmail'][0]->code);
+        }
+
+        self::assertNull($this->link->apiKey->reminderEmail);
     }
 
     public function testReminderEmailWithoutMailer(): void

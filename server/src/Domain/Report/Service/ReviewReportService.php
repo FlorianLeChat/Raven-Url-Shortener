@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Report\Service;
 
+use App\Domain\Shared\Page;
 use App\Domain\Link\Enum\LinkEvent;
 use App\Domain\Report\Entity\Report;
 use App\Domain\Shared\ValidationFailed;
@@ -50,15 +51,19 @@ final readonly class ReviewReportService
     }
 
     /**
-     * Lists the reports of the status, every report when none is given, the oldest first.
+     * Answers a page of the reports of the status, every report when none is given, the oldest first.
+     * @throws ValidationFailed When the page is below 1 or above Page::MAX_NUMBER.
      *
-     * @return Report[]
+     * @return Page<Report>
      *
      * @author Claude
      */
-    public function listReports(?ReportStatus $status): array
+    public function listReports(?ReportStatus $status, int $page): Page
     {
-        return $this->reportRepository->findByStatus($status);
+        $repository = $this->reportRepository;
+        $reports = $repository->findByStatus($status, Page::getOffset($page), Page::SIZE);
+
+        return new Page($reports, $repository->countByStatus($status), $page);
     }
 
     /**
@@ -88,8 +93,8 @@ final readonly class ReviewReportService
 
     /**
      * Accepts or rejects a pending report. An accepted report disables its link; a rejected one releases it
-     *  once no other report is pending, and `trusted` then makes it skip the warning page. Visitors can still report
-     *  a trusted link, since its page may change after the review.
+     *  once the reports still pending no longer lock it (see Link::$reported), and `trusted` then makes it skip the
+     *  warning page. Visitors can still report a trusted link, since its page may change after the review.
      * The reporter who left an email address receives the outcome from the worker, queued once the response is sent
      *  or once the console command ends (see ReportOutcomeNotifier). The link sends `link.report_reviewed`
      *  with the decision, and `link.trusted` when the review made it trusted.

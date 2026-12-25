@@ -11,6 +11,7 @@ use App\Domain\Link\TrustedDomains;
 use App\Domain\Link\Port\PasswordHasher;
 use App\Domain\Link\ValueObject\LinkOptions;
 use App\Domain\Link\Exception\UnknownPatchField;
+use App\Domain\Instance\Service\InstanceSettingsService;
 
 /**
  * Creates and updates links from the values received by the API.
@@ -22,8 +23,19 @@ use App\Domain\Link\Exception\UnknownPatchField;
 final readonly class LinkFactory
 {
     public function __construct(
-        private PasswordHasher $hasher
+        private PasswordHasher $hasher,
+        private InstanceSettingsService $instanceSettings
     ) {
+    }
+
+    /**
+     * Tells whether the URL is on a domain the administrator trusts.
+     *
+     * @author Claude
+     */
+    private function isTrusted(string $url): bool
+    {
+        return TrustedDomains::isTrusted($url, $this->instanceSettings->getSettings()->links->trustedDomains);
     }
 
     /**
@@ -64,7 +76,7 @@ final readonly class LinkFactory
         $link = new Link();
         $link->url = $url;
         $link->slug = $slug;
-        $link->trusted = TrustedDomains::isTrusted($url);
+        $link->trusted = $this->isTrusted($url);
 
         $this->applyOptions($link, $options);
 
@@ -80,7 +92,7 @@ final readonly class LinkFactory
     {
         $link->url = $url;
         $link->slug = $slug;
-        $link->trusted = TrustedDomains::isTrusted($url);
+        $link->trusted = $this->isTrusted($url);
         $link->updatedAt = new DateTimeImmutable();
 
         $this->applyOptions($link, $options);
@@ -104,7 +116,7 @@ final readonly class LinkFactory
         switch ($field) {
             case 'url':
                 $link->url = $value;
-                $link->trusted = TrustedDomains::isTrusted($value);
+                $link->trusted = $this->isTrusted($value);
                 break;
 
             case 'slug':

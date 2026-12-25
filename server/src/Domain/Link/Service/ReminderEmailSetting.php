@@ -19,7 +19,7 @@ use App\Domain\Link\Exception\LinkApiKeyMissing;
  *  to the address only, so nobody can subscribe someone else. The confirmation answers to the token alone
  *  (see ConfirmReminderService).
  * A new address joins the confirmation of that address still waiting to be sent, if any: the key takes its token
- *  and no other email is queued (see ReminderMailer).
+ *  and no other email is queued (see ReminderMailer). An address that received its confirmation of the day is refused.
  *
  * @author Claude
  */
@@ -40,7 +40,8 @@ final readonly class ReminderEmailSetting
      *  The constraints of the address are checked with the link (see LinkCheck).
      * @return string|null The clear confirmation token of a new address, to queue once the link is saved
      *  (see queueConfirmation()), null otherwise, or when the address joins a queued confirmation.
-     * @throws ValidationFailed When a new address is given while the API cannot send emails.
+     * @throws ValidationFailed When a new address is given while the API cannot send emails, or when a confirmation
+     *  already went to it today.
      * @throws RandomException
      *
      * @author Claude
@@ -67,6 +68,13 @@ final readonly class ReminderEmailSetting
         }
 
         $queuedToken = $this->mailer->findQueuedToken($email);
+
+        if ($queuedToken === null && !$this->mailer->canConfirm($email)) {
+            $message = new Message('confirmation_limited', domain: 'reminder');
+
+            throw ValidationFailed::single('reminderEmail', 'REMINDER_LIMITED_ERROR', $email, $message);
+        }
+
         $token = $queuedToken === null ? bin2hex(random_bytes(self::TOKEN_BYTES)) : null;
 
         $apiKey->reminderEmail = $email;

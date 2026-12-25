@@ -6,6 +6,7 @@ namespace App\Domain\Link\Port;
 
 use Symfony\Component\Uid\Uuid;
 use App\Domain\Link\Entity\Link;
+use App\Domain\Link\Exception\SlugTaken;
 
 /**
  * Storage of the links. Each method writes at once.
@@ -21,19 +22,23 @@ interface LinkRepository
     public function findOneByIdentifier(string $identifier): ?Link;
 
     /**
-     * Tells whether a link already uses the slug.
+     * Tells whether a link uses the slug, or gave it up: no link takes it again, so the short links already shared never
+     *  lead to the address of someone else.
+     * @param bool $canReuse Whether a slug given up counts as free (see CustomSlugSettings).
      */
-    public function isSlugTaken(string $slug): bool;
+    public function isSlugTaken(string $slug, bool $canReuse = false): bool;
 
     /**
-     * Writes the new or changed link.
+     * Writes the new or changed link. The slug it no longer uses is retired (see isSlugTaken()).
+     * @throws SlugTaken When another request gave the slug to another link since it was checked.
      *
      * @author Florian Trayon
      */
     public function save(Link $link): void;
 
     /**
-     * Deletes the links with their reports, and the API keys that then manage no other link.
+     * Deletes the links with their reports, and the API keys that then manage no other link. Their slugs are retired (see
+     *  isSlugTaken()).
      *
      * @author Florian Trayon
      */
@@ -66,10 +71,12 @@ interface LinkRepository
     public function incrementVisits(Link $link): ?int;
 
     /**
-     * Computes again whether a report of the link still waits for an administrator, in a single write:
-     *  a report filed meanwhile cannot be missed. The entity receives the new value.
+     * Computes again whether the pending reports of the link are enough to lock it (see Link::$reported). A report filed
+     *  or reviewed meanwhile cannot be missed. The entity receives the new value.
+     * @param Link|null $link Null for every link holding a pending report, once the administrator has changed what locks
+     *  a link (see ReportSettings).
      */
-    public function updateReported(Link $link): void;
+    public function updateReported(?Link $link = null): void;
 
     /**
      * Writes a new password hash of the link, leaving the rest of the stored link and the entity as they are.

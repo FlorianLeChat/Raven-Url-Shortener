@@ -10,6 +10,8 @@ use App\Domain\Link\Entity\Link;
 use App\Domain\Shared\ValidationFailed;
 use App\Domain\Link\ValueObject\LinkOptions;
 use App\Domain\Link\Port\DestinationVerifier;
+use App\Domain\Link\Port\OutboundCheckLimiter;
+use App\Domain\Link\Exception\TooManyOutboundChecks;
 use App\Domain\Instance\Exception\MqttDisabled;
 use App\Domain\Instance\Exception\WebhooksDisabled;
 use App\Domain\Instance\Service\InstanceSettingsService;
@@ -28,6 +30,7 @@ final readonly class DestinationCheck
 {
     public function __construct(
         private DestinationVerifier $verifier,
+        private OutboundCheckLimiter $outboundLimiter,
         private InstanceSettingsService $instanceSettings
     ) {
     }
@@ -38,6 +41,7 @@ final readonly class DestinationCheck
      * @param LinkOptions $options Options of the request, which tell whether it sets a destination.
      * @throws WebhooksDisabled|MqttDisabled When the options set a destination whose kind is closed.
      * @throws ValidationFailed When the address of the webhook is not one of its service.
+     * @throws TooManyOutboundChecks When the client has used the verifications of the day.
      * @throws DestinationVerificationFailed When a destination failed its check, with a violation per destination.
      */
     public function check(Caller $caller, Link $link, LinkOptions $options): void
@@ -58,14 +62,21 @@ final readonly class DestinationCheck
             return;
         }
 
-        $isWebhookFailed = $isWebhookMoved && !$this->verifier->verify($link, $webhook);
-        $isBrokerFailed = $broker !== null && $broker->isChanged && !$this->verifier->verifyMqtt($link, $broker);
+        $failedWebhook = null;
+        $failedBrokerUrl = null;
 
-        if ($isWebhookFailed || $isBrokerFailed) {
-            throw new DestinationVerificationFailed(
-                $isWebhookFailed ? $webhook : null,
-                $isBrokerFailed ? $broker->url : null
-            );
+        if ($isWebhookMoved) {
+            $this->outboundLimiter->consumeDestination();
+            $failedWebhook = $this->verifier->verify($link, $webhook) ? null : $webhook;
+        }
+
+        if ($broker !== null && $broker->isChanged) {
+            $this->outboundLimiter->consumeDestination();
+            $failedBrokerUrl = $this->verifier->verifyMqtt($link, $broker) ? null : $broker->url;
+        }
+
+        if ($failedWebhook !== null || $failedBrokerUrl !== null) {
+            throw new DestinationVerificationFailed($failedWebhook, $failedBrokerUrl);
         }
     }
 }

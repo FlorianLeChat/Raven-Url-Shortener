@@ -2,6 +2,7 @@ import { getLocale } from "#lib/locales/runtime.js";
 import { server } from "#lib/state/api-server.svelte.js";
 import type {
     Link,
+    Page,
     ApiError,
     Instance,
     LinkPage,
@@ -324,12 +325,15 @@ export const revokeAccessKey = ( key: string, id: string ): Promise<ManageResult
     send( `/access-key/${ encodeURIComponent( id ) }`, key, "DELETE" );
 
 /**
- * Lists the reports waiting for a review through `GET /v1/report`, the oldest first, reserved to the administrators.
+ * Lists a page of the reports waiting for a review through `GET /v1/report`, the oldest first, reserved to the
+ * administrators.
  *
  * @param key Administrator API key.
+ * @param page Page of reports, from 1.
  * @author Claude
  */
-export const listReports = ( key: string ): Promise<ManageResult<LinkReport[]>> => send( "/report?status=pending", key );
+export const listReports = ( key: string, page: number ): Promise<ManageResult<Page<LinkReport>>> =>
+    send( `/report?status=pending&page=${ page }`, key );
 
 /**
  * Closes a report through `PATCH /v1/report/{id}`: an accepted one disables its link, a rejected one releases it.
@@ -348,14 +352,15 @@ export const reviewReport = (
 ): Promise<ManageResult<LinkReport>> => send( `/report/${ encodeURIComponent( id ) }`, key, "PATCH", { status, trusted } );
 
 /**
- * Lists the trust requests waiting for a review through `GET /v1/trust-request`, the oldest first, reserved to the
- * administrators.
+ * Lists a page of the trust requests waiting for a review through `GET /v1/trust-request`, the oldest first, reserved to
+ * the administrators.
  *
  * @param key Administrator API key.
+ * @param page Page of requests, from 1.
  * @author Claude
  */
-export const listTrustRequests = ( key: string ): Promise<ManageResult<TrustRequest[]>> =>
-    send( "/trust-request?status=pending", key );
+export const listTrustRequests = ( key: string, page: number ): Promise<ManageResult<Page<TrustRequest>>> =>
+    send( `/trust-request?status=pending&page=${ page }`, key );
 
 /**
  * Closes a trust request through `PATCH /v1/trust-request/{id}`: an accepted one makes its link trusted.
@@ -378,3 +383,14 @@ export const reviewTrustRequest = ( key: string, id: string, status: ReviewStatu
  */
 export const sendTestEmail = ( key: string, email: string ): Promise<ManageResult<undefined>> =>
     send( "/instance/test-email", key, "POST", { email } );
+
+/**
+ * Lets the links take again a slug that a deleted or renamed link gave up, with `POST /v1/slug/release`, reserved to
+ * the administrators.
+ *
+ * @param key Administrator API key.
+ * @param slug Slug given up.
+ * @author Claude
+ */
+export const releaseSlug = ( key: string, slug: string ): Promise<ManageResult<undefined>> =>
+    send( "/slug/release", key, "POST", { slug } );

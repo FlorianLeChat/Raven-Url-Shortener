@@ -47,13 +47,15 @@ final class DoctrineReportRepository extends ServiceEntityRepository implements 
      *
      * @author Claude
      */
-    public function findByStatus(?ReportStatus $status): array
+    public function findByStatus(?ReportStatus $status, int $offset, int $limit): array
     {
         $query = $this->createQueryBuilder('report')
             ->addSelect('link')
             ->join('report.link', 'link')
             ->orderBy('report.createdAt', 'ASC')
-            ->addOrderBy('report.id', 'ASC');
+            ->addOrderBy('report.id', 'ASC')
+            ->setFirstResult($offset)
+            ->setMaxResults($limit);
 
         if ($status !== null) {
             $query->where('report.status = :status')->setParameter('status', $status->value);
@@ -61,6 +63,14 @@ final class DoctrineReportRepository extends ServiceEntityRepository implements 
 
         /** @var Report[] */
         return LinkKeysJoin::apply($query, 'link')->getQuery()->getResult();
+    }
+
+    /**
+     * @author Claude
+     */
+    public function countByStatus(?ReportStatus $status): int
+    {
+        return $this->count($status !== null ? ['status' => $status] : []);
     }
 
     /**

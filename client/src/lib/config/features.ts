@@ -15,6 +15,7 @@ type Feature = { key: keyof InstanceFeatures; title: () => string; description: 
  */
 export const FEATURES: Feature[] = [
     { key: "linkCreation", title: m.manage_settings_creation, description: m.manage_settings_creation_description },
+    { key: "expiration", title: m.manage_settings_expiration, description: m.manage_settings_expiration_description },
     { key: "webhooks", title: m.manage_settings_webhooks, description: m.manage_settings_webhooks_description },
     { key: "mqtt", title: m.manage_settings_mqtt, description: m.manage_settings_mqtt_description }
 ];

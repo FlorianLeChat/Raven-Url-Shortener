@@ -64,5 +64,9 @@ final class RegenerateLinkSlugActionTest extends WebTestCase
         $this->client->request('GET', sprintf('/v1/link/%s', $body['slug']));
 
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
+
+        $this->client->request('POST', '/v1/slug', ['slug' => 'test1']);
+
+        self::assertSame('{"available":false}', $this->client->getResponse()->getContent());
     }
 }

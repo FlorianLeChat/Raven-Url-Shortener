@@ -14,5 +14,4 @@ enum VisitDimension: string
     case Browser = 'browser';
     case Device = 'device';
     case OperatingSystem = 'operatingSystem';
-    case ReferrerHost = 'referrerHost';
 }

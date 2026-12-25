@@ -97,7 +97,7 @@
                 target="_blank"
                 rel="external noopener noreferrer"
             >
-                <span class="text-zinc-600 dark:text-zinc-400">{prefix}</span>{link.slug}<span class="text-zinc-600 dark:text-zinc-400">{suffix}</span>
+                <span class="text-zinc-600 dark:text-zinc-400">{prefix}</span><wbr />{link.slug}<wbr /><span class="text-zinc-600 dark:text-zinc-400">{suffix}</span>
             </a>
 
             {#if isSafeTarget}

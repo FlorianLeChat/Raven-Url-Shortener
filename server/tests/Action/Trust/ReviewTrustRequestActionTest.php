@@ -74,22 +74,54 @@ final class ReviewTrustRequestActionTest extends WebTestCase
 
         $body = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
 
-        self::assertCount(1, $body);
-        self::assertSame($id, $body[0]['id']);
-        self::assertSame('test1', $body[0]['link']['slug']);
+        self::assertCount(1, $body['items']);
+        self::assertSame($id, $body['items'][0]['id']);
+        self::assertSame('test1', $body['items'][0]['link']['slug']);
+        self::assertSame([1, 1, 20], [$body['total'], $body['page'], $body['pageSize']]);
 
         $this->client->request('GET', '/v1/trust-request?status=accepted', server: self::ADMIN_HEADERS);
 
-        self::assertSame('[]', $this->client->getResponse()->getContent());
+        self::assertSame(
+            '{"items":[],"total":0,"page":1,"pageSize":20}',
+            $this->client->getResponse()->getContent()
+        );
+
+        $this->client->request('GET', '/v1/trust-request?page=1000001', server: self::ADMIN_HEADERS);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
 
         $this->client->request('GET', '/v1/trust-request?status=', server: self::ADMIN_HEADERS);
 
-        self::assertCount(1, json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR));
+        self::assertStringContainsString('"total":1,', (string) $this->client->getResponse()->getContent());
 
         $this->client->request('GET', '/v1/trust-request?status=unknown', server: self::ADMIN_HEADERS);
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
         self::assertStringContainsString('"status":[{"code":"NO_SUCH_CHOICE_ERROR","value":"unknown"', (string) $this->client->getResponse()->getContent());
+    }
+
+    public function testChangeLinkDuringItsReview(): void
+    {
+        $id = $this->requestTrust();
+        $owner = ['HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='];
+        $change = ['field' => 'url', 'value' => 'https://www.example.com/'];
+
+        $this->client->request('PATCH', '/v1/link/test1', $change, server: $owner + self::FORM_HEADERS);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertErrorBody(
+            '{"code":409,"message":"This short link cannot be changed while its trust request waits for an administrator."}',
+            (string) $this->client->getResponse()->getContent()
+        );
+
+        $this->client->request('PATCH', '/v1/link/test1', $change, server: self::ADMIN_HEADERS + self::FORM_HEADERS);
+
+        self::assertResponseIsSuccessful();
+
+        $this->review($id, 'rejected');
+        $this->client->request('PATCH', '/v1/link/test1', $change, server: $owner + self::FORM_HEADERS);
+
+        self::assertResponseIsSuccessful();
     }
 
     public function testAcceptTrustRequest(): void
@@ -123,9 +155,5 @@ final class ReviewTrustRequestActionTest extends WebTestCase
         self::assertSame('rejected', $body['status']);
         self::assertFalse($body['link']['trusted']);
         self::assertSame([], self::getWebhookEvents(self::LINK_WEBHOOK));
-
-        $this->requestTrust();
-
-        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
     }
 }

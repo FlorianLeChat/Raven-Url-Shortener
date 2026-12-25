@@ -31,13 +31,21 @@ interface ReportRepository
     public function hasAccepted(Link $link): bool;
 
     /**
-     * Lists the reports of the status with their link, every report when none is given, the oldest first.
+     * Lists the reports of the status with their link, every report when none is given, the oldest first, from the
+     *  offset.
      *
      * @return Report[]
      *
      * @author Claude
      */
-    public function findByStatus(?ReportStatus $status): array;
+    public function findByStatus(?ReportStatus $status, int $offset, int $limit): array;
+
+    /**
+     * Counts the reports of the status, every report when none is given.
+     *
+     * @author Claude
+     */
+    public function countByStatus(?ReportStatus $status): int;
 
     /**
      * Writes the new or changed report at once.

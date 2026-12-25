@@ -15,8 +15,9 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * Request of a link owner asking the administrator to mark their link as trusted, so it skips the warning page,
- *  with the reason the owner gives. One request of a link waits at a time; once reviewed, it is kept for a year
- *  (see TrustRequestCleanup). Its status is indexed for the daily summary and the console command.
+ *  with the reason the owner gives. One request of a link waits at a time; once reviewed, it is kept for the time
+ *  the administrator sets (see TrustRequestCleanup). Its status is indexed for the daily summary and the console
+ *  command.
  *
  * @author Claude
  */

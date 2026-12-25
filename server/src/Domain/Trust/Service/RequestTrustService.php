@@ -13,7 +13,10 @@ use App\Domain\Link\Port\LinkEventPublisher;
 use App\Domain\Link\Service\LinkAccessGuard;
 use App\Domain\Trust\Port\TrustRequestRepository;
 use App\Domain\Trust\Exception\LinkAlreadyTrusted;
+use App\Domain\Trust\Enum\TrustRequestStatus;
 use App\Domain\Trust\Exception\TrustRequestPending;
+use App\Domain\Instance\Service\InstanceSettingsService;
+use App\Domain\Trust\Exception\TrustRequestTooSoon;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
@@ -27,16 +30,19 @@ final readonly class RequestTrustService
         private LinkAccessGuard $accessGuard,
         private ValidatorInterface $validator,
         private TrustRequestRepository $repository,
-        private LinkEventPublisher $publisher
+        private LinkEventPublisher $publisher,
+        private InstanceSettingsService $instanceSettings
     ) {
     }
 
     /**
      * Validates and saves a pending request once the API key is checked, then sends `link.trust_requested`
      *  with the reason to the operator only: the owner already knows what they asked. A disabled or reported link,
-     *  a trusted one and one whose request still waits are refused.
+     *  a trusted one, one whose request still waits and one whose previous request is too recent are refused.
      * @throws LinkAlreadyTrusted When the link is already trusted.
      * @throws TrustRequestPending When a request of the link still waits for an administrator.
+     * @throws TrustRequestTooSoon When the previous request of the link was sent more recently than the delay the
+     *  administrator sets (see TrustRequestSettings).
      * @throws ValidationFailed When the reason holds fewer than 10 or more than 500 characters.
      *
      * @author Claude
@@ -49,9 +55,7 @@ final readonly class RequestTrustService
             throw new LinkAlreadyTrusted();
         }
 
-        if ($this->repository->hasPending($link)) {
-            throw new TrustRequestPending();
-        }
+        $this->checkPreviousRequest($link);
 
         $request = new TrustRequest($link, $reason);
 
@@ -64,5 +68,33 @@ final readonly class RequestTrustService
         ]);
 
         return $request;
+    }
+
+    /**
+     * Refuses a new request while the previous one still waits for an administrator or is too recent.
+     *
+     * @throws TrustRequestPending
+     * @throws TrustRequestTooSoon
+     *
+     * @author Claude
+     */
+    private function checkPreviousRequest(Link $link): void
+    {
+        $previous = $this->repository->findLatest($link);
+
+        if ($previous === null) {
+            return;
+        }
+
+        if ($previous->status === TrustRequestStatus::Pending) {
+            throw new TrustRequestPending();
+        }
+
+        $delay = $this->instanceSettings->getSettings()->trustRequests->delayDays;
+        $retryAfter = $previous->createdAt->getTimestamp() + $delay * 86_400 - time();
+
+        if ($retryAfter > 0) {
+            throw new TrustRequestTooSoon($retryAfter, $delay);
+        }
     }
 }

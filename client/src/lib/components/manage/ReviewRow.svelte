@@ -1,7 +1,7 @@
 <script lang="ts">
     /**
-     * One report or trust request: the link, its target address with a way to look at it in a new tab, the reason
-     * typed, a badge and the credit Google asks for when the daily Safe Browsing check opened the report rather than a
+     * One report or trust request: the link, its target address with a way to look at it in a new tab, the address it
+     * had when it was reported if its creator changed it since, the reason typed, a badge and the credit Google asks for when the daily Safe Browsing check opened the report rather than a
      * visitor, the address that receives the outcome of a report, and the decisions. A decision is final, so each asks
      * once more in place: its buttons give way to the question, which takes the focus. A refusal of the API shows on
      * the row, unless the item is gone or was reviewed elsewhere: the queue is then read again.
@@ -48,6 +48,8 @@
     const scanNoteId = `${ titleId }-scan-note`;
 
     const email = $derived( "email" in item ? item.email : null );
+
+    const reportedUrl = $derived( "suspectedUrl" in item && item.suspectedUrl !== item.link.url ? item.suspectedUrl : null );
 
     const isAutomatic = $derived( "source" in item && item.source === "safe_browsing" );
 
@@ -140,6 +142,20 @@
                         <NewTabMark />
                     </A>
                 </P>
+            {/if}
+
+            {#if reportedUrl}
+                <P class="mt-2 text-sm font-medium text-zinc-950 dark:text-zinc-50">{m.manage_reviews_changed()}</P>
+                <P class="text-sm wrap-anywhere text-zinc-600 dark:text-zinc-400">{reportedUrl}</P>
+
+                {#if isHttpUrl( reportedUrl )}
+                    <P class="mt-1 text-sm">
+                        <A class="gap-1 py-0.5 max-sm:min-h-11" href={reportedUrl} target="_blank" rel="external noopener noreferrer">
+                            {m.manage_reviews_open_reported()}
+                            <NewTabMark />
+                        </A>
+                    </P>
+                {/if}
             {/if}
         </div>
 

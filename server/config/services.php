@@ -26,15 +26,23 @@ use App\Infrastructure\Mailer\ReportReviewMailer;
 use App\Infrastructure\Mailer\ReminderEmailMailer;
 use App\Infrastructure\Security\LinkPasswordGuard;
 use App\Infrastructure\Messaging\MqttClientFactory;
-use App\Infrastructure\Console\Command\LinkThreatScan;
 use App\Infrastructure\Messaging\LinkEventNotifier;
+use App\Infrastructure\Security\CaptchaDifficulty;
+use App\Infrastructure\Security\ClientVisitLimiter;
+use App\Infrastructure\Security\ClientReportLimiter;
+use App\Infrastructure\Security\DailySiteLinkLimiter;
+use App\Infrastructure\Security\ClientDailyReportLimiter;
+use App\Infrastructure\Security\ClientOutboundCheckLimiter;
 use App\Infrastructure\Console\Command\StatusCommand;
 use App\Infrastructure\Http\CachedThreatCheckCircuit;
+use App\Infrastructure\Console\Command\LinkThreatScan;
 use App\Infrastructure\Messaging\LinkDestinationGuard;
 use App\Infrastructure\Mailer\SettingsTransportFactory;
 use Symfony\Component\RateLimiter\Storage\CacheStorage;
+use App\Infrastructure\Mailer\ReminderConfirmationBatch;
 use App\Infrastructure\Console\Command\UserReportSummary;
 use App\Infrastructure\Security\ClientThreatCheckLimiter;
+use App\Infrastructure\Security\ClientLinkCreationLimiter;
 use Egulias\EmailValidator\Validation\DNSGetRecordWrapper;
 use App\Infrastructure\Security\SettingsRateLimiterFactory;
 use App\Infrastructure\Console\Command\TrustRequestSummary;
@@ -93,6 +101,9 @@ return static function (ContainerConfigurator $container): void {
         ->tag('kernel.event_listener', ['event' => 'kernel.terminate', 'method' => 'dispatchQueuedOutcomes'])
         ->tag('kernel.event_listener', ['event' => 'console.terminate', 'method' => 'dispatchQueuedOutcomes']);
 
+    $services->set(ReminderConfirmationBatch::class)
+        ->arg('$confirmationLimiter', service('limiter.reminder_confirmation'));
+
     $services->set(ReminderEmailMailer::class)
         ->tag('kernel.event_listener', ['event' => 'kernel.terminate', 'method' => 'dispatchQueuedEmails'])
         ->tag('kernel.event_listener', ['event' => 'console.terminate', 'method' => 'dispatchQueuedEmails']);
@@ -107,10 +118,15 @@ return static function (ContainerConfigurator $container): void {
     $services->set('app.rate_limiter_storage', CacheStorage::class)
         ->args([service('cache.rate_limiter')]);
 
+    $services->set('app.password_limiter_storage', CacheStorage::class)
+        ->args([service('cache.link_password_limiter')]);
+
     foreach (RateLimit::cases() as $rateLimit) {
+        $storage = $rateLimit->isPassword() ? 'app.password_limiter_storage' : 'app.rate_limiter_storage';
+
         $services->set('limiter.' . $rateLimit->value, SettingsRateLimiterFactory::class)
             ->arg('$rateLimit', $rateLimit)
-            ->arg('$storage', service('app.rate_limiter_storage'))
+            ->arg('$storage', service($storage))
             ->arg('$lockFactory', service('lock.rate_limiter.factory'));
     }
 
@@ -123,7 +139,33 @@ return static function (ContainerConfigurator $container): void {
         ->arg('$cache', service('cache.rate_limiter'));
 
     $services->set(ClientThreatCheckLimiter::class)
-        ->arg('$threatCheckLimiter', service('limiter.threat_check'));
+        ->arg('$threatCheckLimiter', service('limiter.' . RateLimit::ThreatCheck->value));
+
+    $services->set(ClientLinkCreationLimiter::class)
+        ->arg('$linkCreationLimiter', service('limiter.' . RateLimit::LinkCreation->value))
+        ->arg('$linkBlockLimiter', service('limiter.' . RateLimit::LinkCreationBlock->value));
+
+    $services->set(ClientReportLimiter::class)
+        ->arg('$linkReportLimiter', service('limiter.' . RateLimit::LinkReport->value));
+
+    $services->set(ClientDailyReportLimiter::class)
+        ->arg('$dailyReportLimiter', service('limiter.' . RateLimit::ClientReport->value));
+
+    $services->set(ClientOutboundCheckLimiter::class)
+        ->arg('$urlLimiter', service('limiter.' . RateLimit::UrlCheck->value))
+        ->arg('$urlBlockLimiter', service('limiter.' . RateLimit::UrlCheckBlock->value))
+        ->arg('$destinationLimiter', service('limiter.' . RateLimit::DestinationCheck->value))
+        ->arg('$destinationBlocks', service('limiter.' . RateLimit::DestinationCheckBlock->value));
+
+    $services->set(DailySiteLinkLimiter::class)
+        ->arg('$siteLinkLimiter', service('limiter.' . RateLimit::SiteLink->value))
+        ->arg('$clientSiteLimiter', service('limiter.' . RateLimit::ClientSiteLink->value));
+
+    $services->set(CaptchaDifficulty::class)
+        ->arg('$creationPaceLimiter', service('limiter.creation_pace'));
+
+    $services->set(ClientVisitLimiter::class)
+        ->arg('$linkVisitLimiter', service('limiter.link_visit'));
 
     $services->set(EncryptedMessageSerializer::class)
         ->bind('string $encryptionKey', '%app.encryption_key%');
@@ -162,8 +204,9 @@ return static function (ContainerConfigurator $container): void {
         ->tag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onKernelResponse']);
 
     $services->set(LinkPasswordGuard::class)
-        ->arg('$clientLimiter', service('limiter.link_password_client'))
-        ->arg('$linkLimiter', service('limiter.link_password'));
+        ->arg('$checkLimiter', service('limiter.' . RateLimit::PasswordCheck->value))
+        ->arg('$clientLimiter', service('limiter.' . RateLimit::ClientPassword->value))
+        ->arg('$linkLimiter', service('limiter.' . RateLimit::LinkPassword->value));
 
     $services->set(AdminRouteListener::class)
         ->tag('kernel.event_listener', ['event' => 'kernel.request', 'method' => 'onKernelRequest', 'priority' => 10]);

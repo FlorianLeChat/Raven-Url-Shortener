@@ -1,5 +1,6 @@
 import { resolve } from "$app/paths";
 import * as m from "#lib/locales/messages.js";
+import type { LegalSettings } from "#lib/api/types.js";
 
 /**
  * The three legal documents of the site, in the order the footer and the legal pages list them: the path of
@@ -27,7 +28,7 @@ export const TRUSTED_LINKS_ID = "trusted-links";
  *
  * @author Claude
  */
-export const LEGAL_VERSION = "2026-12-23";
+export const LEGAL_VERSION = "2026-12-25";
 
 /**
  * Developer of Raven Url Shortener and their website, credited in the footer as on the Next.js site.
@@ -37,18 +38,11 @@ export const LEGAL_VERSION = "2026-12-23";
 export const AUTHOR = { name: "Florian Trayon", url: "https://www.florian-trayon.fr/" };
 
 /**
- * Facts of the legal pages: the publisher of the site, also its data controller, the address readers write to
- * about the site and their personal data, the company hosting it and the city whose courts settle a dispute
- * about the terms of use.
+ * Facts of the legal pages on an instance whose administrator gave none, as a new one starts.
  *
  * @author Claude
  */
-export const LEGAL_FACTS = {
-    publisher: AUTHOR.name,
-    contact: "contact@florian-dev.fr",
-    host: "OVH, 2 rue Kellermann, 59100 Roubaix, France",
-    jurisdiction: "Nice"
-};
+export const EMPTY_LEGAL_FACTS: LegalSettings = { publisher: "", contact: "", host: "", country: "", jurisdiction: "" };
 
 /**
  * Home page of ALTCHA, the anti-robot check the footer names when it is enabled.

@@ -55,7 +55,7 @@ final readonly class WebhookNoticeWriter
      */
     private function getShortUrl(string $slug): string
     {
-        $siteUrl = rtrim($this->settings->get()->frontendUrl, '/');
+        $siteUrl = rtrim($this->settings->get()->website->frontendUrl, '/');
 
         return $siteUrl === '' ? '' : $siteUrl . '/redirect/' . rawurlencode($slug);
     }

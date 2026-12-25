@@ -43,7 +43,7 @@ final class DoctrineTrustRequestRepository extends ServiceEntityRepository imple
      *
      * @author Claude
      */
-    public function findByStatus(?TrustRequestStatus $status): array
+    public function findByStatus(?TrustRequestStatus $status, int $offset, int $limit): array
     {
         $query = $this->createQueryBuilder('request')
             ->addSelect('link', 'apiKey', 'webhook', 'broker')
@@ -51,7 +51,10 @@ final class DoctrineTrustRequestRepository extends ServiceEntityRepository imple
             ->leftJoin('link.apiKey', 'apiKey')
             ->leftJoin('apiKey.webhook', 'webhook')
             ->leftJoin('apiKey.mqttBroker', 'broker')
-            ->orderBy('request.createdAt', 'ASC');
+            ->orderBy('request.createdAt', 'ASC')
+            ->addOrderBy('request.id', 'ASC')
+            ->setFirstResult($offset)
+            ->setMaxResults($limit);
 
         if ($status !== null) {
             $query->where('request.status = :status')->setParameter('status', $status->value);
@@ -59,6 +62,14 @@ final class DoctrineTrustRequestRepository extends ServiceEntityRepository imple
 
         /** @var TrustRequest[] */
         return $query->getQuery()->getResult();
+    }
+
+    /**
+     * @author Claude
+     */
+    public function countByStatus(?TrustRequestStatus $status): int
+    {
+        return $this->count($status !== null ? ['status' => $status] : []);
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Console\Command;
 
+use App\Domain\Shared\Page;
 use Symfony\Component\Uid\Uuid;
 use App\Responder\MessageTranslator;
 use App\Domain\Shared\ValidationFailed;
@@ -65,7 +66,8 @@ final class TrustRequestCommand extends Command
                 InputOption::VALUE_REQUIRED,
                 sprintf('Status of the listed requests: pending, accepted, rejected or %s', self::ALL_STATUSES),
                 'pending'
-            );
+            )
+            ->addOption('page', 'p', InputOption::VALUE_REQUIRED, 'Page of the listed requests, from 1', '1');
     }
 
     /**
@@ -79,7 +81,8 @@ final class TrustRequestCommand extends Command
     }
 
     /**
-     * Prints the requests of the status, the oldest first, with the host of each link.
+     * Prints a page of the requests of the status, the oldest first, with the host of each link, then the number of
+     *  requests on every page.
      *
      * @author Claude
      */
@@ -95,6 +98,14 @@ final class TrustRequestCommand extends Command
             return Command::FAILURE;
         }
 
+        try {
+            $page = $this->service->listRequests($status, (int) self::getString($input->getOption('page')));
+        } catch (ValidationFailed) {
+            $io->error(sprintf('The page must be a number from 1 to %d.', Page::MAX_NUMBER));
+
+            return Command::FAILURE;
+        }
+
         $rows = array_map(static fn (TrustRequest $request): array => [
             $request->id,
             $request->link->slug,
@@ -102,9 +113,10 @@ final class TrustRequestCommand extends Command
             mb_strimwidth($request->reason, 0, self::REASON_WIDTH, '...'),
             $request->status->value,
             $request->createdAt->format(self::DATE_FORMAT)
-        ], $this->service->listRequests($status));
+        ], $page->items);
 
         $io->table(['Id', 'Link', 'Host', 'Reason', 'Status', 'Created'], $rows);
+        $io->text(sprintf('Page %d, total: %d.', $page->number, $page->total));
 
         return Command::SUCCESS;
     }

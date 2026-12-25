@@ -2,6 +2,9 @@
 
 return [
     'already_initialized' => 'This instance is already set up: an administrator key is active.',
+    'expiration_disabled' => 'The administrator has turned off the expiration of the short links on this instance: '
+        . 'leave the "expiresAt" field out or empty.',
+    'expiration_too_far' => 'The expiration date must fall within the next %days% days.',
     'invalid_setup_token' => 'The setup token is wrong or expired. Ask the server for a new one with "php bin/console '
         . 'app:setup-token".',
     'link_creation_disabled' => 'The administrator has turned off the creation of short links on this instance. '

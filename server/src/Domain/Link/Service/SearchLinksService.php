@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Domain\Link\Service;
 
+use App\Domain\Shared\Page;
 use App\Domain\Shared\Message;
+use App\Domain\Link\Entity\Link;
 use App\Domain\Link\Enum\LinkState;
 use App\Domain\Link\Port\LinkSearch;
 use App\Domain\Shared\ValidationFailed;
-use App\Domain\Link\ValueObject\LinkPage;
 
 /**
  * Finds the links an administrator looks for, so they can manage any link of the instance without its API key.
@@ -18,11 +19,6 @@ use App\Domain\Link\ValueObject\LinkPage;
  */
 final readonly class SearchLinksService
 {
-    /**
-     * Links on a page of results.
-     */
-    public const int PAGE_SIZE = 20;
-
     /**
      * Characters of a search: a target URL holds up to 2048, but a search names a part of it.
      */
@@ -55,11 +51,13 @@ final readonly class SearchLinksService
      *  Both queries scan the links, since no index serves a `LIKE` on a part of a value: a page that holds the last
      *  match, partly filled, already gives the total, so it skips the count.
      * @throws ValidationFailed When the query is longer than 255 characters, the state is unknown or the page is
-     *  below 1.
+     *  below 1 or above Page::MAX_NUMBER.
+     *
+     * @return Page<Link>
      *
      * @author Claude
      */
-    public function search(string $query, string $state, int $page): LinkPage
+    public function search(string $query, string $state, int $page): Page
     {
         $query = trim($query);
 
@@ -75,15 +73,12 @@ final readonly class SearchLinksService
         }
 
         $linkState = self::parseState($state);
-
-        LinkPage::checkPage($page);
-
-        $offset = ($page - 1) * self::PAGE_SIZE;
-        $links = $this->repository->search($query, $linkState, $offset, self::PAGE_SIZE);
+        $offset = Page::getOffset($page);
+        $links = $this->repository->search($query, $linkState, $offset, Page::SIZE);
         $found = count($links);
-        $isLastPage = ($found > 0 || $page === 1) && $found < self::PAGE_SIZE;
+        $isLastPage = ($found > 0 || $page === 1) && $found < Page::SIZE;
         $total = $isLastPage ? $offset + $found : $this->repository->countMatches($query, $linkState);
 
-        return new LinkPage($links, $total, $page, self::PAGE_SIZE);
+        return new Page($links, $total, $page);
     }
 }

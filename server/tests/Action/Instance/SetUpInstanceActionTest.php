@@ -149,7 +149,10 @@ final class SetUpInstanceActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         self::assertTrue($setup['initialized']);
-        self::assertSame(['linkCreation' => false, 'webhooks' => true, 'mqtt' => true], $setup['features']);
+        self::assertSame(
+            ['linkCreation' => false, 'webhooks' => true, 'mqtt' => true, 'expiration' => true],
+            $setup['features']
+        );
         self::assertIsString($setup['apiKey']);
         self::assertSame(['enabled' => true], $setup['captcha']);
         self::assertSame('https://raven.example.org', $setup['settings']['frontendUrl']);

@@ -7,6 +7,7 @@ namespace App\Action\Captcha;
 use App\Responder\CaptchaResponder;
 use Symfony\Component\Routing\Attribute\Route;
 use App\Infrastructure\Security\CaptchaVerifier;
+use App\Infrastructure\Security\CaptchaDifficulty;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -24,6 +25,7 @@ final class GetCaptchaChallengeAction extends AbstractController
 {
     public function __construct(
         private readonly CaptchaVerifier $captcha,
+        private readonly CaptchaDifficulty $difficulty,
         private readonly CaptchaResponder $responder
     ) {
     }
@@ -37,6 +39,6 @@ final class GetCaptchaChallengeAction extends AbstractController
             throw new NotFoundHttpException();
         }
 
-        return $this->responder->challenge($this->captcha->createChallenge());
+        return $this->responder->challenge($this->captcha->createChallenge($this->difficulty->get()));
     }
 }

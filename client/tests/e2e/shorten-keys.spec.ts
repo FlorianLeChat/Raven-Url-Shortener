@@ -75,7 +75,7 @@ test( "Puts every link on one new key, which the first created link gets, then s
     await goToOptions( page, addresses );
     await page.getByRole( "checkbox", { name: "Link management" } ).press( "Space" );
     await page.getByRole( "textbox", { name: "Reminder email (optional)" } ).fill( "owner@example.org" );
-    await page.getByRole( "checkbox", { name: "I have read and accept the legal notice" } ).check();
+    await page.getByRole( "checkbox", { name: "I have read and accept these documents" } ).check();
     await page.getByRole( "button", { name: "Create the 3 links" } ).click();
 
     await expect( page.getByText( "One management key opens all these links." ) ).toBeVisible();
@@ -84,7 +84,7 @@ test( "Puts every link on one new key, which the first created link gets, then s
     await expect( page.getByRole( "button", { name: "Download the key (.txt)" } ) ).toBeVisible();
     await expect( page.getByRole( "button", { name: "Copy the key" } ) ).toBeVisible();
     await page.getByRole( "button", { name: "I saved it" } ).click();
-    await expect( page.getByText( "You saved it. It expires in three months." ) ).toBeVisible();
+    await expect( page.getByText( "You saved it. It expires in 3 months." ) ).toBeVisible();
     await expect( page.getByRole( "button", { name: "Download again (.txt)" } ) ).toBeVisible();
 
     await page.getByRole( "button", { name: "Try again" } ).click();
@@ -110,7 +110,7 @@ test( "Starts another new key when the instance caps the shared one", async ( { 
 
     await goToOptions( page, [ "https://www.example.org/a", "https://www.example.org/b" ] );
     await page.getByRole( "checkbox", { name: "Link management" } ).press( "Space" );
-    await page.getByRole( "checkbox", { name: "I have read and accept the legal notice" } ).check();
+    await page.getByRole( "checkbox", { name: "I have read and accept these documents" } ).check();
     await page.getByRole( "button", { name: "Create the 2 links" } ).click();
 
     await expect( page.getByText( "Both links are ready and the raven is on watch." ) ).toBeVisible();
@@ -171,7 +171,7 @@ test( "Checks a key the reader already holds, then puts the links on it without 
     const check = page.getByRole( "button", { name: "Check", exact: true } );
     const change = page.getByRole( "button", { name: "Use another key" } );
 
-    await page.getByRole( "checkbox", { name: "I have read and accept the legal notice" } ).check();
+    await page.getByRole( "checkbox", { name: "I have read and accept these documents" } ).check();
     await page.getByRole( "checkbox", { name: "Link management" } ).press( "Space" );
     await page.getByRole( "textbox", { name: "Reminder email (optional)" } ).fill( "owner@example.org" );
     await page.getByRole( "radio", { name: "A key I already have" } ).check();
@@ -252,7 +252,7 @@ test( "Keeps the key of the submission while the links are created, and offers a
     } );
 
     await goToOptions( page, [ "https://www.example.org/a", "https://www.example.org/b" ] );
-    await page.getByRole( "checkbox", { name: "I have read and accept the legal notice" } ).check();
+    await page.getByRole( "checkbox", { name: "I have read and accept these documents" } ).check();
     await page.getByRole( "checkbox", { name: "Link management" } ).press( "Space" );
     await page.getByRole( "radio", { name: "A key I already have" } ).check();
     await page.getByRole( "textbox", { name: "Your management key" } ).fill( HELD_KEY );

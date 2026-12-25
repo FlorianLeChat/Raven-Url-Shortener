@@ -30,13 +30,20 @@ interface TrustRequestRepository
     public function findLatest(Link $link): ?TrustRequest;
 
     /**
-     * Lists the requests of the status, every request when none is given, the oldest first.
+     * Lists the requests of the status, every request when none is given, the oldest first, from the offset.
      *
      * @return TrustRequest[]
      *
      * @author Claude
      */
-    public function findByStatus(?TrustRequestStatus $status): array;
+    public function findByStatus(?TrustRequestStatus $status, int $offset, int $limit): array;
+
+    /**
+     * Counts the requests of the status, every request when none is given.
+     *
+     * @author Claude
+     */
+    public function countByStatus(?TrustRequestStatus $status): int;
 
     /**
      * Writes the new or changed request at once.

@@ -47,6 +47,6 @@ final class DeleteLinkAction extends AbstractController
     ): Response {
         $this->service->deleteLink($caller, $link);
 
-        return $this->responder->deleted();
+        return $this->responder->done();
     }
 }

@@ -23,7 +23,7 @@ use App\Domain\Link\Factory\LinkMqttBrokerFactory;
  *  and `link.trusted` when the link becomes trusted.
  * An access key granting `trusted_links` keeps the link trusted whatever its new URL.
  * The administrator skips the checks of a new target URL and of new destinations, as when creating a link, and
- *  goes through the webhooks and MQTT brokers closed for the instance (see InstanceSettings).
+ *  goes through the features closed for the instance (see InstanceSettings).
  *
  * @author Florian Trayon
  */
@@ -127,25 +127,25 @@ final readonly class UpdateLinkService
      * `reminderEmail` sets the reminder address of the API key, for all its links, in the language of the caller. The
      *  address gets its confirmation email once the link is saved; an empty value removes it (see
      *  ReminderEmailSetting).
-     * A disabled or reported link cannot be updated.
+     * A disabled or reported link, or one waiting for the review of its trust request, cannot be updated.
      * @throws Exception
      *
      * @author Florian Trayon
      */
     public function patchLink(Caller $caller, Link $link, string $field, string $value): Link
     {
-        $this->accessGuard->checkManagement($caller, $link);
+        $this->accessGuard->checkEditing($caller, $link);
 
         $value = trim($value);
         $wasTrusted = $link->trusted;
         $previousUrl = $link->url;
 
         if ($field === 'slug') {
-            $this->slugAvailability->ensureAvailable($value);
+            $this->slugAvailability->takeForRename($caller, $value);
         }
 
         if ($field === 'expiresAt') {
-            ExpirationDate::parse($value);
+            $this->linkCheck->checkExpiration($caller, ExpirationDate::parse($value));
         }
 
         if ($field === 'maxVisits') {
@@ -166,7 +166,7 @@ final readonly class UpdateLinkService
 
         self::applyAccessKeyTrust($caller, $link);
 
-        $this->linkCheck->check($link, $previousUrl, !$caller->isAdmin);
+        $this->linkCheck->checkChange($caller, $link, $previousUrl);
 
         $this->repository->save($link);
         $this->reminderEmail->queueConfirmation($link, $reminderToken);
@@ -181,14 +181,15 @@ final readonly class UpdateLinkService
      * `options.apiManagement` set to false takes the link off its API key, deleted with its webhook and its MQTT broker
      *  when it manages no other link: the link can then no longer be managed, for good. A new password is reported as
      *  changed even when it matches the former one.
-     * The target URL is checked only when it changes. A disabled or reported link cannot be updated.
+     * The target URL is checked only when it changes. A disabled or reported link, or one waiting for the review of its
+     *  trust request, cannot be updated.
      * @throws Exception
      *
      * @author Florian Trayon
      */
     public function replaceLink(Caller $caller, Link $link, ?string $url, ?string $slug, OptionsInput $optionsInput): Link
     {
-        $this->accessGuard->checkManagement($caller, $link);
+        $this->accessGuard->checkEditing($caller, $link);
 
         $before = self::getUpdatableFields($link);
         $previousUrl = $link->url;
@@ -197,8 +198,12 @@ final readonly class UpdateLinkService
         $slug ??= $link->slug;
         $options = LinkOptions::fromInput($optionsInput, $link);
 
+        if ($options->expiresAt != $link->expiresAt) {
+            $this->linkCheck->checkExpiration($caller, $options->expiresAt);
+        }
+
         if ($link->slug !== $slug) {
-            $this->slugAvailability->ensureAvailable($slug);
+            $this->slugAvailability->takeForRename($caller, $slug);
         }
 
         $this->factory->update($link, $url, $slug, $options);
@@ -207,7 +212,7 @@ final readonly class UpdateLinkService
         LinkMqttBrokerFactory::apply($link, $options->mqtt);
         $reminderToken = $this->reminderEmail->apply($link, $options->reminderEmail, $caller->locale);
 
-        $this->linkCheck->check($link, $previousUrl, !$caller->isAdmin);
+        $this->linkCheck->checkChange($caller, $link, $previousUrl);
         $this->destinationCheck->check($caller, $link, $options);
 
         if ($options->apiManagement) {

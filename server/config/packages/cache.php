@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
 /**
- * The Redis adapter of the chain connects through `default_redis_provider`. The shared pool falls back on
- *  the database when Valkey is down; the state of the rate limiters lives in Valkey only, written at each
- *  request (see `config/packages/rate_limiter.php`). The limiters of the link passwords keep their state
- *  in the database alone, which outlives a Valkey outage. The database keeps expired items until `cache:pool:prune`
- *  deletes them, every day (see RavenScheduleProvider).
+ * The Redis adapter of each chain connects through `default_redis_provider`. The application cache (`cache.app`, stored
+ *  in `cache.valkey_with_database_fallback`) and the state of the rate limiters are written to Valkey, then to the
+ *  database, and read from the database when Valkey is down or lost them: the limits keep counting, at the cost of a
+ *  database write for each request they count (see `config/packages/rate_limiter.php`). The limiters of the link
+ *  passwords keep their state in the database alone.
+ *  The database keeps expired items until `cache:pool:prune` deletes them, every day (see RavenScheduleProvider).
  * The credentials of the DSN are encoded, so a username or a password may hold `@`, `:` or `/`.
  *
  * @see https://symfony.com/doc/current/cache.html
@@ -27,26 +28,27 @@ return App::config([
     'when@prod' => [
         'framework' => [
             'cache' => [
-                'app' => 'app.shared_cache_pool',
+                'app' => 'cache.valkey_with_database_fallback',
                 'system' => 'cache.adapter.system',
                 'default_redis_provider' => 'redis://'
                     . '%env(urlencode:CACHE_USERNAME)%:%env(urlencode:CACHE_PASSWORD)%@%env(CACHE_HOST)%/',
                 'pools' => [
-                    'app.shared_cache_pool' => [
-                        'tags' => true,
-                        'public' => true,
+                    'cache.valkey_with_database_fallback' => [
                         'adapters' => [
                             'cache.adapter.redis',
                             'cache.adapter.doctrine_dbal',
                         ],
                     ],
                     'cache.rate_limiter' => [
-                        'adapter' => 'cache.adapter.redis',
+                        'adapters' => [
+                            'cache.adapter.redis',
+                            'cache.adapter.doctrine_dbal',
+                        ],
                     ],
                     'cache.link_password_limiter' => [
                         'adapter' => 'cache.adapter.doctrine_dbal',
                     ],
-                    'doctrine.system_cache_pool' => [
+                    'cache.doctrine_query' => [
                         'adapter' => 'cache.system',
                     ],
                 ],

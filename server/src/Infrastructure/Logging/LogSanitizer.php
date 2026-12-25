@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Infrastructure\Logging;
 
 use Stringable;
-use JsonException;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -15,6 +14,8 @@ use Symfony\Component\Uid\Uuid;
  *  stays readable. An email address is partially masked (see PersonalDataMasker).
  *  A URL is reduced to its scheme, host and port, followed by `/***` when it had more: webhook, target and broker
  *  URLs may carry a token in their path or query, and credentials in their userinfo, which is dropped.
+ * The body of a patch names its field apart, `{"field": "password", "value": "..."}`: its `value` is sanitized under
+ *  the name its `field` gives.
  * A text is flattened on one line and cut at 4,000 characters, so a record stays one line of the log file.
  *  Binary values, such as the UUIDs Doctrine binds, are written as text: a UUID in its RFC 4122 form,
  *  anything else in hexadecimal.
@@ -76,9 +77,11 @@ final class LogSanitizer
 
         if (is_array($value)) {
             $sanitized = [];
+            $patchedField = $value['field'] ?? null;
 
             foreach ($value as $entryKey => $entry) {
-                $sanitized[$entryKey] = self::value($entry, $entryKey);
+                $isPatchValue = $entryKey === 'value' && is_string($patchedField);
+                $sanitized[$entryKey] = self::value($entry, $isPatchValue ? $patchedField : $entryKey);
             }
 
             return $sanitized;
@@ -133,18 +136,15 @@ final class LogSanitizer
 
     /**
      * Sanitizes the body of a request or a response: a JSON body is decoded, sanitized as a value and encoded
-     *  again on one line; any other body is sanitized as a text.
+     *  again on one line. Any other body, such as a form or malformed JSON, may hold a secret no key tells apart, so
+     *  only its size is written.
      */
     public static function body(string $body): string
     {
-        try {
-            $decoded = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            return self::text($body);
-        }
+        $decoded = json_decode($body, true);
 
         if (!is_array($decoded)) {
-            return self::text($body);
+            return $body === '' ? '' : sprintf('[unreadable body, %d bytes]', strlen($body));
         }
 
         $encoded = json_encode(self::value($decoded), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

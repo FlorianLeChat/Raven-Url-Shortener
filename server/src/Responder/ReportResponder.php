@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Responder;
 
+use App\Domain\Shared\Page;
 use App\Domain\Report\Entity\Report;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -25,6 +26,7 @@ final readonly class ReportResponder
             'id' => $report->id,
             'link' => LinkNormalizer::normalize($report->link),
             'source' => $report->source->value,
+            'suspectedUrl' => $report->suspectedUrl,
             'reason' => $report->reason,
             'email' => $report->email,
             'status' => $report->status->value,
@@ -51,14 +53,14 @@ final readonly class ReportResponder
     }
 
     /**
-     * Answers the reports listed.
+     * Answers a page of the reports listed, with their number on every page.
      *
-     * @param Report[] $reports
+     * @param Page<Report> $page
      *
      * @author Claude
      */
-    public function list(array $reports): JsonResponse
+    public function page(Page $page): JsonResponse
     {
-        return new JsonResponse(array_map(self::normalize(...), $reports), Response::HTTP_OK);
+        return new JsonResponse(PageNormalizer::normalize($page, self::normalize(...)), Response::HTTP_OK);
     }
 }

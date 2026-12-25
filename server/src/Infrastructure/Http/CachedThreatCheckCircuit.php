@@ -13,8 +13,8 @@ use App\Domain\Link\Port\ThreatCheckCircuit;
  * Counts the checks Google Safe Browsing left without an answer in the cache the replicas share, and pauses the checks
  *  for PAUSE_SECONDS once MAX_OUTAGES came in a row. The first check after a pause tries Google again: another failure
  *  starts a new pause at once, an answer clears the count.
- * It uses the pool of the rate limiters, in Valkey alone in production. When Valkey is down the count reads empty, so
- *  the checks go on.
+ * It uses the pool of the rate limiters, in Valkey then in the database in production. When both are down the count reads
+ *  empty, so the checks go on.
  *
  * @author Claude
  */

@@ -328,6 +328,19 @@ input.peer:focus-visible + span
 }
 
 /**
+ * In the dark theme, Flowbite writes its secondary buttons in `gray-400`, the ink a disabled button wears here, so an
+ * enabled one looks out of use. An enabled button takes the ink of the text instead. A button that sets a colour of its
+ * own no longer holds the class and keeps it, and the tabs, which mark the unselected ones that way, are left out. This
+ * rule is outside every layer so it outranks the utility.
+ *
+ * @author Claude
+ */
+:root.dark :is(button, a).dark\:text-gray-400:not(:disabled, :hover, [role="tab"])
+{
+    color: var(--color-zinc-200);
+}
+
+/**
  * Flowbite dims the page behind a dialog with `gray-900` at half opacity, which cannot be seen over the `zinc-950` page
  * of the dark theme. Black and a slight blur set the dialog apart in both themes. This rule is outside every layer so
  * it outranks the `backdrop:bg-gray-900/50` utility of the library.

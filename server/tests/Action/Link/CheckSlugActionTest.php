@@ -51,6 +51,14 @@ final class CheckSlugActionTest extends WebTestCase
             (string) $this->client->getResponse()->getContent()
         );
 
+        $this->client->request('POST', '/v1/slug', ['slug' => 'paypal-login']);
+
+        self::assertResponseStatusCodeSame(400);
+        self::assertStringContainsString(
+            '"slug":[{"code":"RESERVED_SLUG_ERROR","value":"paypal-login"',
+            (string) $this->client->getResponse()->getContent()
+        );
+
         $this->client->request('POST', '/v1/slug');
 
         self::assertResponseStatusCodeSame(400);

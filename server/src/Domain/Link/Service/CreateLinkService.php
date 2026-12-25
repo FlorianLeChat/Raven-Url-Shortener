@@ -11,12 +11,9 @@ use App\Domain\Shared\DomainException;
 use App\Domain\Link\Factory\LinkFactory;
 use App\Domain\Link\ValueObject\LinkOptions;
 use App\Domain\Link\ValueObject\OptionsInput;
-use App\Domain\Link\Factory\LinkApiKeyFactory;
 use App\Domain\Link\Factory\LinkWebhookFactory;
 use App\Domain\AccessKey\Enum\AccessKeyCapability;
 use App\Domain\Link\Factory\LinkMqttBrokerFactory;
-use App\Domain\Instance\Exception\LinkCreationDisabled;
-use App\Domain\Instance\Service\InstanceSettingsService;
 
 /**
  * Creates a shortened link from the request body.
@@ -28,11 +25,12 @@ final readonly class CreateLinkService
     public function __construct(
         private LinkFactory $factory,
         private LinkCheck $linkCheck,
+        private NewLinkCount $newLinkCount,
         private SlugAvailability $slugAvailability,
         private DestinationCheck $destinationCheck,
         private SlugGenerator $slugGenerator,
         private ReminderEmailSetting $reminderEmail,
-        private InstanceSettingsService $instanceSettings,
+        private LinkCreationAccess $creationAccess,
         private ManagementKeys $managementKeys
     ) {
     }
@@ -46,19 +44,23 @@ final readonly class CreateLinkService
      *  issued, and a webhook, an MQTT broker or a reminder address given then changes the one of that key, for all its
      *  links. The key grants nothing else: the CAPTCHA and the rate limit still apply.
      * The slug is random when none is given. An access key granting `trusted_links` marks the link as trusted.
-     * The creation of links, the webhooks and the MQTT brokers may be closed for the instance (see InstanceSettings).
+     * The creation of links, their expiration, the webhooks and the MQTT brokers may be closed for the instance (see
+     *  InstanceSettings).
      *  The administrator goes through them, and skips the checks of the target URL and of the destinations, which
      *  would refuse an address the API cannot reach.
+     * Each client creates a limited number of links a day (see LinkCreationAccess), the administrator as many as they
+     *  want. A site receives a limited number of new links a day too, from all clients (see SiteLinkCap). A refused link
+     *  is not counted.
      * @param OptionsInput $optionsInput The `options` object of the request body.
-     * @throws LinkCreationDisabled When the creation of links is closed.
-     * @throws DomainException When the management key presented is refused or at the cap (see ManagementKeys).
+     * @throws DomainException When the caller may not create a link (see LinkCreationAccess), or when the management key
+     *  presented is refused or at the cap (see ManagementKeys).
      * @throws RandomException
      *
      * @author Florian Trayon
      */
     public function createLink(Caller $caller, string $url, ?string $slug, OptionsInput $optionsInput): Link
     {
-        $this->instanceSettings->ensureLinkCreation($caller);
+        $this->creationAccess->check($caller);
 
         $sharedKey = $this->managementKeys->findPresented($caller);
 
@@ -67,8 +69,10 @@ final readonly class CreateLinkService
             $optionsInput = $optionsInput->with('apiManagement', true);
         }
 
+        $isCustomSlug = $slug !== null;
         $slug ??= $this->slugGenerator->generate();
         $options = LinkOptions::fromInput($optionsInput);
+        $this->linkCheck->checkExpiration($caller, $options->expiresAt);
 
         $link = $this->factory->create($url, $slug, $options);
 
@@ -77,16 +81,23 @@ final readonly class CreateLinkService
         }
 
         if ($options->apiManagement) {
-            $link->apiKey = $sharedKey ?? LinkApiKeyFactory::create();
+            $link->apiKey = $sharedKey ?? $this->managementKeys->issue();
         }
 
         LinkWebhookFactory::apply($link, $options, $caller->locale);
         LinkMqttBrokerFactory::apply($link, $options->mqtt);
         $reminderToken = $this->reminderEmail->apply($link, $options->reminderEmail, $caller->locale);
 
-        $this->linkCheck->check($link, isUrlChecked: !$caller->isAdmin);
-        $this->slugAvailability->ensureAvailable($link->slug);
+        $finalUrl = $this->linkCheck->check($caller, $link);
+
+        if ($isCustomSlug) {
+            $this->slugAvailability->ensureAllowed($caller, $link->slug);
+        } else {
+            $this->slugAvailability->ensureAvailable($link->slug);
+        }
+
         $this->destinationCheck->check($caller, $link, $options);
+        $this->newLinkCount->consume($caller, $link, $finalUrl);
 
         $this->managementKeys->saveNewLink($link, $sharedKey);
         $this->reminderEmail->queueConfirmation($link, $reminderToken);

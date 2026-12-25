@@ -25,7 +25,9 @@
             "private_api",
             "rate_limit_bypass",
             "captcha_bypass",
-            "trusted_links"
+            "trusted_links",
+            "reserved_slugs",
+            "unreachable_urls"
         ],
         "allowedOrigins": [
             "https://full.example.com"
@@ -72,7 +74,9 @@
             "private_api",
             "rate_limit_bypass",
             "captcha_bypass",
-            "trusted_links"
+            "trusted_links",
+            "reserved_slugs",
+            "unreachable_urls"
         ],
         "allowedOrigins": [
             "https://expired.example.com"
@@ -99,7 +103,9 @@
             "private_api",
             "rate_limit_bypass",
             "captcha_bypass",
-            "trusted_links"
+            "trusted_links",
+            "reserved_slugs",
+            "unreachable_urls"
         ],
         "allowedOrigins": [],
         "active": false,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Link\Service;
 
+use Random\RandomException;
 use App\Domain\Shared\Caller;
 use App\Domain\Shared\Message;
 use App\Domain\Link\Entity\Link;
@@ -16,14 +17,17 @@ use App\Domain\Link\Port\ApiKeyRepository;
 use App\Domain\Link\Exception\ApiKeyExpired;
 use App\Domain\Link\Exception\InvalidApiKey;
 use App\Domain\Link\Exception\ApiKeyRequired;
+use App\Domain\Link\Factory\LinkApiKeyFactory;
 use App\Domain\Link\Exception\ManagementKeyFull;
+use App\Domain\Instance\Entity\ManagementKeySettings;
 use App\Domain\Link\ValueObject\ManagementKeyDetails;
 use App\Domain\Instance\Service\InstanceSettingsService;
 
 /**
  * Finds the management key a caller presents to put a link on it, and makes sure it has room for one more: a link
  *  created with an existing key (see CreateLinkService) or moved to another one (see LinkKeyService).
- *  It also describes the key to its holder before they create links with it.
+ *  It also describes the key to its holder before they create links with it, and issues and rotates the keys with the
+ *  validity set by the administrator (see ManagementKeySettings).
  *
  * @author Claude
  */
@@ -35,6 +39,16 @@ final readonly class ManagementKeys
         private ApiKeyRepository $repository,
         private InstanceSettingsService $instanceSettings
     ) {
+    }
+
+    /**
+     * Reads the lifetime of the keys set by the administrator.
+     *
+     * @author Claude
+     */
+    private function getSettings(): ManagementKeySettings
+    {
+        return $this->instanceSettings->getSettings()->links->managementKeys;
     }
 
     /**
@@ -68,9 +82,31 @@ final readonly class ManagementKeys
             throw new InvalidApiKey();
         }
 
-        LinkAccessGuard::checkExpiration($apiKey);
+        LinkAccessGuard::checkExpiration($apiKey, $this->getSettings()->getGracePeriod());
 
         return $apiKey;
+    }
+
+    /**
+     * Creates a key for the link it is then set on, whose clear value stays on it for the response.
+     * @throws RandomException
+     *
+     * @author Claude
+     */
+    public function issue(): LinkApiKey
+    {
+        return LinkApiKeyFactory::create($this->getSettings()->getValidity());
+    }
+
+    /**
+     * Gives the key a new value and a new validity, whose clear value stays on it for the response.
+     * @throws RandomException
+     *
+     * @author Claude
+     */
+    public function rotate(LinkApiKey $apiKey): void
+    {
+        LinkApiKeyFactory::rotate($apiKey, $this->getSettings()->getValidity());
     }
 
     /**

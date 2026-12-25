@@ -15,12 +15,14 @@ use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use App\Infrastructure\Persistence\Repository\RetiredSlugRepository;
 use App\Infrastructure\Persistence\Repository\DoctrineLinkRepository;
 
 /**
  * Moderates a link outside the review of a report, such as an abuse reported by email:
  *  `app:link show|disable|enable|trust|untrust|delete <slug|uuid>`, and finds the links to a host,
  *  disabling them all with `--disable`: `app:link search <host>`.
+ * `app:link release <slug>` lets the links take again a slug a link gave up (see RetiredSlug).
  * `show` prints the whole target URL, which the administrator needs to judge the link; every other output
  *  names its host only, since the path and the query can carry personal data or tokens.
  */
@@ -28,6 +30,8 @@ use App\Infrastructure\Persistence\Repository\DoctrineLinkRepository;
 final class LinkCommand extends Command
 {
     private const string SEARCH_ACTION = 'search';
+
+    private const string RELEASE_ACTION = 'release';
 
     private const array LINK_ACTIONS = ['show', 'disable', 'enable', 'trust', 'untrust', 'delete'];
 
@@ -40,7 +44,8 @@ final class LinkCommand extends Command
 
     public function __construct(
         private readonly LinkModerationService $service,
-        private readonly DoctrineLinkRepository $repository
+        private readonly DoctrineLinkRepository $repository,
+        private readonly RetiredSlugRepository $retiredSlugs
     ) {
         parent::__construct();
     }
@@ -50,11 +55,11 @@ final class LinkCommand extends Command
      */
     protected function configure(): void
     {
-        $actions = [...self::LINK_ACTIONS, self::SEARCH_ACTION];
+        $actions = [...self::LINK_ACTIONS, self::SEARCH_ACTION, self::RELEASE_ACTION];
 
         $this
             ->addArgument('action', InputArgument::REQUIRED, implode(', ', $actions))
-            ->addArgument('target', InputArgument::OPTIONAL, 'Slug or UUID of the link, or host to search')
+            ->addArgument('target', InputArgument::OPTIONAL, 'Slug or UUID of the link, host to search or slug to release')
             ->addOption('disable', null, InputOption::VALUE_NONE, 'Disables every link the search finds');
     }
 
@@ -178,7 +183,27 @@ final class LinkCommand extends Command
     }
 
     /**
-     * Runs the action given as first argument: a search, or an action on the link reached by its slug or UUID.
+     * Lets the links take the slug again.
+     *
+     * @author Claude
+     */
+    private function release(InputInterface $input, SymfonyStyle $io): int
+    {
+        $slug = $this->getString($input->getArgument('target'));
+
+        if (!$this->retiredSlugs->release($slug)) {
+            $io->error(sprintf('No link gave up the slug "%s".', $slug));
+
+            return Command::FAILURE;
+        }
+
+        $io->success(sprintf('A link can take the slug "%s" again.', $slug));
+
+        return Command::SUCCESS;
+    }
+
+    /**
+     * Runs the action given as first argument: a search, the release of a slug, or an action on the link reached by its slug or UUID.
      * @throws UniqueConstraintViolationException|ORMException
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -190,8 +215,12 @@ final class LinkCommand extends Command
             return $this->search($input, $io);
         }
 
+        if ($action === self::RELEASE_ACTION) {
+            return $this->release($input, $io);
+        }
+
         if (!in_array($action, self::LINK_ACTIONS, true)) {
-            $actions = implode(', ', [...self::LINK_ACTIONS, self::SEARCH_ACTION]);
+            $actions = implode(', ', [...self::LINK_ACTIONS, self::SEARCH_ACTION, self::RELEASE_ACTION]);
             $io->error(sprintf('Unknown action. Use one of: %s.', $actions));
 
             return Command::FAILURE;

@@ -9,6 +9,8 @@ use Doctrine\DBAL\Types\Types;
 use Symfony\Component\Uid\Uuid;
 use App\Domain\Link\Entity\Link;
 use App\Domain\Link\Enum\LinkEvent;
+use App\Domain\Report\Entity\Report;
+use App\Domain\Report\Enum\ReportStatus;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Exception\ORMException;
 use App\Domain\Link\Enum\MaxVisitsAction;
@@ -18,6 +20,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Console\Attribute\AsCommand;
 use App\Infrastructure\Messaging\LinkEventNotifier;
+use App\Domain\Instance\Port\InstanceSettingsRepository;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
@@ -26,8 +29,8 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use App\Infrastructure\Persistence\Repository\DoctrineLinkRepository;
 
 /**
- * Daily task deleting the links expired for more than a day, left unvisited for more than a year
- *  (a link never visited counts from its creation), or out of visits when their creator chose to delete them then.
+ * Daily task deleting the links expired for more than a day, left unvisited for longer than the administrator allows
+ *  (see UnvisitedLinkSettings), or out of visits when their creator chose to delete them then.
  * Each deletion sends `link.deleted` once the command ends (see LinkEventNotifier), and a management key left
  *  without any link is deleted with them.
  * The links are read and deleted by batches of BATCH_SIZE, the entity manager cleared after each one,
@@ -50,7 +53,8 @@ final class OutdatedShortcutCleanup extends Command
     public function __construct(
         private readonly LinkEventNotifier $notifier,
         private readonly EntityManagerInterface $entityManager,
-        private readonly DoctrineLinkRepository $repository
+        private readonly DoctrineLinkRepository $repository,
+        private readonly InstanceSettingsRepository $settings
     ) {
         parent::__construct();
     }
@@ -64,11 +68,11 @@ final class OutdatedShortcutCleanup extends Command
     }
 
     /**
-     * Finds the links expired for more than a day or last visited, or never visited and created, more than a year
-     *  ago, and those out of visits
-     *  whose creator chose `delete`: a visit deletes them as it takes the last one, but an update lowering the limit
-     *  below the visits already counted does not. Reads a batch of BATCH_SIZE links at most, after the identifier
-     *  of the last link read, or from the first link.
+     * Finds the links expired for more than a day, those last visited, or created when they never were, too long ago
+     *  unless the administrator keeps them, and those out of visits whose creator chose `delete`: a visit deletes them
+     *  as it takes the last one, but an update lowering the limit below the visits already counted does not. A link with
+     *  a pending report is left until the review, since the report goes with it. Reads a batch of BATCH_SIZE links at
+     *  most, after the identifier of the last link read, or from the first link.
      *
      * @return Link[]
      *
@@ -83,13 +87,26 @@ final class OutdatedShortcutCleanup extends Command
         );
         $isOutdated = $query->expr()->orX(
             $query->expr()->lte('link.expiresAt', ':oneDayAgo'),
-            $query->expr()->lte('COALESCE(link.visitedAt, link.createdAt)', ':oneYearAgo'),
             $isOutOfVisits
         );
+        $unvisitedLinks = $this->settings->get()->links->unvisitedLinks;
+
+        if ($unvisitedLinks->enabled) {
+            $lastVisit = new DateTime()->setTimestamp(time() - $unvisitedLinks->days * 86_400);
+
+            $isOutdated->add($query->expr()->lte('COALESCE(link.visitedAt, link.createdAt)', ':lastVisit'));
+            $query->setParameter('lastVisit', $lastVisit, Types::DATETIME_MUTABLE);
+        }
+
+        $pendingReports = $this->entityManager->createQueryBuilder()
+            ->select('report.id')
+            ->from(Report::class, 'report')
+            ->where('report.link = link', 'report.status = :pendingStatus');
 
         $query->where($isOutdated)
+            ->andWhere($query->expr()->not($query->expr()->exists($pendingReports->getDQL())))
+            ->setParameter('pendingStatus', ReportStatus::Pending->value)
             ->setParameter('oneDayAgo', new DateTime('-1 day'), Types::DATETIME_MUTABLE)
-            ->setParameter('oneYearAgo', new DateTime('-1 year'), Types::DATETIME_MUTABLE)
             ->setParameter('deleteAction', MaxVisitsAction::Delete->value)
             ->orderBy('link.id', 'ASC')
             ->setMaxResults(self::BATCH_SIZE);

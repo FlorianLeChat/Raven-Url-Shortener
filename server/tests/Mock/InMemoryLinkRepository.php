@@ -28,7 +28,7 @@ final class InMemoryLinkRepository implements LinkRepository
         return array_values($matches)[0] ?? null;
     }
 
-    public function isSlugTaken(string $slug): bool
+    public function isSlugTaken(string $slug, bool $canReuse = false): bool
     {
         return isset($this->links[$slug]);
     }
@@ -78,7 +78,7 @@ final class InMemoryLinkRepository implements LinkRepository
         return ++$link->visits;
     }
 
-    public function updateReported(Link $link): void
+    public function updateReported(?Link $link = null): void
     {
     }
 

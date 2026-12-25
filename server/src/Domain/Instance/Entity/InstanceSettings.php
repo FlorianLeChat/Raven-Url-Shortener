@@ -16,10 +16,9 @@ use App\Domain\Instance\ValueObject\InstanceSettingsUpdate;
 /**
  * Settings the administrator changes at runtime, from the setup page then the administration page, in place of the
  *  environment variables: the features open to the visitors (creation of links, webhooks and MQTT brokers of the
- *  links), the ports the brokers of the links may use, the links a management key may manage, the address of the
- *  website, the CAPTCHA, the check of the target URLs with Google Safe Browsing, the private API, the rate limits, the
- *  mail server, the destinations of the administrator receiving the events of every link, and the analytics of the
- *  website.
+ *  links), the rules the links are held to (see LinkSettings), the website (see WebsiteSettings), the CAPTCHA, the
+ *  private API, the rate limits, the trust requests, the mail server and the destinations of the administrator
+ *  receiving the events of every link.
  * A single row holds them; an instance that never saved it runs with every feature open and every other setting
  *  off. Closing a feature keeps the existing destinations, which receive no event until it opens again.
  *  The administrator API key goes through every closed feature (see InstanceSettingsService).
@@ -54,13 +53,8 @@ class InstanceSettings
     #[ORM\Embedded(class: LinkSettings::class, columnPrefix: false)]
     public LinkSettings $links;
 
-    /**
-     * Address of the website, linked in the emails and listed among the addresses of the shortener, empty for none.
-     *
-     * @author Claude
-     */
-    #[ORM\Column(type: Types::STRING, length: 2048, options: ['default' => ''])]
-    public string $frontendUrl = '';
+    #[ORM\Embedded(class: WebsiteSettings::class, columnPrefix: false)]
+    public WebsiteSettings $website;
 
     #[ORM\Embedded(class: CaptchaSettings::class)]
     public CaptchaSettings $captcha;
@@ -71,6 +65,9 @@ class InstanceSettings
     #[ORM\Embedded(class: RateLimitSettings::class)]
     public RateLimitSettings $rateLimits;
 
+    #[ORM\Embedded(class: TrustRequestSettings::class)]
+    public TrustRequestSettings $trustRequests;
+
     #[ORM\Embedded(class: SmtpSettings::class)]
     public SmtpSettings $smtp;
 
@@ -79,9 +76,6 @@ class InstanceSettings
 
     #[ORM\Embedded(class: OperatorMqttSettings::class)]
     public OperatorMqttSettings $operatorMqtt;
-
-    #[ORM\Embedded(class: AnalyticsSettings::class)]
-    public AnalyticsSettings $analytics;
 
     #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
     public ?DateTimeImmutable $updatedAt = null;
@@ -97,13 +91,14 @@ class InstanceSettings
     public function __construct()
     {
         $this->links = new LinkSettings();
+        $this->website = new WebsiteSettings();
         $this->captcha = new CaptchaSettings();
         $this->privateApi = new PrivateApiSettings();
         $this->rateLimits = new RateLimitSettings();
+        $this->trustRequests = new TrustRequestSettings();
         $this->smtp = new SmtpSettings();
         $this->operatorWebhook = new OperatorWebhookSettings();
         $this->operatorMqtt = new OperatorMqttSettings();
-        $this->analytics = new AnalyticsSettings();
         $this->setupToken = new SetupToken();
     }
 
@@ -113,7 +108,7 @@ class InstanceSettings
      *
      * @author Claude
      */
-    private static function mergeSecret(?string $sent, ?string $current): ?string
+    public static function mergeSecret(?string $sent, ?string $current): ?string
     {
         return match ($sent) {
             null => $current,
@@ -162,31 +157,16 @@ class InstanceSettings
         $this->linkCreation = $update->linkCreation ?? $this->linkCreation;
         $this->webhooks = $update->webhooks ?? $this->webhooks;
         $this->mqtt = $update->mqtt ?? $this->mqtt;
-        $this->links->mqttTlsPortsOnly = $update->mqttTlsPortsOnly ?? $this->links->mqttTlsPortsOnly;
-        $this->links->maxLinksPerKey = $update->maxLinksPerKey ?? $this->links->maxLinksPerKey;
-        $this->frontendUrl = $update->frontendUrl ?? $this->frontendUrl;
+        $this->links->apply($update);
+        $this->website->apply($update);
 
         if ($update->captcha !== null) {
             $update->captcha->hmacKey = $this->captcha->hmacKey;
-
-            if ($update->captcha->enabled && $update->captcha->hmacKey === null) {
-                $update->captcha->hmacKey = SecretKey::generate();
-            }
-
             $this->captcha = $update->captcha;
         }
 
-        if ($update->safeBrowsing !== null) {
-            $safeBrowsing = $update->safeBrowsing;
-            $safeBrowsing->apiKey = self::mergeSecret($safeBrowsing->apiKey, $this->links->safeBrowsing->apiKey);
-
-            if ($safeBrowsing->enabled && $safeBrowsing->apiKey === null) {
-                $message = new Message('safe_browsing_key_required', domain: 'instance');
-
-                throw ValidationFailed::single('safeBrowsing.apiKey', 'IS_BLANK_ERROR', null, $message);
-            }
-
-            $this->links->safeBrowsing = $safeBrowsing;
+        if ($this->captcha->enabled && $this->captcha->hmacKey === null) {
+            $this->captcha->hmacKey = SecretKey::generate();
         }
 
         if ($update->privateApi !== null) {
@@ -228,6 +208,6 @@ class InstanceSettings
         }
 
         $this->rateLimits = $update->rateLimits ?? $this->rateLimits;
-        $this->analytics = $update->analytics ?? $this->analytics;
+        $this->trustRequests = $update->trustRequests ?? $this->trustRequests;
     }
 }

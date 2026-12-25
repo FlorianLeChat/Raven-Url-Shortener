@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Responder;
 
+use App\Domain\Shared\Page;
 use App\Domain\Link\Entity\Link;
-use App\Domain\Link\ValueObject\LinkPage;
-use App\Domain\Link\ValueObject\WebhookPing;
 use App\Domain\Link\ValueObject\ManagedLink;
+use App\Domain\Link\ValueObject\WebhookPing;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use App\Domain\Link\ValueObject\ManagementKeyDetails;
@@ -63,18 +63,15 @@ final readonly class LinkResponder
     /**
      * Answers a page of links searched by an administrator, with the number of links matching on every page.
      *
+     * @param Page<Link> $page
+     *
      * @author Claude
      */
-    public function page(LinkPage $linkPage): JsonResponse
+    public function page(Page $page): JsonResponse
     {
         $normalize = static fn (Link $link): array => LinkNormalizer::normalize($link, true);
 
-        return new JsonResponse([
-            'items' => array_map($normalize, $linkPage->links),
-            'total' => $linkPage->total,
-            'page' => $linkPage->page,
-            'pageSize' => $linkPage->pageSize
-        ], Response::HTTP_OK);
+        return new JsonResponse(PageNormalizer::normalize($page, $normalize), Response::HTTP_OK);
     }
 
     /**
@@ -93,9 +90,9 @@ final readonly class LinkResponder
     }
 
     /**
-     * Answers a deleted link with an empty body.
+     * Answers a deleted link, or a slug the links may take again, with an empty 204 response.
      */
-    public function deleted(): Response
+    public function done(): Response
     {
         return new Response(status: Response::HTTP_NO_CONTENT);
     }
@@ -107,6 +104,7 @@ final readonly class LinkResponder
     {
         return new JsonResponse(['available' => $isAvailable], Response::HTTP_OK);
     }
+
 
     /**
      * Answers whether the webhook accepted the ping, with its status code and the webhook.

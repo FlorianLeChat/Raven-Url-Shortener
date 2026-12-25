@@ -5,7 +5,7 @@
      * the one of every link that shares it, and deleting cannot be undone, so these ask once more, the key with the
      * number of links it manages. The API accepts only the enabling and the deletion of a
      * disabled link, and refuses every action on a reported link waiting for its review, so the others stay locked
-     * meanwhile. A creator can neither enable nor delete a link an administrator disabled after a report: the API says
+     * meanwhile. A trust request waiting for its review also locks the slug and the UUID for the creator. A creator can neither enable nor delete a link an administrator disabled after a report: the API says
      * so in its own words under the action, and every other outcome is said there too. Once the link is
      * deleted, the administrator steps back to their search and the creator to the sign-in, where a notice names it.
      *
@@ -16,18 +16,20 @@
     import { page } from "$app/state";
     import ActionRow from "./ActionRow.svelte";
     import * as m from "#lib/locales/messages.js";
-    import { isLinkLocked } from "#lib/utils/manage.js";
+    import { keyValidity } from "#lib/utils/limits.js";
     import Heading from "flowbite-svelte/Heading.svelte";
     import type { ManagedLink } from "#lib/api/types.js";
     import { manager } from "#lib/state/manager.svelte.js";
     import { clearManage, leaveLink } from "#lib/utils/history.js";
     import { formatNumber, isSingular } from "#lib/utils/format.js";
+    import { isLinkLocked, isUnderReview, isAwaitingTrust } from "#lib/utils/manage.js";
     import { deleteLink, listKeyLinks, setLinkEnabled, replaceLinkPart, type ManageResult } from "#lib/api/manage.js";
 
     let { link }: { link: ManagedLink } = $props();
 
     const titleId = $props.id();
     const isLocked = $derived( isLinkLocked( link ) );
+    const isAddressLocked = $derived( isLocked || isAwaitingTrust( link ) );
 
     let isLastLink = false;
     let keyLinkCount = $state<number | null>( null );
@@ -112,7 +114,7 @@
             label={m.manage_action_slug_run()}
             confirmation={{ question: m.manage_action_slug_question( { slug: link.slug } ), label: m.manage_action_slug_confirm() }}
             icon="refresh"
-            disabled={isLocked}
+            disabled={isAddressLocked}
             run={() => replaceLinkPart( link.id, manager.key, "slug" )}
             success={( data ) => m.manage_action_slug_done( { slug: data.slug } )}
             ondone={( data ) => manager.update( data )}
@@ -124,7 +126,7 @@
             label={m.manage_action_id_run()}
             confirmation={{ question: m.manage_action_id_question( { slug: link.slug } ), label: m.manage_action_id_confirm() }}
             icon="refresh"
-            disabled={isLocked}
+            disabled={isAddressLocked}
             run={() => replaceLinkPart( link.id, manager.key, "id" )}
             success={( data ) => m.manage_action_id_done( { id: data.id } )}
             ondone={( data ) => manager.update( data )}
@@ -132,7 +134,7 @@
 
         <ActionRow
             title={m.manage_action_key()}
-            description={m.manage_action_key_help()}
+            description={m.manage_action_key_help( { validity: keyValidity() } )}
             label={m.manage_action_key_run()}
             confirmation={{ question: keyQuestion, label: m.manage_action_key_confirm() }}
             icon="key"
@@ -148,7 +150,7 @@
             description={link.enabled ? m.manage_action_disable_help() : m.manage_action_enable_help()}
             label={link.enabled ? m.manage_action_disable_run() : m.manage_action_enable_run()}
             icon={link.enabled ? "lock" : "check"}
-            disabled={link.reported}
+            disabled={isUnderReview( link )}
             run={() => setLinkEnabled( link.id, manager.key, !link.enabled )}
             success={( data ) => ( data.enabled ? m.manage_action_enable_done() : m.manage_action_disable_done() )}
             ondone={( data ) => manager.update( data )}
@@ -161,7 +163,7 @@
             confirmation={{ question: m.manage_row_delete_title( { slug: link.slug } ), label: m.manage_action_delete_confirm() }}
             icon="trash"
             destructive
-            disabled={link.reported}
+            disabled={isUnderReview( link )}
             run={remove}
             ondone={closeDeleted}
         />

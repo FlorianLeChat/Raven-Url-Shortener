@@ -9,7 +9,8 @@
      * On the report page, no `linkId` is given: a first field asks for the short link, so a link the visitor trusts,
      * which skips the warning, can be reported too, and reporting counts no visit. A link kept on another server than
      * the current one is reported from its own warning page, which that field leads to, since the anti-robot check and
-     * the report go to the server holding the link.
+     * the report go to the server holding the link. Sending is the main action of that page, so its button is the
+     * primary one there, and a secondary one under the warning, whose main button follows the link.
      *
      * The anti-robot check, when enabled, runs once the report is sent. A refusal of the API is shown with its own
      * words, already translated: under the field it names, which takes the focus, or above the buttons. Once sent, the
@@ -31,6 +32,7 @@
     import Helper from "flowbite-svelte/Helper.svelte";
     import { solveCaptcha } from "#lib/api/captcha.js";
     import { formatNumber } from "#lib/utils/format.js";
+    import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import Heading from "flowbite-svelte/Heading.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { access } from "#lib/state/access.svelte.js";
@@ -38,6 +40,7 @@
     import Textarea from "flowbite-svelte/Textarea.svelte";
     import { focusAfterUpdate } from "#lib/utils/browser.js";
     import type { ApiError, ReportInput } from "#lib/api/types.js";
+    import { reportEmailRetention } from "#lib/utils/limits.js";
     import { serverName as nameOf } from "#lib/utils/api-server.js";
     import { REPORT_REASON_LENGTH, REPORT_EMAIL_MAX_LENGTH } from "#lib/config/report.js";
     import { reportPageUrl, readOtherServer, readReportedLink } from "#lib/utils/links.js";
@@ -303,7 +306,7 @@
 
             {#if hasEmail}
                 <Checkbox class="mt-0.5 shrink-0" classes={{ div: "items-start gap-2.5 font-normal" }} bind:checked={consent}>
-                    {m.report_consent()}
+                    {m.report_consent( { duration: reportEmailRetention() } )}
                 </Checkbox>
             {/if}
 
@@ -327,9 +330,10 @@
                 {/if}
 
                 <Button
-                    class="gap-2"
+                    class={[ "gap-2", asksLink && GLOW_BUTTON ]}
                     type="submit"
-                    color="alternative"
+                    color={asksLink ? "primary" : "alternative"}
+                    shadow={asksLink}
                     disabled={!canSend}
                     aria-describedby={blocker === null ? undefined : blockerId}
                 >

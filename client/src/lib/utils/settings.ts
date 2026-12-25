@@ -28,16 +28,29 @@ export const toSettingsInput = ( instance: Instance, settings: InstanceAdminSett
 
     return {
         frontendUrl: settings.frontendUrl,
+        expirationDays: settings.expirationDays,
         mqttTlsPortsOnly: settings.mqttTlsPortsOnly,
         maxLinksPerKey: settings.maxLinksPerKey,
+        randomSlugLength: settings.randomSlugLength,
+        reservedSlugs: [ ...settings.reservedSlugs ],
+        trustedDomains: [ ...settings.trustedDomains ],
+        linkQuotas: { ...settings.linkQuotas },
+        targetCheck: { ...settings.targetCheck, acceptedStatuses: [ ...settings.targetCheck.acceptedStatuses ] },
+        customSlugs: { ...settings.customSlugs },
+        managementKeys: { ...settings.managementKeys },
+        reports: { ...settings.reports },
+        statistics: { ...settings.statistics },
+        unvisitedLinks: { ...settings.unvisitedLinks },
         captcha: { ...instance.captcha },
         safeBrowsing: {
             enabled: safeBrowsing.enabled,
             apiKey: null,
-            blockWhenUnavailable: safeBrowsing.blockWhenUnavailable
+            blockWhenUnavailable: safeBrowsing.blockWhenUnavailable,
+            checksPerClient: safeBrowsing.checksPerClient
         },
         privateApi: { enabled: privateApi.enabled, allowedOrigins: [ ...privateApi.allowedOrigins ], key: null },
         rateLimits: { ...settings.rateLimits },
+        trustRequests: { ...settings.trustRequests },
         smtp: {
             enabled: smtp.enabled,
             host: smtp.host,
@@ -66,7 +79,8 @@ export const toSettingsInput = ( instance: Instance, settings: InstanceAdminSett
             retain: mqtt.retain,
             events: [ ...mqtt.events ]
         },
-        analytics: { ...instance.analytics }
+        analytics: { ...instance.analytics },
+        legal: { ...instance.legal }
     };
 };
 

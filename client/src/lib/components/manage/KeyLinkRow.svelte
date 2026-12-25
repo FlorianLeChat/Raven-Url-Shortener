@@ -18,10 +18,10 @@
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import ConfirmButton from "./ConfirmButton.svelte";
-    import { isLinkLocked } from "#lib/utils/manage.js";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { NEUTRAL_BADGE } from "#lib/config/badges.js";
     import { manager } from "#lib/state/manager.svelte.js";
+    import { isLinkLocked, isUnderReview } from "#lib/utils/manage.js";
 
     let {
         link,
@@ -55,7 +55,7 @@
             return null;
         }
 
-        return link.reported ? m.manage_detach_locked_reported() : m.manage_detach_locked_disabled();
+        return isUnderReview( link ) ? m.manage_detach_locked_reported() : m.manage_detach_locked_disabled();
     } );
 
     let isConfirming = $state( false );

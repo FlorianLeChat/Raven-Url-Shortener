@@ -40,8 +40,9 @@ class Report
     public ReportSource $source = ReportSource::Visitor;
 
     /**
-     * Target URL the daily check suspected, null for the report of a visitor. Once the report is rejected, the check
-     *  leaves the link alone only while it keeps that URL (see LinkThreatScan).
+     * Target URL of the link when it was reported, null for a report older than this field. The owner may change the URL
+     *  before the review, so the administrator reads the reported one. Once a report of the daily check is rejected, the
+     *  check leaves the link alone only while it keeps that URL (see LinkThreatScan).
      *
      * @author Claude
      */

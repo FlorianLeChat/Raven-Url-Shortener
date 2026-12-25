@@ -7,11 +7,14 @@ namespace App\Domain\Instance\Service;
 use DateTimeImmutable;
 use Random\RandomException;
 use App\Domain\Shared\Caller;
+use App\Domain\Shared\Message;
 use App\Domain\Shared\ValidationFailed;
+use App\Domain\Link\Port\LinkRepository;
 use App\Domain\Link\ValueObject\LinkOptions;
 use App\Domain\Instance\Exception\MqttDisabled;
 use App\Domain\Instance\Entity\InstanceSettings;
 use App\Domain\Instance\Exception\WebhooksDisabled;
+use App\Domain\Instance\Exception\ExpirationDisabled;
 use App\Domain\Instance\Exception\LinkCreationDisabled;
 use App\Domain\Instance\Port\InstanceSettingsRepository;
 use App\Domain\Instance\ValueObject\InstanceSettingsUpdate;
@@ -26,6 +29,7 @@ final readonly class InstanceSettingsService
 {
     public function __construct(
         private InstanceSettingsRepository $repository,
+        private LinkRepository $linkRepository,
         private SafeBrowsingKeyCheck $safeBrowsingKeyCheck
     ) {
     }
@@ -42,7 +46,8 @@ final readonly class InstanceSettingsService
 
     /**
      * Applies the changes of the administrator, keeps the other settings, and saves them (see
-     *  InstanceSettings::apply()), once Google accepted a new Safe Browsing key.
+     *  InstanceSettings::apply()), once Google accepted a new Safe Browsing key. New rules of the reports then lock or
+     *  release the links that hold some.
      *
      * @throws ValidationFailed
      * @throws RandomException
@@ -58,6 +63,10 @@ final readonly class InstanceSettingsService
         $settings->updatedAt = new DateTimeImmutable();
 
         $this->repository->save($settings);
+
+        if ($update->reports !== null) {
+            $this->linkRepository->updateReported();
+        }
 
         return $settings;
     }
@@ -101,6 +110,35 @@ final readonly class InstanceSettingsService
     {
         if (!$caller->isAdmin && !$this->repository->get()->mqtt) {
             throw new MqttDisabled();
+        }
+    }
+
+    /**
+     * Refuses to give a link an expiration date while the expiration is closed, or one further than the administrator
+     *  allows (see LinkSettings::$expirationDays), except to the administrator. Removing a date stays possible, and the
+     *  links that hold one still expire.
+     *
+     * @throws ExpirationDisabled
+     * @throws ValidationFailed When the date is too far.
+     *
+     * @author Claude
+     */
+    public function ensureExpiration(Caller $caller, ?DateTimeImmutable $expiresAt): void
+    {
+        if ($expiresAt === null || $caller->isAdmin) {
+            return;
+        }
+
+        $links = $this->repository->get()->links;
+
+        if (!$links->expiration) {
+            throw new ExpirationDisabled();
+        }
+
+        if ($expiresAt->getTimestamp() > time() + $links->expirationDays * 86_400) {
+            $message = new Message('expiration_too_far', ['%days%' => $links->expirationDays], 'instance');
+
+            throw ValidationFailed::single('expiresAt', 'NOT_IN_RANGE_ERROR', $expiresAt, $message);
         }
     }
 

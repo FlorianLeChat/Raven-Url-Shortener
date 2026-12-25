@@ -1,5 +1,5 @@
 import type { Page, Route } from "@playwright/test";
-import { api, test, expect, LINK_ID, linkBody, fulfillError, instanceBody, serveStatistics } from "./fixtures.js";
+import { api, test, expect, LINK_ID, linkBody, pageBody, fulfillError, instanceBody, serveStatistics } from "./fixtures.js";
 
 /**
  * Administrator key of the mocked instance.
@@ -71,10 +71,11 @@ test( "Lets the administrator review the reports and the trust requests, each de
     const decisions: unknown[] = [];
     let isListDown = true;
     let isRefused = true;
-    const report = { ...waiting( "0001", "phishing", "The page copies the login form of my bank." ), email: "jane@example.org", source: "visitor" };
+    const report = { ...waiting( "0001", "phishing", "The page copies the login form of my bank." ), email: "jane@example.org", suspectedUrl: "https://phishing.example.net/login", source: "visitor" };
     const otherReport = {
         ...waiting( "0002", "harmless", "Google Safe Browsing suspects the target address: malware." ),
         email: null,
+        suspectedUrl: null,
         source: "safe_browsing"
     };
     const request = waiting( "0003", "handbook", "My own documentation, linked from my website." );
@@ -98,7 +99,7 @@ test( "Lets the administrator review the reports and the trust requests, each de
 
     await serveSearch( page );
     await serveStatistics( page );
-    await page.route( api( "/v1/report?status=pending" ), async ( route ) =>
+    await page.route( `${ api( "/v1/report" ) }?*`, async ( route ) =>
     {
         if ( isListDown )
         {
@@ -107,9 +108,9 @@ test( "Lets the administrator review the reports and the trust requests, each de
             return;
         }
 
-        await route.fulfill( { json: [ report, otherReport ] } );
+        await route.fulfill( { json: pageBody( [ report, otherReport ] ) } );
     } );
-    await page.route( api( "/v1/trust-request?status=pending" ), ( route ) => route.fulfill( { json: [ request ] } ) );
+    await page.route( `${ api( "/v1/trust-request" ) }?*`, ( route ) => route.fulfill( { json: pageBody( [ request ] ) } ) );
     await page.route( api( "/v1/report/*" ), review );
     await page.route( api( "/v1/trust-request/*" ), review );
 
@@ -120,7 +121,7 @@ test( "Lets the administrator review the reports and the trust requests, each de
     await page.getByRole( "button", { name: "Try again" } ).click();
     await expect( page.getByRole( "tab", { name: "To review (3)" } ) ).toHaveAttribute( "aria-selected", "true" );
 
-    await page.getByRole( "tab", { name: "Instance" } ).click();
+    await page.getByRole( "tab", { name: "Statistics" } ).click();
     await page.getByRole( "button", { name: "Review them" } ).click();
 
     const reports = page.getByRole( "region", { name: "Reports" } );
@@ -132,6 +133,10 @@ test( "Lets the administrator review the reports and the trust requests, each de
     await expect( row.getByText( "The page copies the login form of my bank." ) ).toBeVisible();
     await expect( row.getByText( "The outcome goes to jane@example.org." ) ).toBeVisible();
     await expect( row.getByRole( "link", { name: "Open the target address (opens in a new tab)" } ) ).toHaveAttribute( "target", "_blank" );
+
+    await expect( row.getByText( "https://phishing.example.net/login" ) ).toBeVisible();
+    await expect( row.getByRole( "link", { name: "Open the reported address (opens in a new tab)" } ) ).toHaveAttribute( "href", "https://phishing.example.net/login" );
+    await expect( reports.getByText( "The address has changed since the report. The reported one was:" ) ).toHaveCount( 1 );
 
     await expect( row.getByText( "Google Safe Browsing", { exact: true } ) ).toHaveCount( 0 );
     await expect( reports.getByRole( "listitem" ).filter( { hasText: "harmless" } ).getByText( "Google Safe Browsing", { exact: true } ) ).toBeVisible();
@@ -156,7 +161,7 @@ test( "Lets the administrator review the reports and the trust requests, each de
 
     await expect( reports.getByRole( "link", { name: "Advisory provided by Google (opens in a new tab)" } ) ).toBeVisible();
     await reports.getByRole( "button", { name: "Keep and trust it" } ).click();
-    await expect( reports.getByText( "Google will not check this link while it is trusted." ) ).toBeVisible();
+    await expect( reports.getByText( "Google will not check this address again for 30 days, unless the link gets another one." ) ).toBeVisible();
     await reports.getByRole( "button", { name: "Confirm the decision" } ).click();
     await expect( reports.getByText( "No report is waiting. The nest is quiet." ) ).toBeVisible();
 
@@ -171,6 +176,56 @@ test( "Lets the administrator review the reports and the trust requests, each de
         { status: "rejected", trusted: true },
         { status: "accepted" }
     ] );
+} );
+
+test( "Reads a long queue by page, brings the next reports up after a decision and leaves an emptied page", async ( { page } ) =>
+{
+    const queue = Array.from( { length: 22 }, ( _, index ) =>
+    {
+        const number = String( index + 1 ).padStart( 4, "0" );
+
+        return { ...waiting( number, `report-${ number }`, "Spam." ), email: null, source: "visitor" };
+    } );
+
+    await serveSearch( page );
+    await page.route( `${ api( "/v1/report" ) }?*`, async ( route ) =>
+    {
+        const pageNumber = Number( new URL( route.request().url() ).searchParams.get( "page" ) );
+
+        await route.fulfill( { json: pageBody( queue, pageNumber ) } );
+    } );
+    await page.route( api( "/v1/report/*" ), async ( route ) =>
+    {
+        const index = queue.findIndex( ( { id } ) => route.request().url().endsWith( id ) );
+        const [ reviewed ] = queue.splice( index, 1 );
+
+        await route.fulfill( { json: { ...reviewed, status: "rejected" } } );
+    } );
+
+    await signIn( page );
+    await page.getByRole( "tab", { name: "To review (22)" } ).click();
+
+    const reports = page.getByRole( "region", { name: "Reports" } );
+    const rows = reports.getByRole( "listitem" ).filter( { hasText: "report-" } );
+    const keep = async ( slug: string ): Promise<void> =>
+    {
+        await rows.filter( { hasText: slug } ).getByRole( "button", { name: "Keep the link" } ).click();
+        await reports.getByRole( "button", { name: "Confirm the decision" } ).click();
+        await expect( reports.getByText( `Report rejected: ${ slug } stays online.` ) ).toBeVisible();
+    };
+
+    await expect( rows ).toHaveCount( 20 );
+    await keep( "report-0001" );
+    await expect( rows.filter( { hasText: "report-0021" } ) ).toBeVisible();
+    await expect( rows ).toHaveCount( 20 );
+
+    await reports.getByRole( "button", { name: "2", exact: true } ).click();
+    await expect( rows ).toHaveCount( 1 );
+    await expect( reports.getByText( "Page 2 of 2" ) ).toBeVisible();
+    await keep( "report-0022" );
+    await expect( rows ).toHaveCount( 20 );
+    await expect( reports.getByText( "Page 2 of 2" ) ).toHaveCount( 0 );
+    await expect( page.getByRole( "tab", { name: "To review (20)" } ) ).toBeVisible();
 } );
 
 test( "Filters the links by state, then enables, disables or deletes several of them at once", async ( { page } ) =>
@@ -282,13 +337,8 @@ test( "Leads to each group of settings, takes back what is not saved and tests t
     isInstanceDown = false;
     await page.getByRole( "button", { name: "Try again" } ).click();
 
-    const webhooks = page.getByRole( "checkbox", { name: "Webhooks" } );
-
-    await webhooks.press( "Space" );
-    await expect( page.getByRole( "listitem" ).filter( { has: webhooks } ).getByText( "Saved." ) ).toBeVisible();
-
-    await page.getByRole( "navigation", { name: "Go to a group of settings" } ).getByRole( "link", { name: "Mail server" } ).click();
-    await expect( page.getByRole( "heading", { name: "Mail server" } ) ).toBeFocused();
+    await page.getByRole( "navigation", { name: "Go to a section of the settings" } ).getByRole( "link", { name: "Mail and notifications" } ).click();
+    await expect( page.getByRole( "heading", { name: "Mail and notifications" } ) ).toBeFocused();
 
     const port = page.getByRole( "spinbutton", { name: "Port", exact: true } );
     const save = page.getByRole( "button", { name: "Save the settings" } );
@@ -328,7 +378,9 @@ test( "Turns Google Safe Browsing on with its key, once the key is given", async
             return;
         }
 
-        const { safeBrowsing } = route.request().postDataJSON() as { safeBrowsing: { apiKey: string | null; blockWhenUnavailable: boolean } };
+        const { safeBrowsing } = route.request().postDataJSON() as {
+            safeBrowsing: { apiKey: string | null; checksPerClient: number; blockWhenUnavailable: boolean };
+        };
 
         bodies.push( safeBrowsing );
 
@@ -339,15 +391,16 @@ test( "Turns Google Safe Browsing on with its key, once the key is given", async
             return;
         }
 
-        const saved = { enabled: true, hasApiKey: true, blockWhenUnavailable: safeBrowsing.blockWhenUnavailable };
+        const { checksPerClient, blockWhenUnavailable } = safeBrowsing;
+        const saved = { enabled: true, hasApiKey: true, blockWhenUnavailable, checksPerClient };
 
         await route.fulfill( { json: { ...instance, settings: { ...instance.settings, safeBrowsing: saved } } } );
     } );
 
     await signIn( page );
     await page.getByRole( "tab", { name: "Settings" } ).click();
-    await page.getByRole( "navigation", { name: "Go to a group of settings" } ).getByRole( "link", { name: "Google Safe Browsing" } ).click();
-    await expect( page.getByRole( "heading", { name: "Google Safe Browsing" } ) ).toBeFocused();
+    await page.getByRole( "navigation", { name: "Go to a section of the settings" } ).getByRole( "link", { name: "Protection" } ).click();
+    await expect( page.getByRole( "heading", { name: "Protection" } ) ).toBeFocused();
 
     const key = page.getByRole( "textbox", { name: "Google API key" } );
     const block = page.getByRole( "checkbox", { name: "Refuse an address when Google cannot check it" } );
@@ -362,14 +415,15 @@ test( "Turns Google Safe Browsing on with its key, once the key is given", async
     await expect( key ).toBeFocused();
 
     await key.fill( "test-key" );
+    await page.getByRole( "spinbutton", { name: "Google checks per visitor" } ).fill( "50" );
     await block.press( "Space" );
     await save.click();
     await expect( page.getByText( "One is saved and never shown again. Leave the field empty to keep it." ) ).toBeVisible();
     await expect( key ).toHaveValue( "" );
     await expect( block ).not.toBeChecked();
     expect( bodies ).toEqual( [
-        { enabled: true, apiKey: null, blockWhenUnavailable: true },
-        { enabled: true, apiKey: "test-key", blockWhenUnavailable: false }
+        { enabled: true, apiKey: null, blockWhenUnavailable: true, checksPerClient: 200 },
+        { enabled: true, apiKey: "test-key", blockWhenUnavailable: false, checksPerClient: 50 }
     ] );
 } );
 
@@ -424,10 +478,6 @@ test( "Keeps the name of the link above its tabs, fills its dates with the prese
         }
     }
 
-    await page.getByRole( "button", { name: "Share" } ).click();
-    await expect( page.getByRole( "dialog", { name: "Share docs" } ).getByRole( "link", { name: "Bluesky" } ) ).toBeVisible();
-    await page.keyboard.press( "Escape" );
-
     await expect( page.getByText( "The webhook and the MQTT broker of this link are changed through the API." ) ).toBeVisible();
     await page.getByRole( "button", { name: "1 week" } ).click();
     await page.getByLabel( "Expiry date", { exact: true } ).press( "Enter" );
@@ -437,4 +487,98 @@ test( "Keeps the name of the link above its tabs, fills its dates with the prese
 
     await page.getByRole( "spinbutton", { name: "Visit limit" } ).fill( "0" );
     await expect( page.getByText( "From 1 to 1,000,000." ) ).toBeVisible();
+} );
+
+test( "Saves the rules of the links with every group, and releases a slug at once", async ( { page } ) =>
+{
+    const saved: Record<string, unknown>[] = [];
+    const released: unknown[] = [];
+
+    await serveSearch( page );
+    await page.route( api( "/v1/instance" ), async ( route ) =>
+    {
+        if ( route.request().method() === "PATCH" )
+        {
+            saved.push( route.request().postDataJSON() as Record<string, unknown> );
+        }
+
+        await route.fulfill( { json: instanceBody( {}, { admin: true } ) } );
+    } );
+    await page.route( api( "/v1/slug/release" ), async ( route ) =>
+    {
+        const body = route.request().postDataJSON() as { slug: string };
+
+        released.push( body );
+
+        if ( body.slug === "free" )
+        {
+            await fulfillError( route, 409, "No link gave up this slug: it is free, or a link uses it." );
+
+            return;
+        }
+
+        await route.fulfill( { status: 204 } );
+    } );
+
+    await signIn( page );
+    await page.getByRole( "tab", { name: "Settings" } ).click();
+    await expect( page.getByRole( "checkbox", { name: "Expiry dates" } ) ).toBeChecked();
+
+    const slug = page.getByRole( "textbox", { name: "Slug to release" } );
+    const release = page.getByRole( "button", { name: "Release", exact: true } );
+
+    await expect( release ).toBeDisabled();
+    await slug.fill( "free" );
+    await release.click();
+    await expect( page.getByText( "No link gave up this slug: it is free, or a link uses it." ) ).toBeVisible();
+    await expect( slug ).toHaveAttribute( "aria-invalid", "true" );
+    await slug.fill( "old-slug" );
+    await release.click();
+    await expect( page.getByText( "old-slug can be used again." ) ).toBeVisible();
+    await expect( slug ).toHaveValue( "" );
+    await expect( page.getByRole( "button", { name: "Save the settings" } ) ).toBeDisabled();
+
+    await page.getByRole( "textbox", { name: "Accepted HTTP codes" } ).fill( "200-299\n403" );
+    await page.getByRole( "textbox", { name: "Domains", exact: true } ).fill( "example.org" );
+    await page.getByRole( "spinbutton", { name: "Links per visitor", exact: true } ).fill( "20" );
+    await page.getByRole( "spinbutton", { name: "Addresses per submission" } ).fill( "15" );
+    await page.getByRole( "spinbutton", { name: "Shortest chosen slug" } ).fill( "3" );
+    await page.getByRole( "spinbutton", { name: "Validity, in months" } ).fill( "6" );
+    await page.getByRole( "spinbutton", { name: "Pending reports on a trusted link" } ).fill( "4" );
+    await page.getByRole( "checkbox", { name: "Freeze a reported link for its creator" } ).uncheck();
+    await page.getByRole( "spinbutton", { name: "Days kept" } ).fill( "90" );
+    await page.getByRole( "spinbutton", { name: "Days without a visit" } ).fill( "180" );
+    await page.getByRole( "spinbutton", { name: "Length of a random slug" } ).fill( "12" );
+    await page.getByRole( "spinbutton", { name: "Longest time before expiry, in days" } ).fill( "60" );
+    await page.getByRole( "spinbutton", { name: "Wrong tries per visitor" } ).fill( "4" );
+    await page.getByRole( "spinbutton", { name: "Wrong tries for everyone" } ).fill( "40" );
+    await page.getByRole( "spinbutton", { name: "Passwords checked a minute" } ).fill( "50" );
+    await page.getByRole( "spinbutton", { name: "Days a reviewed report is kept" } ).fill( "100" );
+    await page.getByRole( "spinbutton", { name: "Days the reporter's email address is kept" } ).fill( "5" );
+    await page.getByRole( "spinbutton", { name: "Days between two requests" } ).fill( "15" );
+    await page.getByRole( "spinbutton", { name: "Days a reviewed request is kept" } ).fill( "200" );
+    await expect( page.getByRole( "combobox", { name: "Applicable law" } ) ).toHaveValue( "FR" );
+    await page.getByRole( "combobox", { name: "Applicable law" } ).selectOption( "Belgium" );
+    await expect( page.getByRole( "textbox", { name: "Contact email address" } ) ).toHaveValue( "contact@raven.test" );
+    await page.getByRole( "textbox", { name: "Publisher" } ).fill( "Nest Association" );
+    await page.getByRole( "button", { name: "Save the settings" } ).click();
+    await expect( page.getByText( "Settings saved." ) ).toBeVisible();
+
+    expect( released ).toEqual( [ { slug: "free" }, { slug: "old-slug" } ] );
+    expect( saved ).toHaveLength( 1 );
+    expect( saved[ 0 ] ).toMatchObject( {
+        trustedDomains: [ "example.org" ],
+        linkQuotas: { perClient: 20, perBlock: 100, batchSize: 15 },
+        targetCheck: { enabled: true, acceptedStatuses: [ "200-299", "403" ], maxRedirects: 1 },
+        customSlugs: { minLength: 3, maxLength: 50, reuse: false },
+        managementKeys: { validityMonths: 6, graceDays: 30 },
+        reports: { lockingReports: 3, trustedMax: 4, freezeLinks: false, emailDays: 5, retentionDays: 100 },
+        randomSlugLength: 12,
+        expirationDays: 60,
+        rateLimits: { webhook: 60, passwordChecks: 50, passwordFailures: 4, linkPasswordFailures: 40 },
+        trustRequests: { delayDays: 15, retentionDays: 200 },
+        statistics: { retentionDays: 90, referrerHosts: 100 },
+        unvisitedLinks: { enabled: true, days: 180 },
+        legal: { publisher: "Nest Association", contact: "contact@raven.test", country: "BE", jurisdiction: "Paris" }
+    } );
 } );

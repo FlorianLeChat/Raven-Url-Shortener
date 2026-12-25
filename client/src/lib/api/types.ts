@@ -192,12 +192,14 @@ export type TrustRequest = TrustRequestSummary & {
 
 /**
  * Report with its link, as `GET /v1/report` lists it to the administrators: sent by a visitor, or opened by the daily
- * Safe Browsing check, which leaves no address.
+ * Safe Browsing check, which leaves no address. `suspectedUrl` is the target address at the time of the report, which the
+ * creator may have changed since, or null on an older report.
  *
  * @author Claude
  */
 export type LinkReport = TrustRequest & {
     email: string | null;
+    suspectedUrl: string | null;
     source: "visitor" | "safe_browsing";
 };
 
@@ -225,16 +227,23 @@ export type ManagedLink = Link & {
 };
 
 /**
- * Page of links answered by the search of the administrators, `GET /v1/link`.
+ * One page of a list of the API, with the number of items on every page.
  *
  * @author Claude
  */
-export type LinkPage = {
-    items: Link[];
+export type Page<T> = {
+    items: T[];
     total: number;
     page: number;
     pageSize: number;
 };
+
+/**
+ * Page of links answered by the search of the administrators, `GET /v1/link`.
+ *
+ * @author Claude
+ */
+export type LinkPage = Page<Link>;
 
 /**
  * Field of a link `PATCH /v1/link/{identifier}` changes.
@@ -331,6 +340,32 @@ export type InstanceFeatures = {
     linkCreation: boolean;
     webhooks: boolean;
     mqtt: boolean;
+    expiration: boolean;
+};
+
+/**
+ * Rules of the instance the website follows: the addresses of one submission, the length of a custom slug, how far
+ * ahead a link may expire, the wrong passwords a link accepts from an address, how long the reports and the email
+ * addresses of their authors are kept, how often a link may ask for trust and how long the request is kept, the
+ * lifetime of the management keys, how long the visits are kept and how long a link stays without a visit, `0` for
+ * ever.
+ *
+ * @author Claude
+ */
+export type InstanceLimits = {
+    batchSize: number;
+    slugMinLength: number;
+    slugMaxLength: number;
+    expirationDays: number;
+    passwordFailures: number;
+    reportEmailDays: number;
+    reportDays: number;
+    trustDelayDays: number;
+    trustDays: number;
+    keyValidityMonths: number;
+    keyGraceDays: number;
+    statisticsDays: number;
+    unvisitedDays: number;
 };
 
 /**
@@ -355,8 +390,24 @@ export type AnalyticsSettings = {
 };
 
 /**
- * Rate limits of the instance: requests per minute of each address, and events per minute of each destination of a
- * link, `0` for no limit.
+ * Facts the legal documents state about who runs the instance, each empty until the administrator gives it: the
+ * publisher, also responsible for the personal data, the address readers write to, the hosting company, the
+ * country whose law governs the terms of use, as a code of two letters, and the city whose courts settle a dispute.
+ *
+ * @author Claude
+ */
+export type LegalSettings = {
+    publisher: string;
+    contact: string;
+    host: string;
+    country: string;
+    jurisdiction: string;
+};
+
+/**
+ * Rate limits of the instance: requests per minute of each address, events per minute of each destination of a link,
+ * `0` for no limit, link passwords checked per minute for each address, then wrong ones in 15 minutes from an address
+ * on a link and on the link in all.
  *
  * @author Claude
  */
@@ -365,6 +416,49 @@ export type RateLimitSettings = {
     readApi: number;
     writeApi: number;
     webhook: number;
+    passwordChecks: number;
+    passwordFailures: number;
+    linkPasswordFailures: number;
+};
+
+/**
+ * Rules of the links the administrator sets: how many are created and checked over 24 hours, how their address is
+ * checked, which domains they are trusted on, the length of their slug, the lifetime of their management key, what
+ * their reports do, what their statistics keep and how long they stay without a visit.
+ *
+ * @author Claude
+ */
+export type LinkRuleSettings = {
+    expirationDays: number;
+    mqttTlsPortsOnly: boolean;
+    maxLinksPerKey: number;
+    randomSlugLength: number;
+    reservedSlugs: string[];
+    trustedDomains: string[];
+    linkQuotas: {
+        perClient: number;
+        perBlock: number;
+        perSite: number;
+        perClientSite: number;
+        checksPerClient: number;
+        checksPerBlock: number;
+        batchSize: number;
+    };
+    targetCheck: { enabled: boolean; acceptedStatuses: string[]; maxRedirects: number };
+    customSlugs: { minLength: number; maxLength: number; reuse: boolean };
+    managementKeys: { validityMonths: number; graceDays: number };
+    reports: {
+        clientDays: number;
+        perClientDaily: number;
+        lockingReports: number;
+        trustedMax: number;
+        lockOnThreat: boolean;
+        freezeLinks: boolean;
+        emailDays: number;
+        retentionDays: number;
+    };
+    statistics: { retentionDays: number; referrerHosts: number };
+    unvisitedLinks: { enabled: boolean; days: number };
 };
 
 /**
@@ -373,13 +467,12 @@ export type RateLimitSettings = {
  *
  * @author Claude
  */
-export type InstanceAdminSettings = {
+export type InstanceAdminSettings = LinkRuleSettings & {
     frontendUrl: string;
-    mqttTlsPortsOnly: boolean;
-    maxLinksPerKey: number;
     privateApi: { enabled: boolean; allowedOrigins: string[]; hasKey: boolean };
-    safeBrowsing: { enabled: boolean; hasApiKey: boolean; blockWhenUnavailable: boolean };
+    safeBrowsing: { enabled: boolean; hasApiKey: boolean; blockWhenUnavailable: boolean; checksPerClient: number };
     rateLimits: RateLimitSettings;
+    trustRequests: { delayDays: number; retentionDays: number };
     smtp: {
         enabled: boolean;
         host: string;
@@ -416,18 +509,18 @@ export type InstanceAdminSettings = {
  *
  * @author Claude
  */
-export type InstanceSettingsInput = {
+export type InstanceSettingsInput = LinkRuleSettings & {
     frontendUrl: string;
-    mqttTlsPortsOnly: boolean;
-    maxLinksPerKey: number;
     captcha: { enabled: boolean };
     privateApi: { enabled: boolean; allowedOrigins: string[]; key: string | null };
-    safeBrowsing: { enabled: boolean; apiKey: string | null; blockWhenUnavailable: boolean };
+    safeBrowsing: { enabled: boolean; apiKey: string | null; blockWhenUnavailable: boolean; checksPerClient: number };
     rateLimits: RateLimitSettings;
+    trustRequests: { delayDays: number; retentionDays: number };
     smtp: Omit<InstanceAdminSettings[ "smtp" ], "hasPassword"> & { password: string | null };
     operatorWebhook: Omit<InstanceAdminSettings[ "operatorWebhook" ], "hasSecret"> & { secret: string | null };
     operatorMqtt: Omit<InstanceAdminSettings[ "operatorMqtt" ], "hasPassword"> & { password: string | null };
     analytics: AnalyticsSettings;
+    legal: LegalSettings;
 };
 
 /**
@@ -440,8 +533,10 @@ export type Instance = {
     initialized: boolean;
     version: string;
     features: InstanceFeatures;
+    limits: InstanceLimits;
     captcha: { enabled: boolean };
     analytics: AnalyticsSettings;
+    legal: LegalSettings;
     caller: { admin: boolean; capabilities: string[] };
     updatedAt: ApiDate | null;
     settings?: InstanceAdminSettings;

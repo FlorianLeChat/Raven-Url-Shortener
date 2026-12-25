@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Responder;
 
+use App\Domain\Shared\Page;
 use App\Domain\Trust\Entity\TrustRequest;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -67,14 +68,14 @@ final readonly class TrustRequestResponder
     }
 
     /**
-     * Answers the requests listed.
+     * Answers a page of the requests listed, with their number on every page.
      *
-     * @param TrustRequest[] $requests
+     * @param Page<TrustRequest> $page
      *
      * @author Claude
      */
-    public function list(array $requests): JsonResponse
+    public function page(Page $page): JsonResponse
     {
-        return new JsonResponse(array_map(self::normalize(...), $requests), Response::HTTP_OK);
+        return new JsonResponse(PageNormalizer::normalize($page, self::normalize(...)), Response::HTTP_OK);
     }
 }

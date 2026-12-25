@@ -14,6 +14,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use App\Domain\Report\Factory\ReportFactory;
 use App\Tests\Mock\HttpClientResponseFactory;
 use Symfony\Component\Console\Command\Command;
+use App\Domain\Instance\Entity\InstanceSettings;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -72,7 +73,6 @@ final class LinkThreatScanTest extends KernelTestCase
         $report->source = ReportSource::SafeBrowsing;
         $report->suspectedUrl = $link->url;
         $report->reviewedAt = new DateTimeImmutable($reviewedAt);
-        $link->reported = false;
 
         $this->entityManager->persist($report);
 
@@ -110,10 +110,11 @@ final class LinkThreatScanTest extends KernelTestCase
         $output = $this->tester->getDisplay();
 
         self::assertStringContainsString("Reported shortcut 'suspected' to suspected.example.com", $output);
+        self::assertStringContainsString("Reported shortcut 'trusted'", $output);
         self::assertStringContainsString("Reported shortcut 'cleared-long-ago'", $output);
         self::assertStringContainsString("Reported shortcut 'cleared-then-changed'", $output);
         self::assertStringNotContainsString('token=', $output);
-        self::assertStringContainsString('[OK] Checked 504 link(s): 3 reported.', $output);
+        self::assertStringContainsString('[OK] Checked 506 link(s): 4 reported.', $output);
         self::assertCount(2, self::getContainer()->get(HttpClientResponseFactory::class)->requests);
 
         $link = $this->entityManager->getRepository(Link::class)->findOneBy(['slug' => 'suspected']);
@@ -124,11 +125,16 @@ final class LinkThreatScanTest extends KernelTestCase
         self::assertSame(ReportStatus::Pending, $report->status);
         self::assertSame(ReportSource::SafeBrowsing, $report->source);
         self::assertSame($link->url, $report->suspectedUrl);
+
+        $trustedLink = $this->entityManager->getRepository(Link::class)->findOneBy(['slug' => 'trusted']);
+
+        self::assertFalse($trustedLink->trusted);
+        self::assertTrue($trustedLink->isUnderReview());
         self::assertSame('Google Safe Browsing suspects the target address: phishing.', $report->reason);
 
         $this->tester->execute([]);
 
-        self::assertStringContainsString('[OK] Checked 501 link(s): 0 reported.', $this->tester->getDisplay());
+        self::assertStringContainsString('[OK] Checked 502 link(s): 0 reported.', $this->tester->getDisplay());
     }
 
     /**
@@ -151,7 +157,7 @@ final class LinkThreatScanTest extends KernelTestCase
     {
         self::changeSafeBrowsing();
 
-        $this->addSafeLinks(498);
+        $this->addSafeLinks(497);
         $this->entityManager->flush();
         $this->entityManager->clear();
 
@@ -192,5 +198,23 @@ final class LinkThreatScanTest extends KernelTestCase
         self::assertSame(Command::FAILURE, $this->tester->execute([]));
         self::assertStringContainsString('gave no answer for 1500 link(s).', $this->tester->getDisplay());
         self::assertCount(3, self::getContainer()->get(HttpClientResponseFactory::class)->requests);
+    }
+
+    public function testReportCountsAsAnyOther(): void
+    {
+        self::changeSafeBrowsing();
+        self::changeSettings(static function (InstanceSettings $settings): void {
+            $settings->links->reports->lockOnThreat = false;
+        });
+
+        $this->addSuspectedLink('suspected');
+        $this->entityManager->flush();
+        $this->entityManager->clear();
+        $this->tester->execute([]);
+
+        $link = $this->entityManager->getRepository(Link::class)->findOneBy(['slug' => 'suspected']);
+
+        self::assertFalse($link->reported);
+        self::assertSame(1, $this->entityManager->getRepository(Report::class)->count(['link' => $link]));
     }
 }

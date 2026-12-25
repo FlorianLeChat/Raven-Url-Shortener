@@ -3,11 +3,10 @@
      * Bottom bar of the site, worded as on the Next.js site: the copyright with the version of the API, once it
      * answered, the credit to the developer on its own line, the way to the server page for a reader who hosts the API
      * and has not connected it yet, and the links to the report page, to the links the visitor trusts and to the three
-     * legal documents. The ALTCHA notice shows on the pages that run the anti-robot check alone, when the
-     * administrator turned it on. Its content sits in the page column, like the header, the
-     * legal links beside the lines from 1024px and under them on smaller screens, where French would squeeze both. The
-     * legal links are 44px tall on a phone and 24px from 640px, the smallest target WCAG accepts without counting the
-     * gaps.
+     * legal documents. The ALTCHA notice shows on the pages that run the anti-robot check alone, when the administrator
+     * turned it on. Its content sits in the page column, like the header, the legal links beside the lines from 1024px
+     * and under them on smaller screens, where French would squeeze both, in two columns on a phone. The legal links
+     * are 44px tall on a phone and 24px from 640px, the smallest target WCAG accepts without counting the gaps.
      *
      * @author Claude
      */
@@ -68,7 +67,7 @@
             {#if server.chosen === null}
                 <P class="text-sm text-zinc-600 dark:text-zinc-400">
                     {m.footer_server()}
-                    <A class="inline-block font-medium text-primary-700 max-sm:py-2 dark:text-primary-400" href={resolve( "/server" )}>
+                    <A class="inline font-medium whitespace-nowrap text-primary-700 max-sm:py-2 dark:text-primary-400" href={resolve( "/server" )}>
                         {m.footer_server_link()}
                     </A>
                 </P>
@@ -88,7 +87,7 @@
         </div>
 
         <nav class="lg:max-w-1/2 lg:shrink-0" aria-label={m.footer_navigation()}>
-            <FooterLinkGroup class="flex flex-wrap gap-x-5 gap-y-0 text-zinc-600 sm:gap-y-1 lg:justify-end dark:text-zinc-400">
+            <FooterLinkGroup class="flex flex-wrap gap-x-5 gap-y-0 max-sm:grid max-sm:grid-cols-2 text-zinc-600 sm:gap-y-1 lg:justify-end dark:text-zinc-400">
                 {#each links as link ( link.path )}
                     <FooterLink
                         class="me-0 md:me-0"

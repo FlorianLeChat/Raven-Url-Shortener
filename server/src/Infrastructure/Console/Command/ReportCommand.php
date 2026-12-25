@@ -38,9 +38,9 @@ final class ReportCommand extends Command
     private const string DATE_FORMAT = 'Y-m-d H:i:s T';
 
     /**
-     * Characters of the reason shown in the table: a reason holds up to 500.
+     * Characters of the reported URL and of the reason shown in the table: they hold up to 2,048 and 500.
      */
-    private const int REASON_WIDTH = 60;
+    private const int COLUMN_WIDTH = 60;
 
     public function __construct(
         private readonly ReviewReportService $service,
@@ -103,13 +103,14 @@ final class ReportCommand extends Command
             $report->id,
             $report->link->slug,
             $report->source->value,
-            mb_strimwidth($report->reason, 0, self::REASON_WIDTH, '...'),
+            mb_strimwidth($report->suspectedUrl ?? '-', 0, self::COLUMN_WIDTH, '...'),
+            mb_strimwidth($report->reason, 0, self::COLUMN_WIDTH, '...'),
             $report->email ?? '-',
             $report->status->value,
             $report->createdAt->format(self::DATE_FORMAT)
         ], $this->repository->findBy($criteria, ['createdAt' => 'DESC']));
 
-        $io->table(['Id', 'Link', 'Source', 'Reason', 'Email', 'Status', 'Created'], $rows);
+        $io->table(['Id', 'Link', 'Source', 'Reported URL', 'Reason', 'Email', 'Status', 'Created'], $rows);
 
         return Command::SUCCESS;
     }

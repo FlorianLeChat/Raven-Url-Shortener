@@ -25,12 +25,19 @@ final class RateLimitSettings
     public const int MAX_LIMIT = 100_000;
 
     /**
+     * Highest number of passwords an administrator may let one client send: each costs a bcrypt computation.
+     *
+     * @author Claude
+     */
+    private const int MAX_PASSWORDS = 1_000;
+
+    /**
      * Whether the read and write requests of each client are limited.
      *
      * @author Claude
      */
-    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
-    public bool $enabled = false;
+    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => true])]
+    public bool $enabled = true;
 
     #[ORM\Column(type: Types::INTEGER, options: ['default' => 60])]
     #[Assert\Range(min: 1, max: self::MAX_LIMIT)]
@@ -48,4 +55,34 @@ final class RateLimitSettings
     #[ORM\Column(type: Types::INTEGER, options: ['default' => 60])]
     #[Assert\Range(min: 0, max: self::MAX_LIMIT)]
     public int $webhook = 60;
+
+    /**
+     * Link passwords checked in a minute for a client, right or wrong, over every link. Like the two limits below, it
+     *  applies whether the requests are limited or not (see LinkPasswordGuard).
+     *
+     * @author Claude
+     */
+    #[ORM\Column(type: Types::INTEGER, options: ['default' => 20])]
+    #[Assert\Range(min: 1, max: self::MAX_PASSWORDS)]
+    public int $passwordChecks = 20;
+
+    /**
+     * Wrong passwords a client sends to a link in 15 minutes before the link refuses it. Below the limit of the link,
+     *  or a single client could lock the link for its other visitors.
+     *
+     * @author Claude
+     */
+    #[ORM\Column(type: Types::INTEGER, options: ['default' => 10])]
+    #[Assert\Range(min: 1, max: self::MAX_PASSWORDS)]
+    #[Assert\LessThan(propertyPath: 'linkPasswordFailures')]
+    public int $passwordFailures = 10;
+
+    /**
+     * Wrong passwords a link receives in 15 minutes, from all the clients, before it refuses everyone.
+     *
+     * @author Claude
+     */
+    #[ORM\Column(type: Types::INTEGER, options: ['default' => 100])]
+    #[Assert\Range(min: 2, max: self::MAX_LIMIT)]
+    public int $linkPasswordFailures = 100;
 }

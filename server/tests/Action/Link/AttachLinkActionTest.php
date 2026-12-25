@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Action\Link;
 
+use DateInterval;
 use DateTimeImmutable;
 use App\Tests\TestHelperTrait;
 use App\Domain\Link\Entity\Link;
@@ -51,7 +52,7 @@ final class AttachLinkActionTest extends WebTestCase
     private function createTargetKey(string $expiresAt = '+1 month'): string
     {
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
-        $apiKey = LinkApiKeyFactory::create();
+        $apiKey = LinkApiKeyFactory::create(new DateInterval('P3M'));
         $apiKey->expiresAt = new DateTimeImmutable($expiresAt);
         $entityManager->getRepository(Link::class)->findOneBy(['slug' => 'test4'])->apiKey = $apiKey;
         $entityManager->flush();

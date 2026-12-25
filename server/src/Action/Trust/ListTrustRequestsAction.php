@@ -33,15 +33,17 @@ final class ListTrustRequestsAction extends AbstractController
     }
 
     /**
-     * Answers the requests of the `status` query parameter, `pending` when it is missing and every request when
+     * Answers the page of the `page` query parameter, the first by default, of the requests of the `status` query parameter, `pending` when it is missing and every request when
      *  it is empty.
      *
      * @author Claude
      */
-    public function __invoke(#[MapQueryParameter] string $status = 'pending'): JsonResponse
-    {
-        $requests = $this->service->listRequests(ReviewTrustRequestService::parseStatus($status));
+    public function __invoke(
+        #[MapQueryParameter] string $status = 'pending',
+        #[MapQueryParameter] int $page = 1
+    ): JsonResponse {
+        $requests = $this->service->listRequests(ReviewTrustRequestService::parseStatus($status), $page);
 
-        return $this->responder->list($requests);
+        return $this->responder->page($requests);
     }
 }

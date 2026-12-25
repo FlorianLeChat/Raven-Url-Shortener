@@ -11,6 +11,7 @@
     import * as m from "#lib/locales/messages.js";
     import Alert from "flowbite-svelte/Alert.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
+    import { keyValidity } from "#lib/utils/limits.js";
     import { ISSUED_KEYS_ID } from "#lib/config/manage.js";
     import { saveIssuedKeys } from "#lib/utils/secrets.js";
     import SecretRow from "#lib/components/results/SecretRow.svelte";
@@ -71,11 +72,11 @@
 
 <div id={ISSUED_KEYS_ID} class="scroll-mt-24" role="group" tabindex="-1" aria-label={m.manage_issued_keys()}>
     {#if rotated.length > 0}
-        {@render keys( m.manage_key_issued_title(), isAdmin ? m.manage_key_issued_text_admin() : m.manage_key_issued_text(), "rotated", rotated )}
+        {@render keys( m.manage_key_issued_title(), isAdmin ? m.manage_key_issued_text_admin( { validity: keyValidity() } ) : m.manage_key_issued_text( { validity: keyValidity() } ), "rotated", rotated )}
     {/if}
 
     {#if detached.length > 0}
-        {@render keys( m.manage_detached_title(), isAdmin ? m.manage_detached_text_admin() : m.manage_detached_text(), "detached", detached )}
+        {@render keys( m.manage_detached_title(), isAdmin ? m.manage_detached_text_admin( { validity: keyValidity() } ) : m.manage_detached_text( { validity: keyValidity() } ), "detached", detached )}
     {/if}
 
     {#if access.length > 0}

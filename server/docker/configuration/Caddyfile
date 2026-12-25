@@ -31,6 +31,7 @@
 
     php_server {
         resolve_root_symlink false
+        request_body_timeout 10s
 
         try_files {path} {path}/index.html index.php
 
