@@ -1,0 +1,20 @@
+name: raven-url-shortener-performance
+
+services:
+    k6:
+        image: grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
+        volumes:
+            - ./performance:/scripts:ro
+        cap_drop:
+            - ALL
+        env_file:
+            - path: ./performance/.env
+            - path: ./performance/.env.local
+              required: false
+        environment:
+            K6_NO_USAGE_REPORT: "true"
+        working_dir: /scripts
+        extra_hosts:
+            - "host.docker.internal:host-gateway"
+        security_opt:
+            - no-new-privileges=true
