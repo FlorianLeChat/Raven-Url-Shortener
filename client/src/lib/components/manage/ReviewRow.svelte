@@ -204,7 +204,7 @@
         {/if}
 
         <div class="flex items-center gap-2">
-            <P class="min-w-0 text-sm font-medium wrap-anywhere text-zinc-950 dark:text-zinc-50">{url}</P>
+            <P class="min-w-0 text-sm font-medium break-all text-zinc-950 dark:text-zinc-50">{url}</P>
 
             <CopyButton
                 text={url}

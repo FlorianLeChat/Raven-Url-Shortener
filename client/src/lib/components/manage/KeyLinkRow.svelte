@@ -108,14 +108,14 @@
 <li class="grid gap-2 px-4 py-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-4">
     <div class="min-w-0">
         <P class="flex items-center gap-2 font-mono font-medium text-zinc-950 dark:text-zinc-50">
-            <span class="truncate" title={link.slug}>{link.slug}</span>
+            <span class="truncate max-sm:wrap-anywhere max-sm:whitespace-normal" title={link.slug}>{link.slug}</span>
 
             {#if isCurrent}
                 <Badge class={[ "shrink-0 font-sans", NEUTRAL_BADGE ]} color="gray" rounded>{m.manage_key_links_current()}</Badge>
             {/if}
         </P>
 
-        <P class="text-sm text-zinc-600 dark:text-zinc-400"><span class="block truncate" title={link.url}>{link.url}</span></P>
+        <P class="text-sm text-zinc-600 dark:text-zinc-400"><span class="block truncate max-sm:line-clamp-2 max-sm:wrap-anywhere max-sm:whitespace-normal" title={link.url}>{link.url}</span></P>
 
         {#if isConfirming}
             <P class="mt-2 text-sm font-medium text-zinc-950 dark:text-zinc-50" id={confirmId}>

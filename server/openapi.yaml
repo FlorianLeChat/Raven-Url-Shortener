@@ -4257,6 +4257,11 @@ paths:
                                     host: 'Example Hosting, 1 Example Street, 75001 Paris, France'
                                     country: 'FR'
                                     jurisdiction: 'Paris'
+                                privacy:
+                                    hostedInEurope: true
+                                    gdpr: true
+                                    fullIpAddresses: false
+                                    logMasking: 'full'
                                 updatedAt: null
                                 caller:
                                     admin: false
@@ -4370,6 +4375,20 @@ paths:
                   governs the terms (`country`, an ISO 3166-1 code of two capital letters), and the city whose courts
                   settle a dispute (`jurisdiction`). All are empty on a new instance, and `GET /v1/instance` gives them
                   to everyone.
+                - `privacy`: what the instance declares about the personal data, which the website repeats and
+                  `GET /v1/instance` gives to everyone: whether the data is hosted in Europe (`hostedInEurope`) and
+                  whether the instance complies with the GDPR (`gdpr`). Both are `false` until the administrator says
+                  otherwise, and the API cannot check them. The group also rules the logs of the requests: whether
+                  they hold whole IP addresses (`fullIpAddresses`) and what they mask (`logMasking`): `full` masks the
+                  email addresses and reduces the web addresses to their host, `partial` leaves the email addresses in
+                  clear, and `none` leaves both in clear and turns `fullIpAddresses` on. Passwords, keys, secrets and
+                  the addresses of the webhooks stay masked in every case. A change applies from the next request, and
+                  the lines already written stay as they are.
+
+                While `gdpr` is `true`, the API forces these values, whatever the request sends, and answers the ones
+                it kept: `fullIpAddresses` is `false`, `logMasking` is `full`, `analytics.respectDnt` is `true`,
+                `reports.emailDays` is 30 at most, `reports.retentionDays` and `trustRequests.retentionDays` are 365 at
+                most. Turning it off does not bring the former values back.
 
                 Removing a webhook or an MQTT broker stays possible while its feature is closed.
             security:
@@ -4436,6 +4455,11 @@ paths:
                                     host: 'Example Hosting, 1 Example Street, 75001 Paris, France'
                                     country: 'FR'
                                     jurisdiction: 'Paris'
+                                privacy:
+                                    hostedInEurope: true
+                                    gdpr: true
+                                    fullIpAddresses: false
+                                    logMasking: 'full'
                                 updatedAt:
                                     date: '2026-12-15 20:19:24.141011'
                                     timezone_type: 3
@@ -4613,6 +4637,7 @@ paths:
                                     - captcha
                                     - analytics
                                     - legal
+                                    - privacy
                                     - updatedAt
                                     - settings
                                 properties:
@@ -4638,6 +4663,8 @@ paths:
                                         $ref: '#/components/schemas/InstanceAnalytics'
                                     legal:
                                         $ref: '#/components/schemas/InstanceLegal'
+                                    privacy:
+                                        $ref: '#/components/schemas/InstancePrivacy'
                                     updatedAt:
                                         allOf:
                                             -   $ref: '#/components/schemas/DateTime'
@@ -4681,6 +4708,11 @@ paths:
                                     host: ''
                                     country: ''
                                     jurisdiction: ''
+                                privacy:
+                                    hostedInEurope: false
+                                    gdpr: false
+                                    fullIpAddresses: false
+                                    logMasking: 'full'
                                 updatedAt:
                                     date: '2026-12-13 17:02:41.000000'
                                     timezone_type: 3
@@ -6880,6 +6912,7 @@ components:
                 - captcha
                 - analytics
                 - legal
+                - privacy
                 - updatedAt
                 - caller
             properties:
@@ -6900,6 +6933,8 @@ components:
                     $ref: '#/components/schemas/InstanceAnalytics'
                 legal:
                     $ref: '#/components/schemas/InstanceLegal'
+                privacy:
+                    $ref: '#/components/schemas/InstancePrivacy'
                 updatedAt:
                     allOf:
                         -   $ref: '#/components/schemas/NullableDateTime'
@@ -7082,6 +7117,36 @@ components:
                     maxLength: 100
                     default: ''
                     title: 'City whose courts settle a dispute about the terms of use'
+        InstancePrivacy:
+            type: object
+            title: 'What the instance declares about the personal data, and what its logs hold of it'
+            required:
+                - hostedInEurope
+                - gdpr
+                - fullIpAddresses
+                - logMasking
+            properties:
+                hostedInEurope:
+                    type: boolean
+                    default: false
+                    title: 'Whether the administrator declares that the data is hosted in Europe'
+                gdpr:
+                    type: boolean
+                    default: false
+                    title: 'Whether the administrator declares that the instance complies with the GDPR'
+                    description: 'Holds the settings about the personal data to their protective values.'
+                fullIpAddresses:
+                    type: boolean
+                    default: false
+                    title: 'Whether the logs of the requests hold whole IP addresses instead of anonymized ones'
+                logMasking:
+                    type: string
+                    enum:
+                        - full
+                        - partial
+                        - none
+                    default: full
+                    title: 'How much personal data the logs of the requests mask'
         InstanceAdminSettings:
             type: object
             title: 'Settings of the instance only the administrator reads, without their secrets'
@@ -7874,6 +7939,11 @@ components:
                     type: object
                     allOf:
                         -   $ref: '#/components/schemas/InstanceLegal'
+                    nullable: true
+                privacy:
+                    type: object
+                    allOf:
+                        -   $ref: '#/components/schemas/InstancePrivacy'
                     nullable: true
             example:
                 webhooks: false

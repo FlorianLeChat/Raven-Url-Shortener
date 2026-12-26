@@ -1,6 +1,6 @@
 import { resolve } from "$app/paths";
 import * as m from "#lib/locales/messages.js";
-import type { LegalSettings } from "#lib/api/types.js";
+import type { LegalSettings, PrivacySettings } from "#lib/api/types.js";
 
 /**
  * The three legal documents of the site, in the order the footer and the legal pages list them: the path of
@@ -42,7 +42,7 @@ export const CONSENT_ID = "legal-consent";
  *
  * @author Claude
  */
-export const LEGAL_VERSION = "2026-12-25";
+export const LEGAL_VERSION = "2026-12-26";
 
 /**
  * Developer of Raven Url Shortener and their website, credited in the footer as on the Next.js site.
@@ -57,3 +57,15 @@ export const AUTHOR = { name: "Florian Trayon", url: "https://www.florian-trayon
  * @author Claude
  */
 export const EMPTY_LEGAL_FACTS: LegalSettings = { publisher: "", contact: "", host: "", country: "", jurisdiction: "" };
+
+/**
+ * Privacy settings of an instance whose administrator declared nothing, as a new one starts: its logs are masked.
+ *
+ * @author Claude
+ */
+export const DEFAULT_PRIVACY: PrivacySettings = {
+    hostedInEurope: false,
+    gdpr: false,
+    fullIpAddresses: false,
+    logMasking: "full"
+};

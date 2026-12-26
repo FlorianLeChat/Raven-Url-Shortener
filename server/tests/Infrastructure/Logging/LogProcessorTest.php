@@ -91,6 +91,6 @@ final class LogProcessorTest extends TestCase
             'token' => '***',
             'url' => 'https://hooks.example.com/***',
             'exception' => $exception
-        ], new ContextSanitizerProcessor()($record)->context);
+        ], new ContextSanitizerProcessor(new LoggedRequest())($record)->context);
     }
 }

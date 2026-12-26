@@ -58,7 +58,7 @@
         {/each}
     </ul>
 
-    <div class="flex flex-wrap justify-between gap-2 border-t border-zinc-200 px-5 py-4 dark:border-zinc-800 max-sm:flex-col">
+    <div class="flex flex-wrap justify-between gap-2 border-t border-zinc-200 px-5 py-4 dark:border-zinc-800 max-sm:flex-col-reverse">
         <Button class="gap-2" color="alternative" onclick={onback}>
             <Icon name="back" />
             {m.setup_back()}

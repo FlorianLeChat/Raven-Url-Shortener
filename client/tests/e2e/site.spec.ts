@@ -44,7 +44,7 @@ test( "Presents the home page, its header and its footer, then leads to the shor
     const footer = page.getByRole( "contentinfo" );
     const authorLink = footer.getByRole( "link", { name: "Florian Trayon" } );
 
-    await expect( footer.getByText( /^© \d{4} Raven Url Shortener/ ) ).toBeVisible();
+    await expect( footer.getByText( "Made with ❤️ by Florian Trayon" ) ).toContainText( `© ${ new Date().getFullYear() }` );
     await expect( footer.getByText( "1.2.3", { exact: true } ) ).toBeVisible();
     expect( trackers ).toEqual( [ "https://stats.raven.test/script.js" ] );
 
@@ -140,6 +140,27 @@ test( "Opens each legal document from the footer, under a header that stays in v
 
     await page.getByRole( "link", { name: "Raven Url Shortener" } ).click();
     await expect( page ).toHaveTitle( "Raven Url Shortener" );
+} );
+
+test( "Folds the index of a legal document on a phone, and leads to the section chosen in it", async ( { page, isMobile } ) =>
+{
+    await page.goto( "/terms", { waitUntil: "networkidle" } );
+
+    const index = page.getByRole( "navigation", { name: "On this page" } );
+    const toggle = index.getByRole( "button", { name: "On this page" } );
+    const entry = index.getByRole( "link", { name: "Moderation" } );
+
+    if ( isMobile )
+    {
+        await expect( entry ).toBeHidden();
+        await toggle.click();
+        await expect( toggle ).toHaveAttribute( "aria-expanded", "true" );
+    }
+
+    await entry.click();
+    await expect( page ).toHaveURL( /#/ );
+    await expect( page.getByRole( "heading", { name: "Moderation" } ) ).toBeInViewport();
+    await expect( entry ).toBeVisible( { visible: !isMobile } );
 } );
 
 test( "Answers the questions of the visitors and the creators, with the durations and the contact of the instance", async ( { page } ) =>
@@ -258,6 +279,39 @@ test( "States in the legal documents what the administrator set, and says what i
     await page.getByRole( "button", { name: "Try again" } ).click();
     await expect( page.getByText( "Raven Association" ) ).toBeVisible();
     await expect( page.getByText( /^The server does not answer/ ) ).toHaveCount( 0 );
+} );
+
+test( "Repeats what the administrator declares of the personal data, on the home page and in the privacy policy", async ( { page } ) =>
+{
+    let privacy = { ...instanceBody().privacy, hostedInEurope: true, gdpr: true };
+
+    await page.route( api( "/v1/instance" ), ( route ) => route.fulfill( { json: { ...instanceBody(), privacy } } ) );
+    await page.goto( "/" );
+    await expect( page.getByText(
+        "No ads and no tracking of visitors. The data is hosted in Europe. The data is processed in compliance with the GDPR."
+    ) ).toBeVisible();
+    await page.goto( "/privacy" );
+    await expect( page.getByText( "The data is hosted in Europe." ) ).toBeVisible();
+    await expect( page.getByText( "The GDPR lets you access" ) ).toBeVisible();
+    await expect( page.getByText( "article 6.1.f of the GDPR" ) ).toBeVisible();
+    await expect( page.getByText( "with the last part of the IP address removed" ) ).toBeVisible();
+
+    privacy = { hostedInEurope: false, gdpr: false, fullIpAddresses: true, logMasking: "none" };
+
+    await page.reload();
+    await expect( page.getByText( "with the whole IP address" ) ).toBeVisible();
+    await expect( page.getByText( "The server logs hold your IP address apart from these statistics." ) ).toBeVisible();
+    await expect( page.getByText( "Passwords and keys stay masked." ) ).toBeVisible();
+    await expect( page.getByText( "The law of your country may let you access" ) ).toBeVisible();
+    await expect( page.getByText( "GDPR" ) ).toHaveCount( 0 );
+    await expect( page.getByText( "in Europe" ) ).toHaveCount( 0 );
+
+    privacy = { ...privacy, logMasking: "partial" };
+
+    await page.reload();
+    await expect( page.getByText( "These logs may also hold in full the email addresses sent to the server." ) ).toBeVisible();
+    await page.goto( "/" );
+    await expect( page.getByText( "No ads.", { exact: true } ) ).toBeVisible();
 } );
 
 test( "Shows the error page on an unknown address, then leads back to the home page", async ( { page } ) =>

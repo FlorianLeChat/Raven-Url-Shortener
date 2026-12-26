@@ -66,6 +66,7 @@
         bind:value={() => text, readLines}
         {placeholder}
         {disabled}
+        autocapitalize="none"
         spellcheck={false}
         aria-invalid={error !== undefined}
         aria-describedby={helpId}

@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 
 /**
  * Builds the response of the instance endpoints: the features the instance offers, the settings the website needs
- *  (CAPTCHA, analytics, legal facts, version), and what the credential of the caller unlocks, so a client can tell an
+ *  (CAPTCHA, analytics, legal facts, privacy, version), and what the credential of the caller unlocks, so a client can tell an
  *  administrator API key from an access key without guessing, and whether the instance is set up, so the website
  *  shows its setup page to the first visitor of a new one.
  * The administrator also receives every other setting, under `settings`. No secret ever leaves the API: a client
@@ -44,6 +44,7 @@ final readonly class InstanceResponder
     {
         $analytics = $settings->website->analytics;
         $legal = $settings->website->legal;
+        $privacy = $settings->website->privacy;
         $unvisitedLinks = $settings->links->unvisitedLinks;
 
         return [
@@ -86,6 +87,12 @@ final readonly class InstanceResponder
                 'host' => $legal->host,
                 'country' => $legal->country,
                 'jurisdiction' => $legal->jurisdiction
+            ],
+            'privacy' => [
+                'hostedInEurope' => $privacy->hostedInEurope,
+                'gdpr' => $privacy->gdpr,
+                'fullIpAddresses' => $privacy->fullIpAddresses,
+                'logMasking' => $privacy->logMasking->value
             ],
             'updatedAt' => $settings->updatedAt
         ];

@@ -85,6 +85,10 @@ final class GetInstanceActionTest extends WebTestCase
             ['publisher' => '', 'contact' => '', 'host' => '', 'country' => '', 'jurisdiction' => ''],
             $anonymous['legal']
         );
+        self::assertSame(
+            ['hostedInEurope' => false, 'gdpr' => false, 'fullIpAddresses' => false, 'logMasking' => 'full'],
+            $anonymous['privacy']
+        );
         self::assertArrayNotHasKey('settings', $anonymous);
 
         $accessKey = $this->getInstance(['HTTP_X-RVN-Api-Key' => 'ysvT1q67SCh7h+jAqC/gbrISbIMsuCBONZL4sK8/Urs=']);

@@ -1,7 +1,7 @@
 <script lang="ts">
     /**
      * Card of the settings of the instance, shared by the setup page and the Settings tab of the administrator. Its
-     * rows come in five sections, each under a tinted band: the site (its address, its legal facts, the analytics), its
+     * rows come in five sections, each under a tinted band: the site (its address, its legal facts, its personal data, the analytics), its
      * protection (the anti-robot check, Google Safe Browsing, the check of the target addresses, the trusted domains,
      * the private API, the rate limits, the link passwords, the limits of the links), the links and their keys (the
      * slugs, the reserved words, the expiry dates, the destinations, the management keys, the unvisited links, the
@@ -13,7 +13,8 @@
      * long otherwise. The other rows stay in the page, hidden, so nothing typed is lost. The parent may add a test
      * under the fields of the mail server (`mailTest`) and the release of a slug under the rules of the slugs
      * (`slugRelease`), and puts the switches of the features in a first section (`features`), told which rows a search
-     * shows. The card takes the name of the visible title the parent gives (`labelledby`), or holds one of its own for
+     * shows. The index marks the sections the parent says hold
+     * changes (`changed`), and a security level is told to the parent (`onlevel`), which offers to undo it. The card takes the name of the visible title the parent gives (`labelledby`), or holds one of its own for
      * screen readers alone.
      *
      * The sensitive rows start with a choice of security level, which fills their fields, and the first row of the
@@ -26,7 +27,7 @@
      * them, and gives the button of the features (`featuresReset`).
      *
      * A refusal of the API turns the field it names red; it opens the section of the first of them and moves the focus
-     * there, and the line above the footer says to fix them; any other shows there. Its frame is hand-written: the
+     * there, and the footer, given the reason, says to fix them; it gives any other as it is. Its frame is hand-written: the
      * Flowbite card always renders a `<div>`, and this one is a labelled `<section>`.
      *
      * @author Claude
@@ -46,9 +47,11 @@
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import NumberSetting from "./NumberSetting.svelte";
+    import PrivacyFields from "./PrivacyFields.svelte";
     import SettingsIndex from "./SettingsIndex.svelte";
     import { formatNumber } from "#lib/utils/format.js";
     import Heading from "flowbite-svelte/Heading.svelte";
+    import { QUIET_BUTTON } from "#lib/config/buttons.js";
     import AnalyticsFields from "./AnalyticsFields.svelte";
     import LinkQuotaFields from "./LinkQuotaFields.svelte";
     import RateLimitFields from "./RateLimitFields.svelte";
@@ -66,13 +69,23 @@
     import { setNumberProblems } from "#lib/state/number-problems.js";
     import OperatorWebhookFields from "./OperatorWebhookFields.svelte";
     import OptionSection from "#lib/components/options/OptionSection.svelte";
-    import { applyLevel, areDefaults, findFieldError, findLevel, type SettingsSecrets } from "#lib/utils/settings.js";
     import { PRESET_ROWS, PRESET_TITLES, SECURITY_LEVELS, type PresetRow, type SecurityLevel } from "#lib/config/presets.js";
+    import {
+        isRowOff,
+        findLevel,
+        isAtLevel,
+        applyLevel,
+        limitRange,
+        areDefaults,
+        findFieldError,
+        type SettingsSecrets
+    } from "#lib/utils/settings.js";
     import {
         SETTING_ROWS,
         ROW_KEYWORDS,
         OPTION_FIELDS,
         SETTING_RANGES,
+        GDPR_RETENTION,
         SETTINGS_SECTIONS,
         type SettingPath
     } from "#lib/config/settings.js";
@@ -89,7 +102,9 @@
         featuresReset,
         mailTest,
         slugRelease,
+        changed,
         onreset,
+        onlevel,
         footer
     }: {
         settings: InstanceSettingsInput;
@@ -103,8 +118,10 @@
         featuresReset?: Snippet;
         mailTest?: Snippet;
         slugRelease?: Snippet;
+        changed?: string[];
         onreset?: ( paths: SettingPath[] ) => void;
-        footer: Snippet<[ boolean ]>;
+        onlevel?: ( before: InstanceSettingsInput, after: InstanceSettingsInput ) => void;
+        footer: Snippet<[ string | null, boolean ]>;
     } = $props();
 
     const titleId = $props.id();
@@ -151,10 +168,19 @@
     const errors = $derived( { ...refusals, ...rangeErrors } );
     const problems = new SvelteMap<string, string>();
     const hasRangeError = $derived( Object.keys( rangeErrors ).some( ( path ) => problems.has( path ) ) );
+    const problem = $derived( error || hasRangeError ? ( marksField ? m.settings_fields_invalid() : error ) : null );
     const isKnown = $derived( Object.values( SETTINGS_SECTIONS ).some( ( { id } ) => id === chosen ) );
     const opened = $derived( isKnown && chosen ? chosen : firstSection() );
     const overallLevel = $derived( findLevel( settings, PRESET_ROWS ) );
     const overallHelp = $derived( SECURITY_LEVELS.find( ( { value } ) => value === overallLevel )?.help() ?? "" );
+    const differingRows = $derived( PRESET_ROWS
+        .filter( ( row ) => !isAtLevel( settings, [ row ], "normal" ) )
+        .map( ( row ) =>
+        {
+            const level = SECURITY_LEVELS.find( ( { value } ) => value === findLevel( settings, [ row ] ) )?.label() ?? m.settings_level_row_custom();
+
+            return m.settings_level_row( { title: PRESET_TITLES[ row ](), level: isRowOff( settings, row ) ? m.settings_level_row_off() : level } );
+        } ) );
     const words = $derived( normalize( query ) );
     const current = $derived( words === "" ? opened : null );
 
@@ -199,25 +225,49 @@
      */
     const setLevel = ( rows: PresetRow[], level: SecurityLevel ): void =>
     {
-        settings = applyLevel( $state.snapshot( settings ), rows, level );
+        const before = $state.snapshot( settings );
+        const after = applyLevel( before, rows, level );
+
+        settings = after;
+        onlevel?.( before, after );
     };
 
     /**
      * Reads the titles of the rows a selector names.
      *
      * @param selector Selector of the rows.
-     * @param text Words the row must hold, in its title, its line, its fields or its other words (see ROW_KEYWORDS).
      * @author Claude
      */
-    const readRows = ( selector: string, text = "" ): string[] =>
-        [ ...card?.querySelectorAll<HTMLElement>( selector ) ?? [] ]
-            .filter( ( row ) =>
-            {
-                const keywords = ROW_KEYWORDS.find( ( { title } ) => title() === row.dataset.setting )?.words() ?? "";
+    const readRows = ( selector: string ): string[] =>
+        [ ...card?.querySelectorAll<HTMLElement>( selector ) ?? [] ].map( ( row ) => row.dataset.setting ?? "" );
 
-                return normalize( `${ row.textContent } ${ row.dataset.fields ?? "" } ${ keywords }` ).includes( text );
-            } )
-            .map( ( row ) => row.dataset.setting ?? "" );
+    /**
+     * Finds the rows about some words, in any order: the ones holding them all in their title, the name of a field or
+     * their other words (see ROW_KEYWORDS), or else the ones whose explanations mention them. The label of a choice
+     * holds its explanation, so it does not count as a name.
+     *
+     * @param text Words searched, normalized.
+     * @returns Titles of the rows.
+     * @author Claude
+     */
+    const findRows = ( text: string ): string[] =>
+    {
+        const searched = text.split( /\s+/ );
+        const rows = [ ...card?.querySelectorAll<HTMLElement>( "[data-setting]" ) ?? [] ];
+        const holdsAll = ( content: string ): boolean => searched.every( ( word ) => normalize( content ).includes( word ) );
+
+        const named = rows.filter( ( row ) =>
+        {
+            const labels = [ ...row.querySelectorAll( "legend, label:not(:has([type=radio]))" ) ].map( ( label ) => label.textContent );
+            const keywords = ROW_KEYWORDS.find( ( { title } ) => title() === row.dataset.setting )?.words() ?? "";
+
+            return [ row.dataset.setting ?? "", row.dataset.fields ?? "", keywords, ...labels ].some( holdsAll );
+        } );
+
+        const found = named.length > 0 ? named : rows.filter( ( row ) => holdsAll( row.textContent ) );
+
+        return found.map( ( row ) => row.dataset.setting ?? "" );
+    };
 
     /**
      * Names the fields of an option, which the search finds even while the option is off and hides them.
@@ -263,7 +313,7 @@
 
     $effect( () =>
     {
-        matches = words === "" ? [] : readRows( "[data-setting]", words );
+        matches = words === "" ? [] : findRows( words );
     } );
 
     $effect( () =>
@@ -289,39 +339,44 @@
     } );
 </script>
 
-{#snippet resetButton( label: string, title: string, paths: SettingPath[] )}
+{#snippet resetButton( label: string, title: string, paths: SettingPath[], isQuiet = true )}
     <Button
-        class="min-h-11 gap-1.5 sm:min-h-0"
+        class={[ "min-h-11 shrink-0 gap-1.5 sm:min-h-0", isQuiet && QUIET_BUTTON ]}
         size="xs"
         color="alternative"
         {disabled}
         aria-label={m.settings_reset_named( { label, title } )}
         onclick={() => onreset?.( paths )}
     >
-        <Icon name="refresh" class="size-3.5" />
-        {label}
+        <Icon name={label === m.settings_clear() ? "close" : "refresh"} class="size-3.5" />
+        {#if isQuiet}
+            {label}
+        {:else}
+            <span class="sm:hidden">{m.settings_reset_short()}</span>
+            <span class="max-sm:hidden">{label}</span>
+        {/if}
     </Button>
 {/snippet}
 
 {#snippet section( { id, title }: { id: string; title: () => string }, rows: Record<string, SettingPath[]> = {}, action?: Snippet )}
     {@const paths = Object.values( rows ).flat()}
-    <div class="flex min-h-13 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-zinc-200 bg-zinc-50 px-5 py-1.5 dark:border-zinc-800 dark:bg-zinc-950/60">
-        <Heading class="w-auto text-sm font-semibold text-zinc-950 dark:text-zinc-50" tag="h3" {id} tabindex={-1}>
+    <div class="flex min-h-13 items-center justify-between gap-x-4 border-b border-zinc-200 bg-zinc-50 px-5 py-1.5 dark:border-zinc-800 dark:bg-zinc-950/60">
+        <Heading class="w-auto min-w-0 text-sm font-semibold text-zinc-950 max-sm:scroll-mt-16 dark:text-zinc-50" tag="h3" {id} tabindex={-1}>
             {title()}
         </Heading>
 
         {#if words === "" && canReset( paths )}
-            {@render resetButton( m.settings_reset_section(), title(), paths )}
+            {@render resetButton( m.settings_reset(), title(), paths, false )}
         {:else if words === ""}
             {@render action?.()}
         {/if}
     </div>
 {/snippet}
 
-{#snippet reset( title: string, paths: SettingPath[] )}
+{#snippet reset( title: string, paths: SettingPath[], label = m.settings_reset() )}
     {#if canReset( paths )}
-        <div class="px-5 pb-4.5">
-            {@render resetButton( m.settings_reset(), title, paths )}
+        <div class="px-5 pb-3">
+            {@render resetButton( label, title, paths )}
         </div>
     {/if}
 {/snippet}
@@ -339,7 +394,7 @@
     <PresetPicker
         legend={m.settings_level_all()}
         level={overallLevel}
-        differing={PRESET_ROWS.filter( ( row ) => findLevel( settings, [ row ] ) !== "normal" ).map( ( row ) => PRESET_TITLES[ row ]() )}
+        differing={differingRows}
         {disabled}
         describedby={levelHelpId}
         onpick={( level ) => setLevel( PRESET_ROWS, level )}
@@ -395,6 +450,10 @@
     <LegalFields bind:value={settings.legal} {errors} {disabled} />
 {/snippet}
 
+{#snippet privacy()}
+    <PrivacyFields bind:settings {disabled} />
+{/snippet}
+
 {#snippet reservedSlugs()}
     <LinesInput
         label={m.settings_slugs_reserved()}
@@ -422,7 +481,7 @@
             label={m.settings_trust_requests_retention()}
             help={m.settings_trust_requests_retention_help()}
             bind:value={settings.trustRequests.retentionDays}
-            range={SETTING_RANGES.archiveDays}
+            range={limitRange( SETTING_RANGES.archiveDays, GDPR_RETENTION.archive, settings.privacy.gdpr )}
             {errors}
             path="trustRequests.retentionDays"
             {disabled}
@@ -559,7 +618,7 @@
 {/snippet}
 
 {#snippet reportFields()}
-    <ReportFields bind:value={settings.reports} {errors} {disabled} />
+    <ReportFields bind:value={settings.reports} isGdpr={settings.privacy.gdpr} {errors} {disabled} />
 {/snippet}
 
 {#snippet statistics()}
@@ -567,8 +626,8 @@
 {/snippet}
 
 <div class="@container">
-    <div class="grid grid-cols-[minmax(0,1fr)] gap-4 @3xl:grid-cols-[13rem_minmax(0,1fr)] @3xl:gap-8">
-        <SettingsIndex bind:query hasFeatures={features !== undefined} {current} {refused} onselect={( id ) => void open( id )} />
+    <div class="flex flex-col gap-4 @3xl:grid @3xl:grid-cols-[13rem_minmax(0,1fr)] @3xl:gap-8">
+        <SettingsIndex bind:query hasFeatures={features !== undefined} {current} {refused} {changed} onselect={( id ) => void open( id )} />
 
         <section
             bind:this={card}
@@ -592,12 +651,16 @@
 
                 <div class={ROW} data-setting={m.settings_website()} hidden={!isRowShown( m.settings_website() )}>
                     {@render plainRow( m.settings_website(), m.settings_website_description(), website )}
-                    {@render reset( m.settings_website(), SETTING_ROWS.site.website )}
                 </div>
 
                 <div class={ROW} data-setting={m.settings_legal()} hidden={!isRowShown( m.settings_legal() )}>
                     {@render plainRow( m.settings_legal(), m.settings_legal_description(), legal )}
-                    {@render reset( m.settings_legal(), SETTING_ROWS.site.legal )}
+                    {@render reset( m.settings_legal(), SETTING_ROWS.site.legal, m.settings_clear() )}
+                </div>
+
+                <div class={ROW} data-setting={m.settings_privacy()} hidden={!isRowShown( m.settings_privacy() )}>
+                    {@render plainRow( m.settings_privacy(), m.settings_privacy_description(), privacy )}
+                    {@render reset( m.settings_privacy(), SETTING_ROWS.site.privacy )}
                 </div>
 
                 <div
@@ -612,7 +675,7 @@
                         level="h4"
                         bind:checked={settings.analytics.enabled}
                     >
-                        <AnalyticsFields bind:value={settings.analytics} {errors} {disabled} />
+                        <AnalyticsFields bind:value={settings.analytics} isGdpr={settings.privacy.gdpr} {errors} {disabled} />
                     </OptionSection>
                     {@render reset( m.settings_analytics(), SETTING_ROWS.site.analytics )}
                 </div>
@@ -860,16 +923,7 @@
                 {/if}
             </span>
 
-            <div role="status">
-                {#if error || hasRangeError}
-                    <P class="flex items-start gap-1.5 px-5 pt-3 text-sm text-red-700 dark:text-red-400">
-                        <Icon name="error" class="mt-0.5 size-3.5 shrink-0" />
-                        {marksField ? m.settings_fields_invalid() : error}
-                    </P>
-                {/if}
-            </div>
-
-            {@render footer( current !== SETTINGS_SECTIONS.features.id )}
+            {@render footer( problem, current !== SETTINGS_SECTIONS.features.id && ( words === "" || matches.length > 0 ) )}
         </section>
     </div>
 </div>

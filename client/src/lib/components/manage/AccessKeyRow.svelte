@@ -156,7 +156,7 @@
     <div class="grid grid-cols-[minmax(0,1fr)] gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-start md:gap-4">
         <div class="min-w-0">
             <P class="flex flex-wrap items-center gap-2 font-medium text-zinc-950 dark:text-zinc-50">
-                <span class="max-w-full truncate" title={accessKey.name}>{accessKey.name}</span>
+                <span class="max-w-full truncate max-sm:wrap-anywhere max-sm:whitespace-normal" title={accessKey.name}>{accessKey.name}</span>
 
                 {#if accessKey.current}
                     <Badge color="primary" rounded>{m.keys_current()}</Badge>

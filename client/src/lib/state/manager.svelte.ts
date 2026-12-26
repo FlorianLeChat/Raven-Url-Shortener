@@ -171,6 +171,13 @@ class Manager
         this.settingsDraft !== null && JSON.stringify( this.settingsDraft.input ) !== this.settingsDraft.saved
     );
 
+    /** Whether the "Settings" tab of the open link holds a field not saved yet. */
+    hasFieldChanges = $derived( this.linkDrafts.some( ( { field, linkId } ) => field !== "reminderEmail" && linkId === this.link?.id ) );
+
+    /** Whether the "Key" tab of the open link holds a reminder address, a webhook or a broker not saved yet. */
+    hasKeyChanges = $derived( this.hasDestinationChanges
+        || this.linkDrafts.some( ( { field, linkId } ) => field === "reminderEmail" && linkId === this.link?.id ) );
+
     /** Whether something typed in the settings, of a link or of the instance, would be lost by leaving the page. */
     hasUnsavedChanges = $derived( this.hasSettingsChanges || this.hasDestinationChanges || this.linkDrafts.length > 0 );
 

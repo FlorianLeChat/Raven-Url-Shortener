@@ -6,6 +6,7 @@ namespace App\Infrastructure\Http;
 
 use Psr\Log\LoggerInterface;
 use App\Responder\ErrorResponder;
+use App\Infrastructure\Logging\LogPrivacy;
 use App\Infrastructure\Logging\LogSanitizer;
 use App\Infrastructure\Logging\RequestIdentifier;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
@@ -37,7 +38,9 @@ final readonly class ExceptionListener
         $exception = $event->getThrowable();
 
         if (ErrorResponder::isServerError($exception)) {
-            $this->logger->critical(LogSanitizer::text($exception->getMessage()), [
+            $masking = LogPrivacy::fromRequest($event->getRequest())->logMasking;
+
+            $this->logger->critical(LogSanitizer::text($exception->getMessage(), $masking), [
                 'file' => $exception->getFile(),
                 'line' => $exception->getLine(),
                 'code' => $exception->getCode()

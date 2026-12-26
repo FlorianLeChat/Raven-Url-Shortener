@@ -169,10 +169,10 @@
         <P
             class="font-mono font-medium text-zinc-950 dark:text-zinc-50"
         >
-            <span class="block truncate" title={link.slug}>{link.slug}</span>
+            <span class="block truncate max-sm:wrap-anywhere max-sm:whitespace-normal" title={link.slug}>{link.slug}</span>
         </P>
 
-        <P class="text-sm text-zinc-600 dark:text-zinc-400"><span class="block truncate" title={link.url}>{link.url}</span></P>
+        <P class="text-sm text-zinc-600 dark:text-zinc-400"><span class="block truncate max-sm:line-clamp-2 max-sm:wrap-anywhere max-sm:whitespace-normal" title={link.url}>{link.url}</span></P>
 
         <P class="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">
             {m.manage_row_facts( { date: formatApiDate( link.createdAt ), visits: visitCount( link.totalVisits ) } )}

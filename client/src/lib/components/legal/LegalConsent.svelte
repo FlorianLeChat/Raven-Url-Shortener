@@ -44,10 +44,10 @@
         {/if}
     </Checkbox>
 
-    <ul id={documentsId} class="flex flex-wrap gap-x-3 ps-6 text-xs max-sm:-mt-3">
+    <ul id={documentsId} class="flex flex-wrap gap-x-3 ps-6 text-xs max-sm:-mt-3 max-sm:gap-x-0 max-sm:ps-4">
         {#each LEGAL_DOCUMENTS as document ( document.path )}
             <li>
-                <A class="inline-flex min-h-11 items-center text-primary-700 sm:min-h-6 dark:text-primary-400" href={document.path}>
+                <A class="inline-flex min-h-11 items-center text-primary-700 max-sm:px-2 sm:min-h-6 dark:text-primary-400" href={document.path}>
                     {document.shortLabel()}
                 </A>
             </li>

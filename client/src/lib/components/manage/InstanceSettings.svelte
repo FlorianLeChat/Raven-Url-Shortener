@@ -106,6 +106,7 @@
         if ( result.ok )
         {
             features = result.data.features;
+            access.apply( result.data );
             outcome = { key, error: null };
         }
         else

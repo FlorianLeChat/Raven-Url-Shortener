@@ -44,7 +44,7 @@
             {#each items as item, index ( item.label )}
                 <li class="grid grid-cols-[minmax(0,1fr)] gap-1">
                     <div class="flex items-baseline justify-between gap-3 text-sm">
-                        <span class={[ "min-w-0 truncate text-zinc-950 dark:text-zinc-100", item.isMachine && "font-mono" ]} title={item.label}>{item.label}</span>
+                        <span class={[ "min-w-0 truncate max-sm:wrap-anywhere max-sm:whitespace-normal text-zinc-950 dark:text-zinc-100", item.isMachine && "font-mono" ]} title={item.label}>{item.label}</span>
 
                         <span class="shrink-0 text-zinc-600 tabular-nums dark:text-zinc-400">
                             <span class="font-medium text-zinc-950 dark:text-zinc-50">{formatNumber( item.value )}</span>

@@ -933,10 +933,10 @@ Controls are `flowbite-svelte` components imported by subpath, restyled through 
   else `prefers-color-scheme`; the toggle flips and stores it. `color-scheme` follows the class.
 
 - **Footer:** a Flowbite `Footer` with a top hairline, content in the page column, 24px vertical padding, 14px muted
-  text, no sentence. On the left a `<nav>` of "Help", "Report a link", "Your own server" and the three legal documents
+  text. On the left a `<nav>` of "Help", "Report a link", "Your own server" and the three legal documents
   under short names ("Legal notice", "Terms", "Privacy"), the current page in medium weight and ink; "Links you trust"
-  joins them once the visitor trusts a link. On the right, "© 2026 Raven Url Shortener", the version of the API once it
-  answered (tabular numerals) and the developer's name as a primary link to their website. Both share one row from
+  joins them once the visitor trusts a link. On the right, "Made with ❤️ by", the developer's name as a primary link to their
+  website, "© 2026" (the current year) and the version of the API once it answered (tabular numerals). Both share one row from
   1024px and stack under it. Under 640px the links take two columns of 44px targets; from 640px they are 24px tall.
 - **Legal document list:** from 1024px, the three documents as 14px links (6px 10px, 6px corners), the current one on a
   zinc-100 fill (zinc-800 dark) in medium weight and ink, with `aria-current="page"`.
@@ -946,7 +946,7 @@ A reading surface, not a card: sections of a 20px semibold `<h2>` over 16px para
 zinc-700 text (zinc-300 dark), and outside-marker lists, each held to 34rem (about 75 characters of Geist a line).
 The section sets the paragraph colour on its `<p>` children, since Flowbite `P` paints heading ink otherwise. The
 terms and the privacy policy open with "On this page" (`LegalIndex.svelte`), 14px primary links to their sections in two columns from
-640px. The legal notice opens with one card (Flowbite `Card`) holding a `<dl>` of the publisher, contact and host, read from the
+640px. Under 640px the list is folded behind a full-width alternative "On this page" button with a chevron, and choosing a section folds it again. The legal notice opens with one card (Flowbite `Card`) holding a `<dl>` of the publisher, contact and host, read from the
 settings of the instance, held to the 34rem of the text below it: 14px muted label, 14px medium value, hairline between
 rows, the contact as a primary mail link. While a fact is read, when the server does not answer or when it is empty, a
 muted line in regular weight takes its place ("Loading...", "Not provided yet").
@@ -1105,6 +1105,8 @@ asked the question, the next row or the title of the card.
   From two rows, a bar under the title of a card holds "Select the whole page" and, once rows are ticked, their count and one xs
   alternative button a decision ("Keep them", "Keep and trust them", left out once a report of the daily check is ticked, "Disable them" in red text), in the menu of the selection bar on a phone; the decision asks once more in place, the bar counts
   the items as they go, then the line under the title gives the number done and names the refused links in red.
+- **Tabs under 640px:** the five tabs share one row from 375px, 4px of padding on each side, spread over the width; they wrap below that.
+- **Long names:** under 640px a slug, the holder of a key and a site wrap instead of being cut, and the target of a link takes two lines at most, since no tooltip shows the rest there.
 - **Statistics of the instance:** the "Statistics" tab: one statistics card for the whole instance (see Statistics).
 - **Instance settings:** the "Settings" tab: a 20px semibold "Settings of the instance", then the settings card (see Settings Card). Its first section, "Features", opens on
   a muted line saying each change applies at once, and has a row
@@ -1113,13 +1115,14 @@ asked the question, the next row or the title of the card.
   the line under its description then says "Saved." with a primary check, or why the API refused, in red with an error
   icon, the switch going back. The footer
   band of the card sticks to the bottom of the screen from the first change until the administrator leaves the tab, and holds a status
-  line ("No changes to save.", "Changes not saved yet.", then "Settings
-  saved." with a primary check) on the left and, on the right, an alternative "Discard the changes" while there are some and the primary "Save the
+  line ("No changes to save.", "Not saved yet: " and the names of the changed sections, then "Settings
+  saved." with a primary check, or the reason of a refused save in red with an error icon, in place of the line) on the left and, on the right, an alternative "Discard" while there are some and the primary "Save the
   settings", or its spinner, disabled until something changes; "Changes discarded." with an xs alternative "Undo" follows a
-  discard until the next change. An sm alternative "Restore all the defaults" with a refresh icon sits under the card, on the right, away from the features it leaves alone,
+  discard until the next change, and "Level applied. Save to keep it." with the same "Undo" follows a security level set for every section. Under 640px
+  the line sits above the two buttons, side by side, so the band stays under 100px tall, and the title of the tab is left to screen readers. An sm alternative "Restore all the defaults" with a refresh icon sits 48px under the card, below a hairline and beside a muted line saying that every section goes back and that nothing changes until the save, away from "Save the settings" and from the features it leaves alone,
   while a setting differs from a new instance. A restoration waits for the save like any change: the status line takes the
   focus and reads "Defaults restored. Save to apply them.", or warns that saving also deletes saved keys or passwords,
-  with the same "Undo". It leaves the features alone: "Turn every feature on" in their band asks first, in place, since it applies at once, its
+  with the same "Undo", which stands in for "Discard". Once something else is typed the button reads "Undo the defaults" or "Undo the level", stays until the save and leaves alone what was typed since. A save that keeps data for less time or deletes a saved secret asks first in the band: a 14px medium question, what goes in muted text, "Cancel" and "Save and delete" in red text. It leaves the features alone: "Turn every feature on" in their band asks first, in place, since it applies at once, its
   outcome under the lead. The "Features" section has no footer unless changes wait; one
   save sends every group, and the card then starts again from the answer of the API, the focus moving to the status line. Unsaved changes stay while the
   administrator goes to another tab, and the status line goes with the next change.
@@ -1153,7 +1156,7 @@ asked the question, the next row or the title of the card.
   and for the administrator a third one with a row an access key, labelled by its holder, each
   closed by an xs alternative "I saved it"; then the Flowbite underline tabs, as on the screen of the administrator,
   "Overview", "Settings", "Key" (only for a link with a management key) and "Statistics", the chosen one kept while the
-  administrator opens another link. Overview:
+  administrator opens another link. A tab holding a change not saved yet carries the 8px primary dot of the settings index (`ChangeMark.svelte`), as the "Settings" tab of the administrator does. Overview:
   from 1024px a two-column grid (`minmax(0,1fr) 22rem`, 24px gap), the overview card on the left and the trust
   card on the right, stacked below. Settings: the settings card above the actions card, 24px apart. Statistics:
   the statistics card across the whole width, loaded when its tab opens.
@@ -1175,7 +1178,7 @@ asked the question, the next row or the title of the card.
   current key as a password input with the reveal button), then a footer bar with the outcome on the left and an
   alternative "Attach the link" button, which stays enabled (see Empty form). When the attachment would delete the current key, the button gives way to an
   amber alert icon, the warning, "Cancel" and the alternative "Attach and delete its key" in red text.
-- **Overview:** a top-level card titled "Details": a `<dl>` of facts (the visits under a limit, or no limit and "Visits over 12 months", the longest period the instance keeps, "..." while they load and "Not available" after a failure, the password, the expiration of the link
+- **Overview:** a top-level card titled "Details": a `<dl>` of facts (the visits under a limit and what happens once it is reached, or no limit and "Visits over 12 months", the longest period the instance keeps, "..." while they load and "Not available" after a failure, the password, the expiration of the link
   and of its management key, the dates, then the UUID in mono small with an icon copy button), and the QR code of the results with its download
   button, under a hairline. Only the UUID may break anywhere; a date wraps between words,
   never at the colon of its time.
@@ -1186,10 +1189,12 @@ asked the question, the next row or the title of the card.
   date and the visit limit), a "Save" button and, for an optional value that is set, "Remove", both
   right-aligned in a 224px column from 640px so the fields of every row end on one edge (a value out of its range says what to type); the
   helper line under it turns red with the refusal of the API or into "Saved." with a primary check, until the next
-  change. "Save", a primary button, shows only once the field changed, and what is typed stays while the reader goes to another tab.
-  Removing a value and saving a new slug ask in place, as the actions do. The expiry date offers the presets of the shortener under its
+  change. "Save", a primary button, and "Cancel", which puts the saved value back, show only once the field changed, and what is typed stays while the reader goes to another tab.
+  Under 640px "Remove" is a borderless red label on the row of the field label, and "Cancel" and "Save" share the row under the field.
+  An emptied field says that it cannot stay empty, or that "Remove" does it.
+  While a question about a save is open it takes the place of the helper and of "Save". Removing a value, saving a new slug and saving a visit limit the link has already reached ask in place, as the actions do; the slug a question names is a mono code token on zinc-100 (zinc-800 dark). The expiry date offers the presets of the shortener under its
   field, which only fill it, and its helper spells the date typed, then the accepted range and the time zone. A disabled link
-  locks every field and the card lead says why.
+  locks every field and the card lead says why. For a link with a key, the card ends with a muted line saying the reminder, the webhook and the MQTT broker are set with the key, and an xs alternative "Open the "Key" tab".
 - **Actions:** a top-level card of rows (14px medium title, 14px muted description, an alternative button with its
   icon on the right), from the mildest to the one that cannot be undone. Once "Delete" is pressed, its description says what becomes of the management key: deleted too, or kept for the other links it manages, with their number. Replacing the slug or the UUID and deleting swap the button for a question naming the link (replacing the management
   key, in its own tab, for one giving the number of links it manages), which takes the focus, "Cancel" and a confirmation button, disabled for half a second so a double click cannot confirm
@@ -1353,11 +1358,11 @@ are being created.
 #### Settings Card
 The settings of the instance, shared by the setup page and the Settings tab: one top-level card (12px corners, zinc-200
 border, white, zinc-900 dark) of rows under hairlines, in five sections, each opened by a band (`<h3>`, 14px semibold
-ink on zinc-50, zinc-950 at 60% dark, 52px high at least, 20px on the sides): "Site" ("Website", "Legal notice", "Analytics"), "Protection"
-("Security level", "Anti-robot check", "Google Safe Browsing", "Check of the addresses", "Trusted domains", "Private API", "Rate limits",
+ink on zinc-50, zinc-950 at 60% dark, 52px high at least, 20px on the sides): "Site" ("Website", "Legal notice", "Personal data", "Analytics"), "Protection"
+("Security level", "Anti-robot check", "Google Safe Browsing", "Address check", "Trusted domains", "Private API", "Rate limits",
 "Link passwords", "Link limits"), "Links and keys" ("Link endings", "Reserved words", "Expiry limit", "Link webhooks and
 brokers", "Management keys", "Unvisited links", "Link visits"), "Reports" ("Report thresholds", "Trust requests") and "Mail
-and notifications" ("Mail server", "Operator webhook", "Operator MQTT broker"). The "Website", "Legal notice", "Security level", "Trusted
+and notifications" ("Mail server", "Operator webhook", "Operator MQTT broker"). The "Website", "Legal notice", "Personal data", "Security level", "Trusted
 domains", "Link passwords", "Link limits", "Report thresholds" and "Trust requests" rows, and every row of "Links and keys" but
 "Unvisited links", are plain (title, a muted line unless the title says it all, fields); every other one is an option section with an `<h4>` title.
 Fields are Flowbite inputs (the applicable law, a country, is a Flowbite `Select` sorted by name), mono for machine
@@ -1371,7 +1376,10 @@ on the management page. The allowed origins, the
 reserved words, the trusted domains and the accepted HTTP codes are mono textareas, one item a line. A number is a mono
 number field, in pairs from 640px, whose helper says what it does then its range ("From 1 to 50."). A number out of it turns
 its field red once left ("Enter a whole number from 1 to 50."), and a save leads to the first one without asking the API. An option that is on
-or off within a row is a checkbox with its 12px helper under it. The MQTT quality of service is three radio cards;
+or off within a row is a checkbox with its 12px helper under it. The MQTT quality of service and the masking of the logs are three radio cards each;
+"Personal data" holds two declarations (Europe, GDPR), then the whole IP addresses and the masking, disabled under the GDPR with
+a 12px line saying why, as is the Do Not Track box of the analytics. Ticking the GDPR names under its box, in 14px ink, the other settings it
+has just changed, and unticking it before a save gives them back;
 "Google Safe Browsing" holds the API key, a 14px link to the guide of Google under its helper, a number field, then a
 checkbox with its helper; the signing secret shows only while the operator webhook goes to "My own endpoint"; the events
 of the operator are the event checkboxes plus "Link reported" and "Trust requested". The card shows one section at a time;
@@ -1386,20 +1394,20 @@ under the control (`FoldedValues.svelte`), except the two of "Link webhooks and 
 defaults" sits at the end of the folded values, and a row that is only a switch has none. They start
 open on custom values, and show without the button during a search or once the API refused one of them. The
 "Security level" row, first under "Protection", sets them all at once, over a 14px muted line on
-the chosen level. With no level chosen, a muted line names the rows away from "Normal".
-Under 640px its index is one row above it: the "Find a setting" search beside a "Section" select, whose entries say "(to fix)"
-for a section holding a refused field. Otherwise it sits beside it (13rem, sticky, once the form is 48rem wide) or above it: a "Find a setting" search, then the
+the chosen level. With no level chosen, a muted line names the rows away from "Normal" with their level ("Not at Normal: Report thresholds (Hardened), Rate limits (off).").
+Under 640px its index comes above it: the "Find a setting" search, then a select with its "Section" label on its left, that sticks under the header while the
+rows scroll. Its entries say "(to fix)" for a section holding a refused field and "(changed)" for one holding a change. Otherwise it sits beside it (13rem, sticky, once the form is 48rem wide) or above it: a "Find a setting" search, then the
 sections as 14px links with 8px corners, on several lines when the row is too narrow, the open one in medium ink on zinc-100 (zinc-800 in dark mode), one
-holding a refused field with a red error icon. Choosing a section brings it to the top and focuses its title; a search
-shows the rows of every section that hold the words, in their title, their line or their fields, those an option
-hides while it is off included, or a common word for them ("captcha", "phishing"), and a refusal opens
+holding a refused field with a red error icon, one holding a change with a primary dot. Choosing a section brings it to the top and focuses its title; a search
+shows the rows of every section that hold the words in their title, the names of their fields, those an option
+hides while it is off included, or a common word for them ("captcha", "phishing"). Only when there is none does it look in their explanations, and a search without a result leaves "Save the settings" out unless changes wait. A refusal opens
 the section of its first field. A port
 that rarely goes with the encryption chosen says so in its helper. On the Settings tab, the mail server ends with an
 address and an alternative "Send the test" button with a mail icon, disabled until the settings are saved, its helper
-telling the outcome, and "Link endings" with a mono "Ending to release" field and an alternative "Release" button, which applies
-at once as its helper says. There too, a row away from the defaults of a new instance ends with an xs alternative
-"Restore the defaults" with a refresh icon, and the band of its section holds "Restore this section" on the right, left
-out during a search; both go once nothing is left to restore. A refusal without a field shows above the footer, in red with an error icon.
+telling the outcome, and "Link endings" with a mono "Ending to release" field and an alternative "Release" button, which asks once more in place, then applies
+at once as its helper says. There too, a row away from the defaults of a new instance ends with a quiet xs button without a border (`QUIET_BUTTON`),
+"Restore the defaults" with a refresh icon ("Clear these fields" with a close icon for the legal notice, whose defaults are empty), and the band of its section holds an xs alternative "Restore the defaults" ("Defaults" under 640px) on the right, left
+out during a search; both go once nothing is left to restore. A refusal without a field shows in the footer, in red with an error icon.
 
 #### Advanced Disclosure
 The last row of the options card: a full-width Flowbite alternative button without border or radius (12px corners at
@@ -1456,7 +1464,7 @@ anti-robot check is enabled a 12px captcha note with a shield icon, and the summ
 `LegalConsent.svelte`, 8px above the create button, which leads to it until it is checked: a Flowbite `Checkbox`
 in primary, its 14px regular label in ink, "I have read and accept:", top-aligned with the box and described by the
 list under it (`aria-describedby`); below it, aligned
-with the label, a list of the three documents under their short names as 12px primary links, 12px apart, 44px tall under 640px and 24px from
+with the label, a list of the three documents under their short names as 12px primary links, 12px apart, 44px tall with 8px of padding on each side under 640px and 24px from
 640px. The page is
 prerendered unchecked and reads the stored consent once mounted. A reader who accepted an earlier version of the
 documents finds a first line inside the label, in semibold amber-800 (amber-300 dark): "The legal documents changed
@@ -1532,9 +1540,10 @@ outside stays. Closing or reloading the tab opens the dialog of the browser, onl
 
 #### Key Alert
 `KeyRotationAlert.svelte`, a Flowbite `Alert` in the colours of the secrets alert: a warning icon, a bold title
-giving the date, one line saying what happens to an expired key, then an alternative button with a key icon that
-replaces the key (full width under 640px). On the other tabs of a link than "Overview" it is compact: the title and a small
-button on one row, without the text. A refusal of the API shows under the text in red with an error icon.
+giving the date, one line saying what happens to an expired key, then an alternative button with a key icon
+(full width under 640px). The button gives way to a question naming the number of links of the key, which takes the
+focus, "Cancel" and "Replace the key". A key already expired is replaced at once, since nothing works with it. A link shows it on two tabs only: whole on "Overview", compact on "Key", with the title and a small
+button on one row and no text. On every tab, the "Key" one carries a 14px amber warning icon meanwhile. A refusal of the API shows under the text in red with an error icon.
 
 #### Icons
 `Icon.svelte` draws one path from `config/icons.ts` in a 24px viewBox, 2px stroke, round caps and joins,

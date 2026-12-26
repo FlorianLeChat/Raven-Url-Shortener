@@ -1,9 +1,9 @@
 import * as m from "#lib/locales/messages.js";
-import { EMPTY_LEGAL_FACTS } from "./legal.js";
+import { DEFAULT_PRIVACY, EMPTY_LEGAL_FACTS } from "./legal.js";
 import { SLUG_LENGTH } from "#lib/utils/url.js";
 import { LINK_EVENTS } from "#lib/config/shortener.js";
 import { EXPIRATION_DAYS_MAX } from "#lib/utils/expiration.js";
-import type { OperatorEvent, InstanceSettingsInput } from "#lib/api/types.js";
+import type { LogMasking, OperatorEvent, InstanceSettingsInput } from "#lib/api/types.js";
 
 /**
  * Console command that creates an access key on the server, which replaces a lost administrator key.
@@ -255,7 +255,8 @@ export const DEFAULT_SETTINGS: InstanceSettingsInput = {
         events: []
     },
     analytics: { enabled: false, endpoint: "", projectId: "", environment: "", respectDnt: true },
-    legal: { ...EMPTY_LEGAL_FACTS }
+    legal: { ...EMPTY_LEGAL_FACTS },
+    privacy: { ...DEFAULT_PRIVACY }
 };
 
 /**
@@ -302,7 +303,7 @@ export type SettingPath = {
  * @author Claude
  */
 export const SETTING_ROWS = {
-    site: { website: [ "frontendUrl" ], legal: [ "legal" ], analytics: [ "analytics" ] },
+    site: { website: [ "frontendUrl" ], legal: [ "legal" ], privacy: [ "privacy" ], analytics: [ "analytics" ] },
     protection: {
         captcha: [ "captcha" ],
         safeBrowsing: [ "safeBrowsing" ],
@@ -325,6 +326,27 @@ export const SETTING_ROWS = {
     reports: { reports: [ "reports" ], trustRequests: [ "trustRequests" ] },
     notifications: { smtp: [ "smtp" ], webhook: [ "operatorWebhook" ], mqtt: [ "operatorMqtt" ] }
 } satisfies Record<string, Record<string, SettingPath[]>>;
+
+/**
+ * Settings saying how many days the instance keeps some data, and the words for the data a shorter time deletes. An
+ * option that is off never deletes anything.
+ *
+ * @author Claude
+ */
+export const DATA_RETENTIONS: { read: ( settings: InstanceSettingsInput ) => number; text: ( inputs: { days: string } ) => string }[] = [
+    { read: ( { unvisitedLinks } ) => ( unvisitedLinks.enabled ? unvisitedLinks.days : Infinity ), text: m.settings_loss_links },
+    { read: ( { statistics } ) => statistics.retentionDays, text: m.settings_loss_visits },
+    { read: ( { reports } ) => reports.retentionDays, text: m.settings_loss_reports },
+    { read: ( { reports } ) => reports.emailDays, text: m.settings_loss_emails },
+    { read: ( { trustRequests } ) => trustRequests.retentionDays, text: m.settings_loss_requests }
+];
+
+/**
+ * Section of the form whose rows wait for a save, the features applying at once.
+ *
+ * @author Claude
+ */
+export type SettingsSection = keyof typeof SETTING_ROWS;
 
 /**
  * Labels of the fields each option hides while it is off, for the search over the settings to find them all the same.
@@ -381,6 +403,17 @@ export const ROW_KEYWORDS: { title: () => string; words: () => string }[] = [
 ];
 
 /**
+ * What the logs of the server may mask, from the most protective choice to the least.
+ *
+ * @author Claude
+ */
+export const LOG_MASKINGS: { value: LogMasking; title: () => string; help: () => string }[] = [
+    { value: "full", title: m.settings_privacy_masking_full, help: m.settings_privacy_masking_full_help },
+    { value: "partial", title: m.settings_privacy_masking_partial, help: m.settings_privacy_masking_partial_help },
+    { value: "none", title: m.settings_privacy_masking_none, help: m.settings_privacy_masking_none_help }
+];
+
+/**
  * Ports a server expects an encrypted connection on from the first byte: SMTP with implicit TLS, and MQTT.
  *
  * @author Claude
@@ -422,6 +455,14 @@ export const SETTING_RANGES = {
     passwords: { min: 1, max: 1_000 },
     linkPasswords: { min: 2, max: 100_000 }
 };
+
+/**
+ * Longest times an instance under the GDPR keeps the personal data of the reports and of the trust requests, in days. The
+ * API brings a longer one back to them.
+ *
+ * @author Claude
+ */
+export const GDPR_RETENTION = { email: 30, archive: 365 };
 
 /**
  * Colour of the line under a field of the settings: red while the API refuses the field, muted otherwise.

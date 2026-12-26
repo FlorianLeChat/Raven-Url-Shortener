@@ -239,6 +239,7 @@
                 bind:elementRef={linkInput}
                 oninput={() => ( errors.link = undefined )}
                 disabled={isConfirming}
+                autocapitalize="none"
                 autocomplete="off"
                 spellcheck="false"
                 aria-invalid={errors.link !== undefined}

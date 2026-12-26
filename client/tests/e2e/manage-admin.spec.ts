@@ -480,12 +480,12 @@ test( "Leads to each group of settings, takes back what is not saved and tests t
     await expect( save ).toBeEnabled();
     await expect( send ).toBeDisabled();
     await expect( page.getByText( "Save the settings first." ) ).toBeVisible();
-    await page.getByRole( "button", { name: "Discard the changes" } ).click();
+    await page.getByRole( "button", { name: "Discard" } ).click();
     await expect( port ).toHaveValue( "465" );
     await page.getByRole( "button", { name: "Undo" } ).click();
     await expect( port ).toHaveValue( "587" );
-    await expect( page.getByText( "Changes not saved yet." ) ).toBeVisible();
-    await page.getByRole( "button", { name: "Discard the changes" } ).click();
+    await expect( page.getByText( "Not saved yet: Mail and notifications." ) ).toBeVisible();
+    await page.getByRole( "button", { name: "Discard" } ).click();
     await expect( port ).toHaveValue( "465" );
     await expect( save ).toBeDisabled();
 
@@ -627,7 +627,7 @@ test( "Restores the defaults of a row, of a section and of the whole instance, e
     const delay = page.getByRole( "spinbutton", { name: "Days between two requests" } );
     const restoreTrust = page.getByRole( "button", { name: "Restore the defaults: Trust requests" } );
 
-    await expect( page.getByRole( "button", { name: "Restore the defaults: Reports" } ) ).toHaveCount( 0 );
+    await expect( page.getByRole( "button", { name: "Restore the defaults: Report thresholds" } ) ).toHaveCount( 0 );
     await expect( delay ).toHaveValue( "7" );
     await restoreTrust.click();
     await expect( delay ).toHaveValue( "30" );
@@ -641,16 +641,22 @@ test( "Restores the defaults of a row, of a section and of the whole instance, e
     await delay.fill( "7" );
     await openSettings( page, "Mail and notifications" );
     await expect( page.getByRole( "button", { name: "Restore the defaults: Mail server" } ) ).toBeVisible();
-    await page.getByRole( "button", { name: "Restore this section: Mail and notifications" } ).click();
+    await page.getByRole( "button", { name: "Restore the defaults: Mail and notifications" } ).click();
     await expect( page.getByText( "Defaults restored. Saving will also delete saved keys or passwords." ) ).toBeVisible();
     await expect( page.getByRole( "checkbox", { name: "Mail server" } ) ).not.toBeChecked();
-    await undo.click();
+    await openSettings( page, "Site" );
+    await page.getByRole( "textbox", { name: "Publisher" } ).fill( "Nest Association" );
+    await page.getByRole( "button", { name: "Undo the defaults" } ).click();
+    await expect( page.getByRole( "textbox", { name: "Publisher" } ) ).toHaveValue( "Nest Association" );
+    await openSettings( page, "Mail and notifications" );
     await expect( page.getByRole( "textbox", { name: "Password" } ) ).toHaveAttribute( "placeholder", SAVED_SECRET );
 
     await page.getByRole( "button", { name: "Restore all the defaults" } ).click();
     await expect( page.getByRole( "button", { name: "Restore all the defaults" } ) ).toHaveCount( 0 );
     expect( bodies ).toHaveLength( 1 );
     await save.click();
+    await expect( page.getByRole( "group", { name: "Save and delete this for good?" } ) ).toHaveAccessibleDescription( "Saved keys or passwords will be deleted at once." );
+    await page.getByRole( "button", { name: "Save and delete" } ).click();
     await expect( page.getByText( "Settings saved." ) ).toBeVisible();
     expect( bodies[ 1 ] ).toMatchObject( {
         smtp: { enabled: false, host: "", port: 587, implicitTls: false, username: "", password: "" },
@@ -686,22 +692,26 @@ test( "Sets the sensitive settings to a security level, one group or all at once
     const tries = page.getByRole( "spinbutton", { name: "Wrong tries per visitor" } );
 
     await expect( overall.getByRole( "radio", { checked: true } ) ).toHaveCount( 0 );
-    await expect( page.getByText( "Custom values" ) ).toHaveCount( 1 );
+    await expect( page.getByText( "Not at Normal: Rate limits (off)." ) ).toBeVisible();
+    await expect( page.getByText( "Custom values" ) ).toHaveCount( 0 );
     await expect( passwords.getByRole( "radio", { name: "Normal" } ) ).toBeChecked();
     await expect( tries ).toBeHidden();
     await page.getByRole( "button", { name: "Show the values: Link passwords" } ).click();
-    await page.getByRole( "button", { name: "Show the values: Check of the addresses" } ).click();
+    await page.getByRole( "button", { name: "Show the values: Address check" } ).click();
 
     await passwords.getByRole( "radio", { name: "Normal" } ).press( "ArrowRight" );
     await expect( passwords.getByRole( "radio", { name: "Hardened" } ) ).toBeChecked();
     await expect( tries ).toHaveValue( "5" );
     await tries.fill( "7" );
     await expect( passwords.getByRole( "radio", { checked: true } ) ).toHaveCount( 0 );
-    await expect( page.getByText( "Custom values" ) ).toHaveCount( 2 );
+    await expect( page.getByText( "Custom values" ) ).toHaveCount( 1 );
 
     await overall.getByText( "Relaxed" ).click();
     await expect( page.getByRole( "textbox", { name: "Accepted HTTP codes" } ) ).toHaveValue( "200-299\n403\n429" );
     await expect( tries ).toHaveValue( "20" );
+    await expect( page.getByText( "Level applied. Save to keep it." ) ).toBeVisible();
+    await page.getByRole( "button", { name: "Undo" } ).click();
+    await expect( tries ).toHaveValue( "7" );
     await overall.getByText( "Hardened" ).click();
     await expect( page.getByRole( "checkbox", { name: "Rate limits" } ) ).toBeChecked();
     await expect( page.getByText( "Custom values" ) ).toHaveCount( 0 );
@@ -832,22 +842,30 @@ test( "Saves the rules of the links with every group, and releases a slug at onc
 
     const slug = page.getByRole( "textbox", { name: "Ending to release" } );
     const release = page.getByRole( "button", { name: "Release", exact: true } );
+    const question = ( ending: string ) => page.getByRole( "group", { name: `Release ${ ending }? Anyone can then use it for another address.` } );
 
     await release.click();
     await expect( slug ).toBeFocused();
     await expect( page.getByText( "Enter the ending to release." ) ).toBeVisible();
     await slug.fill( "free" );
     await release.click();
+    await expect( question( "free" ) ).toBeFocused();
+    await question( "free" ).getByRole( "button", { name: "Cancel" } ).click();
+    await expect( slug ).toBeFocused();
+    expect( released ).toEqual( [] );
+    await release.click();
+    await page.getByRole( "button", { name: "Release it" } ).click();
     await expect( page.getByText( "No link gave up this ending: it is free, or a link uses it." ) ).toBeVisible();
     await expect( slug ).toHaveAttribute( "aria-invalid", "true" );
     await slug.fill( "old-slug" );
     await release.click();
+    await page.getByRole( "button", { name: "Release it" } ).click();
     await expect( page.getByText( "old-slug can be used again." ) ).toBeVisible();
     await expect( slug ).toHaveValue( "" );
     await expect( page.getByRole( "button", { name: "Save the settings" } ) ).toBeDisabled();
 
     await openSettings( page, "Protection" );
-    await page.getByRole( "button", { name: "Show the values: Check of the addresses" } ).click();
+    await page.getByRole( "button", { name: "Show the values: Address check" } ).click();
     await page.getByRole( "button", { name: "Show the values: Link limits" } ).click();
     await page.getByRole( "button", { name: "Show the values: Link passwords" } ).click();
     await page.getByRole( "textbox", { name: "Accepted HTTP codes" } ).fill( "200-299\n403" );
@@ -881,6 +899,9 @@ test( "Saves the rules of the links with every group, and releases a slug at onc
 
     await search.fill( "raven has none" );
     await expect( page.getByText( "No setting matches \"raven has none\"." ) ).toBeVisible();
+    await search.fill( "password" );
+    await expect( page.getByRole( "heading", { name: "Mail server" } ) ).toBeVisible();
+    await expect( page.getByRole( "heading", { name: "Personal data" } ) ).toBeHidden();
     await search.fill( "captcha" );
     await expect( page.getByRole( "checkbox", { name: "Anti-robot check" } ) ).toBeVisible();
     await search.fill( "mqtt" );
@@ -893,7 +914,17 @@ test( "Saves the rules of the links with every group, and releases a slug at onc
     await page.getByRole( "combobox", { name: "Applicable law" } ).selectOption( "Belgium" );
     await expect( page.getByRole( "textbox", { name: "Contact email address" } ) ).toHaveValue( "contact@raven.test" );
     await page.getByRole( "textbox", { name: "Publisher" } ).fill( "Nest Association" );
+
+    const loss = page.getByRole( "group", { name: "Save and delete this for good?" } );
+
     await page.getByRole( "button", { name: "Save the settings" } ).click();
+    await expect( loss ).toBeFocused();
+    await expect( loss ).toHaveAccessibleDescription( /links not visited for 180 days, visits older than 90 days, reports reviewed over 100 days ago/ );
+    await expect( page.getByRole( "button", { name: "Restore all the defaults" } ) ).toBeDisabled();
+    await loss.getByRole( "button", { name: "Cancel" } ).click();
+    expect( saved ).toEqual( [] );
+    await page.getByRole( "button", { name: "Save the settings" } ).click();
+    await page.getByRole( "button", { name: "Save and delete" } ).click();
     await expect( page.getByText( "Settings saved." ) ).toBeVisible();
 
     expect( released ).toEqual( [ { slug: "free" }, { slug: "old-slug" } ] );
@@ -912,6 +943,65 @@ test( "Saves the rules of the links with every group, and releases a slug at onc
         statistics: { retentionDays: 90, referrerHosts: 100 },
         unvisitedLinks: { enabled: true, days: 180 },
         legal: { publisher: "Nest Association", contact: "contact@raven.test", country: "BE", jurisdiction: "Paris" }
+    } );
+} );
+
+test( "Leaves the logs to the administrator, until the GDPR locks the settings about the personal data", async ( { page } ) =>
+{
+    const saved: Record<string, unknown>[] = [];
+
+    await serveSearch( page );
+    await page.route( api( "/v1/instance" ), async ( route ) =>
+    {
+        if ( route.request().method() === "PATCH" )
+        {
+            saved.push( route.request().postDataJSON() as Record<string, unknown> );
+        }
+
+        await route.fulfill( { json: instanceBody( {}, { admin: true } ) } );
+    } );
+    await signIn( page );
+    await page.getByRole( "tab", { name: "Settings" } ).click();
+    await openSettings( page, "Reports" );
+    await page.getByRole( "button", { name: "Show the values: Report thresholds" } ).click();
+
+    const reportDays = page.getByRole( "spinbutton", { name: "Days a reviewed report is kept" } );
+
+    await reportDays.fill( "730" );
+    await openSettings( page, "Site" );
+
+    const addresses = page.getByRole( "checkbox", { name: "Whole IP addresses in the logs" } );
+    const masking = page.getByRole( "group", { name: "Masking of the logs" } );
+    const gdpr = page.getByRole( "checkbox", { name: "GDPR compliant" } );
+
+    await masking.getByRole( "radio", { name: "None" } ).check();
+    await expect( addresses ).toBeChecked();
+    await expect( addresses ).toBeDisabled();
+    await gdpr.check();
+    await expect( addresses ).not.toBeChecked();
+    await expect( masking.getByRole( "radio", { name: "Full" } ) ).toBeChecked();
+    await expect( masking.getByRole( "radio", { name: "None" } ) ).toBeDisabled();
+    await expect( page.getByText( "Locked by the GDPR." ) ).toBeVisible();
+    await expect( page.getByText( /^Also changed: .+\. To undo this, clear the box before you save\.$/ ) ).toBeVisible();
+    await gdpr.uncheck();
+    await expect( page.getByText( /^Also changed: / ) ).toHaveCount( 0 );
+    await expect( masking.getByRole( "radio", { name: "None" } ) ).toBeChecked();
+    await openSettings( page, "Reports" );
+    await expect( reportDays ).toHaveValue( "730" );
+    await openSettings( page, "Site" );
+    await masking.getByRole( "radio", { name: "Partial" } ).check();
+    await addresses.check();
+    await gdpr.check();
+    await page.getByRole( "checkbox", { name: "Data hosted in Europe" } ).check();
+    await openSettings( page, "Reports" );
+    await expect( reportDays ).toHaveValue( "365" );
+    await page.getByRole( "button", { name: "Save the settings" } ).click();
+    await expect( page.getByText( "Settings saved." ) ).toBeVisible();
+
+    expect( saved ).toHaveLength( 1 );
+    expect( saved[ 0 ] ).toMatchObject( {
+        privacy: { hostedInEurope: true, gdpr: true, fullIpAddresses: false, logMasking: "full" },
+        reports: { emailDays: 30, retentionDays: 365 }
     } );
 } );
 
@@ -936,6 +1026,34 @@ test( "Sorts the links by date or by visits, in the address and the history too"
     await page.goBack();
     await expect( order ).toHaveValue( "visits" );
     await expect.poll( () => sorts ).toEqual( [ "", "visits", "oldest", "visits" ] );
+} );
+
+test( "Says beside the save button why the server refused the settings", async ( { page } ) =>
+{
+    await serveSearch( page );
+    await page.route( api( "/v1/instance" ), async ( route ) =>
+    {
+        if ( route.request().method() === "PATCH" )
+        {
+            await fulfillError( route, 503, "The server is overloaded." );
+
+            return;
+        }
+
+        await route.fulfill( { json: instanceBody( {}, { admin: true } ) } );
+    } );
+    await signIn( page );
+    await page.getByRole( "tab", { name: "Settings" } ).click();
+    await page.getByRole( "searchbox", { name: "Find a setting" } ).fill( "raven has none" );
+    await expect( page.getByText( "No setting matches \"raven has none\"." ) ).toBeVisible();
+    await expect( page.getByRole( "button", { name: "Save the settings" } ) ).toBeHidden();
+    await page.getByRole( "searchbox", { name: "Find a setting" } ).fill( "" );
+    await openSettings( page, "Links and keys" );
+    await page.getByRole( "textbox", { name: "Words", exact: true } ).fill( "login" );
+    await expect( page.getByRole( "tab", { name: "Settings has changes to save" } ) ).toBeVisible();
+    await page.getByRole( "button", { name: "Save the settings" } ).click();
+    await expect( page.getByText( "The server is overloaded." ) ).toBeInViewport();
+    await expect( page.getByRole( "button", { name: "Save the settings" } ) ).toBeInViewport();
 } );
 
 test( "Offers every link again after a search that found nothing", async ( { page } ) =>

@@ -56,6 +56,7 @@
         {max}
         {disabled}
         {onblur}
+        autocapitalize={mono ? "none" : undefined}
         autocomplete="off"
         spellcheck={false}
         aria-invalid={error !== undefined}

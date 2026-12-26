@@ -9,8 +9,7 @@ import { api, test, expect, linkBody, serveCaptcha, instanceBody } from "./fixtu
 const SLUG_CHECK_DELAY = 600;
 
 /**
- * Pastes a text into a field as the clipboard of the browser would, with a `paste` event carrying the text. The event
- * is a plain `Event` given a `clipboardData`: Firefox drops the data passed to the constructor of a `ClipboardEvent`.
+ * Pastes a text into a field as the clipboard of the browser would, with a `paste` event carrying the text.
  *
  * @param field Field receiving the paste.
  * @param text Pasted text.
@@ -18,12 +17,10 @@ const SLUG_CHECK_DELAY = 600;
  */
 const pasteInto = ( field: Locator, text: string ) => field.evaluate( ( element, value ) =>
 {
-    const data = new DataTransfer();
-    const event = new Event( "paste", { bubbles: true, cancelable: true } );
+    const clipboardData = new DataTransfer();
 
-    data.setData( "text/plain", value );
-    Object.defineProperty( event, "clipboardData", { value: data } );
-    element.dispatchEvent( event );
+    clipboardData.setData( "text/plain", value );
+    element.dispatchEvent( new ClipboardEvent( "paste", { bubbles: true, cancelable: true, clipboardData } ) );
 }, text );
 
 test( "Collects the addresses typed, pasted and added in place, within the limit of ten, and undoes removing or clearing them", async ( { page } ) =>

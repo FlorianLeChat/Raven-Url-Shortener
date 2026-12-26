@@ -182,7 +182,7 @@
             />
         </div>
     {:else}
-        <div class="flex gap-2 max-sm:flex-col">
+        <div class="flex gap-2 max-sm:[&>button]:flex-1">
             {@render extra?.()}
 
             <Button

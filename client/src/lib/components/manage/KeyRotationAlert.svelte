@@ -2,24 +2,30 @@
     /**
      * Warning about an API key close to its expiration, or expired and still in its grace period, with the button that
      * replaces it. A `compact` alert keeps the title and the button on one row, for a reader who has already seen the
-     * text. A refusal of the API shows under the text in its own words. It wears the amber of the alert showing a new
+     * text. With `prepare`, which words the question, the
+     * button asks once more in place: every link of the key loses the old one at once. A key already expired is replaced
+     * without a question, since it opens nothing any more. A refusal of the API shows under the text in its own words. It wears the amber of the alert showing a new
      * key, which follows it once the key is replaced.
      *
      * @author Claude
      */
+    import { tick } from "svelte";
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import Alert from "flowbite-svelte/Alert.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
+    import ConfirmButton from "./ConfirmButton.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import type { ManageResult } from "#lib/api/manage.js";
+    import { onEscape, focusAfterUpdate } from "#lib/utils/browser.js";
 
     let {
         title,
         text,
         label,
         compact = false,
+        prepare,
         run,
         ondone
     }: {
@@ -27,12 +33,51 @@
         text: string;
         label: string;
         compact?: boolean;
+        prepare?: () => Promise<string>;
         run: () => Promise<ManageResult<T>>;
         ondone: ( data: T ) => void | Promise<void>;
     } = $props();
 
+    const runId = $props.id();
+    const questionId = `${ runId }-question`;
+
     let running = $state( false );
     let error = $state<string | null>( null );
+    let asked = $state<string | null>( null );
+    let question = $state<HTMLElement | null>( null );
+
+    /**
+     * Asks once more in place and moves the focus to the question, or replaces the key at once without one.
+     *
+     * @author Claude
+     */
+    const start = async (): Promise<void> =>
+    {
+        if ( prepare === undefined )
+        {
+            await replace();
+
+            return;
+        }
+
+        running = true;
+        error = null;
+        asked = await prepare();
+        running = false;
+        await tick();
+        question?.focus();
+    };
+
+    /**
+     * Drops the question and gives the focus back to the button that asked it.
+     *
+     * @author Claude
+     */
+    const cancel = (): void =>
+    {
+        asked = null;
+        void focusAfterUpdate( runId );
+    };
 
     /**
      * Replaces the key, then hands the answer of the API to the caller.
@@ -47,6 +92,7 @@
         const result = await run();
 
         running = false;
+        asked = null;
 
         if ( result.ok )
         {
@@ -55,6 +101,7 @@
         else
         {
             error = result.error === "network" ? m.common_error_network() : result.error.message;
+            await focusAfterUpdate( runId );
         }
     };
 </script>
@@ -82,14 +129,44 @@
             </P>
         {/if}
 
-        <Button class="gap-2 max-sm:w-full" size={compact ? "sm" : "md"} color="alternative" disabled={running} onclick={replace}>
-            {#if running}
-                <Spinner class="me-1" size="4" color="gray" />
-            {:else}
-                <Icon name="key" />
-            {/if}
+        {#if asked === null}
+            <Button
+                id={runId}
+                class="gap-2 max-sm:w-full"
+                size={compact ? "sm" : "md"}
+                color="alternative"
+                disabled={running}
+                onclick={start}
+            >
+                {#if running}
+                    <Spinner class="me-1" size="4" color="gray" />
+                {:else}
+                    <Icon name="key" />
+                {/if}
 
-            {label}
-        </Button>
+                {label}
+            </Button>
+        {:else}
+            <div
+                class="flex w-full flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch sm:col-span-full"
+                role="group"
+                tabindex="-1"
+                aria-labelledby={questionId}
+                bind:this={question}
+                {@attach onEscape( () => running || cancel() )}
+            >
+                <p class="w-full max-w-reading font-medium wrap-anywhere" id={questionId}>{asked}</p>
+
+                <Button size="sm" color="alternative" disabled={running} onclick={cancel}>{m.common_cancel()}</Button>
+
+                <ConfirmButton
+                    label={m.manage_action_key_confirm()}
+                    icon="key"
+                    size="sm"
+                    {running}
+                    onclick={() => void replace()}
+                />
+            </div>
+        {/if}
     </div>
 </Alert>

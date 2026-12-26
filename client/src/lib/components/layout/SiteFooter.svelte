@@ -1,7 +1,7 @@
 <script lang="ts">
     /**
-     * Bottom bar of the site, in two short lines: the links, then the credit with the version of the API once it
-     * answered. The legal documents go by a short name, spelled out on their own page. The link to the links the
+     * Bottom bar of the site, in two short lines: the links, then who made the site, with the current year and the
+     * version of the API once it answered. The legal documents go by a short name, spelled out on their own page. The link to the links the
      * visitor trusts only shows once there is one, so a choice made once is never lost to sight and a visitor who made
      * none does not read about it. The storage is read again after each navigation, since the warning page and the
      * privacy policy change it. From 1024px both lines share one row. On a phone the links take two columns of 44px
@@ -61,27 +61,28 @@
         </nav>
 
         <P class="text-sm text-zinc-600 dark:text-zinc-400">
-            <FooterCopyright
-                class="inline text-sm text-zinc-600 sm:text-start dark:text-zinc-400"
-                classes={{ bySpan: "ms-0" }}
-                by={m.common_site_name()}
-                copyrightMessage=""
-            />
-
-            {#if access.version}
-                <span class="whitespace-nowrap tabular-nums">{access.version}</span>
-            {/if}
-
-            <span aria-hidden="true">·</span>
+            {m.footer_made_with()}
 
             <A
-                class="inline font-medium text-primary-700 max-sm:py-2 dark:text-primary-400"
+                class="inline font-medium text-primary-700 max-sm:py-3 dark:text-primary-400"
                 href={AUTHOR.url}
                 target="_blank"
                 rel="external noopener noreferrer author"
             >
                 {AUTHOR.name}
             </A>
+
+            <FooterCopyright
+                class="inline text-sm text-zinc-600 tabular-nums sm:text-start dark:text-zinc-400"
+                classes={{ bySpan: "hidden" }}
+                copyrightMessage=""
+            />
+
+            {#if access.version}
+                <span aria-hidden="true">·</span>
+
+                <span class="whitespace-nowrap tabular-nums">{access.version}</span>
+            {/if}
         </P>
     </div>
 </Footer>

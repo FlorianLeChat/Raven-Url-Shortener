@@ -56,15 +56,11 @@ const holdsClosing = ( page: Page ): Promise<boolean> => page.evaluate( () =>
     return event.defaultPrevented;
 } );
 
-test( "Hands out the created links with their rules, secrets and QR codes, then starts again", async ( { page, context, baseURL, browserName } ) =>
+test( "Hands out the created links with their rules, secrets and QR codes, then starts again", async ( { page, context, baseURL } ) =>
 {
     const host = new URL( baseURL ?? "" ).host;
-    const canReadClipboard = browserName === "chromium";
 
-    if ( canReadClipboard )
-    {
-        await context.grantPermissions( [ "clipboard-read", "clipboard-write" ] );
-    }
+    await context.grantPermissions( [ "clipboard-read", "clipboard-write" ] );
 
     await page.addInitScript( () =>
     {
@@ -202,12 +198,9 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
     await page.getByRole( "button", { name: "Copy all links" } ).click();
     await expect( page.getByRole( "button", { name: "Copied" } ) ).toBeVisible();
 
-    if ( canReadClipboard )
-    {
-        expect( await readClipboard( page ) ).toBe( `${ baseURL }/redirect/docs\n${ baseURL }/redirect/report` );
-        await page.getByRole( "button", { name: "Copy: Management key of docs" } ).click();
-        expect( await readClipboard( page ) ).toBe( API_KEY );
-    }
+    expect( await readClipboard( page ) ).toBe( `${ baseURL }/redirect/docs\n${ baseURL }/redirect/report` );
+    await page.getByRole( "button", { name: "Copy: Management key of docs" } ).click();
+    expect( await readClipboard( page ) ).toBe( API_KEY );
 
     await page.getByRole( "button", { name: "Show the details of report" } ).click();
     await expect( page.getByRole( "img", { name: `QR code for ${ baseURL }/redirect/report` } ) ).toBeVisible();

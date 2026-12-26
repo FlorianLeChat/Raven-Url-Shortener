@@ -2,7 +2,7 @@
     /**
      * Fields of the Umami analytics the website loads: the address of the Umami instance, the identifier of the site,
      * the name of the environment sent with each event, and whether a visitor sending Do Not Track or Global Privacy
-     * Control is left untracked.
+     * Control is left untracked, which the GDPR locks.
      *
      * @author Claude
      */
@@ -15,10 +15,12 @@
     let {
         value = $bindable(),
         errors,
+        isGdpr,
         disabled = false
     }: {
         value: InstanceSettingsInput[ "analytics" ];
         errors: Record<string, string>;
+        isGdpr: boolean;
         disabled?: boolean;
     } = $props();
 </script>
@@ -52,6 +54,6 @@
     />
 </div>
 
-<Checkbox class="shrink-0" classes={{ div: "font-normal" }} bind:checked={value.respectDnt} {disabled}>
+<Checkbox class="shrink-0" classes={{ div: "font-normal" }} bind:checked={value.respectDnt} disabled={disabled || isGdpr}>
     {m.settings_analytics_dnt()}
 </Checkbox>

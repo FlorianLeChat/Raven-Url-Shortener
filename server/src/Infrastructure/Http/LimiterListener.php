@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Infrastructure\Http;
 
 use Psr\Log\LoggerInterface;
+use App\Infrastructure\Logging\LogPrivacy;
 use App\Infrastructure\Security\ClientKey;
-use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\Request;
 use App\Domain\AccessKey\Enum\AccessKeyCapability;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -57,7 +57,7 @@ final readonly class LimiterListener
 
         $this->logger->debug('{method} API request from {ip}', [
             'method' => $isWriteMethod ? 'Write' : 'Read',
-            'ip' => IpUtils::anonymize($request->getClientIp() ?? '127.0.0.1')
+            'ip' => LogPrivacy::describeAddress($request)
         ]);
 
         return $isWriteMethod ? $this->writeApiLimiter : $this->readApiLimiter;
@@ -79,15 +79,14 @@ final readonly class LimiterListener
     }
 
     /**
-     * Consumes a token for the client (see ClientKey). IP addresses are anonymized in the logs.
+     * Consumes a token for the client (see ClientKey). The logs follow LogPrivacy.
      * @throws TooManyRequestsHttpException When the limit is reached, with the `X-RVN-RateLimit-*` headers.
      *
      * @author Florian Trayon
      */
     private function consumeLimiter(Request $request, RateLimiterFactoryInterface $limiter): void
     {
-        $ipAddress = $request->getClientIp() ?? '127.0.0.1';
-        $anonymizedIpAddress = IpUtils::anonymize($ipAddress);
+        $ipAddress = LogPrivacy::describeAddress($request);
 
         $limit = $limiter->create(ClientKey::fromRequest($request))->consume();
         $isRateLimited = !$limit->isAccepted();
@@ -96,7 +95,7 @@ final readonly class LimiterListener
             $retryAfter = max(1, $limit->getRetryAfter()->getTimestamp() - time());
             $errorMessage = $this->getErrorMessage($request, $retryAfter);
 
-            $this->logger->warning('Rate limit exceeded for {ip}', ['ip' => $anonymizedIpAddress]);
+            $this->logger->warning('Rate limit exceeded for {ip}', ['ip' => $ipAddress]);
 
             throw new TooManyRequestsHttpException($retryAfter, $errorMessage, headers: [
                 'X-RVN-RateLimit-Reset' => $limit->getRetryAfter()->getTimestamp(),
@@ -106,7 +105,7 @@ final readonly class LimiterListener
         }
 
         $this->logger->debug('Rate limit for {ip} is {remaining}/{limit}', [
-            'ip' => $anonymizedIpAddress,
+            'ip' => $ipAddress,
             'limit' => $limit->getLimit(),
             'remaining' => $limit->getRemainingTokens()
         ]);

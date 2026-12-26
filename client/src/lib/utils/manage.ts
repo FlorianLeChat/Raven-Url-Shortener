@@ -1,10 +1,16 @@
-import { readApiDate } from "./format.js";
+import { isSingular, readApiDate, formatNumber } from "./format.js";
 import { recordManage } from "./history.js";
 import * as m from "#lib/locales/messages.js";
 import { access } from "#lib/state/access.svelte.js";
 import { manager, type ReviewPages } from "#lib/state/manager.svelte.js";
 import type { Link, Page, ApiError, ManagedLink } from "#lib/api/types.js";
-import { listReports, getManagedLink, listTrustRequests, type ManageResult } from "#lib/api/manage.js";
+import {
+    listReports,
+    listKeyLinks,
+    getManagedLink,
+    listTrustRequests,
+    type ManageResult
+} from "#lib/api/manage.js";
 
 /**
  * Opens a link for the administrator, from their search or from the statistics of the instance, and adds it to the
@@ -26,6 +32,27 @@ export const openAsAdmin = async ( id: string ): Promise<ManageResult<ManagedLin
     }
 
     return result;
+};
+
+/**
+ * Words the question asked before a management key is replaced, with the number of links it manages, since each of them
+ * loses the old key at once. Without an answer of the API, the question goes without the number.
+ *
+ * @param link Link whose key is replaced.
+ * @author Claude
+ */
+export const askKeyReplacement = async ( link: Link ): Promise<string> =>
+{
+    const links = await listKeyLinks( link.id, manager.key, 1 );
+
+    if ( !links.ok )
+    {
+        return m.manage_action_key_question();
+    }
+
+    return isSingular( links.data.total )
+        ? m.manage_action_key_question_one( { slug: link.slug } )
+        : m.manage_action_key_question_other( { count: formatNumber( links.data.total ) } );
 };
 
 /**

@@ -1,7 +1,7 @@
 <script lang="ts">
     /**
      * One option of the settings of the instance that is on or off within its group: the Flowbite `Checkbox`, its
-     * label, and a helper line that says what it changes.
+     * label, and a helper line, aligned with the label, that says what it changes.
      *
      * @author Claude
      */
@@ -27,7 +27,7 @@
 <div>
     <Checkbox
         class="shrink-0"
-        classes={{ div: "min-h-6 font-normal" }}
+        classes={{ div: "min-h-6 font-normal max-sm:py-2.5" }}
         bind:checked
         aria-describedby={helpId}
         {disabled}
@@ -35,5 +35,5 @@
         {label}
     </Checkbox>
 
-    <Helper class={[ "mt-1.5 max-w-reading", HELPER_TONE.help ]} id={helpId}>{help}</Helper>
+    <Helper class={[ "max-w-reading ps-6 max-sm:-mt-2 sm:mt-0.5", HELPER_TONE.help ]} id={helpId}>{help}</Helper>
 </div>

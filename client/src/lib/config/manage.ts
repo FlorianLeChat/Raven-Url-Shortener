@@ -140,12 +140,32 @@ export const TRUST_DECISIONS: ReviewDecision[] = [
 ];
 
 /**
- * Question asked before an optional setting of a link is removed: what is asked, what the removal changes and the label
- * of the button that confirms it.
+ * Stands in a question for the code it names, which the page sets in mono.
  *
  * @author Claude
  */
-export const REMOVALS: Partial<Record<LinkField, { question: () => string; help: () => string; confirm: () => string }>> = {
+export const CODE_MARK = "\n";
+
+/**
+ * Question asked in place before a change of a setting of a link: what is asked, with `CODE_MARK` where `code` goes,
+ * what the change does, the label of the button that confirms it, and whether it destroys something.
+ *
+ * @author Claude
+ */
+export type FieldQuestion = {
+    question: () => string;
+    help: () => string;
+    confirm: () => string;
+    code?: string;
+    destructive?: boolean;
+};
+
+/**
+ * Question asked before an optional setting of a link is removed.
+ *
+ * @author Claude
+ */
+export const REMOVALS: Partial<Record<LinkField, FieldQuestion>> = {
     password: {
         help: m.manage_setting_password_remove_help,
         confirm: m.manage_setting_password_remove_confirm,

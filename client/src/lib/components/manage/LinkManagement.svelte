@@ -31,7 +31,9 @@
     import type { ManagedLink } from "#lib/api/types.js";
     import { replaceLinkPart } from "#lib/api/manage.js";
     import KeyRotationAlert from "./KeyRotationAlert.svelte";
+    import { askKeyReplacement } from "#lib/utils/manage.js";
     import { API_KEY_WARNING_DAYS } from "#lib/config/manage.js";
+    import ChangeMark from "#lib/components/ui/ChangeMark.svelte";
     import { clearManage, leaveLink } from "#lib/utils/history.js";
     import { readApiDate, formatApiDate } from "#lib/utils/format.js";
     import { manager, type LinkTab } from "#lib/state/manager.svelte.js";
@@ -112,12 +114,13 @@
 <LinkIdentity {link} />
 
 {#if keyExpiresAt && isKeyExpiring}
-    <div class="mt-6">
+    <div class="mt-6" hidden={tab !== "overview" && tab !== "key"}>
         <KeyRotationAlert
             title={m.manage_key_expiring_title( { date: formatApiDate( keyExpiresAt ) } )}
             text={m.manage_key_expiring_text( { grace: keyGrace() } )}
             label={m.manage_key_expiring_run()}
             compact={tab !== "overview"}
+            prepare={() => askKeyReplacement( link )}
             run={() => replaceLinkPart( link.id, manager.key, "api-key" )}
             ondone={( data ) => manager.update( data )}
         />
@@ -127,7 +130,7 @@
 <IssuedKeys />
 
 <Tabs
-    class="mt-6 max-sm:[&_button]:min-w-11"
+    class="mt-6 max-sm:space-x-0 max-sm:[&_button]:min-w-11 max-sm:[&_button]:px-1.5!"
     tabStyle="underline"
     selected={tab}
     classes={{ active: "dark:bg-transparent", content: "mt-6 min-h-dvh bg-transparent p-0 dark:bg-transparent" }}
@@ -142,7 +145,17 @@
         </div>
     </TabItem>
 
-    <TabItem key="settings" title={m.manage_link_tab_settings()} onclick={() => choose( "settings" )}>
+    <TabItem key="settings" onclick={() => choose( "settings" )}>
+        {#snippet titleSlot()}
+            <span class="inline-flex items-center gap-1.5">
+                {m.manage_link_tab_settings()}
+
+                {#if manager.hasFieldChanges}
+                    <ChangeMark />
+                {/if}
+            </span>
+        {/snippet}
+
         <div class="grid gap-6">
             <LinkSettings {link} />
 
@@ -151,7 +164,24 @@
     </TabItem>
 
     {#if keyExpiresAt}
-        <TabItem key="key" title={m.manage_link_tab_key()} onclick={() => choose( "key" )}>
+        <TabItem key="key" onclick={() => choose( "key" )}>
+            {#snippet titleSlot()}
+                <span class="inline-flex items-center gap-1.5">
+                    {m.manage_link_tab_key()}
+
+                    {#if isKeyExpiring}
+                        <span class="text-amber-700 dark:text-amber-400">
+                            <Icon name="alert" class="size-3.5" />
+                            <span class="sr-only">{m.manage_link_tab_key_expiring()}</span>
+                        </span>
+                    {/if}
+
+                    {#if manager.hasKeyChanges}
+                        <ChangeMark />
+                    {/if}
+                </span>
+            {/snippet}
+
             <LinkKey {link} />
         </TabItem>
     {/if}

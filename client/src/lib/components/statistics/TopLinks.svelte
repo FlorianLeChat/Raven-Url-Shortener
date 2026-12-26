@@ -61,7 +61,7 @@
                 <li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1">
                     <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
                         <div class="flex items-baseline justify-between gap-3 text-sm">
-                            <span class="min-w-0 truncate font-mono text-zinc-950 dark:text-zinc-100" title={link.slug}>{link.slug}</span>
+                            <span class="min-w-0 truncate max-sm:wrap-anywhere max-sm:whitespace-normal font-mono text-zinc-950 dark:text-zinc-100" title={link.slug}>{link.slug}</span>
                             <span class="shrink-0 font-medium text-zinc-950 tabular-nums dark:text-zinc-50">{formatNumber( link.visits )}</span>
                         </div>
 

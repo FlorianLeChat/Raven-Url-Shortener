@@ -7,22 +7,31 @@
      * the `spotlight` utility of `app.css` reads. The cell under the pointer turns translucent, so the glow
      * shines through it as a selection, and its icon tile grows and glows. The cells rise one after the other when
      * the page opens, unless the reader asked to reduce motion. A touch screen has no pointer to follow and keeps the
-     * plain hairlines.
+     * plain hairlines. The privacy fact repeats what the administrator declares of the personal data, once the server
+     * of the site answered, and no longer denies any tracking when its logs hold whole IP addresses.
      *
      * @author Claude
      */
+    import { onMount } from "svelte";
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import Icon from "#lib/components/ui/Icon.svelte";
     import type { IconName } from "#lib/config/icons.js";
     import Heading from "flowbite-svelte/Heading.svelte";
+    import { siteLegal } from "#lib/state/site-legal.svelte.js";
 
     const titleId = $props.id();
+
+    const privacy = $derived( [
+        siteLegal.privacy.fullIpAddresses ? m.home_feature_privacy_ads() : m.home_feature_privacy_description(),
+        siteLegal.privacy.hostedInEurope ? m.privacy_declared_europe() : "",
+        siteLegal.privacy.gdpr ? m.privacy_declared_gdpr() : ""
+    ].filter( ( sentence ) => sentence !== "" ).join( " " ) );
 
     const features: { icon: IconName; title: string; description: string }[] = $derived( [
         { icon: "lines", title: m.home_feature_batch_title(), description: m.home_feature_batch_description() },
         { icon: "lock", title: m.home_feature_options_title(), description: m.home_feature_options_description() },
-        { icon: "eyeOff", title: m.home_feature_privacy_title(), description: m.home_feature_privacy_description() },
+        { icon: "eyeOff", title: m.home_feature_privacy_title(), description: privacy },
         { icon: "key", title: m.home_feature_account_title(), description: m.home_feature_account_description() },
         { icon: "code", title: m.home_feature_api_title(), description: m.home_feature_api_description() },
         { icon: "flag", title: m.home_feature_reports_title(), description: m.home_feature_reports_description() }
@@ -53,6 +62,11 @@
         event.currentTarget.style.removeProperty( "--spot-x" );
         event.currentTarget.style.removeProperty( "--spot-y" );
     };
+
+    onMount( () =>
+    {
+        void siteLegal.load();
+    } );
 </script>
 
 <section class="mt-16" aria-labelledby={titleId}>

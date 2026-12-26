@@ -1,9 +1,16 @@
 import { SLUG_LENGTH } from "#lib/utils/url.js";
 import { server } from "./api-server.svelte.js";
-import { EMPTY_LEGAL_FACTS } from "#lib/config/legal.js";
 import { EXPIRATION_DAYS_MAX } from "#lib/utils/expiration.js";
+import { DEFAULT_PRIVACY, EMPTY_LEGAL_FACTS } from "#lib/config/legal.js";
 import { getInstance, identifyKey, keyHeaders, type KeyIdentity } from "#lib/api/instance.js";
-import type { Instance, LegalSettings, InstanceLimits, InstanceFeatures, AnalyticsSettings } from "#lib/api/types.js";
+import type {
+    Instance,
+    LegalSettings,
+    InstanceLimits,
+    PrivacySettings,
+    InstanceFeatures,
+    AnalyticsSettings
+} from "#lib/api/types.js";
 
 /**
  * Features of an instance that never answered: every one open, since the API refuses a closed one anyway and the
@@ -84,6 +91,9 @@ class Access
 
     /** Facts of the legal documents, `null` until the API answers, and for any server but the one of the site. */
     legal = $state<LegalSettings | null>( null );
+
+    /** What the site declares of the personal data, `null` until the API answers, and for any server but its own. */
+    privacy = $state<PrivacySettings | null>( null );
 
     /** Key the API recognized, empty without one. */
     key = $state( "" );
@@ -170,8 +180,8 @@ class Access
     /**
      * Keeps what an answer of the API says of the instance. The analytics of another server are dropped: they name a
      * script to load, which would run on this site with the management keys it remembers within reach, and anyone can
-     * write a short link that names a server of their own. Its legal facts are dropped too: they are not those of this
-     * site.
+     * write a short link that names a server of their own. Its legal facts and its privacy are dropped too: they are not
+     * those of this site.
      *
      * @param instance Instance as the API answered it.
      */
@@ -184,6 +194,7 @@ class Access
         this.captchaEnabled = instance.captcha.enabled;
         this.analytics = server.isOwn ? instance.analytics : null;
         this.legal = server.isOwn ? { ...EMPTY_LEGAL_FACTS, ...instance.legal } : null;
+        this.privacy = server.isOwn ? { ...DEFAULT_PRIVACY, ...instance.privacy } : null;
     }
 
     /**

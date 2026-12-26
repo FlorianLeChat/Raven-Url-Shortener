@@ -9,7 +9,6 @@ use Monolog\Logger;
 use Random\RandomException;
 use App\Domain\Shared\DomainException;
 use Symfony\Component\Stopwatch\Stopwatch;
-use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\KernelEvents;
@@ -24,7 +23,7 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
  * Logs each request of the API on one summary line, written once the response is sent: method, path, query, status,
- *  `duration_ms` and anonymized IP address, at `info` below 400, `warning` for a 4xx status and `error` for a 5xx.
+ *  `duration_ms` and IP address (see LogPrivacy), at `info` below 400, `warning` for a 4xx status and `error` for a 5xx.
  *  An exception gets its own `✗` line before the JSON error replaces it (see ErrorResponder).
  * At the `debug` level, a `→` line describes the request before the action (user agent, sanitized headers and body)
  *  and a `←` line the sanitized response body; both are built only when a handler takes `debug` records.
@@ -40,8 +39,10 @@ final readonly class RequestLogSubscriber implements EventSubscriberInterface
      */
     private const string TIMER = '_request_timer';
 
-    public function __construct(#[Autowire(service: 'logger')] private Logger $logger)
-    {
+    public function __construct(
+        #[Autowire(service: 'logger')] private Logger $logger,
+        private LogPrivacy $privacy
+    ) {
     }
 
     public static function getSubscribedEvents(): array
@@ -65,20 +66,28 @@ final readonly class RequestLogSubscriber implements EventSubscriberInterface
     }
 
     /**
-     * Context shared by the lines of a request: what was called and from where, the IP address anonymized.
+     * Context shared by the lines of a request: what was called and from where (see LogPrivacy).
      *
      * @return array<string, mixed>
      */
     private static function describe(Request $request): array
     {
-        $ipAddress = $request->getClientIp();
-
         return [
             'method' => $request->getMethod(),
             'path' => $request->getPathInfo(),
             'query' => $request->query->all(),
-            'ip' => $ipAddress !== null ? IpUtils::anonymize($ipAddress) : null
+            'ip' => LogPrivacy::describeAddress($request)
         ];
+    }
+
+    /**
+     * Body of the request or of its response, masked as the administrator chose.
+     *
+     * @author Claude
+     */
+    private static function sanitizeBody(Request $request, string $body): string
+    {
+        return LogSanitizer::body($body, LogPrivacy::fromRequest($request)->logMasking);
     }
 
     /**
@@ -104,7 +113,8 @@ final readonly class RequestLogSubscriber implements EventSubscriberInterface
     }
 
     /**
-     * Draws the identifier of the request, starts its timer and, at the `debug` level, writes the `→` line.
+     * Draws the identifier of the request, starts its timer, reads the privacy settings its logs follow and, at the
+     *  `debug` level, writes the `→` line.
      * @throws RandomException When the system has no source of randomness.
      */
     public function onRequest(RequestEvent $event): void
@@ -118,14 +128,20 @@ final readonly class RequestLogSubscriber implements EventSubscriberInterface
         $request->attributes->set(RequestIdentifier::ATTRIBUTE, RequestIdentifier::generate());
         $request->attributes->set(self::TIMER, new Stopwatch(true)->start('request'));
 
-        if (self::isSkipped($request) || !$this->logger->isHandling(Level::Debug)) {
+        if (self::isSkipped($request)) {
+            return;
+        }
+
+        $this->privacy->read($request);
+
+        if (!$this->logger->isHandling(Level::Debug)) {
             return;
         }
 
         $this->logger->debug('→ {method} {path}', self::describe($request) + [
             'user_agent' => $request->headers->get('User-Agent') ?? '',
             'headers' => $request->headers->all(),
-            'body' => LogSanitizer::body($request->getContent())
+            'body' => self::sanitizeBody($request, $request->getContent())
         ]);
     }
 
@@ -188,7 +204,7 @@ final readonly class RequestLogSubscriber implements EventSubscriberInterface
         if ($this->logger->isHandling(Level::Debug)) {
             $this->logger->debug('← {method} {path} {status}', [
                 'status' => $statusCode,
-                'body' => self::readBody($response)
+                'body' => self::readBody($request, $response)
             ] + self::describe($request));
         }
     }
@@ -196,10 +212,10 @@ final readonly class RequestLogSubscriber implements EventSubscriberInterface
     /**
      * Sanitized body of the response, empty for a streamed or binary one.
      */
-    private static function readBody(Response $response): string
+    private static function readBody(Request $request, Response $response): string
     {
         $content = $response->getContent();
 
-        return is_string($content) ? LogSanitizer::body($content) : '';
+        return is_string($content) ? self::sanitizeBody($request, $content) : '';
     }
 }

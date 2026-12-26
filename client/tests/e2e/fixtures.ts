@@ -203,7 +203,8 @@ const ADMIN_SETTINGS = {
 /**
  * Body of `GET /v1/instance` and `PATCH /v1/instance`: every feature open and an anonymous caller, unless the test
  * says otherwise. The anti-robot check is on, as in production, so its request is exercised, and the analytics are
- * off, so their script is never loaded. The facts of the legal documents are filled in. An administrator also reads the
+ * off, so their script is never loaded. The facts of the legal documents are filled in, and
+ * nothing is declared about the personal data. An administrator also reads the
  * settings of the instance, at their defaults.
  *
  * @param features Features that differ from an open instance.
@@ -241,6 +242,7 @@ export const instanceBody = (
         country: "FR",
         jurisdiction: "Paris"
     },
+    privacy: { hostedInEurope: false, gdpr: false, fullIpAddresses: false, logMasking: "full" },
     caller: { admin: false, capabilities: [], ...caller },
     updatedAt: null,
     ...( caller.admin ? { settings: ADMIN_SETTINGS } : {} )
@@ -358,7 +360,8 @@ export const goToOptions = async ( page: Page, addresses: string[] ) =>
 export const summaryOf = ( page: Page ): Locator => page.getByRole( "complementary", { name: "Summary" } );
 
 /**
- * Opens a section of the settings of the instance, which shows one at a time.
+ * Opens a section of the settings of the instance, which shows one at a time. Its name may carry the mark of a change
+ * or of a field to fix.
  *
  * @param page Page of the test.
  * @param section Title of the section.
@@ -373,7 +376,9 @@ export const openSettings = async ( page: Page, section: string ): Promise<void>
 
     if ( await choice.isVisible() )
     {
-        await choice.selectOption( { label: section } );
+        const entry = choice.getByRole( "option", { name: section } );
+
+        await choice.selectOption( await entry.getAttribute( "value" ) );
     }
     else
     {

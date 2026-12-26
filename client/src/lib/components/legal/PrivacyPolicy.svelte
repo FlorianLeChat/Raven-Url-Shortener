@@ -6,6 +6,8 @@
      * how long, the technical logs, who receives the data, the servers other than the one
      * of the site, the legal basis and the rights of the reader, with the contact address of the legal notice and the
      * CNIL on a site under French law.
+     * What the administrator declares of the personal data (its hosting in Europe, the GDPR) and what the logs hold of it
+     * change the sentences that depend on it.
      * An index opens the page, since a visitor comes for one subject of it, and the links they trust are listed where
      * the footer and the warning page send them, with a way back on each (see TrustedLinks).
      * Each fact follows the API: change this text when the API changes what it stores or how long it keeps it.
@@ -31,6 +33,7 @@
     } from "#lib/utils/limits.js";
 
     const unvisited = $derived( unvisitedRetention() );
+    const privacy = $derived( siteLegal.privacy );
     const isFrench = $derived( siteLegal.facts?.country === "FR" );
 
     const sections = [
@@ -53,7 +56,13 @@
 <LegalIndex {sections} />
 
 <LegalSection id="controller" title={m.privacy_controller_title()}>
-    <P class="leading-7">{m.privacy_controller_text()}</P>
+    <P class="leading-7">
+        {m.privacy_controller_text()}
+
+        {#if privacy.gdpr}
+            {m.privacy_declared_gdpr()}
+        {/if}
+    </P>
 </LegalSection>
 
 <LegalSection id="browser" title={m.privacy_browser_title()}>
@@ -104,16 +113,34 @@
 
 <LegalSection id="visits" title={m.privacy_visits_title()}>
     <P class="leading-7">{m.privacy_visits_text( { retention: statisticsRetention() } )}</P>
+
+    {#if privacy.fullIpAddresses}
+        <P class="leading-7">{m.privacy_visits_logs()}</P>
+    {/if}
 </LegalSection>
 
 <LegalSection id="logs" title={m.privacy_logs_title()}>
-    <P class="leading-7">{m.privacy_logs_text()}</P>
+    <P class="leading-7">
+        {privacy.fullIpAddresses ? m.privacy_logs_ip_full() : m.privacy_logs_ip_anonymized()}
+
+        {#if privacy.logMasking !== "full"}
+            {privacy.logMasking === "none" ? m.privacy_logs_unmasked() : m.privacy_logs_emails()}
+        {/if}
+
+        {m.privacy_logs_text()}
+    </P>
 
     <P class="leading-7">{m.privacy_logs_captcha()}</P>
 </LegalSection>
 
 <LegalSection id="sharing" title={m.privacy_sharing_title()}>
-    <P class="leading-7">{m.privacy_sharing_text()}</P>
+    <P class="leading-7">
+        {#if privacy.hostedInEurope}
+            {m.privacy_declared_europe()}
+        {/if}
+
+        {m.privacy_sharing_text()}
+    </P>
 </LegalSection>
 
 <LegalSection id="servers" title={m.privacy_server_title()}>
@@ -125,12 +152,18 @@
 <LegalSection id="basis" title={m.privacy_basis_title()}>
     <P class="leading-7">{m.privacy_basis_consent()}</P>
 
-    <P class="leading-7">{m.privacy_basis_text()}</P>
+    <P class="leading-7">
+        {m.privacy_basis_text()}
+
+        {#if privacy.gdpr}
+            {m.privacy_basis_gdpr()}
+        {/if}
+    </P>
 </LegalSection>
 
 <LegalSection id="rights" title={m.privacy_rights_title()}>
     <P class="leading-7">
-        {m.privacy_rights_text()}
+        {privacy.gdpr ? m.privacy_rights_gdpr() : m.privacy_rights_text()}
 
         <LegalFact name="contact" />
     </P>
