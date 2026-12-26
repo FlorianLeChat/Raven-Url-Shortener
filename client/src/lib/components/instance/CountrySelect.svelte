@@ -42,10 +42,10 @@
         bind:value
         {disabled}
         aria-invalid={error !== undefined}
-        aria-describedby={helpId}
+        aria-describedby={error === undefined ? undefined : helpId}
     />
 
-    <Helper class={[ "mt-1.5 max-w-reading", error ? HELPER_TONE.error : HELPER_TONE.help ]} id={helpId}>
-        {error ?? m.settings_legal_country_help()}
-    </Helper>
+    {#if error !== undefined}
+        <Helper class={[ "mt-1.5 max-w-reading", HELPER_TONE.error ]} id={helpId}>{error}</Helper>
+    {/if}
 </div>

@@ -1,19 +1,29 @@
 import { page } from "$app/state";
 import { resolve } from "$app/paths";
 import { goto } from "$app/navigation";
-import type { LinkStateFilter } from "#lib/api/types.js";
+import { manager } from "#lib/state/manager.svelte.js";
+import type { LinkSort, LinkStateFilter } from "#lib/api/types.js";
 import { shortener, type Step } from "#lib/state/shortener.svelte.js";
 
 const LINK_PARAMETER = "link";
+const TAB_PARAMETER = "tab";
+const SECTION_PARAMETER = "section";
 
 /**
- * Screen of the management page kept in an entry of the history of the browser: the search of the administrator,
- * the state it is narrowed to, its page, and whether a link is open. The key never goes into the history, and the slug of the open link goes into
- * the address only.
+ * Screen of the management page kept in an entry of the history of the browser: the search of the administrator, the
+ * state it is narrowed to, its order, its page, and whether a link is open. The key never goes into the history, and
+ * the slug of the open link goes into the address only.
  *
  * @author Claude
  */
-export type ManageEntry = { query: string; state: LinkStateFilter; page: number; link: boolean };
+export type ManageEntry = { query: string; state: LinkStateFilter; sort: LinkSort; page: number; link: boolean };
+
+/**
+ * Screen a session of the management page opens on: every link, the most recent first.
+ *
+ * @author Claude
+ */
+export const FIRST_ENTRY: ManageEntry = { query: "", state: "", sort: "", page: 1, link: false };
 
 /**
  * Writes a step of the shortener into the history, in the state of the entry only: the address stays `/shorten`,
@@ -41,16 +51,16 @@ const clearStep = (): void =>
 };
 
 /**
- * Writes a screen of the management page into the history, with the search in the address and the slug of the
- * open link, so the address can be shared or reloaded: the page then asks for the key again.
+ * Builds the address of a screen of the management page: the search, the slug of the open link, the tab in view and,
+ * on the settings, their section.
  *
- * @param entry Screen reached.
+ * @param entry Screen.
  * @param slug Slug of the open link, or `null` on the search.
- * @param replace Whether the screen replaces the current entry rather than adding one.
  * @author Claude
  */
-export const recordManage = ( entry: ManageEntry, slug: string | null, replace = false ): Promise<void> =>
+const manageAddress = ( entry: ManageEntry, slug: string | null ) =>
 {
+    const tab = manager.addressTab;
     const parameters = new URLSearchParams();
 
     if ( entry.query !== "" )
@@ -63,6 +73,11 @@ export const recordManage = ( entry: ManageEntry, slug: string | null, replace =
         parameters.set( "state", entry.state );
     }
 
+    if ( entry.sort !== "" )
+    {
+        parameters.set( "sort", entry.sort );
+    }
+
     if ( entry.page > 1 )
     {
         parameters.set( "page", String( entry.page ) );
@@ -73,9 +88,56 @@ export const recordManage = ( entry: ManageEntry, slug: string | null, replace =
         parameters.set( LINK_PARAMETER, slug );
     }
 
-    const address = parameters.size > 0 ? resolve( `/manage?${ parameters.toString() }` ) : resolve( "/manage" );
+    if ( tab !== null )
+    {
+        parameters.set( TAB_PARAMETER, tab );
+    }
 
-    return goto( address, { state: { manage: entry }, shallow: true, replace } );
+    if ( manager.addressSection !== null )
+    {
+        parameters.set( SECTION_PARAMETER, manager.addressSection );
+    }
+
+    return parameters.size > 0 ? resolve( `/manage?${ parameters.toString() }` ) : resolve( "/manage" );
+};
+
+/**
+ * Tells whether the address is the one of the management page. The back button changes it before the page gives way to
+ * the next one, and an answer of the API that comes meanwhile must not write over the entry of that next page.
+ *
+ * @author Claude
+ */
+const isOnManage = (): boolean => window.location.pathname === resolve( "/manage" );
+
+/**
+ * Writes a screen of the management page into the history, with the search, the slug of the open link and the tab in
+ * the address, so the address can be shared or reloaded: the page then asks for the key again.
+ *
+ * @param entry Screen reached.
+ * @param slug Slug of the open link, or `null` on the search.
+ * @param replace Whether the screen replaces the current entry rather than adding one.
+ * @author Claude
+ */
+export const recordManage = ( entry: ManageEntry, slug: string | null, replace = false ): Promise<void> =>
+    isOnManage() ? goto( manageAddress( entry, slug ), { state: { manage: entry }, shallow: true, replace } ) : Promise.resolve();
+
+/**
+ * Brings the address of the current entry in line with the tab in view and with the slug of the open link, which a
+ * change may have replaced. A tab gets no entry of its own, so the back button leaves the screen rather than walking
+ * back through its tabs. An entry written for another screen is left alone, since its own address is on the way.
+ *
+ * @param entry Current entry of the history.
+ * @param slug Slug of the open link, or `null` on the search.
+ * @author Claude
+ */
+export const alignManage = ( entry: ManageEntry | undefined, slug: string | null ): void =>
+{
+    const isCurrent = entry !== undefined && entry.link === ( slug !== null );
+
+    if ( isCurrent && `${ window.location.pathname }${ window.location.search }` !== manageAddress( entry, slug ) )
+    {
+        void recordManage( entry, slug, true );
+    }
 };
 
 /**
@@ -84,7 +146,7 @@ export const recordManage = ( entry: ManageEntry, slug: string | null, replace =
  * @author Claude
  */
 export const clearManage = (): Promise<void> =>
-    goto( resolve( "/manage" ), { state: {}, shallow: true, replace: true } );
+    isOnManage() ? goto( resolve( "/manage" ), { state: {}, shallow: true, replace: true } ) : Promise.resolve();
 
 /**
  * Reads the link named in the address of the page. A shallow entry leaves `page.url` on the address the page opened
@@ -95,6 +157,19 @@ export const clearManage = (): Promise<void> =>
  */
 export const addressedLink = (): string | null =>
     new URL( window.location.href ).searchParams.get( LINK_PARAMETER );
+
+/**
+ * Opens the page on the tab named in its address. Only call it in the browser.
+ *
+ * @author Claude
+ */
+export const adoptAddressedTab = (): void =>
+{
+    const { searchParams } = new URL( window.location.href );
+    const section = searchParams.get( SECTION_PARAMETER );
+
+    manager.adoptTab( searchParams.get( TAB_PARAMETER ), searchParams.has( LINK_PARAMETER ), section );
+};
 
 /**
  * Moves from the addresses to the options when every address is valid, with an entry of its own.

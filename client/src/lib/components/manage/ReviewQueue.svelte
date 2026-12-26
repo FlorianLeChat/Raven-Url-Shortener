@@ -60,7 +60,7 @@
 {/if}
 
 {#if manager.reviews}
-    <div class="mt-4 grid gap-6">
+    <div class="mt-4 grid grid-cols-[minmax(0,1fr)] gap-6">
         <ReviewList
             title={m.manage_reviews_reports()}
             empty={m.manage_reviews_reports_empty()}

@@ -4,7 +4,8 @@
      * vouched for asks the administrator to trust it, with a reason of 10 to 500 characters; the panel then shows
      * the request until its review, and lets the creator ask again 30 days after the last request. The API refuses a
      * request before that date, on a disabled link and on a reported one waiting for its review, so the form stays
-     * locked meanwhile and says why. The administrator, who would be asking themselves, reads the state of the link
+     * locked meanwhile and says why. Sent with a reason too short, it says so under the field, which takes the focus.
+     * The administrator, who would be asking themselves, reads the state of the link
      * without the form.
      *
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
@@ -28,13 +29,12 @@
     import { manager } from "#lib/state/manager.svelte.js";
     import { focusAfterUpdate } from "#lib/utils/browser.js";
     import { TRUST_REASON_LENGTH } from "#lib/config/manage.js";
-    import { formatApiDate, formatNumber, formatWallTime } from "#lib/utils/format.js";
+    import { formatApiDate, formatNumber, formatInstant } from "#lib/utils/format.js";
     import { isLinkLocked, isUnderReview, isAwaitingTrust, getNextTrustRequestDate } from "#lib/utils/manage.js";
 
     let { link }: { link: ManagedLink } = $props();
 
     const titleId = $props.id();
-    const blockerId = `${ titleId }-blocker`;
 
     let reason = $state( "" );
     let sending = $state( false );
@@ -46,7 +46,6 @@
     const isLocked = $derived( isLinkLocked( link ) || nextDate !== null );
     const reasonLength = $derived( reason.trim().length );
     const isReasonValid = $derived( reasonLength >= TRUST_REASON_LENGTH.min && reasonLength <= TRUST_REASON_LENGTH.max );
-    const needsReason = $derived( !isReasonValid && !sending && !isLocked );
 
     const help = $derived.by( () =>
     {
@@ -57,7 +56,7 @@
 
         if ( nextDate !== null )
         {
-            return m.manage_trust_wait( { period: trustDelay(), date: formatWallTime( nextDate ) } );
+            return m.manage_trust_wait( { period: trustDelay(), date: formatInstant( nextDate ) } );
         }
 
         return m.manage_trust_reason_help( TRUST_REASON_LENGTH );
@@ -73,8 +72,16 @@
     {
         event.preventDefault();
 
-        if ( !isReasonValid || sending || manager.link === null )
+        if ( sending || manager.link === null )
         {
+            return;
+        }
+
+        if ( !isReasonValid )
+        {
+            error = m.manage_trust_missing( { min: TRUST_REASON_LENGTH.min } );
+            await focusAfterUpdate( "trust-reason" );
+
             return;
         }
 
@@ -159,6 +166,7 @@
                     placeholder={m.manage_trust_reason_placeholder()}
                     disabled={isLocked}
                     bind:value={reason}
+                    oninput={() => ( error = null )}
                     aria-invalid={error !== null}
                     aria-describedby="trust-reason-help"
                 />
@@ -172,7 +180,7 @@
                 </Helper>
             </div>
 
-            <Button class="gap-2 justify-self-end max-sm:justify-self-stretch" type="submit" color="alternative" disabled={!isReasonValid || sending || isLocked} aria-describedby={needsReason ? blockerId : undefined}>
+            <Button class="gap-2 justify-self-end max-sm:justify-self-stretch" type="submit" color="alternative" disabled={sending || isLocked}>
                 {#if sending}
                     <Spinner class="me-1" size="4" color="gray" />
                 {:else}
@@ -181,10 +189,6 @@
 
                 {m.manage_trust_submit()}
             </Button>
-
-            <P class="-mt-2 text-end text-xs text-zinc-600 empty:hidden max-sm:text-center dark:text-zinc-400" id={blockerId} role="status">
-                {needsReason ? m.manage_trust_missing( { min: TRUST_REASON_LENGTH.min } ) : ""}
-            </P>
         </form>
     {/if}
 </section>

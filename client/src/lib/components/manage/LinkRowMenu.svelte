@@ -63,6 +63,7 @@
         color="alternative"
         disabled={disabled || running}
         aria-label={m.manage_row_actions( { slug: link.slug } )}
+        aria-haspopup="dialog"
         aria-expanded={menu.isOpen}
         onclick={menu.toggle}
     >
@@ -74,7 +75,7 @@
     </Button>
 
     <Dropdown
-        class="w-56 border border-zinc-200 dark:border-zinc-700 dark:bg-zinc-800"
+        class="w-68 border border-zinc-200 dark:border-zinc-700 dark:bg-zinc-800"
         placement="bottom-end"
         role="dialog"
         aria-label={m.manage_row_actions( { slug: link.slug } )}
@@ -94,7 +95,7 @@
                     rel="noopener noreferrer"
                     onclick={() => ( menu.isOpen = false )}
                 >
-                    <Icon name="forward" class="size-4" />
+                    <Icon name="globe" class="size-4" />
                     {m.manage_row_open_target()}
                     <NewTabMark />
                 </DropdownItem>

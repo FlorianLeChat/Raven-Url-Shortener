@@ -1,5 +1,6 @@
 import { getLocale } from "#lib/locales/runtime.js";
 import { server } from "#lib/state/api-server.svelte.js";
+import { READ_TIMEOUT, WRITE_TIMEOUT } from "#lib/config/api.js";
 import type { Link, ApiError, LinkInput } from "./types.js";
 
 /**
@@ -54,6 +55,7 @@ export const getLink = async (
     {
         const response = await fetch( `${ server.apiUrl }/v1/link/${ encodeURIComponent( identifier ) }${ query }`, {
             cache: "no-store",
+            signal: AbortSignal.timeout( READ_TIMEOUT ),
             headers
         } );
 
@@ -85,6 +87,7 @@ export const isSlugAvailable = async ( slug: string ): Promise<boolean | null> =
         const response = await fetch( `${ server.apiUrl }/v1/slug`, {
             body: JSON.stringify( { slug } ),
             method: "POST",
+            signal: AbortSignal.timeout( READ_TIMEOUT ),
             headers: { "Content-Type": "application/json", "Accept-Language": getLocale() }
         } );
 
@@ -117,6 +120,7 @@ export const createLink = async ( input: LinkInput, headers: Record<string, stri
         const response = await fetch( `${ server.apiUrl }/v1/link`, {
             body: JSON.stringify( input ),
             method: "POST",
+            signal: AbortSignal.timeout( WRITE_TIMEOUT ),
             headers: { ...headers, "Content-Type": "application/json", "Accept-Language": getLocale() }
         } );
 

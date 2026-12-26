@@ -8,7 +8,7 @@
      */
     import * as m from "#lib/locales/messages.js";
     import type { Link } from "#lib/api/types.js";
-    import { recordManage } from "#lib/utils/history.js";
+    import { FIRST_ENTRY, recordManage } from "#lib/utils/history.js";
     import { manager } from "#lib/state/manager.svelte.js";
     import KeyRotationAlert from "./KeyRotationAlert.svelte";
     import { formatLocalDateTime } from "#lib/utils/format.js";
@@ -26,7 +26,7 @@
     {
         manager.open( "owner", key, null );
         manager.update( link );
-        await recordManage( { query: "", state: "", page: 1, link: true }, link.slug, true );
+        await recordManage( { ...FIRST_ENTRY, link: true }, link.slug, true );
 
         const result = await getManagedLink( link.id, manager.key );
 

@@ -35,6 +35,20 @@ export const shortUrl = ( slug: string ): string => `${ redirectUrl() }${ slug }
 export const shortUrlPrefix = (): string => redirectUrl().replace( location.protocol + "//", "" );
 
 /**
+ * Tells whether an address is a short link of this site, whatever its scheme. It reads `location`, so call it from the
+ * browser only.
+ *
+ * @param value Address typed by the reader.
+ * @author Claude
+ */
+export const isOwnShortUrl = ( value: string ): boolean =>
+{
+    const address = value.trim().toLowerCase().replace( /^https?:\/\//, "" );
+
+    return address.startsWith( shortUrlPrefix().toLowerCase() );
+};
+
+/**
  * Reads the identifier of a link from what the creator typed: the last segment of a short link, or the slug or
  * UUID itself.
  *

@@ -3,18 +3,6 @@ import { access } from "#lib/state/access.svelte.js";
 import { formatDuration } from "#lib/utils/format.js";
 
 /**
- * Line under the addresses that says how a custom slug is written, with the lengths this instance accepts.
- *
- * @author Claude
- */
-export const slugHint = (): string =>
-{
-    const { min, max } = access.slugLength;
-
-    return min > 1 ? m.addresses_hint_slug_range( { min, max } ) : m.addresses_hint_slug( { max } );
-};
-
-/**
  * What to fix in a custom slug the API would refuse, with the lengths this instance accepts.
  *
  * @author Claude

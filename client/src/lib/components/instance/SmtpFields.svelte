@@ -9,10 +9,11 @@
     import * as m from "#lib/locales/messages.js";
     import SecretInput from "./SecretInput.svelte";
     import SettingInput from "./SettingInput.svelte";
-    import { TLS_PORTS } from "#lib/config/settings.js";
+    import NumberSetting from "./NumberSetting.svelte";
     import Checkbox from "flowbite-svelte/Checkbox.svelte";
     import { findFieldError } from "#lib/utils/settings.js";
     import type { InstanceSettingsInput } from "#lib/api/types.js";
+    import { TLS_PORTS, SETTING_RANGES } from "#lib/config/settings.js";
 
     let {
         value = $bindable(),
@@ -49,15 +50,13 @@
         {disabled}
     />
 
-    <SettingInput
+    <NumberSetting
         label={m.settings_port()}
-        type="number"
-        bind:value={value.port}
-        min={1}
-        max={65535}
         help={portHint}
-        mono
-        error={findFieldError( errors, "smtp.port" )}
+        bind:value={value.port}
+        range={SETTING_RANGES.port}
+        {errors}
+        path="smtp.port"
         {disabled}
     />
 </div>
@@ -80,7 +79,6 @@
         label={m.common_password()}
         bind:value={value.password}
         isSet={hasPassword}
-        help={m.settings_smtp_password_help()}
         error={findFieldError( errors, "smtp.password" )}
         {disabled}
     />

@@ -1,8 +1,9 @@
 <script lang="ts" generics="T">
     /**
      * Warning about an API key close to its expiration, or expired and still in its grace period, with the button that
-     * replaces it. A refusal of the API shows under the text in its own words. It wears the amber of the alert showing
-     * a new key, which follows it once the key is replaced.
+     * replaces it. A `compact` alert keeps the title and the button on one row, for a reader who has already seen the
+     * text. A refusal of the API shows under the text in its own words. It wears the amber of the alert showing a new
+     * key, which follows it once the key is replaced.
      *
      * @author Claude
      */
@@ -18,12 +19,14 @@
         title,
         text,
         label,
+        compact = false,
         run,
         ondone
     }: {
         title: string;
         text: string;
         label: string;
+        compact?: boolean;
         run: () => Promise<ManageResult<T>>;
         ondone: ( data: T ) => void | Promise<void>;
     } = $props();
@@ -56,25 +59,30 @@
     };
 </script>
 
-<Alert class="flex items-start gap-3 border border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+<Alert class="flex items-start gap-3 border *:last:min-w-0 *:last:flex-1 border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
     {#snippet icon()}
         <Icon name="alert" class="mt-0.5 size-4.5" />
     {/snippet}
 
-    <div class="grid flex-1 justify-items-start gap-3">
+    <div
+        class={[
+            "grid grid-cols-[minmax(0,1fr)] justify-items-start gap-3",
+            compact && "sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+        ]}
+    >
         <p class="max-w-reading">
             <strong class="block font-semibold">{title}</strong>
-            {text}
+            {compact ? "" : text}
         </p>
 
         {#if error}
-            <P class="flex items-start gap-1.5 text-sm text-red-700 dark:text-red-400" role="alert">
+            <P class={[ "flex items-start gap-1.5 text-sm text-red-700 dark:text-red-400", compact && "sm:order-last sm:col-span-2" ]} role="alert">
                 <Icon name="error" class="mt-0.5 size-3.5" />
                 {error}
             </P>
         {/if}
 
-        <Button class="gap-2 max-sm:w-full" color="alternative" disabled={running} onclick={replace}>
+        <Button class="gap-2 max-sm:w-full" size={compact ? "sm" : "md"} color="alternative" disabled={running} onclick={replace}>
             {#if running}
                 <Spinner class="me-1" size="4" color="gray" />
             {:else}

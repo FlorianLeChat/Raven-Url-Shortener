@@ -1,14 +1,14 @@
 <?php
 
 return [
-    'api_key_reminder.body' => "Cette clé de gestion expire bientôt. Remplacez-la depuis la page de gestion "
-        . "avant cette date pour continuer à gérer les liens ci-dessus : la nouvelle clé n'est affichée qu'une fois, "
-        . "à vous uniquement. Après l'expiration, la clé actuelle peut encore être remplacée jusqu'à la date "
-        . 'limite ci-dessous ; ensuite, elle est perdue pour de bon.',
+    'api_key_reminder.body' => "Cette clé de gestion expire bientôt. Pour continuer à gérer les liens ci-dessus, "
+        . "remplacez-la avant cette date depuis la page de gestion. La nouvelle clé n'est affichée qu'une fois, à vous "
+        . "uniquement. Après l'expiration, vous pouvez encore remplacer la clé actuelle jusqu'à la date limite "
+        . 'ci-dessus. Ensuite, elle est définitivement perdue.',
     'api_key_reminder.field.expires' => 'Expire le',
     'api_key_reminder.field.link' => 'Lien',
     'api_key_reminder.field.links' => 'Liens',
-    'api_key_reminder.field.rotation_deadline' => 'Dernière chance de la remplacer',
+    'api_key_reminder.field.rotation_deadline' => 'Date limite pour la remplacer',
     'api_key_reminder.footer' => "Vous recevez ce courriel parce que vous avez demandé un rappel avant l'expiration "
         . 'de cette clé de gestion. Retirez l\'adresse depuis la page de gestion '
         . 'pour ne plus recevoir ces rappels.',
@@ -41,7 +41,7 @@ return [
         . 'il ne mène plus à sa cible.',
     'report.accepted.decision' => 'Désactivé',
     'report.accepted.heading' => 'Bien vu, merci !',
-    'report.accepted.next' => "Vous n'avez rien d'autre à faire. Si un autre lien vous semble louche, "
+    'report.accepted.next' => "Vous n'avez rien d'autre à faire. Si un autre lien vous semble suspect, "
         . 'signalez-le de la même façon.',
     'report.accepted.status' => 'Lien désactivé',
     'report.accepted.subject' => 'Bien vu : « %slug% » est désactivé',

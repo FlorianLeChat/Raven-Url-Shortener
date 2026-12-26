@@ -14,7 +14,7 @@
 </script>
 
 <Alert
-    class="mt-6 flex max-w-3xl items-start gap-3 border border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+    class="mt-6 flex items-start gap-3 border border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
     role="note"
 >
     {#snippet icon()}

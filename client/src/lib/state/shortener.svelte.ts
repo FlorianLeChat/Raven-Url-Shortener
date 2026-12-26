@@ -1,9 +1,12 @@
 import { access } from "./access.svelte.js";
+import { isEmail } from "#lib/utils/text.js";
 import { solveCaptcha } from "#lib/api/captcha.js";
-import { findWebhookService } from "#lib/config/webhooks.js";
+import { isOwnShortUrl } from "#lib/utils/links.js";
 import { isSuspectedUrl } from "#lib/utils/safe-browsing.js";
 import { createLink, isSlugAvailable } from "#lib/api/links.js";
 import { PASSWORD_BYTES, MAX_VISITS_RANGE } from "#lib/config/shortener.js";
+import { findMqttProblem, findWebhookProblem } from "#lib/utils/destinations.js";
+import { readAddressDraft, type AddressDraft } from "#lib/utils/address-draft.js";
 import { expirationIn, expirationRange, isExpirationAccepted } from "#lib/utils/expiration.js";
 import { isSlugAccepted, splitAddresses, findAddressProblem, type AddressProblem } from "#lib/utils/url.js";
 import type {
@@ -16,9 +19,6 @@ import type {
     MaxVisitsAction,
     LinkOptionsInput
 } from "#lib/api/types.js";
-
-const MQTTS_PATTERN = /^mqtts:\/\/\S+$/i;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/;
 
 /**
  * Status of the API refusing an address that leads back to the shortener itself ("I'm a teapot").
@@ -69,11 +69,12 @@ export type AddressRow = {
 };
 
 /**
- * Problem of an address row: one the API would refuse without a request, or a custom slug another link holds.
+ * Problem of an address row: one the API would refuse without a request, a short link of this site, or a custom slug
+ * another link holds.
  *
  * @author Claude
  */
-export type RowProblem = AddressProblem | "taken";
+export type RowProblem = AddressProblem | "self" | "taken";
 
 /**
  * Outcome of one address after the submission. A failure keeps the translated message of the API,
@@ -136,8 +137,8 @@ class LinkOptions
     /** What happens once the limit is reached. */
     maxVisitsAction = $state<MaxVisitsAction>( "expire" );
 
-    /** Whether the links get an API key. */
-    apiManagement = $state( false );
+    /** Whether the links get an API key, on by default: a link created without one can never be changed. */
+    apiManagement = $state( true );
 
     /** Key the reader picked for the links, which `Shortener.keyChoice` narrows to what applies. */
     keyChoice = $state<KeyChoice>( "shared" );
@@ -150,6 +151,14 @@ class LinkOptions
      * so it rules it out.
      */
     joinsExistingKey = $derived( this.apiManagement && this.keyChoice === "existing" && !access.isAdmin );
+
+    /** Whether the reader changed an option, the management with a new key being the only one on at first. */
+    isChanged = $derived.by( () =>
+    {
+        const { apiManagement, ...others } = this.toInput( false ) ?? {};
+
+        return apiManagement !== true || this.keyChoice !== "shared" || Object.keys( others ).length > 0;
+    } );
 
     /** Whether the links get a new key, which takes the reminder address, the webhook and the broker. */
     hasNewKey = $derived( this.apiManagement && !this.joinsExistingKey );
@@ -236,46 +245,14 @@ class LinkOptions
         return this.maxVisitsEnabled && !( isWhole && isInRange ) ? "range" : null;
     } );
 
-    /** Whether the links get a password: the option is on and its fields hold one the API accepts. */
-    hasPassword = $derived( this.passwordEnabled && this.passwordProblem === null );
-
-    /** Whether the links end by themselves, on a date or after some visits, both valid. */
-    hasEnd = $derived(
-        ( this.expirationActive && this.expirationProblem === null )
-        || ( this.maxVisitsEnabled && this.maxVisitsProblem === null )
-    );
-
     /** Problem of the reminder address, which the link management carries: it needs a local part and a domain. */
-    reminderProblem = $derived( this.reminderActive && !EMAIL_PATTERN.test( this.reminderEmail.trim() ) ? "email" : null );
+    reminderProblem = $derived( this.reminderActive && !isEmail( this.reminderEmail ) ? "email" : null );
 
     /** Problem of the webhook section: only an HTTPS address is accepted, one of the service chosen. */
-    webhookProblem = $derived.by( (): "https" | "service" | null =>
-    {
-        const url = this.webhookUrl.trim();
-
-        if ( !this.webhookActive || findWebhookService( this.webhookFormat ).pattern.test( url ) )
-        {
-            return null;
-        }
-
-        return findWebhookService( "generic" ).pattern.test( url ) ? "service" : "https";
-    } );
+    webhookProblem = $derived( this.webhookActive ? findWebhookProblem( this.webhookFormat, this.webhookUrl ) : null );
 
     /** Problem of the MQTT section: a `mqtts://` address and a topic are both required. */
-    mqttProblem = $derived.by( (): "url" | "topic" | null =>
-    {
-        if ( !this.mqttActive )
-        {
-            return null;
-        }
-
-        if ( !MQTTS_PATTERN.test( this.mqttUrl.trim() ) )
-        {
-            return "url";
-        }
-
-        return this.mqttTopic.trim() === "" ? "topic" : null;
-    } );
+    mqttProblem = $derived( this.mqttActive ? findMqttProblem( this.mqttUrl, this.mqttTopic ) : null );
 
     /** Earliest expiration date the API accepts, as a `datetime-local` value. */
     get expirationMin(): string
@@ -419,6 +396,9 @@ class Shortener
     /** Whether the reader tried to continue, which reveals the problems of empty rows too. */
     attempted = $state( false );
 
+    /** Whether the reader pressed the create button too early, which reveals the options left empty too. */
+    pressedEarly = $state( false );
+
     /** Text of the field above the list, which keeps the addresses the list had no room for, for the next submission. */
     draft = $state( "" );
 
@@ -439,6 +419,9 @@ class Shortener
      * choose in the leave dialog: running it leaves, dropping it stays.
      */
     pendingLeave = $state<( () => void ) | null>( null );
+
+    /** Whether the addresses this tab kept were read, once a page load. */
+    #isDraftRead = false;
 
     /** Next identifier given to a row. */
     #nextId = 1;
@@ -526,16 +509,80 @@ class Shortener
     /** Whether a secret of the results would be lost for good if the reader left now. */
     hasUnsavedSecrets = $derived( this.linksWithSecrets.some( ( link ) => !this.savedSecrets.includes( link.id ) ) );
 
+    /** Whether the reader changed an option, which a page load would undo. */
+    hasOptions = $derived( this.options.isChanged );
+
     /**
-     * First problem of a row. A slug the API said is taken stays a problem until the reader changes it.
+     * Addresses worth keeping if the page loads again: none once the links are created, and while they are being sent
+     * those not sent yet, so none is created twice. The field above the list keeps its text in any case.
+     */
+    keptDraft = $derived.by( (): AddressDraft =>
+    {
+        const left = this.submitting ? this.rows.slice( this.results.length ) : this.rows;
+        const rows = this.step === "results" ? [] : left.map( ( { url, slug } ) => ( { url, slug } ) );
+
+        return { rows, text: this.draft };
+    } );
+
+    /**
+     * Brings back the addresses this tab kept before the page loaded, and checks their custom slugs again. Only the
+     * first call of a page load reads them. Call it in the browser only.
+     */
+    restoreDraft()
+    {
+        if ( this.#isDraftRead )
+        {
+            return;
+        }
+
+        const { rows, text } = readAddressDraft();
+
+        this.#isDraftRead = true;
+        this.draft = text;
+        this.rows = rows.map( ( { url, slug } ) => ( { id: this.#nextId++, url, slug, takenSlug: null } ) );
+
+        for ( const row of this.rows )
+        {
+            void this.checkSlug( row.id );
+        }
+    }
+
+    /**
+     * Problem of the address of a row, apart from its slug. The API refuses a short link of this site, since it would
+     * lead back to itself.
+     *
+     * @param row Address row.
+     */
+    urlProblem( row: AddressRow ): RowProblem | null
+    {
+        return findAddressProblem( row.url, "" ) ?? ( isOwnShortUrl( row.url ) ? "self" : null );
+    }
+
+    /**
+     * Problem of the custom slug of a row. A slug the API said is taken stays a problem until the reader changes it.
+     *
+     * @param row Address row.
+     */
+    slugProblem( row: AddressRow ): RowProblem | null
+    {
+        const slug = row.slug.trim();
+
+        if ( slug === "" || isSlugAccepted( slug, access.slugLength ) )
+        {
+            return slug !== "" && row.takenSlug === slug ? "taken" : null;
+        }
+
+        return "slug";
+    }
+
+    /**
+     * First problem of a row, its address before its slug.
      *
      * @param row Address row.
      */
     rowProblem( row: AddressRow ): RowProblem | null
     {
-        const isSlugTaken = row.takenSlug !== null && row.takenSlug === row.slug.trim();
-
-        return findAddressProblem( row.url, row.slug, access.slugLength ) ?? ( isSlugTaken ? "taken" : null );
+        return this.urlProblem( row ) ?? this.slugProblem( row );
     }
 
     /**
@@ -593,6 +640,49 @@ class Shortener
         this.draft = addresses.slice( accepted.length ).join( " " );
 
         return addresses.length - accepted.length;
+    }
+
+    /**
+     * Starts a new list with the addresses of a text, in place of the list and the options this tab kept. A text
+     * without an address leaves them as they are. While links are being sent, or while the results hold secrets the
+     * reader has not saved, the addresses wait in the field above the list instead.
+     *
+     * @param text Text holding one or several addresses.
+     */
+    startWith( text: string )
+    {
+        const addresses = splitAddresses( text );
+
+        if ( addresses.length === 0 )
+        {
+            return;
+        }
+
+        this.#isDraftRead = true;
+
+        if ( this.submitting || this.hasUnsavedSecrets )
+        {
+            this.draft = addresses.join( " " );
+
+            return;
+        }
+
+        this.reset();
+        this.addAddresses( text );
+    }
+
+    /**
+     * Finds the first row above holding the same address, which gets a second link of its own if the reader goes on.
+     *
+     * @param row Row of the list.
+     * @returns Position of the other row from 1, or `null` when the address is the first of its kind.
+     */
+    findTwin( row: AddressRow ): number | null
+    {
+        const address = row.url.trim();
+        const position = this.rows.findIndex( ( other ) => other.url.trim() === address );
+
+        return address === "" || position === -1 || this.rows[ position ].id === row.id ? null : position + 1;
     }
 
     /**
@@ -668,6 +758,7 @@ class Shortener
     async submit()
     {
         this.submitting = true;
+        this.pressedEarly = false;
         this.progress = 0;
         this.results = [];
         this.#sharedKey = null;
@@ -744,6 +835,7 @@ class Shortener
         this.#sharedKey = null;
         this.pendingLeave = null;
         this.attempted = false;
+        this.pressedEarly = false;
         this.options = new LinkOptions();
         this.step = "addresses";
     }

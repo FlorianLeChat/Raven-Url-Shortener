@@ -61,7 +61,7 @@ final readonly class LinkResponder
     }
 
     /**
-     * Answers a page of links searched by an administrator, with the number of links matching on every page.
+     * Answers a page of the links a management key manages, with the number of links matching on every page.
      *
      * @param Page<Link> $page
      *

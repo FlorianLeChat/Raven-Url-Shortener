@@ -1,10 +1,15 @@
 <script lang="ts">
     /**
-     * One report or trust request: the link, its target address with a way to look at it in a new tab, the address it
-     * had when it was reported if its creator changed it since, the reason typed, a badge and the credit Google asks for when the daily Safe Browsing check opened the report rather than a
-     * visitor, the address that receives the outcome of a report, and the decisions. A decision is final, so each asks
-     * once more in place: its buttons give way to the question, which takes the focus. A refusal of the API shows on
-     * the row, unless the item is gone or was reviewed elsewhere: the queue is then read again.
+     * One report or trust request: the link, its age, the visits of a reported link, its target address with a way to
+     * look at it in a new tab and a button copying it, to check it elsewhere without opening it, after the address it had when it was reported if its
+     * creator changed it since, the reason typed, a badge and the credit Google asks for when the daily Safe Browsing
+     * check opened the report rather than a visitor, the address that receives the outcome of a report, and the
+     * decisions. A reported address may be harmful, so it opens in two steps: the first press says so and shows the
+     * link. A badge says whether the reported link still opens for its visitors, since too few reports leave it online.
+     * A link Google suspects cannot be trusted from its row. A decision is final, so each asks once more in place: its
+     * buttons give way to the question, which takes the focus, and to the decision itself. A refusal of the API shows on
+     * the row, unless the item is gone or was reviewed elsewhere: the queue is then read again. A box selects the row
+     * for a decision on several at once.
      *
      * @author Claude
      */
@@ -14,30 +19,37 @@
     import LinkBadges from "./LinkBadges.svelte";
     import * as m from "#lib/locales/messages.js";
     import { isHttpUrl } from "#lib/utils/url.js";
-    import Icon from "#lib/components/ui/Icon.svelte";
     import Badge from "flowbite-svelte/Badge.svelte";
+    import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import ConfirmButton from "./ConfirmButton.svelte";
+    import type { SvelteSet } from "svelte/reactivity";
     import Heading from "flowbite-svelte/Heading.svelte";
     import { formatApiDate } from "#lib/utils/format.js";
-    import type { ManageResult } from "#lib/api/manage.js";
     import { NEUTRAL_BADGE } from "#lib/config/badges.js";
+    import { visitCount } from "#lib/utils/statistics.js";
+    import Checkbox from "flowbite-svelte/Checkbox.svelte";
+    import type { ManageResult } from "#lib/api/manage.js";
     import { DANGER_BUTTON } from "#lib/config/buttons.js";
-    import { focusAfterUpdate } from "#lib/utils/browser.js";
     import type { ReviewDecision } from "#lib/config/manage.js";
+    import CopyButton from "#lib/components/ui/CopyButton.svelte";
     import NewTabMark from "#lib/components/ui/NewTabMark.svelte";
-    import SafeBrowsingAdvisory from "#lib/components/ui/SafeBrowsingAdvisory.svelte";
     import type { LinkReport, TrustRequest } from "#lib/api/types.js";
+    import { openAsAdmin, isUnderReview } from "#lib/utils/manage.js";
+    import { onEscape, focusAfterUpdate } from "#lib/utils/browser.js";
+    import SafeBrowsingAdvisory from "#lib/components/ui/SafeBrowsingAdvisory.svelte";
 
     let {
         item,
         decisions,
+        selected,
         review,
         ondone,
         onstale
     }: {
         item: TrustRequest | LinkReport;
         decisions: ReviewDecision[];
+        selected: SvelteSet<string> | null;
         review: ( decision: ReviewDecision ) => Promise<ManageResult<TrustRequest>>;
         ondone: ( answer: TrustRequest, decision: ReviewDecision ) => void;
         onstale: ( reason: string ) => void;
@@ -46,13 +58,27 @@
     const titleId = $props.id();
     const questionId = `${ titleId }-question`;
     const scanNoteId = `${ titleId }-scan-note`;
+    const openHelpId = `${ titleId }-open-help`;
 
     const email = $derived( "email" in item ? item.email : null );
 
     const reportedUrl = $derived( "suspectedUrl" in item && item.suspectedUrl !== item.link.url ? item.suspectedUrl : null );
 
+    const facts = $derived.by( () =>
+    {
+        const date = formatApiDate( item.link.createdAt );
+
+        return "totalVisits" in item && item.totalVisits !== undefined
+            ? m.manage_row_facts( { date, visits: visitCount( item.totalVisits ) } )
+            : m.manage_row_created( { date } );
+    } );
+
     const isAutomatic = $derived( "source" in item && item.source === "safe_browsing" );
 
+    const isReport = $derived( "source" in item );
+    const offered = $derived( decisions.filter( ( { isUnsafe } ) => !isAutomatic || !isUnsafe ) );
+
+    let revealed = $state<string | null>( null );
     let asked = $state.raw<ReviewDecision | null>( null );
     let question = $state<HTMLElement | null>( null );
     let running = $state( false );
@@ -93,6 +119,51 @@
     };
 
     /**
+     * Shows the link to a reported address, under the warning, and moves the focus to it.
+     *
+     * @param url Reported address.
+     * @author Claude
+     */
+    const reveal = ( url: string ): void =>
+    {
+        revealed = url;
+        void focusAfterUpdate( `${ titleId }-open` );
+    };
+
+    /**
+     * Adds the row to the selection, or takes it out.
+     *
+     * @author Claude
+     */
+    const toggle = (): void =>
+    {
+        if ( !selected?.delete( item.id ) )
+        {
+            selected?.add( item.id );
+        }
+    };
+
+    /**
+     * Opens the link for its management, to read its statistics or its settings before the decision.
+     *
+     * @author Claude
+     */
+    const openLink = async (): Promise<void> =>
+    {
+        running = true;
+        error = null;
+
+        const result = await openAsAdmin( item.link.id );
+
+        running = false;
+
+        if ( !result.ok )
+        {
+            error = result.error === "network" ? m.common_error_network() : result.error.message;
+        }
+    };
+
+    /**
      * Sends the decision once the administrator confirmed it.
      *
      * @param decision Decision confirmed.
@@ -126,41 +197,96 @@
     };
 </script>
 
-<li class="grid gap-3 px-4 py-4">
-    <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div class="min-w-0">
-            <Heading class="font-mono text-base font-medium wrap-anywhere text-zinc-950 dark:text-zinc-50" tag="h3" id={titleId}>
-                {item.link.slug}
-            </Heading>
+{#snippet address( url: string, label: string | null, open: string, isSuspect = isReport )}
+    <div class="not-first:mt-3">
+        {#if label}
+            <P class="text-sm text-zinc-600 dark:text-zinc-400">{label}</P>
+        {/if}
 
-            <P class="text-sm wrap-anywhere text-zinc-600 dark:text-zinc-400">{item.link.url}</P>
+        <div class="flex items-center gap-2">
+            <P class="min-w-0 text-sm font-medium wrap-anywhere text-zinc-950 dark:text-zinc-50">{url}</P>
 
-            {#if isHttpUrl( item.link.url )}
-                <P class="mt-1 text-sm">
-                    <A class="gap-1 py-0.5 max-sm:min-h-11" href={item.link.url} target="_blank" rel="external noopener noreferrer">
-                        {m.manage_row_open_target()}
-                        <NewTabMark />
-                    </A>
-                </P>
+            <CopyButton
+                text={url}
+                label={m.common_named_action( { action: m.manage_reviews_copy(), name: item.link.slug } )}
+                iconOnly
+            />
+        </div>
+
+        {#if isHttpUrl( url ) && isSuspect && revealed !== url}
+            <Button class="mt-1.5 min-h-11 sm:min-h-0" size="xs" color="alternative" onclick={() => reveal( url )}>{open}</Button>
+        {:else if isHttpUrl( url )}
+            {#if isSuspect}
+                <P class="mt-1.5 max-w-reading text-sm text-zinc-600 dark:text-zinc-400" id={openHelpId}>{m.manage_reviews_open_warning()}</P>
             {/if}
 
-            {#if reportedUrl}
-                <P class="mt-2 text-sm font-medium text-zinc-950 dark:text-zinc-50">{m.manage_reviews_changed()}</P>
-                <P class="text-sm wrap-anywhere text-zinc-600 dark:text-zinc-400">{reportedUrl}</P>
+            <A
+                id={isSuspect ? `${ titleId }-open` : undefined}
+                class="gap-1 py-0.5 text-sm max-sm:min-h-11"
+                href={url}
+                target="_blank"
+                rel="external noopener noreferrer"
+                aria-describedby={isSuspect ? openHelpId : undefined}
+            >
+                {isSuspect ? m.manage_reviews_open_anyway() : open}
+                <NewTabMark />
+            </A>
+        {/if}
+    </div>
+{/snippet}
 
-                {#if isHttpUrl( reportedUrl )}
-                    <P class="mt-1 text-sm">
-                        <A class="gap-1 py-0.5 max-sm:min-h-11" href={reportedUrl} target="_blank" rel="external noopener noreferrer">
-                            {m.manage_reviews_open_reported()}
-                            <NewTabMark />
-                        </A>
-                    </P>
-                {/if}
+<li class={[ "relative grid grid-cols-[minmax(0,1fr)] gap-3 px-4 py-4", selected && "ps-12 max-sm:ps-15" ]}>
+    {#if selected}
+        <Checkbox
+            class="me-0"
+            classes={{ div: "absolute start-4 top-4 min-h-11 min-w-11 sm:min-h-8.5 sm:min-w-8" }}
+            checked={selected.has( item.id )}
+            onchange={toggle}
+        >
+            <span class="sr-only">{m.manage_bulk_select( { slug: item.link.slug } )}</span>
+        </Checkbox>
+    {/if}
+
+    <div class="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-2 md:grid-cols-[minmax(0,1fr)_auto]">
+        <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <Heading class="w-auto font-mono text-base font-medium wrap-anywhere text-zinc-950 dark:text-zinc-50" tag="h3" id={titleId}>
+                    {item.link.slug}
+                </Heading>
+
+                <Button
+                    class="min-h-11 sm:min-h-0"
+                    size="xs"
+                    color="alternative"
+                    disabled={running}
+                    aria-label={m.manage_search_open_label( { slug: item.link.slug } )}
+                    onclick={() => void openLink()}
+                >
+                    {m.manage_search_open()}
+                </Button>
+            </div>
+
+            <P class="mb-2 text-sm text-zinc-600 dark:text-zinc-400">{facts}</P>
+
+            {#if reportedUrl}
+                {@render address( reportedUrl, m.manage_reviews_reported(), m.manage_reviews_open_reported() )}
+                {@render address( item.link.url, m.manage_reviews_current(), m.manage_row_open_target(), false )}
+            {:else}
+                {@render address( item.link.url, null, isReport ? m.manage_reviews_open_reported() : m.manage_row_open_target() )}
             {/if}
         </div>
 
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-zinc-600 dark:text-zinc-400">
-            <LinkBadges link={item.link} />
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 self-start text-sm text-zinc-600 dark:text-zinc-400">
+            {#if item.link.trusted || !item.link.enabled}
+                <LinkBadges link={item.link} inReview />
+            {/if}
+
+            {#if isReport && item.link.enabled}
+                {@const isClosed = isUnderReview( item.link )}
+                <Badge class={isClosed ? NEUTRAL_BADGE : undefined} color={isClosed ? "gray" : "red"} rounded>
+                    {isClosed ? m.manage_reviews_closed() : m.manage_reviews_online()}
+                </Badge>
+            {/if}
 
             {#if isAutomatic}
                 <Badge class={NEUTRAL_BADGE} color="gray" rounded>{m.settings_safe_browsing()}</Badge>
@@ -201,6 +327,7 @@
             aria-labelledby={questionId}
             aria-describedby={scanNote ? scanNoteId : undefined}
             bind:this={question}
+            {@attach onEscape( () => running || cancel( decision ) )}
         >
             <P class="w-full text-sm font-medium wrap-anywhere text-zinc-950 dark:text-zinc-50" id={questionId}>
                 {decision.question( { slug: item.link.slug } )}
@@ -215,17 +342,17 @@
             </Button>
 
             <ConfirmButton
-                label={m.manage_reviews_confirm()}
+                label={decision.label()}
                 icon={decision.icon}
-                destructive={decision.destructive}
                 size="sm"
+                destructive={decision.destructive}
                 {running}
                 onclick={() => void confirm( decision )}
             />
         </div>
     {:else}
         <div class="flex flex-wrap gap-2 max-sm:flex-col" role="group" aria-labelledby={titleId}>
-            {#each decisions as decision ( decision.label )}
+            {#each offered as decision ( decision.label )}
                 <Button
                     id={buttonId( decision )}
                     class={[ "gap-2", decision.destructive && DANGER_BUTTON ]}

@@ -10,13 +10,13 @@
     import SecretInput from "./SecretInput.svelte";
     import SettingInput from "./SettingInput.svelte";
     import Helper from "flowbite-svelte/Helper.svelte";
-    import { TLS_PORTS } from "#lib/config/settings.js";
+    import NumberSetting from "./NumberSetting.svelte";
     import Checkbox from "flowbite-svelte/Checkbox.svelte";
     import { findFieldError } from "#lib/utils/settings.js";
-    import { OPERATOR_EVENTS } from "#lib/config/settings.js";
     import RadioCard from "#lib/components/ui/RadioCard.svelte";
     import type { InstanceSettingsInput } from "#lib/api/types.js";
     import EventChoices from "#lib/components/options/EventChoices.svelte";
+    import { TLS_PORTS, OPERATOR_EVENTS, SETTING_RANGES } from "#lib/config/settings.js";
 
     let {
         value = $bindable(),
@@ -64,15 +64,13 @@
         {disabled}
     />
 
-    <SettingInput
+    <NumberSetting
         label={m.settings_port()}
-        type="number"
-        bind:value={value.port}
-        min={1}
-        max={65535}
         help={portHint}
-        mono
-        error={findFieldError( errors, "operatorMqtt.port" )}
+        bind:value={value.port}
+        range={SETTING_RANGES.port}
+        {errors}
+        path="operatorMqtt.port"
         {disabled}
     />
 </div>

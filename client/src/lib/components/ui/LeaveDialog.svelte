@@ -8,26 +8,34 @@
      * the reader chooses to go, as a move through the history or as a load of the page, the way out of a page they
      * leave; a navigation inside the page belongs to that page. Closing or reloading the tab opens the dialog of the
      * browser, the only one that can hold it, while secrets shown once are not saved: they would be lost for good.
-     * Typed changes do not hold the tab. It is a Flowbite `Modal` without the library's close button, whose
-     * name is in English: Escape or a click outside keeps the reader on the page, as "Stay on this page" does. The main
-     * button comes first, so it takes the focus when the dialog opens, and leaving anyway comes last, in red.
+     * Typed changes do not hold the tab. With `keepsDocument`, a departure to another page of the site stays in the
+     * document, for a page that keeps its session in memory. With `staysInMemory`, what is typed survives a move inside
+     * the site, so only a link that loads the page again asks. It is a Flowbite `Modal` without the library's close
+     * button, whose name is in English: Escape or a click outside keeps the reader on the page, as "Stay on this page"
+     * does. The main button comes first, so it takes the focus when the dialog opens, and leaving anyway comes last, in
+     * red. Once closed, the dialog gives the focus back to the control that opened it, which the library leaves on the
+     * page itself.
      *
      * @author Claude
      */
     import { page } from "$app/state";
+    import { resolve } from "$app/paths";
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import Modal from "flowbite-svelte/Modal.svelte";
-    import { beforeNavigate } from "$app/navigation";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import Heading from "flowbite-svelte/Heading.svelte";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
+    import { goto, beforeNavigate } from "$app/navigation";
+    import type { PathnameWithSearchOrHash } from "$app/types";
 
-    let { title = m.common_leave_title(), text, hasUnsaved, ondownload, pending = $bindable() }: {
+    let { title = m.common_leave_title(), text, hasUnsaved, staysInMemory = false, keepsDocument = false, ondownload, pending = $bindable() }: {
         title?: string;
         text: string;
         hasUnsaved: boolean;
+        staysInMemory?: boolean;
+        keepsDocument?: boolean;
         ondownload?: () => void;
         pending: ( () => void ) | null;
     } = $props();
@@ -36,13 +44,41 @@
     const textId = `${ titleId }-text`;
 
     let isLeaving = false;
+    let opener: Element | null = null;
+
+    $effect.pre( () =>
+    {
+        if ( pending !== null )
+        {
+            opener = document.activeElement;
+        }
+    } );
+
+    /**
+     * Gives the focus back to the control that opened the dialog, unless the departure moved it elsewhere. The dialog
+     * holds the focus until it has left the page, right after its closing transition.
+     *
+     * @author Claude
+     */
+    const restoreFocus = (): void =>
+    {
+        setTimeout( () =>
+        {
+            const isFocusLost = document.activeElement === document.body;
+
+            if ( isFocusLost && opener instanceof HTMLElement )
+            {
+                opener.focus();
+            }
+        } );
+    };
 
     beforeNavigate( ( navigation ) =>
     {
         const target = navigation.to?.url;
         const staysOnPage = target === undefined || target.pathname === page.url.pathname;
 
-        if ( isLeaving || !hasUnsaved )
+        if ( isLeaving || !hasUnsaved || ( staysInMemory && !navigation.willUnload ) )
         {
             return;
         }
@@ -77,6 +113,15 @@
                 return;
             }
 
+            if ( keepsDocument && !navigation.willUnload )
+            {
+                const root = new URL( resolve( "/" ), window.location.href ).href;
+
+                void goto( resolve( `/${ target.href.slice( root.length ) }` as PathnameWithSearchOrHash ) );
+
+                return;
+            }
+
             window.location.assign( target );
         };
     } );
@@ -106,6 +151,7 @@
     dismissable={false}
     aria-labelledby={titleId}
     aria-describedby={textId}
+    onoutroend={restoreFocus}
     bind:open={() => pending !== null, ( open ) =>
     {
         if ( !open )

@@ -1,5 +1,6 @@
 import { getLocale } from "#lib/locales/runtime.js";
 import { server } from "#lib/state/api-server.svelte.js";
+import { READ_TIMEOUT, WRITE_TIMEOUT } from "#lib/config/api.js";
 import type {
     Link,
     Page,
@@ -9,6 +10,7 @@ import type {
     AccessKey,
     LinkField,
     LinkReport,
+    LinkOptionsInput,
     ManagedLink,
     ReviewStatus,
     TrustRequest,
@@ -16,6 +18,7 @@ import type {
     ManagementKey,
     StatisticsDays,
     LinkStateFilter,
+    LinkSort,
     InstanceFeatures,
     InstanceStatistics,
     TrustRequestSummary,
@@ -78,6 +81,7 @@ const send = async <T>(
             body: body === undefined ? undefined : JSON.stringify( body ),
             cache: "no-store",
             method,
+            signal: AbortSignal.timeout( method === "GET" ? READ_TIMEOUT : WRITE_TIMEOUT ),
             headers
         } );
 
@@ -125,6 +129,7 @@ export const getManagedLink = ( identifier: string, key: string ): Promise<Manag
  * @param key Administrator API key.
  * @param query Part of a slug or a target URL, or a UUID; empty for every link.
  * @param state State the links are in; empty for any.
+ * @param sort Order of the links; empty for the most recent first.
  * @param page Page of results, from 1.
  * @author Claude
  */
@@ -132,9 +137,10 @@ export const searchLinks = (
     key: string,
     query: string,
     state: LinkStateFilter,
+    sort: LinkSort,
     page: number
 ): Promise<ManageResult<LinkPage>> =>
-    send( `/link?${ new URLSearchParams( { query, state, page: String( page ) } ).toString() }`, key );
+    send( `/link?${ new URLSearchParams( { query, state, sort, page: String( page ) } ).toString() }`, key );
 
 /**
  * Changes one field of a link through `PATCH /v1/link/{identifier}`. An empty value removes the password, the
@@ -148,6 +154,31 @@ export const searchLinks = (
  */
 export const patchLink = ( id: string, key: string, field: LinkField, value: string ): Promise<ManageResult<Link>> =>
     send( linkPath( id ), key, "PATCH", { field, value } );
+
+/**
+ * Sets the webhook or the MQTT broker of the key of a link through `PUT /v1/link/{identifier}`, for every link of that
+ * key. The server tests the destination first. The answer carries the secret of a webhook whose address or service
+ * changed, shown once.
+ *
+ * @param id UUID of the link.
+ * @param key API key of the link or administrator API key.
+ * @param options Options of the destination.
+ * @author Claude
+ */
+export const updateDestination = ( id: string, key: string, options: LinkOptionsInput ): Promise<ManageResult<Link>> =>
+    send( linkPath( id ), key, "PUT", { options } );
+
+/**
+ * Takes the webhook or the MQTT broker off the key of a link through `PUT /v1/link/{identifier}`, for every link of
+ * that key: an empty address removes it.
+ *
+ * @param id UUID of the link.
+ * @param key API key of the link or administrator API key.
+ * @param destination Option holding the address to empty.
+ * @author Claude
+ */
+export const removeDestination = ( id: string, key: string, destination: "webhookUrl" | "mqttUrl" ): Promise<ManageResult<Link>> =>
+    send( linkPath( id ), key, "PUT", { options: { [ destination ]: "" } } );
 
 /**
  * Replaces the slug, the UUID or the API key of a link through `POST /v1/link/{identifier}/<part>/<action>`. The
@@ -352,8 +383,8 @@ export const reviewReport = (
 ): Promise<ManageResult<LinkReport>> => send( `/report/${ encodeURIComponent( id ) }`, key, "PATCH", { status, trusted } );
 
 /**
- * Lists a page of the trust requests waiting for a review through `GET /v1/trust-request`, the oldest first, reserved to
- * the administrators.
+ * Lists a page of the trust requests waiting for a review through `GET /v1/trust-request`, the oldest first, reserved
+ * to the administrators.
  *
  * @param key Administrator API key.
  * @param page Page of requests, from 1.

@@ -98,7 +98,7 @@
         <PeriodPicker bind:days />
     </div>
 
-    <div class="grid gap-8 p-4" aria-busy={loading}>
+    <div class={[ "grid content-start gap-8 p-4", data === null && loading && "min-h-dvh" ]} aria-busy={loading}>
         {#if error}
             <div class="grid justify-items-start gap-3">
                 <P class="flex items-start gap-1.5 text-sm text-red-700 dark:text-red-400" role="alert">

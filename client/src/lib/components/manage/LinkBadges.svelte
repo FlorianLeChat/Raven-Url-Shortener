@@ -13,17 +13,17 @@
     import { isUnderReview } from "#lib/utils/manage.js";
     import { NEUTRAL_BADGE } from "#lib/config/badges.js";
 
-    let { link }: { link: Link } = $props();
+    let { link, inReview = false }: { link: Link; inReview?: boolean } = $props();
 </script>
 
 <span class="flex flex-wrap gap-1.5">
     {#if !link.enabled}
         <Badge class={NEUTRAL_BADGE} color="gray" rounded>{m.manage_state_disabled()}</Badge>
-    {:else if !isUnderReview( link )}
+    {:else if !inReview && !isUnderReview( link )}
         <Badge color="green" rounded>{m.common_active()}</Badge>
     {/if}
 
-    {#if link.reported}
+    {#if link.reported && !inReview}
         <Badge class={NEUTRAL_BADGE} color="gray" rounded>{m.manage_state_reported()}</Badge>
     {/if}
 

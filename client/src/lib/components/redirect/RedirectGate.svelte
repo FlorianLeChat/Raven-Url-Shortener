@@ -16,8 +16,8 @@
      * decides what it says, so its trust opens nothing at once, nor does the choice a visitor made for the links of
      * this site, and its messages are replaced by the ones of the page.
      *
-     * An address ending in `#report`, where the report page sends a visitor for a link held elsewhere, shows the warning
-     * with its report form open, even for a trusted link: following it at once would leave no way to report it.
+     * An address ending in `#report`, where the report page sends a visitor for a link held elsewhere, shows the
+     * warning with its report form open, even for a trusted link: following it at once would leave no way to report it.
      *
      * The tab of the browser is named after the screen, so a dead end or a password never reads "Before you go".
      *
@@ -213,7 +213,7 @@
 
 <div bind:this={view}>
     {#if screen.name === "loading"}
-        <P class="flex items-center gap-3 text-zinc-600 dark:text-zinc-400" role="status">
+        <P class="flex min-h-dvh items-start gap-3 text-zinc-600 dark:text-zinc-400" role="status">
             <Spinner size="5" color="gray" />
             {m.redirect_loading()}
         </P>

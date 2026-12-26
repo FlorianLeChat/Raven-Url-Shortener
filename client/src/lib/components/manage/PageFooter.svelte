@@ -1,14 +1,16 @@
 <script lang="ts">
     /**
      * Foot of a list read by page: how many links it holds, unless its title already counts its items, then the page in
-     * view and the numbered pages when there is more than one. On a phone the pages take the whole width, 44px high, and share it so five of them
-     * fit. Flowbite gives the border of its inactive pages no light colour, so the list sets one for every page. The
-     * count and the page are a status, so a screen reader hears what a search or a page turn brought.
+     * view and the numbered pages when there is more than one. On a phone the pages take the whole width, 44px high,
+     * and share it, with arrows in place of "Previous" and "Next", so five of them fit. Flowbite gives the border of
+     * its inactive pages no light colour, so the list sets one for every page. The count and the page are a status, so
+     * a screen reader hears what a search or a page turn brought.
      *
      * @author Claude
      */
     import * as m from "#lib/locales/messages.js";
     import type { Page } from "#lib/api/types.js";
+    import Icon from "#lib/components/ui/Icon.svelte";
     import { formatNumber, isSingular } from "#lib/utils/format.js";
     import PaginationNav from "flowbite-svelte/PaginationNav.svelte";
 
@@ -18,7 +20,7 @@
      * @author Claude
      */
     const PAGES = [
-        "max-sm:flex max-sm:[&_button]:h-11 max-sm:[&_button]:w-full max-sm:[&_button]:justify-center",
+        "max-sm:flex max-sm:[&_button]:h-11 max-sm:[&_button]:w-full max-sm:[&_button]:min-w-11 max-sm:[&_button]:justify-center",
         "max-sm:[&_button]:px-1.5 max-sm:[&>li]:grow [&_button]:border-zinc-300 dark:[&_button]:border-zinc-700"
     ].join( " " );
 
@@ -51,7 +53,7 @@
 
 <div class="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 px-4 py-3 text-sm text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
     <div class="contents" role="status">
-        {#if countsLinks}
+        {#if countsLinks && results}
             <span class="tabular-nums">
                 {isSingular( total ) ? m.common_link_count_one( { count: formatNumber( total ) } ) : m.common_link_count_other( { count: formatNumber( total ) } )}
             </span>
@@ -71,10 +73,18 @@
                 currentPage={results.page}
                 totalPages={pageCount}
                 ariaLabel={m.manage_search_pages()}
-                previousLabel={m.manage_search_previous()}
-                nextLabel={m.manage_search_next()}
                 onPageChange={turnTo}
-            />
+            >
+                {#snippet prevContent()}
+                    <Icon name="back" class="size-4 sm:hidden" />
+                    <span class="max-sm:sr-only">{m.manage_search_previous()}</span>
+                {/snippet}
+
+                {#snippet nextContent()}
+                    <Icon name="forward" class="size-4 sm:hidden" />
+                    <span class="max-sm:sr-only">{m.manage_search_next()}</span>
+                {/snippet}
+            </PaginationNav>
         </div>
     {/if}
 </div>

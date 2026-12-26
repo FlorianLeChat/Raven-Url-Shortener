@@ -51,6 +51,7 @@ sequenceDiagram
 
     Utilisateur->>Raccourcisseur: Je colle une ou plusieurs adresses et je choisis les options (mot de passe, expiration, limite de visites...)
     Utilisateur->>Raccourcisseur: Je prends une nouvelle clé de gestion pour tous mes liens, ou celle que j'ai déjà
+    Utilisateur->>Raccourcisseur: Je peux aussi créer mes liens tout de suite, sans passer par les options
     Raccourcisseur-->>Utilisateur: Mes liens courts, leurs QR codes et, si elle est nouvelle, la clé de gestion à enregistrer
 
     Utilisateur->>Gestion: J'ouvre mon lien avec sa clé de gestion
@@ -64,11 +65,6 @@ sequenceDiagram
 
     Utilisateur->>Redirection: J'ouvre un lien court
     Redirection-->>Utilisateur: Le mot de passe si le lien en a un, puis la destination
-
-    Utilisateur->>Redirection: Je signale un lien abusif, sans même avoir à l'ouvrir
-    Redirection->>Administrateur: Le signalement attend ma revue
-    Administrateur->>Gestion: Je garde le lien ou je le désactive
-    Gestion-->>Utilisateur: L'issue de mon signalement, si j'ai laissé mon adresse
 ```
 
 > [!TIP]
@@ -100,6 +96,7 @@ sequenceDiagram
 
     User->>Shortener: I paste one or more addresses and pick the options (password, expiration, visit limit...)
     User->>Shortener: I take one new management key for all my links, or the one I already have
+    User->>Shortener: I can also create my links right away, without going through the options
     Shortener-->>User: My short links, their QR codes and, if it is new, the management key to save
 
     User->>Management: I open my link with its management key
@@ -113,11 +110,6 @@ sequenceDiagram
 
     User->>Redirection: I open a short link
     Redirection-->>User: The password if the link has one, then the destination
-
-    User->>Redirection: I report an abusive link, without even having to open it
-    Redirection->>Administrator: The report waits for my review
-    Administrator->>Management: I keep the link or I disable it
-    Management-->>User: The outcome of my report, if I left my address
 ```
 
 > [!TIP]

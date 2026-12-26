@@ -14,7 +14,7 @@
 </script>
 
 <button
-    class="pointer-events-auto -me-1.5 grid size-8 max-sm:-me-2.5 max-sm:size-10 place-items-center rounded-md text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
+    class="pointer-events-auto -me-1.5 grid size-8 max-sm:-me-2.5 max-sm:size-11 place-items-center rounded-md text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
     type="button"
     onclick={() => ( shown = !shown )}
     aria-label={shown ? m.common_password_hide() : m.common_password_show()}

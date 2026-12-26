@@ -15,8 +15,8 @@
      * its state, with the way back to the server of the site, and the main button leads on: to the setup of an instance
      * that has none yet, or to the shortener. It turns back into "Connect this site" as soon as the address changes.
      *
-     * Switching loads the page again (see `server`), which empties the shortener, so the form says it when some
-     * addresses wait there, and drops the focus: the band then takes it, so the outcome is read out, the return to the
+     * Switching loads the page again (see `server`), which clears the options of the shortener, so the form says it
+     * when one is on there, and drops the focus: the band then takes it, so the outcome is read out, the return to the
      * server of the site included. A choice the browser refuses to keep is no fault of the address, so it is said
      * apart. The link to the setup page reloads the document, so no analytics tracker runs there (see
      * AnalyticsScripts). Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a
@@ -45,7 +45,8 @@
     const FIELD_ID = "server-address";
     const HELP_ID = `${ FIELD_ID }-help`;
 
-    const messages: Record<ServerProblem | ServerAddressProblem, () => string> = {
+    const messages: Record<ServerProblem | ServerAddressProblem | "missing", () => string> = {
+        missing: m.server_error_missing,
         invalid: m.server_error_invalid,
         insecure: m.server_error_insecure,
         unreachable: m.server_error_unreachable,
@@ -66,8 +67,7 @@
     const isWaiting = $derived( access.initialized === null && !access.unavailable );
     const canSwitch = $derived( isConnected || address.trim() !== "" );
     const isOriginInDoubt = $derived( problem === "unreachable" || problem === "private" );
-    const losesAddresses = $derived( canSwitch && shortener.rows.some( ( row ) => row.url.trim() !== "" ) );
-    const canConnect = $derived( address.trim() !== "" && !checking );
+    const losesOptions = $derived( canSwitch && shortener.hasOptions );
 
     /**
      * Shows why the address is refused, and brings the reader back to it.
@@ -102,12 +102,19 @@
     {
         event.preventDefault();
 
-        if ( !canConnect || isUnchanged )
+        if ( checking || isUnchanged )
         {
             return;
         }
 
         problem = null;
+
+        if ( address.trim() === "" )
+        {
+            refuse( "missing" );
+
+            return;
+        }
 
         if ( !typed.ok )
         {
@@ -148,7 +155,7 @@
 </script>
 
 <form
-    class="mt-6 max-w-xl rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
+    class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
     onsubmit={connect}
 >
     {#if isConnected || isSwitched}
@@ -231,7 +238,7 @@
             </P>
         {/if}
 
-        {#if losesAddresses}
+        {#if losesOptions}
             <P class="flex items-start gap-1.5 text-sm text-amber-900 dark:text-amber-200">
                 <Icon name="alert" class="mt-0.5 size-3.5" />
                 {m.server_change_clears()}
@@ -251,7 +258,7 @@
                 <Icon name="forward" />
             </Button>
         {:else}
-            <Button class={`gap-2 ${ GLOW_BUTTON }`} type="submit" color="primary" shadow disabled={!canConnect || isUnchanged}>
+            <Button class={`gap-2 ${ GLOW_BUTTON }`} type="submit" color="primary" shadow disabled={checking || isUnchanged}>
                 {#if checking}
                     <Spinner class="me-1" size="4" color="gray" />
                     {m.server_connecting()}

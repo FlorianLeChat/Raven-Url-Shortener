@@ -24,16 +24,22 @@
     let running = $state( false );
     let outcome = $state<{ text: string; failed: boolean } | null>( null );
 
-    const canRelease = $derived( !running && slug.trim() !== "" );
-
     /**
-     * Has the API release the slug, then empties the field once it did.
+     * Has the API release the slug, then empties the field once it did, or asks for a slug when none is typed.
      *
      * @author Claude
      */
     const release = async (): Promise<void> =>
     {
         const released = slug.trim();
+
+        if ( released === "" )
+        {
+            outcome = { text: m.settings_release_missing(), failed: true };
+            document.getElementById( fieldId )?.focus();
+
+            return;
+        }
 
         running = true;
         outcome = null;
@@ -76,7 +82,7 @@
         />
     </div>
 
-    <Button class="gap-2 max-sm:order-last max-sm:mt-1.5" color="alternative" disabled={!canRelease} onclick={release}>
+    <Button class="gap-2 max-sm:order-last max-sm:mt-1.5" color="alternative" disabled={running} onclick={release}>
         {#if running}
             <Spinner class="me-1" size="4" color="gray" />
         {/if}
@@ -84,7 +90,7 @@
         {m.settings_release_run()}
     </Button>
 
-    <Helper class={[ "sm:col-span-2", outcome?.failed ? HELPER_TONE.error : HELPER_TONE.help ]} id={helpId} role="status">
+    <Helper class={[ "max-w-reading sm:col-span-2", outcome?.failed ? HELPER_TONE.error : HELPER_TONE.help ]} id={helpId} role="status">
         {#if outcome && !outcome.failed}
             <span class="inline-flex items-center gap-1.5 text-zinc-950 dark:text-zinc-100">
                 <Icon name="check" class="size-3.5 text-primary-700 dark:text-primary-400" />

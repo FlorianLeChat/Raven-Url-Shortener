@@ -1,18 +1,16 @@
 <script lang="ts">
     /**
      * Settings of a managed link, one field a row: the target address, the slug, the password, the expiration date
-     * and the visit limit, then the reminder address of a link with an API key, which says whether it is confirmed.
+     * and the visit limit. What its key holds is set from the tab of the key (see KeySettings).
      * The API refuses to change a disabled link, or a reported one waiting for its review, so its fields stay locked
      * meanwhile, and the card says why. They also stay locked for the creator while a trust request waits for its review. The current password is never shown: only whether the link has one. The date and
-     * the visit limit keep to the bounds of the API, and the date offers the durations of the shortener. A last line says
-     * where the webhook and the MQTT broker of the key are changed, since this page does not. While the administrator
+     * the visit limit keep to the bounds of the API, and the date offers the durations of the shortener. While the administrator
      * has closed the expiration, a creator only sees a date set before, to remove it.
      *
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
      *
      * @author Claude
      */
-    import A from "flowbite-svelte/A.svelte";
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import SettingField from "./SettingField.svelte";
@@ -20,11 +18,9 @@
     import type { ManagedLink } from "#lib/api/types.js";
     import { access } from "#lib/state/access.svelte.js";
     import { manager } from "#lib/state/manager.svelte.js";
-    import { server } from "#lib/state/api-server.svelte.js";
     import { MAX_VISITS_RANGE } from "#lib/config/shortener.js";
-    import NewTabMark from "#lib/components/ui/NewTabMark.svelte";
     import DurationPresets from "#lib/components/ui/DurationPresets.svelte";
-    import { isLinkLocked, isUnderReview, isAwaitingTrust } from "#lib/utils/manage.js";
+    import { describeLock, isLinkLocked, isAwaitingTrust } from "#lib/utils/manage.js";
     import { readApiDate, formatNumber, formatApiDate, toDateTimeInput, formatLocalDateTime } from "#lib/utils/format.js";
     import {
         expirationIn,
@@ -39,7 +35,6 @@
 
     const expiresAt = $derived( link.options.expiresAt );
     const maxVisits = $derived( link.options.maxVisits );
-    const reminder = $derived( link.options.reminder );
     const canSetExpiration = $derived( access.features.expiration || manager.role === "admin" );
     const longest = $derived( manager.role === "admin" ? EXPIRATION_DAYS_MAX : access.limits.expirationDays );
     const range = $derived( expirationRange( longest ) );
@@ -66,31 +61,6 @@
 
         return `${ saved } ${ bounds }`;
     } );
-
-    const lead = $derived.by( () =>
-    {
-        if ( isUnderReview( link ) )
-        {
-            return m.manage_settings_under_review();
-        }
-
-        if ( !link.enabled )
-        {
-            return m.manage_settings_locked();
-        }
-
-        return isAwaitingTrust( link ) ? m.manage_settings_awaiting_trust() : m.manage_settings_lead();
-    } );
-
-    const reminderHelp = $derived.by( () =>
-    {
-        if ( reminder === null )
-        {
-            return m.manage_setting_reminder_unset();
-        }
-
-        return reminder.confirmed ? m.manage_setting_reminder_confirmed() : m.manage_setting_reminder_pending();
-    } );
 </script>
 
 <section
@@ -103,7 +73,7 @@
         </Heading>
 
         <P class="mt-1 max-w-reading text-sm text-zinc-600 dark:text-zinc-400">
-            {lead}
+            {describeLock( link ) ?? m.manage_settings_lead()}
         </P>
     </div>
 
@@ -121,6 +91,7 @@
             field="slug"
             label={m.common_slug()}
             help={m.manage_setting_slug_help()}
+            isWarning
             initial={link.slug}
             disabled={isLocked}
         />
@@ -142,6 +113,7 @@
                 min={range.min}
                 max={range.max}
                 help={canSetExpiration ? expiryHelp : m.manage_setting_expires_closed()}
+                problem={describeExpirationRange( longest )}
                 initial={expiresAt ? toDateTimeInput( readApiDate( expiresAt ) ) : ""}
                 isSet={expiresAt !== null}
                 disabled={isLocked}
@@ -151,6 +123,7 @@
                         <DurationPresets
                             {longest}
                             disabled={isLocked}
+                            value={String( manager.draftOf( "expiresAt" ) ?? "" )}
                             onpick={( days ) => write( expirationIn( days, longest ) )}
                         />
                     {/if}
@@ -164,6 +137,7 @@
             min={MAX_VISITS_RANGE.min}
             max={MAX_VISITS_RANGE.max}
             label={m.common_visit_limit()}
+            problem={m.options_max_visits_problem()}
             help={maxVisits === null
                 ? `${ m.manage_setting_visits_unset() } ${ m.manage_setting_visits_range() }`
                 : `${ m.manage_setting_visits_set( { visits: formatNumber( link.options.visits ), max: formatNumber( maxVisits ) } ) } ${ m.manage_setting_visits_range() }`}
@@ -171,25 +145,5 @@
             isSet={maxVisits !== null}
             disabled={isLocked}
         />
-
-        {#if link.options.apiKeyExpiresAt !== null}
-            <SettingField
-                field="reminderEmail"
-                type="email"
-                label={m.manage_setting_reminder()}
-                help={reminderHelp}
-                initial={reminder?.email ?? ""}
-                isSet={reminder !== null}
-                disabled={isLocked}
-            />
-
-            <P class="px-4 py-3 text-sm text-zinc-600 dark:text-zinc-400">
-                {m.manage_settings_destinations()}
-                <A class="gap-1 py-0.5" href={`${ server.url }/docs`} target="_blank" rel="external noopener noreferrer">
-                    {m.header_api_documentation()}
-                    <NewTabMark />
-                </A>
-            </P>
-        {/if}
     </div>
 </section>

@@ -12,6 +12,7 @@
     import BarList from "./BarList.svelte";
     import * as m from "#lib/locales/messages.js";
     import Heading from "flowbite-svelte/Heading.svelte";
+    import { roundShares } from "#lib/utils/statistics.js";
     import type { VisitStatistics } from "#lib/api/types.js";
     import { formatNumber, formatPercent } from "#lib/utils/format.js";
 
@@ -22,13 +23,16 @@
     const directShare = $derived( total === 0 ? 0 : referrers.direct / total );
 
     const parts = $derived( [
-        { label: m.statistics_direct(), value: referrers.direct, swatch: "bg-primary-700 dark:bg-primary-300" },
-        { label: m.statistics_external(), value: referrers.external, swatch: "bg-primary-300 dark:bg-primary-700" }
+        { label: m.statistics_direct(), value: referrers.direct, swatch: "bg-primary-800 dark:bg-primary-300", bar: "main" },
+        { label: m.statistics_external(), value: referrers.external, swatch: "bg-primary-500 dark:bg-primary-500", bar: "other" }
     ] );
+
+    const shares = $derived( roundShares( parts.map( ( part ) => part.value ), total ) );
 
     const hosts = $derived( referrers.hosts.map( ( { host, visits } ) => ( {
         label: host === "other" ? m.statistics_referrer_others() : host,
-        value: visits
+        value: visits,
+        isMachine: host !== "other"
     } ) ) );
 </script>
 
@@ -38,11 +42,11 @@
 
         <div class="flex h-2.5 gap-0.5" aria-hidden="true">
             {#if referrers.direct > 0}
-                <div class="h-full rounded-full {parts[ 0 ]?.swatch}" style:width="{directShare * 100}%"></div>
+                <div class="h-full rounded-full {parts[ 0 ]?.swatch}" data-bar="main" style:width="{directShare * 100}%"></div>
             {/if}
 
             {#if referrers.external > 0}
-                <div class="h-full grow rounded-full {parts[ 1 ]?.swatch}"></div>
+                <div class="h-full grow rounded-full {parts[ 1 ]?.swatch}" data-bar="other"></div>
             {/if}
 
             {#if total === 0}
@@ -51,14 +55,14 @@
         </div>
 
         <ul class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-            {#each parts as part ( part.label )}
+            {#each parts as part, index ( part.label )}
                 <li class="flex items-center gap-2">
-                    <span class="size-2.5 rounded-full {part.swatch}" aria-hidden="true"></span>
+                    <span class="size-2.5 rounded-full {part.swatch}" data-bar={part.bar} aria-hidden="true"></span>
                     <span class="text-zinc-950 dark:text-zinc-100">{part.label}</span>
 
                     <span class="text-zinc-600 tabular-nums dark:text-zinc-400">
                         <span class="font-medium text-zinc-950 dark:text-zinc-50">{formatNumber( part.value )}</span>
-                        · {formatPercent( total === 0 ? 0 : part.value / total )}
+                        · {formatPercent( shares[ index ] )}
                     </span>
                 </li>
             {/each}

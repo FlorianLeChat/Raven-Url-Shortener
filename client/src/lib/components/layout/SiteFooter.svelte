@@ -1,12 +1,11 @@
 <script lang="ts">
     /**
-     * Bottom bar of the site, worded as on the Next.js site: the copyright with the version of the API, once it
-     * answered, the credit to the developer on its own line, the way to the server page for a reader who hosts the API
-     * and has not connected it yet, and the links to the report page, to the links the visitor trusts and to the three
-     * legal documents. The ALTCHA notice shows on the pages that run the anti-robot check alone, when the administrator
-     * turned it on. Its content sits in the page column, like the header, the legal links beside the lines from 1024px
-     * and under them on smaller screens, where French would squeeze both, in two columns on a phone. The legal links
-     * are 44px tall on a phone and 24px from 640px, the smallest target WCAG accepts without counting the gaps.
+     * Bottom bar of the site, in two short lines: the links, then the credit with the version of the API once it
+     * answered. The legal documents go by a short name, spelled out on their own page. The link to the links the
+     * visitor trusts only shows once there is one, so a choice made once is never lost to sight and a visitor who made
+     * none does not read about it. The storage is read again after each navigation, since the warning page and the
+     * privacy policy change it. From 1024px both lines share one row. On a phone the links take two columns of 44px
+     * targets; from 640px they are 24px tall, the smallest target WCAG accepts without counting the gaps.
      *
      * @author Claude
      */
@@ -14,84 +13,44 @@
     import { resolve } from "$app/paths";
     import A from "flowbite-svelte/A.svelte";
     import P from "flowbite-svelte/P.svelte";
+    import { afterNavigate } from "$app/navigation";
     import * as m from "#lib/locales/messages.js";
+    import { readTrust } from "#lib/utils/trust.js";
     import Footer from "flowbite-svelte/Footer.svelte";
     import { access } from "#lib/state/access.svelte.js";
-    import { server } from "#lib/state/api-server.svelte.js";
     import FooterLink from "flowbite-svelte/FooterLink.svelte";
     import FooterCopyright from "flowbite-svelte/FooterCopyright.svelte";
     import FooterLinkGroup from "flowbite-svelte/FooterLinkGroup.svelte";
-    import { AUTHOR, ALTCHA_URL, LEGAL_DOCUMENTS, TRUSTED_LINKS_ID } from "#lib/config/legal.js";
+    import { AUTHOR, LEGAL_DOCUMENTS, TRUSTED_LINKS_ID } from "#lib/config/legal.js";
 
-    const CAPTCHA_ROUTES: ( string | null )[] = [ "/shorten", "/report", "/redirect/[identifier=identifier]" ];
+    let trustsLinks = $state( false );
 
-    const links = [
+    const links = $derived( [
+        { path: resolve( "/help" ), label: m.help_title },
         { path: resolve( "/report" ), label: m.report_page_title },
-        { path: resolve( `/privacy#${ TRUSTED_LINKS_ID }` ), label: m.privacy_trusted_title },
-        ...LEGAL_DOCUMENTS
-    ];
+        { path: resolve( "/server" ), label: m.footer_server },
+        ...( trustsLinks ? [ { path: resolve( `/privacy#${ TRUSTED_LINKS_ID }` ), label: m.footer_trusted } ] : [] ),
+        ...LEGAL_DOCUMENTS.map( ( { path, shortLabel } ) => ( { path, label: shortLabel } ) )
+    ] );
 
-    const showsCaptcha = $derived( access.captchaEnabled && CAPTCHA_ROUTES.includes( page.route.id ) );
+    afterNavigate( () =>
+    {
+        const trust = readTrust();
+
+        trustsLinks = trust.all || trust.links.length > 0;
+    } );
 </script>
 
-<Footer class="mt-auto border-t p-0 sm:p-0 border-zinc-200 bg-transparent dark:border-zinc-800 dark:bg-transparent" footerType="socialmedia">
+<Footer class="mt-auto border-t border-zinc-200 bg-transparent p-0 sm:p-0 dark:border-zinc-800 dark:bg-transparent" footerType="socialmedia">
     <div
-        class="mx-auto flex w-[min(65rem,100%-2rem)] flex-col gap-4 py-6 text-sm text-zinc-600 lg:flex-row lg:items-start lg:justify-between dark:text-zinc-400"
+        class="mx-auto flex w-[min(65rem,100%-2rem)] flex-wrap items-center justify-between gap-x-8 gap-y-3 py-6 text-sm text-zinc-600 dark:text-zinc-400"
     >
-        <div class="grid min-w-0 flex-1 gap-1">
-            <P class="text-sm text-zinc-600 dark:text-zinc-400">
-                <FooterCopyright
-                    class="inline text-sm text-zinc-600 sm:text-start dark:text-zinc-400"
-                    classes={{ bySpan: "ms-0" }}
-                    by={`${ m.common_site_name() }.`}
-                    copyrightMessage={m.footer_rights()}
-                />
-
-                {#if access.version}
-                    <span class="whitespace-nowrap tabular-nums">{m.footer_version( { version: access.version } )}</span>
-                {/if}
-            </P>
-
-            <P class="text-sm text-zinc-600 dark:text-zinc-400">
-                {m.footer_made_with()}
-                <A
-                    class="font-medium text-primary-700 dark:text-primary-400"
-                    href={AUTHOR.url}
-                    target="_blank"
-                    rel="external noopener noreferrer author"
-                >
-                    {AUTHOR.name}
-                </A>
-            </P>
-
-            {#if server.chosen === null}
-                <P class="text-sm text-zinc-600 dark:text-zinc-400">
-                    {m.footer_server()}
-                    <A class="inline font-medium whitespace-nowrap text-primary-700 max-sm:py-2 dark:text-primary-400" href={resolve( "/server" )}>
-                        {m.footer_server_link()}
-                    </A>
-                </P>
-            {/if}
-
-            {#if showsCaptcha}
-                <P class="text-xs text-zinc-600 dark:text-zinc-400">
-                    {m.footer_captcha_before()}
-                    <A
-                        class="inline font-medium text-primary-700 dark:text-primary-400"
-                        href={ALTCHA_URL}
-                        target="_blank"
-                        rel="external noopener noreferrer"
-                    >ALTCHA</A>{m.footer_captcha_after()}
-                </P>
-            {/if}
-        </div>
-
-        <nav class="lg:max-w-1/2 lg:shrink-0" aria-label={m.footer_navigation()}>
-            <FooterLinkGroup class="flex flex-wrap gap-x-5 gap-y-0 max-sm:grid max-sm:grid-cols-2 text-zinc-600 sm:gap-y-1 lg:justify-end dark:text-zinc-400">
+        <nav class="max-sm:w-full" aria-label={m.footer_navigation()}>
+            <FooterLinkGroup class="flex flex-wrap gap-x-5 gap-y-1 text-zinc-600 max-sm:grid max-sm:grid-cols-2 dark:text-zinc-400">
                 {#each links as link ( link.path )}
                     <FooterLink
                         class="me-0 md:me-0"
-                        classes={{ link: "inline-block py-3 sm:py-0.5 hover:text-zinc-950 hover:underline aria-[current=page]:font-medium aria-[current=page]:text-zinc-950 dark:hover:text-zinc-50 dark:aria-[current=page]:text-zinc-50" }}
+                        classes={{ link: "block py-3 wrap-anywhere sm:py-0.5 hover:text-zinc-950 hover:underline aria-[current=page]:font-medium aria-[current=page]:text-zinc-950 dark:hover:text-zinc-50 dark:aria-[current=page]:text-zinc-50" }}
                         href={link.path}
                         aria-current={page.url.pathname === link.path ? "page" : undefined}
                     >
@@ -100,5 +59,29 @@
                 {/each}
             </FooterLinkGroup>
         </nav>
+
+        <P class="text-sm text-zinc-600 dark:text-zinc-400">
+            <FooterCopyright
+                class="inline text-sm text-zinc-600 sm:text-start dark:text-zinc-400"
+                classes={{ bySpan: "ms-0" }}
+                by={m.common_site_name()}
+                copyrightMessage=""
+            />
+
+            {#if access.version}
+                <span class="whitespace-nowrap tabular-nums">{access.version}</span>
+            {/if}
+
+            <span aria-hidden="true">·</span>
+
+            <A
+                class="inline font-medium text-primary-700 max-sm:py-2 dark:text-primary-400"
+                href={AUTHOR.url}
+                target="_blank"
+                rel="external noopener noreferrer author"
+            >
+                {AUTHOR.name}
+            </A>
+        </P>
     </div>
 </Footer>

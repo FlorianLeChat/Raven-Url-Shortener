@@ -9,6 +9,13 @@ import type { InstanceFeatures } from "#lib/api/types.js";
 type Feature = { key: keyof InstanceFeatures; title: () => string; description: () => string };
 
 /**
+ * Features of a new instance: every one open.
+ *
+ * @author Claude
+ */
+export const DEFAULT_FEATURES: InstanceFeatures = { linkCreation: true, webhooks: true, mqtt: true, expiration: true };
+
+/**
  * Features of the instance, in the order the setup page and the Settings tab of the administrator list them.
  *
  * @author Claude

@@ -22,7 +22,9 @@
 
     <P class="mt-2 max-w-reading text-zinc-600 dark:text-zinc-400">{m.server_lead()}</P>
 
-    <ServerForm />
+    <div class="mt-6 grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-x-6">
+        <ServerForm />
 
-    <ServerNotes />
+        <ServerNotes />
+    </div>
 </main>

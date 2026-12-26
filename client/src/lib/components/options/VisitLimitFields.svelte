@@ -36,7 +36,7 @@
     />
 
     <Helper class={[ "mt-1.5", options.maxVisitsProblem && "text-red-700 dark:text-red-400" ]} id="max-visits-help">
-        {m.options_max_visits_help()}
+        {options.maxVisitsProblem ? m.options_max_visits_problem() : m.options_max_visits_help()}
     </Helper>
 </div>
 

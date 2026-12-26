@@ -49,6 +49,14 @@ export const LINK_EVENTS: { value: LinkEvent; label: () => string }[] = [
 ];
 
 /**
+ * Identifiers of the field of the management key the reader already holds, and of the button that changes it once
+ * recognized, which the create button leads to while that key holds the links back.
+ *
+ * @author Claude
+ */
+export const EXISTING_KEY_IDS = { field: "existing-key", change: "existing-key-change" };
+
+/**
  * Longest reminder address the API accepts, in characters.
  *
  * @author Claude
@@ -65,6 +73,7 @@ export const ADDRESS_PROBLEMS: Record<RowProblem, () => string> = {
     domain: m.addresses_problem_domain,
     scheme: m.addresses_problem_scheme,
     invalid: m.addresses_problem_invalid,
+    self: m.addresses_problem_self,
     slug: describeSlugProblem,
     taken: m.addresses_problem_taken
 };

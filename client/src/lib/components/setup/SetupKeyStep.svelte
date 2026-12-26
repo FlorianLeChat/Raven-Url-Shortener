@@ -2,7 +2,7 @@
     /**
      * Last step of the setup page: the administrator key, shown this once, in the amber of a secret, with the copy,
      * download and "I saved it" buttons of every secret (see SecretActions); the last one, or the download, unlocks the
-     * way to the home page. The download is the glowing main button until then, and the way home takes the glow after.
+     * way to the management page. The download is the glowing main button until then, and the way out takes the glow after.
      * Leaving the page before that is held by SetupPage. The console command that replaces a lost key moves to a line
      * of its own rather than split at its spaces. Its frame is hand-written: the Flowbite card always renders a
      * `<div>`, and this one is a labelled `<section>`.

@@ -70,12 +70,13 @@ final class ListReportsActionTest extends WebTestCase
         self::assertSame(
             [
                 'id', 'link', 'source', 'suspectedUrl', 'reason', 'email', 'status', 'reviewedAt', 'createdAt',
-                'updatedAt'
+                'updatedAt', 'totalVisits'
             ],
             array_keys($body['items'][0])
         );
         self::assertSame('johndoe@domain.com', $body['items'][0]['email']);
         self::assertNull($body['items'][1]['link']['options']['webhook']);
+        self::assertSame([0, 21], array_column($body['items'], 'totalVisits'));
 
         $this->client->request('PATCH', '/v1/report/' . $report->id, [
             'status' => 'rejected'

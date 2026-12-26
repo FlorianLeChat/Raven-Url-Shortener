@@ -1,6 +1,6 @@
 import type { IconName } from "./icons.js";
 import * as m from "#lib/locales/messages.js";
-import type { ReviewStatus, LinkStateFilter } from "#lib/api/types.js";
+import type { LinkSort, LinkField, ReviewStatus, LinkStateFilter } from "#lib/api/types.js";
 
 /**
  * Length of the reason of a trust request the API accepts, in characters.
@@ -39,9 +39,21 @@ export const LINK_STATE_FILTERS: { value: LinkStateFilter; label: () => string }
 ];
 
 /**
+ * Orders of the search of the links, in the order of the list.
+ *
+ * @author Claude
+ */
+export const LINK_SORTS: { value: LinkSort; label: () => string }[] = [
+    { value: "", label: m.manage_sort_newest },
+    { value: "oldest", label: m.manage_sort_oldest },
+    { value: "visits", label: m.manage_sort_visits }
+];
+
+/**
  * Decision an administrator can take on a report or on a trust request: its button, the question that asks once more,
- * what the API receives, and the line telling the outcome. `scanNote` says what a decision that keeps the link changes
- * for the daily Safe Browsing check, on a report that check opened.
+ * what the API receives, the line telling the outcome, and the same texts for a selection (`bulk`). `scanNote` says
+ * what a decision that keeps the link changes for the daily Safe Browsing check, on a report that check opened, and
+ * `isUnsafe` keeps a decision off the reports of that check.
  *
  * @author Claude
  */
@@ -50,9 +62,15 @@ export type ReviewDecision = {
     question: ( inputs: { slug: string } ) => string;
     scanNote?: () => string;
     done: ( inputs: { slug: string } ) => string;
+    bulk: {
+        label: () => string;
+        question: ( inputs: { count: string } ) => string;
+        done: ( inputs: { done: string; total: string } ) => string;
+    };
     status: ReviewStatus;
     trusted: boolean;
     icon: IconName;
+    isUnsafe?: boolean;
     destructive?: boolean;
 };
 
@@ -67,6 +85,7 @@ export const REPORT_DECISIONS: ReviewDecision[] = [
         question: m.manage_reviews_keep_question,
         scanNote: m.manage_reviews_keep_scan,
         done: m.manage_reviews_keep_done,
+        bulk: { label: m.manage_reviews_bulk_keep, question: m.manage_reviews_bulk_keep_question, done: m.manage_reviews_bulk_keep_done },
         status: "rejected",
         trusted: false,
         icon: "check"
@@ -76,14 +95,17 @@ export const REPORT_DECISIONS: ReviewDecision[] = [
         question: m.manage_reviews_keep_trust_question,
         scanNote: m.manage_reviews_keep_scan,
         done: m.manage_reviews_keep_trust_done,
+        bulk: { label: m.manage_reviews_bulk_keep_trust, question: m.manage_reviews_bulk_keep_trust_question, done: m.manage_reviews_bulk_keep_trust_done },
         status: "rejected",
         trusted: true,
+        isUnsafe: true,
         icon: "shield"
     },
     {
         label: m.manage_reviews_disable,
         question: m.manage_reviews_disable_question,
         done: m.manage_reviews_disable_done,
+        bulk: { label: m.manage_reviews_bulk_disable, question: m.manage_reviews_bulk_disable_question, done: m.manage_reviews_bulk_disable_done },
         status: "accepted",
         trusted: false,
         icon: "lock",
@@ -101,6 +123,7 @@ export const TRUST_DECISIONS: ReviewDecision[] = [
         label: m.manage_reviews_trust_link,
         question: m.manage_reviews_trust_question,
         done: m.manage_reviews_trust_done,
+        bulk: { label: m.manage_reviews_bulk_trust, question: m.manage_reviews_bulk_trust_question, done: m.manage_reviews_bulk_trust_done },
         status: "accepted",
         trusted: true,
         icon: "shield"
@@ -109,8 +132,38 @@ export const TRUST_DECISIONS: ReviewDecision[] = [
         label: m.manage_reviews_refuse,
         question: m.manage_reviews_refuse_question,
         done: m.manage_reviews_refuse_done,
+        bulk: { label: m.manage_reviews_bulk_refuse, question: m.manage_reviews_bulk_refuse_question, done: m.manage_reviews_bulk_refuse_done },
         status: "rejected",
         trusted: false,
         icon: "close"
     }
 ];
+
+/**
+ * Question asked before an optional setting of a link is removed: what is asked, what the removal changes and the label
+ * of the button that confirms it.
+ *
+ * @author Claude
+ */
+export const REMOVALS: Partial<Record<LinkField, { question: () => string; help: () => string; confirm: () => string }>> = {
+    password: {
+        help: m.manage_setting_password_remove_help,
+        confirm: m.manage_setting_password_remove_confirm,
+        question: m.manage_setting_password_remove_question
+    },
+    expiresAt: {
+        help: m.manage_setting_expires_remove_help,
+        confirm: m.manage_setting_expires_remove_confirm,
+        question: m.manage_setting_expires_remove_question
+    },
+    maxVisits: {
+        help: m.manage_setting_visits_remove_help,
+        confirm: m.manage_setting_visits_remove_confirm,
+        question: m.manage_setting_visits_remove_question
+    },
+    reminderEmail: {
+        help: m.manage_setting_reminder_remove_help,
+        confirm: m.manage_setting_reminder_remove_confirm,
+        question: m.manage_setting_reminder_remove_question
+    }
+};

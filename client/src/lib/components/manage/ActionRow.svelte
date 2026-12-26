@@ -8,12 +8,12 @@
      * the reader learns the outcome beside the button they pressed. Both lines live in a region that stays mounted, so
      * screen readers announce them when their text changes. The button of a destructive action, such as deleting the
      * link, is written in red. An action may read something first to word its question (`prepare`), such as how many
-     * links it reaches.
+     * links it reaches. A second button may stand before it (`extra`), such as the one editing what the action removes.
      *
      * @author Claude
      */
-    import { tick } from "svelte";
     import P from "flowbite-svelte/P.svelte";
+    import { tick, type Snippet } from "svelte";
     import * as m from "#lib/locales/messages.js";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
@@ -23,7 +23,7 @@
     import type { IconName } from "#lib/config/icons.js";
     import type { ManageResult } from "#lib/api/manage.js";
     import { DANGER_BUTTON } from "#lib/config/buttons.js";
-    import { focusAfterUpdate } from "#lib/utils/browser.js";
+    import { onEscape, focusAfterUpdate } from "#lib/utils/browser.js";
 
     let {
         title,
@@ -36,6 +36,7 @@
         prepare,
         run,
         success,
+        extra,
         ondone
     }: {
         title: string;
@@ -48,6 +49,7 @@
         prepare?: () => Promise<void>;
         run: () => Promise<ManageResult<T>>;
         success?: ( data: T ) => string;
+        extra?: Snippet;
         ondone: ( data: T ) => void;
     } = $props();
 
@@ -85,7 +87,8 @@
     };
 
     /**
-     * Runs the action, then gives the focus back to its button when a question had taken its place.
+     * Runs the action, then gives the focus back to its button when a question had taken its place, or when the browser
+     * dropped it because the button was disabled meanwhile.
      *
      * @author Claude
      */
@@ -112,7 +115,9 @@
             error = result.error === "network" ? m.common_error_network() : result.error.message;
         }
 
-        if ( hasAsked )
+        await tick();
+
+        if ( hasAsked || document.activeElement === document.body )
         {
             await focusAfterUpdate( runId );
         }
@@ -159,6 +164,7 @@
             aria-labelledby={questionId}
             aria-describedby={helpId}
             bind:this={question}
+            {@attach onEscape( () => running || cancel() )}
         >
             <P class="w-full text-sm font-medium wrap-anywhere text-zinc-950 sm:text-end dark:text-zinc-50" id={questionId}>
                 {confirmation.question}
@@ -176,20 +182,24 @@
             />
         </div>
     {:else}
-        <Button
-            id={runId}
-            class={destructive ? `gap-2 ${ DANGER_BUTTON }` : "gap-2"}
-            color="alternative"
-            disabled={disabled || running}
-            onclick={confirmation ? ask : start}
-        >
-            {#if running}
-                <Spinner class="me-1" size="4" color="gray" />
-            {:else}
-                <Icon name={icon} />
-            {/if}
+        <div class="flex gap-2 max-sm:flex-col">
+            {@render extra?.()}
 
-            {label}
-        </Button>
+            <Button
+                id={runId}
+                class={destructive ? `gap-2 ${ DANGER_BUTTON }` : "gap-2"}
+                color="alternative"
+                disabled={disabled || running}
+                onclick={confirmation ? ask : start}
+            >
+                {#if running}
+                    <Spinner class="me-1" size="4" color="gray" />
+                {:else}
+                    <Icon name={icon} />
+                {/if}
+
+                {label}
+            </Button>
+        </div>
     {/if}
 </div>

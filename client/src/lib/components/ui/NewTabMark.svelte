@@ -8,5 +8,5 @@
     import * as m from "#lib/locales/messages.js";
 </script>
 
-<Icon name="external" class="inline size-3.5 opacity-70" />
+<Icon name="external" class="inline size-3.5" />
 <span class="sr-only">{m.common_new_tab()}</span>

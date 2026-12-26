@@ -1,7 +1,9 @@
 <script lang="ts">
     /**
-     * Facts about a managed link: its visits, its dates, the expiration of its management key and its UUID, last since
-     * only the API and the console read it, then its QR code. A date or a count wraps between words only, so a time
+     * Facts about a managed link: its visits under a visit limit, the only ones the API counts on the link itself, or
+     * that it has no limit and the visits its statistics hold over the longest period this instance keeps, read once the
+     * tab opens; its dates, "Never" standing for no expiration, the expiration of its management key and its UUID, last since
+     * only the API and the console read it, with a button to copy it, then its QR code. A date or a count wraps between words only, so a time
      * never splits at its colon; the UUID may break anywhere. The QR code is drawn from the short link, which is built
      * in the browser, so it waits for the page to be mounted, and again when the slug changes.
      *
@@ -14,7 +16,12 @@
     import type { Link } from "#lib/api/types.js";
     import { shortUrl } from "#lib/utils/links.js";
     import Heading from "flowbite-svelte/Heading.svelte";
+    import { access } from "#lib/state/access.svelte.js";
+    import { getLinkStatistics } from "#lib/api/manage.js";
+    import { manager } from "#lib/state/manager.svelte.js";
     import QrCode from "#lib/components/results/QrCode.svelte";
+    import CopyButton from "#lib/components/ui/CopyButton.svelte";
+    import { STATISTICS_PERIODS } from "#lib/config/statistics.js";
     import { formatApiDate, formatNumber } from "#lib/utils/format.js";
 
     let { link }: { link: Link } = $props();
@@ -22,20 +29,61 @@
     const titleId = $props.id();
 
     let isMounted = $state( false );
+    let recent = $state<number | "loading" | "failed">( "loading" );
+
+    const id = $derived( link.id );
+    const hasLimit = $derived( link.options.maxVisits !== null );
+    const period = $derived( STATISTICS_PERIODS.findLast( ( { days } ) => days <= access.limits.statisticsDays ) ?? STATISTICS_PERIODS[ 0 ] );
+
+    const recentText = $derived.by( () =>
+    {
+        if ( recent === "loading" )
+        {
+            return "...";
+        }
+
+        return recent === "failed" ? m.manage_fact_unavailable() : formatNumber( recent );
+    } );
 
     const visits = $derived( link.options.maxVisits === null
-        ? formatNumber( link.options.visits )
-        : m.manage_fact_visits_limit( { visits: formatNumber( link.options.visits ), max: formatNumber( link.options.maxVisits ) } ) );
+        ? { label: m.common_visit_limit(), value: m.manage_fact_none() }
+        : {
+            label: m.common_visits(),
+            value: m.manage_fact_visits_limit( { visits: formatNumber( link.options.visits ), max: formatNumber( link.options.maxVisits ) } )
+        } );
 
     const facts = $derived( [
-        { label: m.common_visits(), value: visits },
+        visits,
+        { label: m.manage_fact_visits_period( { period: period.label() } ), value: hasLimit ? null : recentText },
         { label: m.common_password(), value: link.options.passwordProtected ? m.common_yes() : m.common_no() },
-        { label: m.manage_fact_expires(), value: link.options.expiresAt ? formatApiDate( link.options.expiresAt ) : null },
+        { label: m.manage_fact_expires(), value: link.options.expiresAt ? formatApiDate( link.options.expiresAt ) : m.manage_fact_never() },
         { label: m.manage_fact_api_key_expires(), value: link.options.apiKeyExpiresAt ? formatApiDate( link.options.apiKeyExpiresAt ) : null },
         { label: m.common_created(), value: formatApiDate( link.createdAt ) },
         { label: m.common_updated(), value: link.updatedAt ? formatApiDate( link.updatedAt ) : null },
         { label: m.manage_fact_id(), value: link.id, isMachine: true }
-    ] );
+    ] as { label: string; value: string | null; isMachine?: boolean }[] );
+
+    $effect( () =>
+    {
+        if ( hasLimit )
+        {
+            return;
+        }
+
+        let isStale = false;
+
+        recent = "loading";
+
+        void getLinkStatistics( id, manager.key, period.days ).then( ( result ) =>
+        {
+            if ( !isStale )
+            {
+                recent = result.ok ? result.data.total : "failed";
+            }
+        } );
+
+        return () => ( isStale = true );
+    } );
 
     onMount( () =>
     {
@@ -59,8 +107,12 @@
                 <div class="flex items-baseline justify-between gap-3 border-b border-zinc-200 py-2.5 last:border-b-0 dark:border-zinc-800">
                     <dt class="text-zinc-600 dark:text-zinc-400">{fact.label}</dt>
 
-                    <dd class={[ "min-w-0 text-end font-medium text-zinc-950 tabular-nums dark:text-zinc-50", fact.isMachine ? "font-mono text-xs break-all" : "text-balance" ]}>
+                    <dd class={[ "min-w-0 text-end font-medium text-zinc-950 tabular-nums dark:text-zinc-50", fact.isMachine ? "flex items-center gap-2 font-mono text-xs break-all" : "text-balance" ]}>
                         {fact.value}
+
+                        {#if fact.isMachine}
+                            <span class="shrink-0"><CopyButton text={fact.value} label={m.common_copy_id()} iconOnly /></span>
+                        {/if}
                     </dd>
                 </div>
             {/if}

@@ -1,9 +1,9 @@
 <script lang="ts">
     /**
      * Field of a secret of the settings (a key, a password, a signing secret), which the API never sends back. Left
-     * empty, it keeps the secret the instance holds (`null`); typed, it replaces it. While one is set, a "Remove"
-     * button asks the API to drop it (an empty string), and "Keep" takes that back before the settings are saved. Both
-     * are one button, so it keeps the focus.
+     * empty, it keeps the secret the instance holds (`null`); typed, it replaces it. While one is set, stars show in the
+     * empty field and a "Remove" button asks the API to drop it (an empty string), which takes the stars away; "Keep"
+     * takes that back before the settings are saved. Both are one button, so it keeps the focus.
      *
      * @author Claude
      */
@@ -13,6 +13,7 @@
     import Button from "flowbite-svelte/Button.svelte";
     import Helper from "flowbite-svelte/Helper.svelte";
     import { HELPER_TONE } from "#lib/config/settings.js";
+    import { SAVED_SECRET_PLACEHOLDER } from "#lib/config/secrets.js";
     import PasswordReveal from "#lib/components/ui/PasswordReveal.svelte";
 
     let {
@@ -26,7 +27,7 @@
         label: string;
         value: string | null;
         isSet: boolean;
-        help: string;
+        help?: string;
         error?: string;
         disabled?: boolean;
     } = $props();
@@ -60,10 +61,11 @@
             color={error ? "red" : "default"}
             bind:value={() => value ?? "", ( next ) => ( value = next === "" ? null : next )}
             disabled={disabled || isRemoved}
+            placeholder={isSet && !isRemoved ? SAVED_SECRET_PLACEHOLDER : undefined}
             autocomplete="new-password"
             spellcheck={false}
             aria-invalid={error !== undefined}
-            aria-describedby={helpId}
+            aria-describedby={error || status ? helpId : undefined}
         >
             {#snippet right()}
                 <PasswordReveal bind:shown />

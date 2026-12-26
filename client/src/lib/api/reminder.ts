@@ -1,4 +1,5 @@
 import type { ApiError } from "./types.js";
+import { WRITE_TIMEOUT } from "#lib/config/api.js";
 import { getLocale } from "#lib/locales/runtime.js";
 import { server } from "#lib/state/api-server.svelte.js";
 
@@ -24,6 +25,7 @@ export const confirmReminder = async ( token: string ): Promise<ConfirmReminderR
         const response = await fetch( `${ server.apiUrl }/v1/reminder-email/confirm`, {
             body: JSON.stringify( { token } ),
             method: "POST",
+            signal: AbortSignal.timeout( WRITE_TIMEOUT ),
             headers: { "Content-Type": "application/json", "Accept-Language": getLocale() }
         } );
 

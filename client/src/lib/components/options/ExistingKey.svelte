@@ -25,16 +25,17 @@
     import type { ManagementKey } from "#lib/api/types.js";
     import { focusAfterUpdate } from "#lib/utils/browser.js";
     import { shortener } from "#lib/state/shortener.svelte.js";
+    import { EXISTING_KEY_IDS } from "#lib/config/shortener.js";
     import PasswordReveal from "#lib/components/ui/PasswordReveal.svelte";
     import { getManagementKey, type ManageResult } from "#lib/api/manage.js";
     import { isSingular, formatNumber, formatApiDate } from "#lib/utils/format.js";
     import { remembered, type RememberedLink } from "#lib/state/remembered.svelte.js";
 
     const fieldId = $props.id();
-    const inputId = `${ fieldId }-key`;
+    const inputId = EXISTING_KEY_IDS.field;
     const helpId = `${ fieldId }-help`;
     const factsId = `${ fieldId }-facts`;
-    const changeId = `${ fieldId }-change`;
+    const changeId = EXISTING_KEY_IDS.change;
     const refusalId = `${ fieldId }-refusal`;
     const rememberedId = `${ fieldId }-remembered`;
 
@@ -47,7 +48,7 @@
     let rememberedError = $state<string | null>( null );
 
     const existing = $derived( shortener.options.existingKey );
-    const canCheck = $derived( draft.trim() !== "" && !checking );
+    const problem = $derived( error ?? ( shortener.pressedEarly && draft.trim() === "" ? m.manage_key_missing() : null ) );
     const rememberedKeys = $derived( remembered.links.filter( ( entry, index, entries ) =>
         entries.findIndex( ( other ) => other.key === entry.key ) === index ) );
 
@@ -159,7 +160,7 @@
     };
 
     /**
-     * Checks the key typed.
+     * Checks the key typed, or asks for one when the field is empty.
      *
      * @param event Submission of the form.
      * @author Claude
@@ -167,6 +168,15 @@
     const submit = ( event: SubmitEvent ): void =>
     {
         event.preventDefault();
+
+        if ( draft.trim() === "" )
+        {
+            error = m.manage_key_missing();
+            void focusAfterUpdate( inputId );
+
+            return;
+        }
+
         void check( draft.trim() );
     };
 
@@ -237,13 +247,13 @@
                     id={inputId}
                     class="pe-10 font-mono placeholder:font-sans"
                     type={shown ? "text" : "password"}
-                    color={error ? "red" : "default"}
+                    color={problem ? "red" : "default"}
                     bind:value={draft}
                     autocomplete="off"
                     placeholder={m.summary_key_placeholder()}
                     readonly={checking}
                     oninput={() => ( error = null )}
-                    aria-invalid={error !== null}
+                    aria-invalid={problem !== null}
                     aria-describedby={helpId}
                 >
                     {#snippet right()}
@@ -252,7 +262,7 @@
                 </Input>
             </div>
 
-            <Button class="shrink-0 gap-2" type="submit" color="alternative" disabled={!canCheck}>
+            <Button class="shrink-0 gap-2" type="submit" color="alternative" disabled={checking}>
                 {#if checking}
                     <Spinner class="me-1" size="4" color="gray" />
                 {/if}
@@ -261,8 +271,8 @@
             </Button>
         </div>
 
-        <Helper class={[ "mt-1.5", error && "text-red-700 dark:text-red-400" ]} id={helpId} role="status">
-            {error ?? m.options_key_help()}
+        <Helper class={[ "mt-1.5", problem && "text-red-700 dark:text-red-400" ]} id={helpId} role="status">
+            {problem ?? m.options_key_help()}
         </Helper>
 
         {#if rememberedKeys.length > 0}
@@ -282,7 +292,7 @@
                             aria-describedby={rememberedError === null ? undefined : refusalId}
                         >
                             <Icon name="key" class="size-3.5 shrink-0" />
-                            <span class="truncate font-mono">{entry.slug}</span>
+                            <span class="truncate font-mono" title={entry.slug}>{entry.slug}</span>
                         </Button>
                     {/each}
                 </div>

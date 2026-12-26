@@ -59,6 +59,14 @@ class Access
     /** Whether the last reading of the instance got no usable answer from the API. */
     unavailable = $state( false );
 
+    /** Whether the reader asked for another reading, which the notice of the failure waits for. */
+    retrying = $state( false );
+
+    /**
+     * Whether the page says that the server of the site does not answer. A server the reader chose has its own banner.
+     */
+    isDown = $derived( server.isOwn && ( this.unavailable || this.retrying ) );
+
     /** Features of the instance, all open until the API says otherwise. */
     features = $state<InstanceFeatures>( { ...OPEN_FEATURES } );
 
@@ -123,6 +131,20 @@ class Access
         this.#loading ??= this.#read();
 
         return this.#loading;
+    }
+
+    /**
+     * Reads the instance again after a failure, the notice staying in place meanwhile.
+     *
+     * @returns Whether the API answered.
+     */
+    async retry(): Promise<boolean>
+    {
+        this.retrying = true;
+        await this.load();
+        this.retrying = false;
+
+        return !this.unavailable;
     }
 
     /**

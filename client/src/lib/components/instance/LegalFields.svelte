@@ -44,7 +44,6 @@
     <SettingInput
         label={m.settings_legal_host()}
         bind:value={value.host}
-        help={m.settings_legal_host_help()}
         error={findFieldError( errors, "legal.host" )}
         {disabled}
     />
@@ -58,7 +57,6 @@
     <SettingInput
         label={m.settings_legal_jurisdiction()}
         bind:value={value.jurisdiction}
-        help={m.settings_legal_jurisdiction_help()}
         error={findFieldError( errors, "legal.jurisdiction" )}
         {disabled}
     />

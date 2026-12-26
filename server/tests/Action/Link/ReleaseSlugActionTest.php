@@ -60,7 +60,7 @@ final class ReleaseSlugActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertErrorBody(
-            '{"code":409,"message":"No link gave up this slug: it is free, or a link uses it."}',
+            '{"code":409,"message":"No link gave up this ending: it is free, or a link uses it."}',
             (string) $this->client->getResponse()->getContent()
         );
     }

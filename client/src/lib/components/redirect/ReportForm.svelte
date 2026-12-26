@@ -9,8 +9,12 @@
      * On the report page, no `linkId` is given: a first field asks for the short link, so a link the visitor trusts,
      * which skips the warning, can be reported too, and reporting counts no visit. A link kept on another server than
      * the current one is reported from its own warning page, which that field leads to, since the anti-robot check and
-     * the report go to the server holding the link. Sending is the main action of that page, so its button is the
+     * the report go to the server holding the link. The title of the page names the form there, so its own is left to
+     * screen readers. Sending is the main action of that page, so its button is the
      * primary one there, and a secondary one under the warning, whose main button follows the link.
+     *
+     * Sent with something missing, or an email address that is none, the form says so under each field concerned and
+     * focuses the first one.
      *
      * The anti-robot check, when enabled, runs once the report is sent. A refusal of the API is shown with its own
      * words, already translated: under the field it names, which takes the focus, or above the buttons. Once sent, the
@@ -23,6 +27,7 @@
     import { onMount } from "svelte";
     import A from "flowbite-svelte/A.svelte";
     import P from "flowbite-svelte/P.svelte";
+    import { isEmail } from "#lib/utils/text.js";
     import * as m from "#lib/locales/messages.js";
     import Input from "flowbite-svelte/Input.svelte";
     import Label from "flowbite-svelte/Label.svelte";
@@ -32,15 +37,15 @@
     import Helper from "flowbite-svelte/Helper.svelte";
     import { solveCaptcha } from "#lib/api/captcha.js";
     import { formatNumber } from "#lib/utils/format.js";
-    import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import Heading from "flowbite-svelte/Heading.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
+    import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import { access } from "#lib/state/access.svelte.js";
     import Checkbox from "flowbite-svelte/Checkbox.svelte";
     import Textarea from "flowbite-svelte/Textarea.svelte";
     import { focusAfterUpdate } from "#lib/utils/browser.js";
-    import type { ApiError, ReportInput } from "#lib/api/types.js";
     import { reportEmailRetention } from "#lib/utils/limits.js";
+    import type { ApiError, ReportInput } from "#lib/api/types.js";
     import { serverName as nameOf } from "#lib/utils/api-server.js";
     import { REPORT_REASON_LENGTH, REPORT_EMAIL_MAX_LENGTH } from "#lib/config/report.js";
     import { reportPageUrl, readOtherServer, readReportedLink } from "#lib/utils/links.js";
@@ -48,51 +53,63 @@
     let {
         linkId,
         serverName = null,
+        sent = $bindable( false ),
         onclose,
         onsent
-    }: { linkId?: string; serverName?: string | null; onclose?: () => void; onsent?: () => void } = $props();
+    }: { linkId?: string; serverName?: string | null; sent?: boolean; onclose?: () => void; onsent?: () => void } = $props();
 
     const titleId = $props.id();
-    const blockerId = `${ titleId }-blocker`;
+    const consentHelpId = `${ titleId }-consent-help`;
 
     let link = $state( "" );
     let reason = $state( "" );
     let email = $state( "" );
     let consent = $state( false );
     let sending = $state( false );
-    let sent = $state( false );
     let panel = $state<HTMLElement>();
     let reasonField = $state<HTMLTextAreaElement>();
-    let errors = $state<{ link?: string; reason?: string; email?: string; general?: string }>( {} );
+    let errors = $state<{ link?: string; reason?: string; email?: string; consent?: string; general?: string }>( {} );
 
     const asksLink = $derived( linkId === undefined );
     const otherServer = $derived( asksLink ? readOtherServer( link ) : null );
-    const isLinkReady = $derived( !asksLink || ( link.trim() !== "" && otherServer === null ) );
     const reasonLength = $derived( reason.trim().length );
     const hasEmail = $derived( email.trim() !== "" );
     const isReasonValid = $derived( reasonLength >= REPORT_REASON_LENGTH.min && reasonLength <= REPORT_REASON_LENGTH.max );
-    const canSend = $derived( isLinkReady && isReasonValid && ( !hasEmail || consent ) && !sending );
 
     /**
-     * First thing the form still waits for, said under its disabled button. A link of another server has its own
-     * message, under its field.
+     * Says under each field what the form still waits for, and moves the focus to the first one. A link of another
+     * server keeps the message already under its field.
      *
+     * @returns Whether something was missing.
      * @author Claude
      */
-    const blocker = $derived.by( () =>
+    const refuseMissing = (): boolean =>
     {
-        if ( canSend || sending || otherServer !== null )
+        const isLinkMissing = asksLink && link.trim() === "";
+        const isEmailWrong = hasEmail && !isEmail( email );
+        const isConsentMissing = hasEmail && !consent;
+        const field = [
+            { name: "link", isMissing: isLinkMissing || otherServer !== null },
+            { name: "reason", isMissing: !isReasonValid },
+            { name: "email", isMissing: isEmailWrong },
+            { name: "consent", isMissing: isConsentMissing }
+        ].find( ( { isMissing } ) => isMissing );
+
+        if ( field === undefined )
         {
-            return null;
+            return false;
         }
 
-        if ( !isLinkReady )
-        {
-            return m.report_missing_link();
-        }
+        errors = {
+            link: isLinkMissing ? m.report_missing_link() : undefined,
+            reason: isReasonValid ? undefined : m.report_missing_reason( { min: REPORT_REASON_LENGTH.min } ),
+            email: isEmailWrong ? m.options_reminder_problem() : undefined,
+            consent: isConsentMissing ? m.report_missing_consent() : undefined
+        };
+        void focusAfterUpdate( `report-${ field.name }` );
 
-        return isReasonValid ? m.report_missing_consent() : m.report_missing_reason( { min: REPORT_REASON_LENGTH.min } );
-    } );
+        return true;
+    };
 
     /**
      * Spreads the refusal of the API over the fields it names, the first of which takes the focus, the rest above the
@@ -127,7 +144,7 @@
     {
         event.preventDefault();
 
-        if ( !canSend )
+        if ( sending || refuseMissing() )
         {
             return;
         }
@@ -186,6 +203,20 @@
         }
     };
 
+    /**
+     * Empties the form for another link, the email address and its consent staying since the reporter is the same, and
+     * moves the focus to the link.
+     *
+     * @author Claude
+     */
+    const startAgain = (): void =>
+    {
+        sent = false;
+        link = "";
+        reason = "";
+        void focusAfterUpdate( "report-link" );
+    };
+
     onMount( () =>
     {
         if ( asksLink )
@@ -201,15 +232,19 @@
 </script>
 
 <section
-    class="mt-6 max-w-3xl rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
+    class="mt-6 rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
     id="report"
     tabindex="-1"
     bind:this={panel}
     aria-labelledby={titleId}
 >
-    <div class="border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+    <div class={[ "border-b border-zinc-200 px-4 py-3 dark:border-zinc-800", !sent && asksLink && "sr-only" ]}>
         <Heading class="text-base font-semibold text-zinc-950 dark:text-zinc-50" tag="h2" id={titleId}>
-            {asksLink ? m.report_page_details() : m.report_title()}
+            {#if sent}
+                {asksLink ? m.report_sent_next() : m.report_sent_title()}
+            {:else}
+                {asksLink ? m.report_page_title() : m.report_title()}
+            {/if}
         </Heading>
 
         {#if !sent && !asksLink}
@@ -224,12 +259,18 @@
     </div>
 
     {#if sent}
-        <P class="flex items-start gap-2 p-4 text-sm text-zinc-950 dark:text-zinc-100" role="status">
-            <Icon name="check" class="mt-0.5 size-4 text-primary-700 dark:text-primary-400" />
-            {m.report_sent()}
-        </P>
+        <div class="grid justify-items-start gap-4 p-4">
+            <P class="flex items-start gap-2 text-sm text-zinc-950 dark:text-zinc-100" role="status">
+                <Icon name="check" class="mt-0.5 size-4 shrink-0 text-primary-700 dark:text-primary-400" />
+                {m.report_sent()}
+            </P>
+
+            {#if asksLink}
+                <Button color="alternative" onclick={startAgain}>{m.report_again()}</Button>
+            {/if}
+        </div>
     {:else}
-        <form class="grid gap-4 p-4" onsubmit={send}>
+        <form class="grid grid-cols-1 gap-4 p-4" novalidate onsubmit={send}>
             {#if asksLink}
                 <div>
                     <Label class="mb-1.5" for="report-link">{m.report_link_label()}</Label>
@@ -238,6 +279,7 @@
                         id="report-link"
                         class="font-mono"
                         color={errors.link ? "red" : "default"}
+                        placeholder={m.manage_link_placeholder()}
                         bind:value={link}
                         oninput={() => ( errors.link = undefined )}
                         autocomplete="off"
@@ -272,6 +314,7 @@
                     placeholder={m.report_reason_placeholder()}
                     bind:value={reason}
                     bind:elementRef={reasonField}
+                    oninput={() => ( errors.reason = undefined )}
                     aria-invalid={errors.reason !== undefined}
                     aria-describedby="report-reason-help"
                 />
@@ -295,19 +338,34 @@
                     maxlength={REPORT_EMAIL_MAX_LENGTH}
                     autocomplete="email"
                     bind:value={email}
+                    oninput={() => ( errors.email = undefined )}
                     aria-invalid={errors.email !== undefined}
                     aria-describedby="report-email-help"
                 />
 
-                <Helper class={[ "mt-1.5", errors.email && "text-red-700 dark:text-red-400" ]} id="report-email-help" aria-live="polite">
+                <Helper class={[ "mt-1.5 max-w-reading", errors.email && "text-red-700 dark:text-red-400" ]} id="report-email-help" aria-live="polite">
                     {errors.email ?? m.report_email_help()}
                 </Helper>
             </div>
 
             {#if hasEmail}
-                <Checkbox class="mt-0.5 shrink-0" classes={{ div: "items-start gap-2.5 font-normal" }} bind:checked={consent}>
-                    {m.report_consent( { duration: reportEmailRetention() } )}
-                </Checkbox>
+                <div>
+                    <Checkbox
+                        id="report-consent"
+                        class="mt-0.5 shrink-0"
+                        classes={{ div: "items-start gap-2.5 font-normal" }}
+                        bind:checked={consent}
+                        onchange={() => ( errors.consent = undefined )}
+                        aria-invalid={errors.consent !== undefined}
+                        aria-describedby={errors.consent ? consentHelpId : undefined}
+                    >
+                        {m.report_consent( { duration: reportEmailRetention() } )}
+                    </Checkbox>
+
+                    {#if errors.consent}
+                        <Helper class="mt-1.5 text-red-700 dark:text-red-400" id={consentHelpId}>{errors.consent}</Helper>
+                    {/if}
+                </div>
             {/if}
 
             {#if errors.general}
@@ -317,7 +375,7 @@
                 </P>
             {/if}
 
-            <div class="flex flex-wrap items-center justify-end gap-3 max-sm:flex-col max-sm:items-stretch">
+            <div class="flex flex-wrap items-center justify-end gap-3 max-sm:flex-col max-sm:flex-nowrap max-sm:items-stretch">
                 {#if access.captchaEnabled}
                     <P class="me-auto flex items-center gap-1.5 text-xs max-sm:order-4 max-sm:mx-auto text-zinc-600 dark:text-zinc-400">
                         <Icon name="shield" class="size-3.5" />
@@ -334,8 +392,7 @@
                     type="submit"
                     color={asksLink ? "primary" : "alternative"}
                     shadow={asksLink}
-                    disabled={!canSend}
-                    aria-describedby={blocker === null ? undefined : blockerId}
+                    disabled={sending}
                 >
                     {#if sending}
                         <Spinner class="me-1" size="4" color="gray" />
@@ -345,14 +402,6 @@
                         {m.report_submit()}
                     {/if}
                 </Button>
-
-                <P
-                    class="basis-full text-end text-xs text-zinc-600 empty:hidden max-sm:order-2 max-sm:basis-auto max-sm:text-center dark:text-zinc-400"
-                    id={blockerId}
-                    role="status"
-                >
-                    {blocker ?? ""}
-                </P>
             </div>
         </form>
     {/if}

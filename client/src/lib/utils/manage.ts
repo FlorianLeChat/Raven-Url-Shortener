@@ -1,5 +1,6 @@
 import { readApiDate } from "./format.js";
 import { recordManage } from "./history.js";
+import * as m from "#lib/locales/messages.js";
 import { access } from "#lib/state/access.svelte.js";
 import { manager, type ReviewPages } from "#lib/state/manager.svelte.js";
 import type { Link, Page, ApiError, ManagedLink } from "#lib/api/types.js";
@@ -121,11 +122,33 @@ export const isAwaitingTrust = ( link: ManagedLink ): boolean =>
     manager.role !== "admin" && link.trustRequest?.status === "pending";
 
 /**
- * Finds when the link accepts a new trust request, while its previous one is too recent. The API has the last word:
- * the clock of the reader may be a few hours off (see `readApiDate()`).
+ * Tells why the fields of the link are locked, in one line.
  *
  * @param link Link opened on the management page.
- * @returns The wall time of the API from which the creator can ask again, or null when they already can.
+ * @returns The reason, or null when they accept changes.
+ * @author Claude
+ */
+export const describeLock = ( link: ManagedLink ): string | null =>
+{
+    if ( isUnderReview( link ) )
+    {
+        return m.manage_settings_under_review();
+    }
+
+    if ( !link.enabled )
+    {
+        return m.manage_settings_locked();
+    }
+
+    return isAwaitingTrust( link ) ? m.manage_settings_awaiting_trust() : null;
+};
+
+/**
+ * Finds when the link accepts a new trust request, while its previous one is too recent. The API has the last word,
+ * since the clock of the reader may be wrong.
+ *
+ * @param link Link opened on the management page.
+ * @returns The instant from which the creator can ask again, or null when they already can.
  * @author Claude
  */
 export const getNextTrustRequestDate = ( link: ManagedLink ): Date | null =>
@@ -137,7 +160,7 @@ export const getNextTrustRequestDate = ( link: ManagedLink ): Date | null =>
 
     const next = readApiDate( link.trustRequest.createdAt );
 
-    next.setUTCDate( next.getUTCDate() + access.limits.trustDelayDays );
+    next.setDate( next.getDate() + access.limits.trustDelayDays );
 
     return next.getTime() > Date.now() ? next : null;
 };

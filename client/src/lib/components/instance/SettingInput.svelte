@@ -21,7 +21,8 @@
         placeholder,
         min,
         max,
-        disabled = false
+        disabled = false,
+        onblur
     }: {
         label: string;
         value: string | number;
@@ -33,6 +34,7 @@
         min?: number;
         max?: number;
         disabled?: boolean;
+        onblur?: () => void;
     } = $props();
 
     const fieldId = $props.id();
@@ -53,6 +55,7 @@
         {min}
         {max}
         {disabled}
+        {onblur}
         autocomplete="off"
         spellcheck={false}
         aria-invalid={error !== undefined}

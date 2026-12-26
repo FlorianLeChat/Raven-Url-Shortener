@@ -1,10 +1,10 @@
 <script lang="ts">
     /**
      * One link of the administrator's search: the box that selects it for the actions on several links, its slug, its
-     * target address and its states, the button opening its management, and the menu of quick actions that spare
-     * opening it (see LinkRowMenu). Deleting asks once more on the row itself, as the actions of a managed link do: its
-     * buttons give way to the question, a cancel button and the confirmation. The outcome of an action shows on the
-     * row, in a region that stays mounted so screen readers announce it.
+     * target address, its age, its visits and its states, the button opening its management, and the menu of quick
+     * actions that spare opening it (see LinkRowMenu). Deleting asks once more on the row itself, as the actions of a
+     * managed link do: its buttons give way to the question, a cancel button and the confirmation. The outcome of an
+     * action shows on the row, in a region that stays mounted so screen readers announce it.
      *
      * @author Claude
      */
@@ -18,11 +18,13 @@
     import Button from "flowbite-svelte/Button.svelte";
     import ConfirmButton from "./ConfirmButton.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
+    import { formatApiDate } from "#lib/utils/format.js";
+    import { visitCount } from "#lib/utils/statistics.js";
     import Checkbox from "flowbite-svelte/Checkbox.svelte";
     import { manager } from "#lib/state/manager.svelte.js";
-    import type { Link, ApiError } from "#lib/api/types.js";
     import { deleteLink, setLinkEnabled } from "#lib/api/manage.js";
-    import { copyText, focusAfterUpdate } from "#lib/utils/browser.js";
+    import type { Link, ApiError, FoundLink } from "#lib/api/types.js";
+    import { copyText, onEscape, focusAfterUpdate } from "#lib/utils/browser.js";
 
     let {
         link,
@@ -35,7 +37,7 @@
         onchange,
         ondelete
     }: {
-        link: Link;
+        link: FoundLink;
         selected: boolean;
         opening: boolean;
         disabled: boolean;
@@ -154,10 +156,10 @@
     };
 </script>
 
-<li class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 px-4 py-3 md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center md:gap-x-4">
+<li class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 px-4 max-sm:gap-x-0 py-3 md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center md:gap-x-4">
     <Checkbox
         class="me-0"
-        classes={{ div: "min-h-6 min-w-6 self-start pt-1 max-sm:min-h-11 max-sm:min-w-8 md:self-center md:pt-0" }}
+        classes={{ div: "min-h-6 min-w-6 self-start pt-1 max-sm:min-h-11 max-sm:min-w-11 md:self-center md:pt-0" }}
         bind:checked={() => selected, onselect}
     >
         <span class="sr-only">{m.manage_bulk_select( { slug: link.slug } )}</span>
@@ -171,6 +173,10 @@
         </P>
 
         <P class="text-sm text-zinc-600 dark:text-zinc-400"><span class="block truncate" title={link.url}>{link.url}</span></P>
+
+        <P class="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">
+            {m.manage_row_facts( { date: formatApiDate( link.createdAt ), visits: visitCount( link.totalVisits ) } )}
+        </P>
 
         {#if isConfirming}
             <P
@@ -199,6 +205,7 @@
             aria-labelledby={confirmId}
             aria-describedby={helpId}
             bind:this={confirmation}
+            {@attach onEscape( () => running || cancel() )}
         >
             <P class="text-sm font-medium text-zinc-950 dark:text-zinc-50" id={confirmId}>
                 {m.manage_row_delete_title( { slug: link.slug } )}
@@ -226,7 +233,7 @@
         <div class="flex flex-wrap items-center gap-3 max-md:col-start-2 md:justify-end">
             <LinkBadges {link} />
 
-            <div class="flex items-center gap-1.5 max-md:ms-auto">
+            <div class="flex flex-wrap items-center gap-1.5 max-md:ms-auto">
                 <Button
                     id={openId}
                     class="min-h-11 gap-1.5 sm:min-h-0"

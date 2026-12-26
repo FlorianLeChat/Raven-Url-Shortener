@@ -2,7 +2,7 @@
     /**
      * Dead end of the setup page, in place of its steps: the API could not be reached, so nothing can be set up and
      * the reader may try again, or the instance is set up already, so the page only says how to replace a lost
-     * administrator key and offers the way home. The console command moves to a line of its own rather than split at
+     * administrator key and offers the management page, then the way home. The console command moves to a line of its own rather than split at
      * its spaces.
      *
      * @author Claude
@@ -27,12 +27,22 @@
     </Button>
 {/snippet}
 
+{#snippet manage()}
+    <Button class={GLOW_BUTTON} color="primary" size="lg" shadow href={resolve( "/manage" )}>
+        {m.setup_finish()}
+    </Button>
+
+    <Button color="alternative" size="lg" href={resolve( "/" )}>
+        {m.error_home()}
+    </Button>
+{/snippet}
+
 {#if kind === "unavailable"}
     <RavenNotice keyword={m.error_keyword_generic()} title={m.setup_unavailable_title()} actions={retry}>
         {m.setup_unavailable_message()}
     </RavenNotice>
 {:else}
-    <RavenNotice keyword={m.setup_done_keyword()} title={m.setup_done_title()}>
+    <RavenNotice keyword={m.setup_done_keyword()} title={m.setup_done_title()} actions={manage}>
         {m.setup_done_message_before()}
         <code class="inline-block max-w-full font-mono text-base wrap-anywhere text-zinc-950 dark:text-zinc-50">{ACCESS_KEY_COMMAND}</code>
         {m.setup_done_message_after()}
