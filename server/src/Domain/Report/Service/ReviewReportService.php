@@ -14,6 +14,7 @@ use App\Domain\Link\Port\LinkEventPublisher;
 use App\Domain\Report\Factory\ReportFactory;
 use App\Domain\Report\Port\ReportRepository;
 use App\Domain\Report\Port\ReportOutcomeNotifier;
+use App\Domain\Report\ValueObject\ListedReport;
 use App\Domain\Report\Exception\ReportAlreadyReviewed;
 
 /**
@@ -54,7 +55,7 @@ final readonly class ReviewReportService
      * Answers a page of the reports of the status, every report when none is given, the oldest first.
      * @throws ValidationFailed When the page is below 1 or above Page::MAX_NUMBER.
      *
-     * @return Page<Report>
+     * @return Page<ListedReport>
      *
      * @author Claude
      */

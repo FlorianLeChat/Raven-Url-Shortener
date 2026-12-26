@@ -4,6 +4,13 @@ import { getLocale, type Locale } from "#lib/locales/runtime.js";
 const MICROSECONDS = /\.\d+$/;
 
 /**
+ * Time zone PHP names by its offset, such as "+02:00".
+ *
+ * @author Claude
+ */
+const OFFSET = /^[+-]\d{2}:\d{2}$/;
+
+/**
  * Region each language of the site formats its dates and numbers in. The service is hosted in Europe, so English
  * puts the day before the month on a 24-hour clock ("6 Dec 2026, 18:00") instead of the American "Dec 6, 2026,
  * 6:00 PM" a bare "en" gives.
@@ -51,34 +58,79 @@ export const toDateTimeInput = ( date: Date ): string =>
 };
 
 /**
- * Reads a date of the API as the instant of its wall time in UTC. The API sends the wall time of its own time zone:
- * printed as UTC, it shows unchanged, and compared with the clock of the reader, it is off by that time zone at most.
+ * Tells how far the clocks of a time zone are ahead of UTC at a given instant, daylight saving time included.
+ *
+ * @param instant Instant to look at.
+ * @param timeZone Name of the time zone, such as "Europe/Paris".
+ * @returns The offset in milliseconds, or 0 for a time zone the browser does not know.
+ * @author Claude
+ */
+const offsetOf = ( instant: Date, timeZone: string ): number =>
+{
+    try
+    {
+        const parts = new Intl.DateTimeFormat( "en-US", {
+            timeZone,
+            hourCycle: "h23",
+            year: "numeric",
+            month: "numeric",
+            day: "numeric",
+            hour: "numeric",
+            minute: "numeric",
+            second: "numeric"
+        } ).formatToParts( instant );
+        const read = ( type: Intl.DateTimeFormatPartTypes ) => Number( parts.find( ( part ) => part.type === type )?.value );
+
+        return Date.UTC( read( "year" ), read( "month" ) - 1, read( "day" ), read( "hour" ), read( "minute" ), read( "second" ) )
+            - instant.getTime();
+    }
+    catch
+    {
+        return 0;
+    }
+};
+
+/**
+ * Reads a date of the API as the instant it stands for. The API sends the time on the clocks of its own server, with
+ * the time zone of that server beside it, as an offset or a name. The offset of a named zone depends on the instant
+ * sought, so it is read twice: the second reading corrects the first one around a change of clocks.
  *
  * @param value Date serialized by the PHP back-end.
- * @returns The date, its wall time read as UTC.
+ * @returns The instant.
  * @author Claude
  */
 export const readApiDate = ( value: ApiDate ): Date =>
-    new Date( `${ value.date.replace( " ", "T" ).replace( MICROSECONDS, "" ) }Z` );
+{
+    const time = value.date.replace( " ", "T" ).replace( MICROSECONDS, "" );
+
+    if ( OFFSET.test( value.timezone ) )
+    {
+        return new Date( `${ time }${ value.timezone }` );
+    }
+
+    const asUtc = new Date( `${ time }Z` ).getTime();
+    const estimate = new Date( asUtc - offsetOf( new Date( asUtc ), value.timezone ) );
+
+    return new Date( asUtc - offsetOf( estimate, value.timezone ) );
+};
 
 /**
- * Formats a date of the API in the reader's locale, its wall time unchanged (see `readApiDate()`).
+ * Formats a date of the API in the reader's locale and their own time zone.
  *
  * @param value Date serialized by the PHP back-end.
  * @returns The date and time, such as "6 janv. 2027, 18:00".
  * @author Claude
  */
-export const formatApiDate = ( value: ApiDate ): string => formatWallTime( readApiDate( value ) );
+export const formatApiDate = ( value: ApiDate ): string => formatInstant( readApiDate( value ) );
 
 /**
- * Formats a date `readApiDate()` read, or one computed from it, with the wall time of the API.
+ * Formats an instant in the reader's locale and their own time zone.
  *
- * @param date Date holding the wall time of the API as UTC.
+ * @param date Instant to print.
  * @returns The date and time, such as "6 Jan 2027, 18:00".
  * @author Claude
  */
-export const formatWallTime = ( date: Date ): string =>
-    new Intl.DateTimeFormat( formatLocale(), { ...DATE_TIME, timeZone: "UTC" } ).format( date );
+export const formatInstant = ( date: Date ): string => new Intl.DateTimeFormat( formatLocale(), DATE_TIME ).format( date );
 
 /**
  * Writes a duration in the language of the site, its unit in full: "3 months", "1 day".

@@ -1,4 +1,4 @@
-import { api, test, expect, fulfillError, instanceBody } from "./fixtures.js";
+import { api, test, expect, fulfillError, instanceBody, openSettings } from "./fixtures.js";
 
 /**
  * Administrator key the mocked setup issues.
@@ -7,7 +7,7 @@ import { api, test, expect, fulfillError, instanceBody } from "./fixtures.js";
  */
 const ISSUED_KEY = "issued-admin-key-000000000000000000000000000=";
 
-test( "Sends a fresh instance to its setup, which refuses a wrong token at once and a wrong setting, then issues the key and leaves home", async ( { page } ) =>
+test( "Sends a fresh instance to its setup, which refuses a wrong token at once and a wrong setting, then issues the key and opens the management page", async ( { page } ) =>
 {
     const tokens: string[] = [];
     const bodies: unknown[] = [];
@@ -54,7 +54,9 @@ test( "Sends a fresh instance to its setup, which refuses a wrong token at once 
 
     const continueButton = page.getByRole( "button", { name: "Continue" } );
 
-    await expect( continueButton ).toBeDisabled();
+    await continueButton.click();
+    await expect( page.getByText( "Paste the setup token to continue." ) ).toBeVisible();
+    await expect( page.getByRole( "textbox", { name: "Setup token" } ) ).toBeFocused();
     await page.getByRole( "textbox", { name: "Setup token" } ).fill( "wrong-token" );
     await continueButton.click();
 
@@ -72,15 +74,22 @@ test( "Sends a fresh instance to its setup, which refuses a wrong token at once 
     await webhooks.press( "Space" );
     await continueButton.click();
 
+    await page.getByRole( "banner" ).getByRole( "link" ).first().click();
+    await expect( page.getByRole( "dialog", { name: "Leave without saving?" } ) ).toBeVisible();
+    await page.getByRole( "button", { name: "Stay on this page" } ).click();
+    await expect( page.getByRole( "dialog", { name: "Leave without saving?" } ) ).toBeHidden();
+
     const website = page.getByRole( "textbox", { name: "Address of the website" } );
 
     await expect( website ).toHaveValue( new URL( page.url() ).origin );
     await expect( page.getByRole( "textbox", { name: "SMTP host" } ) ).toBeHidden();
+    await openSettings( page, "Mail and notifications" );
     await page.getByRole( "checkbox", { name: "Mail server" } ).press( "Space" );
     await page.getByRole( "textbox", { name: "SMTP host" } ).fill( "smtp.example.com" );
     await page.getByRole( "button", { name: "Back" } ).click();
     await expect( webhooks ).not.toBeChecked();
     await continueButton.click();
+    await expect( website ).toBeVisible();
     await page.getByRole( "button", { name: "Set up the instance" } ).click();
 
     const account = page.getByRole( "textbox", { name: "Username" } );
@@ -94,16 +103,16 @@ test( "Sends a fresh instance to its setup, which refuses a wrong token at once 
 
     await expect( page.getByText( ISSUED_KEY ) ).toBeVisible();
 
-    const finish = page.getByRole( "button", { name: "Go to the home page" } );
+    const finish = page.getByRole( "button", { name: "Open the management page" } );
 
     await expect( finish ).toBeDisabled();
     await page.getByRole( "banner" ).getByRole( "link" ).first().click();
-    await expect( page.getByText( "Save the key before you leave: it is never shown again." ) ).toBeVisible();
+    await expect( page.getByText( "Save the key before you go on." ) ).toBeVisible();
     await expect( page ).toHaveURL( /\/setup$/ );
 
     await page.getByRole( "button", { name: "I saved it" } ).click();
     await finish.click();
-    await expect( page ).toHaveURL( /\/$/ );
+    await expect( page ).toHaveURL( /\/manage$/ );
     expect( tokens ).toEqual( [ "wrong-token", "good-token" ] );
     expect( bodies ).toMatchObject( [
         { token: "good-token", linkCreation: true, webhooks: false, mqtt: true, smtp: { host: "smtp.example.com", username: "" } },
@@ -129,7 +138,7 @@ test( "Holds the setup page while the API cannot be reached, then says an instan
 
     await page.goto( "/setup" );
     await expect( page.getByRole( "heading", { level: 1, name: "Caw... The raven could not reach the API" } ) ).toBeVisible();
-    await expect( page.getByText( "Setting up the instance needs the API." ) ).toBeVisible();
+    await expect( page.getByText( "Check that the API is running" ) ).toBeVisible();
     await expect( page.getByRole( "textbox", { name: "Setup token" } ) ).toHaveCount( 0 );
 
     isReachable = true;

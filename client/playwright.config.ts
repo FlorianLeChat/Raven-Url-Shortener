@@ -17,6 +17,7 @@ export default defineConfig( {
         trace: "on-all-retries",
         video: "on-first-retry",
         locale: "en-GB",
+        timezoneId: "UTC",
         baseURL,
         headless: true,
         screenshot: "only-on-failure"

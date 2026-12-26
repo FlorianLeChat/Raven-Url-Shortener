@@ -2,8 +2,9 @@
     /**
      * Fields of the expiration option: quick durations and the date, in the reader's time zone.
      *
-     * The browser draws the date field in its own language and format, which no attribute changes, so the chosen date is also spelled
-     * out under the field in the language of the site, and the field is described by it.
+     * The browser draws the date field in its own language and format, which no attribute changes, so the chosen date
+     * is also spelled out under the field in the language of the site, and the field is described by it. An empty date
+     * turns red once the reader tried to create the links.
      *
      * @author Claude
      */
@@ -20,10 +21,13 @@
 
     const options = $derived( shortener.options );
 
+    const isInvalid = $derived( options.expirationProblem === "range"
+        || ( shortener.pressedEarly && options.expirationProblem === "missing" ) );
+
     const reading = $derived( options.expiresAt === "" ? null : formatLocalDateTime( options.expiresAt, "full" ) );
 </script>
 
-<DurationPresets longest={access.expirationDays} onpick={( days ) => options.setExpirationIn( days )} />
+<DurationPresets longest={access.expirationDays} value={options.expiresAt} onpick={( days ) => options.setExpirationIn( days )} />
 
 <div>
     <Label class="mb-1.5" for="expires-at">{m.options_expiration_label()}</Label>
@@ -34,9 +38,9 @@
         type="datetime-local"
         min={options.expirationMin}
         max={options.expirationMax}
-        color={options.expirationProblem === "range" ? "red" : "default"}
+        color={isInvalid ? "red" : "default"}
         bind:value={options.expiresAt}
-        aria-invalid={options.expirationProblem === "range"}
+        aria-invalid={isInvalid}
         aria-describedby={reading ? "expires-at-reading expires-at-help" : "expires-at-help"}
     />
 
@@ -46,7 +50,7 @@
         </P>
     {/if}
 
-    <Helper class={[ "mt-1.5", options.expirationProblem === "range" && "text-red-700 dark:text-red-400" ]} id="expires-at-help">
+    <Helper class={[ "mt-1.5 max-w-reading", isInvalid && "text-red-700 dark:text-red-400" ]} id="expires-at-help">
         {describeExpirationRange( access.expirationDays )}
     </Helper>
 </div>

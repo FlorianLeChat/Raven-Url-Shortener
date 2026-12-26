@@ -2,14 +2,16 @@
     /**
      * Screen of the administrator: five tabs, the search of every link, the reports and trust requests to review, the
      * statistics of the instance, its settings and its access keys. What waits for a review is read as soon as the
-     * screen opens, so its tab says how much there is. The tab chosen last stays while the administrator opens a link and comes back.
-     * Only the chosen tab is rendered, so the statistics, and the code of their charts, are loaded when their tab
-     * opens, never on the path of a search. The button forgetting the key sits beside the title, where the screen of a
-     * link puts its own, so it stays in the same place whatever the tab.
+     * screen opens, so its tab says how much there is. The tab chosen last stays while the administrator opens a link
+     * and comes back. Only the chosen tab is rendered, so the statistics, and the code of their charts, are loaded when
+     * their tab opens, never on the path of a search. The button forgetting the key sits beside the title, where the
+     * screen of a link puts its own, so it stays in the same place whatever the tab.
      *
      * @author Claude
      */
     import { onMount } from "svelte";
+    import { resolve } from "$app/paths";
+    import A from "flowbite-svelte/A.svelte";
     import P from "flowbite-svelte/P.svelte";
     import AccessKeys from "./AccessKeys.svelte";
     import IssuedKeys from "./IssuedKeys.svelte";
@@ -24,8 +26,11 @@
     import { loadReviews } from "#lib/utils/manage.js";
     import { clearManage } from "#lib/utils/history.js";
     import { formatNumber } from "#lib/utils/format.js";
+    import Spinner from "flowbite-svelte/Spinner.svelte";
     import TabItem from "flowbite-svelte/TabItem.svelte";
+    import { ADMIN_HELP_ID } from "#lib/config/legal.js";
     import InstanceSettings from "./InstanceSettings.svelte";
+    import NewTabMark from "#lib/components/ui/NewTabMark.svelte";
     import { manager, type AdminTab } from "#lib/state/manager.svelte.js";
 
     const reviewCount = $derived( manager.reviews === null
@@ -67,12 +72,19 @@
     };
 </script>
 
-<div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-    <div>
-        <ManageHeader keyword={m.manage_search_keyword()} title={m.manage_admin_title()} lead={m.manage_admin_lead()} />
+<div class="flex items-start justify-between gap-x-6 gap-y-4 max-[26rem]:flex-col">
+    <div class="min-w-0">
+        <ManageHeader keyword={m.manage_search_keyword()} title={m.manage_admin_title()} />
     </div>
 
-    <Button color="alternative" onclick={() => manager.requestLeave( signOut )}>{m.manage_sign_out()}</Button>
+    <div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+        <A class="gap-1 py-0.5 text-sm max-sm:min-h-11" href={resolve( `/help#${ ADMIN_HELP_ID }` )} target="_blank">
+            {m.manage_admin_help()}
+            <NewTabMark />
+        </A>
+
+        <Button color="alternative" onclick={() => manager.requestLeave( signOut )}>{m.manage_sign_out()}</Button>
+    </div>
 </div>
 
 {#if manager.deletedSlug}
@@ -87,7 +99,7 @@
     class="mt-6"
     tabStyle="underline"
     selected={manager.adminTab}
-    classes={{ active: "dark:bg-transparent", content: "mt-6 bg-transparent p-0 dark:bg-transparent" }}
+    classes={{ active: "dark:bg-transparent", content: "mt-6 min-h-dvh bg-transparent p-0 dark:bg-transparent" }}
     aria-label={m.manage_admin_tabs()}
     {@attach tabKeys}
 >
@@ -100,7 +112,12 @@
     </TabItem>
 
     <TabItem key="instance" title={m.manage_admin_tab_instance()} onclick={() => choose( "instance" )}>
-        {#await import( "#lib/components/statistics/InstanceStatisticsCard.svelte" ) then { default: InstanceStatisticsCard }}
+        {#await import( "#lib/components/statistics/InstanceStatisticsCard.svelte" )}
+            <P class="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400" role="status">
+                <Spinner size="4" color="gray" />
+                {m.statistics_loading()}
+            </P>
+        {:then { default: InstanceStatisticsCard }}
             <InstanceStatisticsCard />
         {:catch}
             <P class="text-sm text-red-700 dark:text-red-400" role="alert">{m.common_error_network()}</P>

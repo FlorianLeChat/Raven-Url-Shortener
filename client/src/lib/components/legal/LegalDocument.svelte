@@ -12,13 +12,14 @@
      * @author Claude
      */
     import { page } from "$app/state";
-    import { onMount, type Snippet } from "svelte";
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
+    import { onMount, type Snippet } from "svelte";
     import { formatDay } from "#lib/utils/format.js";
+    import LegalUnavailable from "./LegalUnavailable.svelte";
     import PageTitle from "#lib/components/ui/PageTitle.svelte";
-    import PageHead from "#lib/components/layout/PageHead.svelte";
     import { siteLegal } from "#lib/state/site-legal.svelte.js";
+    import PageHead from "#lib/components/layout/PageHead.svelte";
     import { LEGAL_DOCUMENTS, LEGAL_VERSION } from "#lib/config/legal.js";
 
     let {
@@ -44,7 +45,7 @@
 <PageHead title={m.common_page_title( { title, site: m.common_site_name() } )} description={lead} />
 
 <main
-    class="mx-auto mt-10 mb-16 grid w-[min(65rem,100%-2rem)] gap-8 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-16"
+    class="mx-auto mt-10 mb-16 grid w-[min(65rem,100%-2rem)] grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-16"
     id="content"
 >
     <nav class="[view-transition-name:legal-navigation] max-lg:hidden lg:sticky lg:top-20 lg:self-start" aria-label={m.legal_navigation()}>
@@ -65,6 +66,8 @@
         <P class="mt-1.5 text-zinc-600 dark:text-zinc-400">{lead}</P>
 
         <P class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{m.legal_updated( { date: formatDay( LEGAL_VERSION ) } )}</P>
+
+        <LegalUnavailable />
 
         <div class="mt-8 grid gap-8">
             {@render children()}

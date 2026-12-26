@@ -12,7 +12,7 @@ return [
     'rate_limited' => 'Le webhook ou le serveur MQTT de ce lien court a reçu son nombre maximal d\'évènements pour '
         . 'cette minute. Réessayez plus tard.',
     'service_verification_failed' => '%service% a refusé le message de test. Vérifiez l\'adresse du webhook.',
-    'verification_failed' => 'Le webhook n\'a pas répondu à la requête de vérification avec son défi.',
+    'verification_failed' => 'Le webhook n\'a pas renvoyé le défi reçu dans la requête de vérification.',
 
     'event.link.visited' => 'Lien court visité',
     'event.link.max_visits_reached' => 'Limite de visites d\'un lien court atteinte',
@@ -31,13 +31,13 @@ return [
     'detail.link' => 'Lien court',
     'detail.target' => 'Adresse cible',
     'detail.visits' => 'Visites',
-    'detail.action' => 'Sort du lien',
+    'detail.action' => 'Ce que devient le lien',
     'detail.fields' => 'Modifications',
     'detail.reason' => 'Raison',
     'detail.status' => 'Décision',
     'detail.slugs' => 'Liens de la clé',
     'detail.expiresAt' => 'Expiration',
-    'detail.rotationDeadline' => 'Dernier délai pour remplacer la clé',
+    'detail.rotationDeadline' => 'Date limite pour remplacer la clé',
 
     'action.expire' => 'Il expire',
     'action.delete' => 'Il est supprimé',
@@ -53,7 +53,7 @@ return [
     'changed.id' => 'identifiant',
     'changed.url' => 'adresse cible',
     'changed.slug' => 'segment d\'adresse',
-    'changed.enabled' => 'activation',
+    'changed.enabled' => 'état (activé ou désactivé)',
     'changed.trusted' => 'confiance',
     'changed.options.password' => 'mot de passe',
     'changed.options.expiresAt' => 'date d\'expiration',

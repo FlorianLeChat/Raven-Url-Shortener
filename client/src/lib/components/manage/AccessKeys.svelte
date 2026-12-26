@@ -17,6 +17,7 @@
     import Label from "flowbite-svelte/Label.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
+    import Helper from "flowbite-svelte/Helper.svelte";
     import type { AccessKey } from "#lib/api/types.js";
     import Heading from "flowbite-svelte/Heading.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
@@ -34,6 +35,7 @@
     let keys = $state<AccessKey[] | null>( null );
     let loadError = $state<string | null>( null );
     let isCreating = $state( false );
+    let isNameMissing = $state( false );
     let name = $state( "" );
     let input = $state<AccessKeyInput>( { capabilities: [], expiresAt: "" } );
     let running = $state( false );
@@ -41,7 +43,7 @@
     let nameField = $state<HTMLInputElement | undefined>( undefined );
 
     /**
-     * Reads the access keys, or says why it could not.
+     * Reads the access keys, the ones in use before the revoked and expired ones, or says why it could not.
      *
      * @author Claude
      */
@@ -53,7 +55,7 @@
 
         if ( result.ok )
         {
-            keys = result.data;
+            keys = [ ...result.data ].sort( ( first, second ) => Number( second.active ) - Number( first.active ) );
 
             return;
         }
@@ -74,6 +76,7 @@
     const openForm = async (): Promise<void> =>
     {
         name = "";
+        isNameMissing = false;
         input = { capabilities: [], expiresAt: "" };
         createError = null;
         isCreating = true;
@@ -82,7 +85,7 @@
     };
 
     /**
-     * Creates the key, whose value shows above the tabs and takes the focus.
+     * Creates the key, whose value shows above the tabs and takes the focus, or asks for its holder when none is typed.
      *
      * @param event Submission of the form.
      * @author Claude
@@ -90,6 +93,15 @@
     const create = async ( event: SubmitEvent ): Promise<void> =>
     {
         event.preventDefault();
+
+        if ( name.trim() === "" )
+        {
+            isNameMissing = true;
+            nameField?.focus();
+
+            return;
+        }
+
         running = true;
         createError = null;
 
@@ -139,7 +151,7 @@
     class="mt-4 rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
     aria-labelledby={titleId}
 >
-    <div class="flex items-center gap-2 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+    <div class="flex flex-wrap items-center gap-2 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
         <Heading class="flex items-center gap-2 font-semibold text-base text-inherit dark:text-inherit" tag="h2" id={titleId}>
             {m.keys_title()}
 
@@ -167,7 +179,22 @@
             <div class="grid max-w-md gap-1.5">
                 <Label for={nameId}>{m.keys_name()}</Label>
 
-                <Input id={nameId} bind:value={name} bind:elementRef={nameField} disabled={running} autocomplete="off" required maxlength={100} />
+                <Input
+                    id={nameId}
+                    color={isNameMissing ? "red" : "default"}
+                    bind:value={name}
+                    bind:elementRef={nameField}
+                    oninput={() => ( isNameMissing = false )}
+                    disabled={running}
+                    autocomplete="off"
+                    maxlength={100}
+                    aria-invalid={isNameMissing}
+                    aria-describedby={`${ nameId }-help`}
+                />
+
+                <Helper class="text-red-700 empty:hidden dark:text-red-400" id={`${ nameId }-help`} role="status">
+                    {isNameMissing ? m.keys_name_missing() : ""}
+                </Helper>
             </div>
 
             <KeyEditorFields bind:input disabled={running} />
@@ -184,7 +211,7 @@
             <div class="flex flex-wrap justify-end gap-2">
                 <Button size="sm" color="alternative" disabled={running} onclick={cancel}>{m.common_cancel()}</Button>
 
-                <Button class="gap-1.5" size="sm" type="submit" color="primary" disabled={running || name.trim() === ""}>
+                <Button class="gap-1.5" size="sm" type="submit" color="primary" disabled={running}>
                     {#if running}
                         <Spinner size="4" color="gray" />
                     {:else}
@@ -216,7 +243,7 @@
             </Button>
         </div>
     {:else}
-        <P class="flex items-center gap-2 px-4 py-6 text-zinc-600 dark:text-zinc-400">
+        <P class="flex min-h-dvh items-start gap-2 px-4 py-6 text-zinc-600 dark:text-zinc-400">
             <Spinner size="4" color="gray" />
             {m.keys_loading()}
         </P>

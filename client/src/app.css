@@ -2,6 +2,7 @@
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 
+@source "../node_modules/flowbite-svelte/dist/accordion";
 @source "../node_modules/flowbite-svelte/dist/alert";
 @source "../node_modules/flowbite-svelte/dist/badge";
 @source "../node_modules/flowbite-svelte/dist/button-group";
@@ -146,13 +147,15 @@
     }
 
     /**
-     * The parts the browser draws on its own follow the palette too: a zinc scrollbar on a transparent track,
-     * one step above the page in each theme, and underlines set off the letters they belong to.
+     * The parts the browser draws on its own follow the palette too: checkboxes and radios in primary, a zinc
+     * scrollbar on a transparent track, one step above the page in each theme, and underlines set off the letters they
+     * belong to.
      *
      * @author Claude
      */
     :root
     {
+        accent-color: var(--color-primary-600);
         scrollbar-color: var(--color-zinc-300) transparent;
     }
 
@@ -179,6 +182,18 @@
     }
 
     /**
+     * A title breaks inside a word that is wider than its column, as happens on a phone whose text size is doubled.
+     *
+     * @author Claude
+     */
+    h1,
+    h2,
+    h3
+    {
+        overflow-wrap: anywhere;
+    }
+
+    /**
      * Running text balances its last line, so a paragraph never ends on a lone word, in English or French.
      *
      * @author Claude
@@ -191,6 +206,9 @@
     }
 
     /**
+     * The scrollbar keeps its place on a page shorter than the screen, so the column does not shift sideways from one
+     * page to the next. WebKit also crashes on the way back when the bar came or went during a view transition.
+     *
      * The header sticks to the top of the viewport and is 56px tall: a jump to an anchor, such as a section of a
      * legal page, stops 24px below it instead of under it.
      *
@@ -198,6 +216,7 @@
      */
     :root
     {
+        overflow-y: scroll;
         scroll-padding-top: 5rem;
     }
 
@@ -210,6 +229,16 @@
     :root:has([data-bottom-bar])
     {
         scroll-padding-bottom: 8rem;
+    }
+
+    /**
+     * The same goes for the selection bar of a list, which sticks under the header while items are selected.
+     *
+     * @author Claude
+     */
+    :root:has([data-top-bar])
+    {
+        scroll-padding-top: 11rem;
     }
 
     ::selection
@@ -227,18 +256,21 @@
  * Flowbite rings a button in a pale zinc or primary, too close to the page to be seen (under 1.4:1 for a secondary
  * button), and keeps the ring after a mouse click. The ring goes, and keyboard focus alone draws the outline of the
  * site, primary on the page at 3:1 or more in both themes. A button marked `ring-inset` fills the width of its card,
- * so its outline sits inside it. A switch hides its input, so the outline goes on its track. These rules are outside
+ * so its outline sits inside it. A checkbox and a radio take the same outline, 2px off the box: against a
+ * ticked one, a ring of the same blue only made it look larger. A switch hides its input, so the outline goes on its track. These rules are outside
  * every layer so they outrank the `focus-within:ring-4` and `focus:outline-hidden` utilities.
  *
  * @author Claude
  */
 :is(button, a):focus-within,
-input.peer:focus + span
+input.peer:focus + span,
+input:is([type="checkbox"], [type="radio"]):focus-visible
 {
     --tw-ring-shadow: 0 0 #0000;
 }
 
 :is(button, a, summary):focus-visible,
+input:is([type="checkbox"], [type="radio"]):focus-visible,
 input.peer:focus-visible + span
 {
     outline: 2px solid var(--color-primary-600);
@@ -251,9 +283,87 @@ input.peer:focus-visible + span
 }
 
 :root.dark :is(button, a, summary):focus-visible,
+:root.dark input:is([type="checkbox"], [type="radio"]):focus-visible,
 :root.dark input.peer:focus-visible + span
 {
     outline-color: var(--color-primary-400);
+}
+
+/**
+ * A text field takes the outline of the site too, drawn over its border: the border alone changes hue but not
+ * lightness, which many readers cannot tell. A refused field keeps its red border inside the outline.
+ *
+ * @author Claude
+ */
+:is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus-visible
+{
+    outline: 2px solid var(--color-primary-600);
+    outline-offset: 0;
+}
+
+:root.dark :is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus-visible
+{
+    outline-color: var(--color-primary-400);
+}
+
+/**
+ * Flowbite paints the track of a switch that is off in zinc-200, 1.3:1 on the card, where its white thumb vanishes too.
+ * The track takes the shade of the borders of the fields, 3:1 in both themes. The tracks of Flowbite are the only
+ * rounded ones: the segmented controls of the site also follow a hidden input.
+ *
+ * @author Claude
+ */
+input.peer:not(:checked) + span.rounded-full
+{
+    background-color: var(--color-field-border);
+}
+
+/**
+ * A forced palette, such as the high contrast themes of Windows, drops every fill and every ring, which say here which
+ * switch is on, which segment and which tab is chosen, how long a bar is and where a button ends. They are drawn again
+ * with the colours of that palette.
+ *
+ * @author Claude
+ */
+@media (forced-colors: active)
+{
+    input.peer + span.rounded-full
+    {
+        border: 1px solid ButtonText;
+    }
+
+    input.peer:checked + span.rounded-full,
+    [data-bar]
+    {
+        forced-color-adjust: none;
+        background-color: Highlight;
+    }
+
+    [data-bar="other"]
+    {
+        background-color: GrayText;
+    }
+
+    [data-segment][aria-pressed="true"],
+    input.peer:checked + [data-segment]
+    {
+        border: 2px solid Highlight;
+    }
+
+    [data-entry][aria-current]
+    {
+        border: 2px solid Highlight;
+    }
+
+    button:not([role="tab"])
+    {
+        border: 1px solid ButtonText;
+    }
+
+    [role="tab"][aria-selected="false"]
+    {
+        border-color: Canvas;
+    }
 }
 
 /**
@@ -354,44 +464,28 @@ dialog::backdrop
 }
 
 /**
- * Row of tabs. Flowbite lets it run past the edge of a phone, where the last tabs could not be reached: the row scrolls
- * sideways instead, each label on one line, and an edge fades while tabs are hidden past it. The focus ring is drawn inside the tab, since the row clips what sticks out.
+ * Row of tabs. Flowbite lets it run past the edge of a phone, where the last tabs could not be reached: the tabs wrap
+ * onto a second line instead, each label on one line, so all of them are in view. The focus ring is drawn inside the
+ * tab, clear of its neighbours.
  *
  * @author Claude
  */
 [role="tablist"]
 {
-    overflow-x: auto;
-    scrollbar-width: none;
-}
-
-[role="tablist"]:is([data-before], [data-more])
-{
-    --fade-start: 0rem;
-    --fade-end: 0rem;
-
-    mask-image: linear-gradient(
-        to right,
-        transparent,
-        black var(--fade-start),
-        black calc(100% - var(--fade-end)),
-        transparent
-    );
-}
-
-[role="tablist"][data-before]
-{
-    --fade-start: 2.5rem;
-}
-
-[role="tablist"][data-more]
-{
-    --fade-end: 2.5rem;
+    flex-wrap: wrap;
 }
 
 [role="tab"]
 {
     white-space: nowrap;
+}
+
+@media (width < 40rem)
+{
+    [role="tab"][role="tab"]
+    {
+        padding-inline: 0.625rem;
+    }
 }
 
 [role="tab"]:focus-visible

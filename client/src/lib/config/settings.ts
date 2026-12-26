@@ -1,8 +1,8 @@
 import * as m from "#lib/locales/messages.js";
-import { SLUG_LENGTH } from "#lib/utils/url.js";
 import { EMPTY_LEGAL_FACTS } from "./legal.js";
-import { EXPIRATION_DAYS_MAX } from "#lib/utils/expiration.js";
+import { SLUG_LENGTH } from "#lib/utils/url.js";
 import { LINK_EVENTS } from "#lib/config/shortener.js";
+import { EXPIRATION_DAYS_MAX } from "#lib/utils/expiration.js";
 import type { OperatorEvent, InstanceSettingsInput } from "#lib/api/types.js";
 
 /**
@@ -277,12 +277,108 @@ export const OPERATOR_EVENTS: { value: OperatorEvent; label: () => string }[] = 
  * @author Claude
  */
 export const SETTINGS_SECTIONS = {
+    features: { id: "settings-features", title: m.settings_section_features },
     site: { id: "settings-site", title: m.settings_section_site },
     protection: { id: "settings-protection", title: m.settings_section_protection },
     links: { id: "settings-links", title: m.settings_section_links },
     reports: { id: "settings-reports", title: m.settings_section_reports },
     notifications: { id: "settings-notifications", title: m.settings_section_notifications }
 };
+
+/**
+ * Path of a setting, or of a whole group of them, in the settings the administrator edits (`rateLimits.webhook`).
+ *
+ * @author Claude
+ */
+export type SettingPath = {
+    [ Group in keyof InstanceSettingsInput ]: InstanceSettingsInput[ Group ] extends unknown[] | string | number | boolean
+        ? Group
+        : Group | `${ Group }.${ Extract<keyof InstanceSettingsInput[ Group ], string> }`
+}[ keyof InstanceSettingsInput ];
+
+/**
+ * Settings each row of the form holds, by section, so a row or a section goes back to its defaults without the others.
+ *
+ * @author Claude
+ */
+export const SETTING_ROWS = {
+    site: { website: [ "frontendUrl" ], legal: [ "legal" ], analytics: [ "analytics" ] },
+    protection: {
+        captcha: [ "captcha" ],
+        safeBrowsing: [ "safeBrowsing" ],
+        targetCheck: [ "targetCheck" ],
+        trustedDomains: [ "trustedDomains" ],
+        privateApi: [ "privateApi" ],
+        rateLimits: [ "rateLimits.enabled", "rateLimits.readApi", "rateLimits.writeApi" ],
+        passwords: [ "rateLimits.passwordFailures", "rateLimits.linkPasswordFailures", "rateLimits.passwordChecks" ],
+        quotas: [ "linkQuotas" ]
+    },
+    links: {
+        slugs: [ "randomSlugLength", "customSlugs" ],
+        reservedSlugs: [ "reservedSlugs" ],
+        expiration: [ "expirationDays" ],
+        destinations: [ "rateLimits.webhook", "mqttTlsPortsOnly" ],
+        keys: [ "maxLinksPerKey", "managementKeys" ],
+        unvisited: [ "unvisitedLinks" ],
+        statistics: [ "statistics" ]
+    },
+    reports: { reports: [ "reports" ], trustRequests: [ "trustRequests" ] },
+    notifications: { smtp: [ "smtp" ], webhook: [ "operatorWebhook" ], mqtt: [ "operatorMqtt" ] }
+} satisfies Record<string, Record<string, SettingPath[]>>;
+
+/**
+ * Labels of the fields each option hides while it is off, for the search over the settings to find them all the same.
+ *
+ * @author Claude
+ */
+export const OPTION_FIELDS = {
+    analytics: [
+        m.settings_analytics_endpoint,
+        m.settings_analytics_project,
+        m.settings_analytics_environment,
+        m.settings_analytics_dnt
+    ],
+    safe_browsing: [ m.settings_safe_browsing_key, m.settings_safe_browsing_checks, m.settings_safe_browsing_block ],
+    target_check: [ m.settings_target_check_statuses, m.settings_target_check_redirects ],
+    private_api: [ m.settings_private_api_key, m.settings_private_api_origins ],
+    rate_limits: [ m.settings_rate_limits_read, m.settings_rate_limits_write ],
+    unvisited: [ m.settings_unvisited_days ],
+    smtp: [
+        m.settings_smtp_host,
+        m.settings_port,
+        m.settings_smtp_implicit_tls,
+        m.settings_smtp_username,
+        m.common_password
+    ],
+    webhook: [ m.settings_webhook_url, m.settings_webhook_secret ],
+    mqtt: [
+        m.settings_mqtt_host,
+        m.settings_port,
+        m.settings_mqtt_tls,
+        m.settings_mqtt_ca_file,
+        m.options_mqtt_username,
+        m.common_password,
+        m.settings_mqtt_prefix,
+        m.settings_mqtt_qos,
+        m.settings_mqtt_retain
+    ]
+};
+
+/**
+ * Other words an administrator may search a row by, which none of its texts holds.
+ *
+ * @author Claude
+ */
+export const ROW_KEYWORDS: { title: () => string; words: () => string }[] = [
+    { title: m.settings_captcha, words: m.settings_keywords_captcha },
+    { title: m.settings_safe_browsing, words: m.settings_keywords_safe_browsing },
+    { title: m.settings_quotas, words: m.settings_keywords_quotas },
+    { title: m.settings_rate_limits, words: m.settings_keywords_quotas },
+    { title: m.settings_unvisited, words: m.settings_keywords_retention },
+    { title: m.settings_statistics, words: m.settings_keywords_retention },
+    { title: m.settings_reports, words: m.settings_keywords_reports },
+    { title: m.settings_smtp, words: m.settings_keywords_smtp }
+];
 
 /**
  * Ports a server expects an encrypted connection on from the first byte: SMTP with implicit TLS, and MQTT.
@@ -304,6 +400,9 @@ export const RATE_LIMIT_MAX = 100_000;
  * @author Claude
  */
 export const SETTING_RANGES = {
+    port: { min: 1, max: 65_535 },
+    rateLimit: { min: 1, max: RATE_LIMIT_MAX },
+    webhookRate: { min: 0, max: RATE_LIMIT_MAX },
     quota: { min: 1, max: 100_000 },
     batchSize: { min: 1, max: 50 },
     redirects: { min: 0, max: 5 },

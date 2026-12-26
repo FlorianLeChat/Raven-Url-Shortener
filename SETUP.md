@@ -23,6 +23,7 @@
 - *(Facultatif)* Exécuter la commande `php bin/console doctrine:database:create --no-interaction --if-not-exists` pour créer la base de données ;
 - Exécuter la commande `php doctrine:schema:update --force` pour créer les tables dans la base de données ;
 - Démarrer le serveur local Symfony avec la commande `symfony server:start` ;
+- Ouvrir le site Internet, qui mène à la page d'installation, puis saisir le jeton que crée la commande `php bin/console app:setup-token` (avec Docker : `docker compose -f compose.development.yml exec server php bin/console app:setup-token`), valable 60 minutes ;
 - *(Facultatif, Docker uniquement)* Pour consulter les journaux de l'API dans Grafana, renseigner `COMPOSE_PROFILES=loki`, `LOKI_URL`, `LOKI_USERNAME` et `LOKI_PASSWORD` : [Grafana Alloy](https://grafana.com/docs/alloy/latest/) envoie ces journaux à votre serveur [Loki](https://grafana.com/docs/loki/latest/) (Loki et Grafana ne sont pas fournis) ;
 - *(Facultatif, Docker uniquement)* Dans les réglages de l'instance, activer le serveur de courriel avec l'hôte `mailer`, le port `1025` et n'importe quelle adresse comme identifiant, sans TLS implicite ni mot de passe, pour que [Mailpit](https://mailpit.axllent.org/) intercepte les courriels de l'API, à lire sur http://localhost:8025/ ;
 - *(Facultatif)* Exécuter les commandes :
@@ -51,6 +52,7 @@
 - *(Facultatif)* Exécuter la commande `php bin/console doctrine:database:create --no-interaction --if-not-exists` pour créer une base de données ;
 - Exécuter la commande `php doctrine:schema:update --force` pour créer les tables dans la base de données ;
 - Utiliser un serveur Web pour servir les scripts PHP ;
+- Ouvrir le site Internet, qui mène à la page d'installation, puis saisir le jeton que crée la commande `php bin/console app:setup-token` (avec Docker : `docker compose -f compose.production.yml exec server php bin/console app:setup-token`), valable 60 minutes ;
 - *(Facultatif)* Pour consulter les journaux de l'API dans Grafana, renseigner `COMPOSE_PROFILES=loki`, `LOKI_URL`, `LOKI_USERNAME` et `LOKI_PASSWORD` : [Grafana Alloy](https://grafana.com/docs/alloy/latest/) envoie ces journaux à votre serveur [Loki](https://grafana.com/docs/loki/latest/) (Loki et Grafana ne sont pas fournis) ;
 - *(Facultatif)* Exécuter les commandes :
   - `php bin/console messenger:consume scheduler_raven` pour les tâches planifiées (ce processus doit rester actif en permanence) ;
@@ -84,6 +86,7 @@
 - *(Optional)* Run `php bin/console doctrine:database:create --no-interaction --if-not-exists` to create a database ;
 - Run `php doctrine:schema:update --force` to create tables in the database ;
 - Start local Symfony server with `symfony server:start` ;
+- Open the website, which leads to the setup page, then enter the token printed by `php bin/console app:setup-token` (with Docker: `docker compose -f compose.development.yml exec server php bin/console app:setup-token`), valid for 60 minutes ;
 - *(Optional, Docker only)* To read the API logs in Grafana, set `COMPOSE_PROFILES=loki`, `LOKI_URL`, `LOKI_USERNAME` and `LOKI_PASSWORD`: [Grafana Alloy](https://grafana.com/docs/alloy/latest/) sends these logs to your [Loki](https://grafana.com/docs/loki/latest/) server (Loki and Grafana are not provided) ;
 - *(Optional, Docker only)* In the instance settings, enable the mail server with the host `mailer`, the port `1025` and any email address as the username, without implicit TLS or a password, to have [Mailpit](https://mailpit.axllent.org/) catch the API emails, which you can read at http://localhost:8025/ ;
 - *(Optional)* Run the commands:
@@ -112,6 +115,7 @@
 - *(Optional)* Run `php bin/console doctrine:database:create --no-interaction --if-not-exists` to create a database ;
 - Run `php doctrine:schema:update --force` to create tables in the database ;
 - Use a web server to serve PHP scripts ;
+- Open the website, which leads to the setup page, then enter the token printed by `php bin/console app:setup-token` (with Docker: `docker compose -f compose.production.yml exec server php bin/console app:setup-token`), valid for 60 minutes ;
 - *(Optional)* To read the API logs in Grafana, set `COMPOSE_PROFILES=loki`, `LOKI_URL`, `LOKI_USERNAME` and `LOKI_PASSWORD`: [Grafana Alloy](https://grafana.com/docs/alloy/latest/) sends these logs to your [Loki](https://grafana.com/docs/loki/latest/) server (Loki and Grafana are not provided) ;
 - *(Optional)* Run the commands:
   - `php bin/console messenger:consume scheduler_raven` for the scheduled tasks (this process must keep running) ;

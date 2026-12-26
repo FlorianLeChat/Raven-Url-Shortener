@@ -1,3 +1,4 @@
+import { READ_TIMEOUT } from "#lib/config/api.js";
 import type { CaptchaChallenge } from "./types.js";
 import { server } from "#lib/state/api-server.svelte.js";
 
@@ -19,7 +20,10 @@ export const solveCaptcha = async ( enabled: boolean ): Promise<string | null | 
 
     try
     {
-        const response = await fetch( `${ server.apiUrl }/v1/captcha`, { cache: "no-store" } );
+        const response = await fetch( `${ server.apiUrl }/v1/captcha`, {
+            cache: "no-store",
+            signal: AbortSignal.timeout( READ_TIMEOUT )
+        } );
 
         if ( !response.ok )
         {

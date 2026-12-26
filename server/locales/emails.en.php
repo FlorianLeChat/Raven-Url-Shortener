@@ -1,13 +1,13 @@
 <?php
 
 return [
-    'api_key_reminder.body' => 'This management key expires soon. Replace it from the management page before that '
-        . 'date to keep managing every link above: the new key is shown once, to you only. After the expiration, '
-        . 'the current key can still be replaced until the deadline below; then it is lost for good.',
+    'api_key_reminder.body' => 'This management key expires soon. To keep managing every link above, replace it '
+        . 'before that date from the management page. The new key is shown once, to you only. After the expiration, '
+        . 'you can still replace the current key until the deadline above. After that, it is lost for good.',
     'api_key_reminder.field.expires' => 'Expires on',
     'api_key_reminder.field.link' => 'Link',
     'api_key_reminder.field.links' => 'Links',
-    'api_key_reminder.field.rotation_deadline' => 'Last chance to replace it',
+    'api_key_reminder.field.rotation_deadline' => 'Deadline to replace it',
     'api_key_reminder.footer' => 'You receive this email because you asked to be reminded before this '
         . 'management key expires. Remove the address from the management page to stop these reminders.',
     'api_key_reminder.heading' => 'Your management key expires soon',

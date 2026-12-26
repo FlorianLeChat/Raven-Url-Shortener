@@ -3,7 +3,8 @@
      * Segmented progress bar of the steps of a page, those of the shortener unless the page gives its own: three
      * columns, or four for the setup page. A finished step carries a check mark in place of its number and the current
      * one is announced with `aria-current`. From 640px it keeps its width whatever the length of the lead beside it, so
-     * it stays in place from one step to the next, and a label never wraps.
+     * it stays in place from one step to the next, and a label only wraps when the
+     * reader enlarges the text.
      *
      * @author Claude
      */
@@ -21,20 +22,21 @@
         {@const isDone = index < currentIndex}
         {@const isCurrent = index === currentIndex}
         <li
-            class={[ "grid gap-2 text-xs", isDone || isCurrent ? "text-zinc-950 dark:text-zinc-50" : "text-zinc-500 dark:text-zinc-400" ]}
+            class={[ "grid min-w-0 content-start gap-2 text-xs", isDone || isCurrent ? "text-zinc-950 dark:text-zinc-50" : "text-zinc-500 dark:text-zinc-400" ]}
             aria-current={isCurrent ? "step" : undefined}
         >
             <span
                 class={[ "h-1.5 rounded-full", isDone || isCurrent ? "bg-primary-600" : "bg-zinc-100 dark:bg-zinc-800" ]}
+                data-bar={isDone || isCurrent ? "main" : undefined}
             ></span>
 
-            <span class={[ "inline-flex items-center gap-1 whitespace-nowrap", isCurrent && "font-medium" ]}>
+            <span class={[ "inline-flex items-start gap-x-1", isCurrent && "font-medium", steps.length > 3 && "max-[22.5rem]:flex-col" ]}>
                 {#if isDone}
-                    <Icon name="check" class="size-3" />
+                    <Icon name="check" class="mt-0.5 size-3 shrink-0" />
                 {:else}
                     {index + 1}.
                 {/if}
-                {step.label()}
+                <span class="min-w-0 wrap-anywhere">{step.label()}</span>
             </span>
         </li>
     {/each}

@@ -5,8 +5,7 @@
      * last one, the attachment deletes the key for good, with its webhook, its MQTT broker and its reminder address,
      * so the form says so and asks once more in place. Each refusal shows under the field it concerns: an unknown
      * link under the link, a refused key under the key, and a refusal of the key it joins, such as one at its cap,
-     * above the button. While the button is disabled, what is missing is told to screen readers only: the two labelled
-     * fields already show it.
+     * above the button. Sent with an empty field, the form says under it what to type and focuses the first one.
      *
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<form>`.
      *
@@ -46,8 +45,6 @@
     let attached = $state<string | null>( null );
     let errors = $state<{ link?: string; key?: string; form?: string }>( {} );
 
-    const canSend = $derived( link.trim() !== "" && key.trim() !== "" && !sending );
-
     /**
      * Shows why the API refused the link or its current key, under the field it concerns. An expired key is named in
      * the words of the page, since those of the API name an endpoint.
@@ -84,7 +81,7 @@
     const focusField = async (): Promise<void> =>
     {
         await tick();
-        ( errors.key === undefined ? linkInput : keyInput )?.focus();
+        ( errors.link === undefined && errors.key !== undefined ? keyInput : linkInput )?.focus();
     };
 
     /**
@@ -125,11 +122,29 @@
     {
         event.preventDefault();
 
+        if ( sending )
+        {
+            return;
+        }
+
+        const isLinkEmpty = link.trim() === "";
+        const isKeyEmpty = key.trim() === "";
         const identifier = readIdentifier( link );
         const otherServer = readOtherServer( link );
 
         errors = {};
         attached = null;
+
+        if ( isLinkEmpty || isKeyEmpty )
+        {
+            errors = {
+                link: isLinkEmpty ? m.manage_link_missing() : undefined,
+                key: isKeyEmpty ? m.manage_key_missing() : undefined
+            };
+            await focusField();
+
+            return;
+        }
 
         if ( identifier === null )
         {
@@ -222,6 +237,7 @@
                 placeholder={m.manage_link_placeholder()}
                 bind:value={link}
                 bind:elementRef={linkInput}
+                oninput={() => ( errors.link = undefined )}
                 disabled={isConfirming}
                 autocomplete="off"
                 spellcheck="false"
@@ -229,7 +245,7 @@
                 aria-describedby={`${ linkId }-help`}
             />
 
-            <Helper class={[ "mt-1.5", errors.link ? HELPER_TONE.error : HELPER_TONE.help ]} id={`${ linkId }-help`} aria-live="polite">
+            <Helper class={[ "mt-1.5 max-w-reading", errors.link ? HELPER_TONE.error : HELPER_TONE.help ]} id={`${ linkId }-help`} aria-live="polite">
                 {errors.link ?? m.manage_link_help()}
             </Helper>
         </div>
@@ -244,6 +260,7 @@
                 color={errors.key ? "red" : "default"}
                 bind:value={key}
                 bind:elementRef={keyInput}
+                oninput={() => ( errors.key = undefined )}
                 disabled={isConfirming}
                 autocomplete="off"
                 spellcheck="false"
@@ -255,7 +272,7 @@
                 {/snippet}
             </Input>
 
-            <Helper class={[ "mt-1.5", errors.key ? HELPER_TONE.error : HELPER_TONE.help ]} id={`${ keyId }-help`} aria-live="polite">
+            <Helper class={[ "mt-1.5 max-w-reading", errors.key ? HELPER_TONE.error : HELPER_TONE.help ]} id={`${ keyId }-help`} aria-live="polite">
                 {errors.key ?? m.manage_attach_key_help()}
             </Helper>
         </div>
@@ -279,7 +296,7 @@
         {#if isConfirming}
             <AttachConfirmation {sending} oncancel={cancel} onconfirm={confirm} />
         {:else}
-            <Button class="gap-2 max-sm:w-full" type="submit" color="alternative" disabled={!canSend} aria-describedby={canSend || sending ? undefined : `${ formId }-missing`}>
+            <Button class="gap-2 max-sm:w-full" type="submit" color="alternative" disabled={sending}>
                 {#if sending}
                     <Spinner class="me-1" size="4" color="gray" />
                 {:else}
@@ -288,10 +305,6 @@
 
                 {m.manage_attach_submit()}
             </Button>
-
-            <P class="sr-only" id={`${ formId }-missing`} role="status">
-                {canSend || sending ? "" : m.manage_attach_missing()}
-            </P>
         {/if}
     </div>
 </form>

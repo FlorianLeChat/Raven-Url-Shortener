@@ -32,17 +32,32 @@
     } = $props();
 
     const NO_SECRETS = { privateApiKey: false, safeBrowsingKey: false, smtpPassword: false, webhookSecret: false, mqttPassword: false };
+
+    let form = $state<ReturnType<typeof SettingsForm>>();
+
+    /**
+     * Sends the setup, unless a number is out of its range.
+     *
+     * @author Claude
+     */
+    const submit = (): void =>
+    {
+        if ( !form?.refusesNumbers() )
+        {
+            onsubmit();
+        }
+    };
 </script>
 
-<SettingsForm bind:settings secrets={NO_SECRETS} {errors} {error} disabled={saving}>
+<SettingsForm bind:this={form} bind:settings secrets={NO_SECRETS} {errors} {error} disabled={saving}>
     {#snippet footer()}
-        <div class="flex flex-wrap justify-between gap-2 px-5 py-4 max-sm:flex-col-reverse">
+        <div class="flex flex-wrap justify-between gap-2 px-5 py-4 max-sm:flex-col">
             <Button class="gap-2" color="alternative" disabled={saving} onclick={onback}>
                 <Icon name="back" />
                 {m.setup_back()}
             </Button>
 
-            <Button class={`gap-2 ${ GLOW_BUTTON }`} color="primary" shadow disabled={saving} onclick={onsubmit}>
+            <Button class={`gap-2 ${ GLOW_BUTTON }`} color="primary" shadow disabled={saving} onclick={submit}>
                 {#if saving}
                     <Spinner class="me-1" size="4" color="gray" />
                 {:else}

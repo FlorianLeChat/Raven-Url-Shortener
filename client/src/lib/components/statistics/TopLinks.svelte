@@ -66,7 +66,7 @@
                         </div>
 
                         <div class="h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800" aria-hidden="true">
-                            <div class="h-full rounded-full bg-primary-500 dark:bg-primary-400" style:width="{link.visits / max * 100}%"></div>
+                            <div class="h-full rounded-full bg-primary-500 dark:bg-primary-400" data-bar style:width="{link.visits / max * 100}%"></div>
                         </div>
                     </div>
 

@@ -6,6 +6,7 @@ namespace App\Responder;
 
 use App\Domain\Shared\Page;
 use App\Domain\Report\Entity\Report;
+use App\Domain\Report\ValueObject\ListedReport;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
@@ -53,14 +54,22 @@ final readonly class ReportResponder
     }
 
     /**
-     * Answers a page of the reports listed, with their number on every page.
+     * Answers a page of the reports listed, each with the visits of its link, and their number on every page.
      *
-     * @param Page<Report> $page
+     * @param Page<ListedReport> $page
      *
      * @author Claude
      */
     public function page(Page $page): JsonResponse
     {
-        return new JsonResponse(PageNormalizer::normalize($page, self::normalize(...)), Response::HTTP_OK);
+        $body = PageNormalizer::normalize(
+            $page,
+            static fn (ListedReport $listed): array => [
+                ...self::normalize($listed->report),
+                'totalVisits' => $listed->totalVisits
+            ]
+        );
+
+        return new JsonResponse($body, Response::HTTP_OK);
     }
 }

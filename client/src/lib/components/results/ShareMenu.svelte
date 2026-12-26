@@ -65,6 +65,7 @@
     class="min-h-11 gap-1.5 sm:min-h-0"
     size="xs"
     color="alternative"
+    aria-haspopup="dialog"
     aria-expanded={menu.isOpen}
     onclick={menu.toggle}
     aria-label={m.results_share_menu( { slug } )}

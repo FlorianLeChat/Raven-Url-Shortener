@@ -39,7 +39,7 @@
         {#each FEATURES as feature ( feature.key )}
             {@const descriptionId = `${ titleId }-${ feature.key }`}
             <li class="flex items-start gap-4 px-5 py-4.5">
-                <div class="flex-1">
+                <div class="min-w-0 flex-1 wrap-anywhere">
                     <Heading class="font-medium text-base text-inherit dark:text-inherit" tag="h3">{feature.title()}</Heading>
 
                     <P class="mt-0.5 max-w-reading text-sm text-zinc-600 dark:text-zinc-400" id={descriptionId}>
@@ -58,7 +58,7 @@
         {/each}
     </ul>
 
-    <div class="flex flex-wrap justify-between gap-2 border-t border-zinc-200 px-5 py-4 dark:border-zinc-800 max-sm:flex-col-reverse">
+    <div class="flex flex-wrap justify-between gap-2 border-t border-zinc-200 px-5 py-4 dark:border-zinc-800 max-sm:flex-col">
         <Button class="gap-2" color="alternative" onclick={onback}>
             <Icon name="back" />
             {m.setup_back()}

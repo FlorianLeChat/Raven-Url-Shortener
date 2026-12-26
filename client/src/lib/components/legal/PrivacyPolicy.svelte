@@ -12,10 +12,10 @@
      *
      * @author Claude
      */
-    import A from "flowbite-svelte/A.svelte";
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import LegalFact from "./LegalFact.svelte";
+    import LegalIndex from "./LegalIndex.svelte";
     import LegalSection from "./LegalSection.svelte";
     import TrustedLinks from "./TrustedLinks.svelte";
     import { access } from "#lib/state/access.svelte.js";
@@ -50,17 +50,7 @@
     ];
 </script>
 
-<nav aria-label={m.privacy_index()}>
-    <P class="text-sm font-medium text-zinc-950 dark:text-zinc-50">{m.privacy_index()}</P>
-
-    <ul class="mt-1 gap-x-6 sm:columns-2">
-        {#each sections as section ( section.id )}
-            <li class="break-inside-avoid">
-                <A class="block py-3 text-sm text-primary-700 sm:py-1 dark:text-primary-400" href={`#${ section.id }`}>{section.title()}</A>
-            </li>
-        {/each}
-    </ul>
-</nav>
+<LegalIndex {sections} />
 
 <LegalSection id="controller" title={m.privacy_controller_title()}>
     <P class="leading-7">{m.privacy_controller_text()}</P>

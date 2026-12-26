@@ -48,7 +48,7 @@
     <ul class="divide-y divide-zinc-200 dark:divide-zinc-800">
         {#each remembered.links as entry ( entry.id )}
             <li class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
-                <span class="min-w-0 flex-1 truncate font-mono text-sm font-medium text-zinc-950 dark:text-zinc-50">{entry.slug}</span>
+                <span class="min-w-0 flex-1 truncate font-mono text-sm font-medium text-zinc-950 dark:text-zinc-50" title={entry.slug}>{entry.slug}</span>
 
                 <div class="flex gap-1.5">
                     <Button

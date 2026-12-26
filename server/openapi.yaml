@@ -620,7 +620,7 @@ paths:
                                 $ref: '#/components/schemas/Error'
                             example:
                                 code: 409
-                                message: 'No link gave up this slug: it is free, or a link uses it.'
+                                message: 'No link gave up this ending: it is free, or a link uses it.'
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '413':
                     $ref: '#/components/responses/PayloadTooLarge'
@@ -699,7 +699,7 @@ paths:
             operationId: searchLinks
             summary: 'Search short links'
             description: |
-                Search the instance's short links, 20 per page, newest first. A link matches when its slug or
+                Search the instance's short links, 20 per page, in the order of `sort`. A link matches when its slug or
                 target URL contains `query` (case-insensitive), or when its UUID is `query`. An empty `query` lists
                 every link. `state` keeps only the links in one state, and combines with `query`: `total` counts the links
                 that match both. Administrators only: the request requires the administrator API key, which can then
@@ -733,6 +733,20 @@ paths:
                             - protected
                         default: ''
                 -   in: query
+                    name: sort
+                    required: false
+                    description: >-
+                        Order of the links: `newest` or `oldest` by creation date, or `visits` for the highest
+                        `totalVisits` first, then the newest. An empty value means `newest`.
+                    schema:
+                        type: string
+                        enum:
+                            - ''
+                            - newest
+                            - oldest
+                            - visits
+                        default: ''
+                -   in: query
                     name: page
                     required: false
                     description: 'Page number, starting at 1.'
@@ -745,7 +759,7 @@ paths:
                 -   lang: Shell
                     label: cURL
                     source: |
-                        curl "https://api.url.florian-dev.fr/v1/link?query=example.org&state=reported&page=1" \
+                        curl "https://api.url.florian-dev.fr/v1/link?query=example.org&state=reported&sort=visits&page=1" \
                             -H "Authorization: Bearer <administrator API key>"
             responses:
                 '200':
@@ -768,7 +782,7 @@ paths:
                                     items:
                                         type: array
                                         items:
-                                            $ref: '#/components/schemas/Link'
+                                            $ref: '#/components/schemas/FoundLink'
                                     total:
                                         type: integer
                                         description: 'Number of links matching the search, across all pages.'
@@ -803,11 +817,12 @@ paths:
                                             timezone: Europe/Paris
                                         updatedAt: null
                                         visitedAt: null
+                                        totalVisits: 21
                                 total: 1
                                 page: 1
                                 pageSize: 20
                 '400':
-                    description: 'Query too long, unknown state, or page below 1 or above 1,000,000'
+                    description: 'Query too long, unknown state or order, or page below 1 or above 1,000,000'
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
@@ -1950,7 +1965,7 @@ paths:
                                     slug:
                                         -   code: DUPLICATE_SLUG_ERROR
                                             value: qd3woJh6
-                                            message: 'This slug is in use, or was used by a former link. Choose another one.'
+                                            message: 'This ending is in use, or was used by a former link. Choose another one.'
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '401':
                     $ref: '#/components/responses/ApiKeyMissing'
@@ -3155,7 +3170,7 @@ paths:
                                     items:
                                         type: array
                                         items:
-                                            $ref: '#/components/schemas/Report'
+                                            $ref: '#/components/schemas/ListedReport'
                                     total:
                                         type: integer
                                         description: 'Number of reports with this status, across all pages.'
@@ -5330,7 +5345,7 @@ components:
                                     slug:
                                         -   code: DUPLICATE_SLUG_ERROR
                                             value: my-link
-                                            message: 'This slug is in use, or was used by a former link. Choose another one.'
+                                            message: 'This ending is in use, or was used by a former link. Choose another one.'
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         invalidSlug:
                             summary: 'Invalid slug'
@@ -6079,6 +6094,22 @@ components:
                     $ref: '#/components/schemas/DateTime/properties/timezone_type'
                 timezone:
                     $ref: '#/components/schemas/DateTime/properties/timezone'
+        FoundLink:
+            description: 'Link found by the search, with its visits.'
+            allOf:
+                -   $ref: '#/components/schemas/Link'
+                -   type: object
+                    required:
+                        - totalVisits
+                    properties:
+                        totalVisits:
+                            type: integer
+                            minimum: 0
+                            description: >-
+                                Visits of the link in the statistics the instance keeps (a year, or the time the
+                                administrator sets), with or without a visit limit. `options.visits` only counts toward
+                                the visit limit.
+                            example: 21
         Link:
             type: object
             required:
@@ -6557,6 +6588,16 @@ components:
                     allOf:
                         -   $ref: '#/components/schemas/NullableDateTime'
                     title: 'Date of the report''s last update'
+        ListedReport:
+            description: 'Report in the list of the administrators, with the visits of its link.'
+            allOf:
+                -   $ref: '#/components/schemas/Report'
+                -   type: object
+                    required:
+                        - totalVisits
+                    properties:
+                        totalVisits:
+                            $ref: '#/components/schemas/FoundLink/allOf/1/properties/totalVisits'
         StatisticsPeriod:
             type: object
             required:

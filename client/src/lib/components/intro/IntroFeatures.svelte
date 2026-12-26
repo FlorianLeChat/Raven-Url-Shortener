@@ -65,7 +65,7 @@
     </Heading>
 
     <ul
-        class="spotlight mt-6 grid gap-px overflow-hidden rounded-xl border border-zinc-200 bg-zinc-200 shadow-xs sm:grid-cols-2 lg:grid-cols-3 dark:border-zinc-800 dark:bg-zinc-800"
+        class="spotlight mt-6 grid grid-cols-[minmax(0,1fr)] gap-px overflow-hidden rounded-xl border border-zinc-200 bg-zinc-200 shadow-xs sm:grid-cols-2 lg:grid-cols-3 dark:border-zinc-800 dark:bg-zinc-800"
         onpointermove={trackSpotlight}
         onpointerleave={hideSpotlight}
     >

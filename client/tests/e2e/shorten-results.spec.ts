@@ -5,7 +5,9 @@ import {
     test,
     expect,
     linkBody,
+    summaryOf,
     goToOptions,
+    instanceBody,
     fulfillError,
     serveCaptcha,
     refuseUnsafeUrl,
@@ -89,11 +91,12 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
     } );
 
     await goToOptions( page, [ "https://www.example.org/guide", "https://docs.example.org/" ] );
-    await page.getByRole( "checkbox", { name: "I have read and accept these documents" } ).check();
-    await page.getByRole( "button", { name: "Create the 2 links" } ).click();
+    await page.getByRole( "checkbox", { name: "Link management" } ).press( "Space" );
+    await page.getByRole( "checkbox", { name: "I have read and accept" } ).check();
+    await summaryOf( page ).getByRole( "button", { name: "Create the 2 links" } ).click();
 
-    await expect( page.getByRole( "heading", { level: 1, name: "Thank you! Your links are ready" } ) ).toBeFocused();
-    await expect( page.getByText( "Both links are ready and the raven is on watch." ) ).toBeVisible();
+    await expect( page.getByRole( "heading", { level: 1, name: "Fresh from the nest. Your links are ready" } ) ).toBeFocused();
+    await expect( page.getByText( "The raven is on watch." ) ).toBeVisible();
     await expect( page ).toHaveURL( /\/shorten$/ );
     await expect( page.getByRole( "list", { name: "Steps" } ).getByRole( "listitem" ).nth( 2 ) )
         .toHaveAttribute( "aria-current", "step" );
@@ -109,7 +112,7 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
     await expect( page.getByText( "Management keys and webhook secrets are shown only once." ) ).toBeVisible();
 
     const leaveDialog = page.getByRole( "dialog", { name: "Leave without your keys?" } );
-    const title = page.getByRole( "heading", { level: 1, name: "Thank you! Your links are ready" } );
+    const title = page.getByRole( "heading", { level: 1, name: "Fresh from the nest. Your links are ready" } );
 
     await page.goBack();
     await expect( leaveDialog ).toBeVisible();
@@ -158,6 +161,20 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
     await expect( manageLink ).toHaveAttribute( "href", /\/manage\?link=docs$/ );
     await expect( manageLink ).toHaveAttribute( "target", "_blank" );
 
+    await page.context().route( api( "/v1/link/*/manage" ), async ( route ) =>
+    {
+        expect( await route.request().headerValue( "authorization" ) ).toContain( API_KEY );
+        await route.fulfill( { json: linkBody( { trustRequest: null } ) } );
+    } );
+
+    const [ managePage ] = await Promise.all( [ page.waitForEvent( "popup" ), manageLink.click() ] );
+
+    await expect( managePage.getByRole( "heading", { level: 1, name: "Under the wing. Manage docs" } ) ).toBeVisible();
+    expect( managePage.url() ).toMatch( /\/manage\?link=docs$/ );
+    expect( await managePage.evaluate( () => JSON.stringify( [ { ...localStorage }, { ...sessionStorage } ] ) ) ).not.toContain( API_KEY );
+    await managePage.close();
+
+    expect( await page.evaluate( () => sessionStorage.getItem( "raven:address-draft" ) ) ).toBeNull();
     await page.getByRole( "checkbox", { name: "Remember this link and its key on this device" } ).check();
     await expect( page.getByText( "Opens in a new tab, already signed in." ) ).toBeVisible();
     expect( await page.evaluate( () => localStorage.getItem( "raven:remembered-links" ) ) ).toContain( API_KEY );
@@ -166,7 +183,7 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
 
     const qrCode = page.waitForEvent( "download" );
 
-    await page.getByRole( "button", { name: "PNG, 512 px" } ).click();
+    await page.getByRole( "button", { name: "Download (PNG)" } ).click();
     expect( ( await qrCode ).suggestedFilename() ).toBe( "raven-docs.png" );
 
     const docsUrl = encodeURIComponent( `${ baseURL }/redirect/docs` );
@@ -196,10 +213,10 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
     await expect( page.getByRole( "img", { name: `QR code for ${ baseURL }/redirect/report` } ) ).toBeVisible();
 
     await page.goBack();
-    await expect( page.getByText( "The nest is empty. Enter an address above to start." ) ).toBeVisible();
+    await expect( page.getByText( "The nest is empty." ) ).toBeVisible();
     await expect( page ).toHaveURL( /\/shorten$/ );
     await page.goForward();
-    await expect( page.getByText( "The nest is empty. Enter an address above to start." ) ).toBeVisible();
+    await expect( page.getByText( "The nest is empty." ) ).toBeVisible();
     await expect( page.getByRole( "list", { name: "Steps" } ).getByRole( "listitem" ).first() )
         .toHaveAttribute( "aria-current", "step" );
 } );
@@ -264,11 +281,11 @@ test( "Lets the reader fix and retry the refused addresses, credits Google for t
         "https://www.example.org/later",
         "https://www.example.org/login"
     ] );
-    await page.getByRole( "checkbox", { name: "I have read and accept these documents" } ).check();
-    await page.getByRole( "button", { name: "Create the 4 links" } ).click();
+    await page.getByRole( "checkbox", { name: "I have read and accept" } ).check();
+    await summaryOf( page ).getByRole( "button", { name: "Create the 4 links" } ).click();
 
     await expect( page.getByRole( "heading", { level: 1, name: "Almost. Some of your links are ready" } ) ).toBeFocused();
-    await expect( page.getByText( "1 of 4 links created. Fix the others below and try again." ) ).toBeVisible();
+    await expect( page.getByText( "1 of 4 links created. See below why the rest failed." ) ).toBeVisible();
 
     const refused = page.getByRole( "listitem" ).filter( { hasText: "The address does not answer (error 404)." } );
     const unreachable = page.getByRole( "listitem" ).filter( { hasText: "https://www.example.org/later" } );
@@ -280,7 +297,7 @@ test( "Lets the reader fix and retry the refused addresses, credits Google for t
     await expect( refused.getByText( "Failed" ) ).toBeVisible();
     await refused.getByRole( "button", { name: "Fix" } ).click();
     await refused.getByRole( "textbox", { name: "Corrected address" } ).fill( "https://www.example.org/found" );
-    await refused.getByRole( "textbox", { name: "Corrected slug" } ).fill( "found-it" );
+    await refused.getByRole( "textbox", { name: "Corrected ending" } ).fill( "found-it" );
     await refused.getByRole( "button", { name: "Try again" } ).click();
     await expect( page.getByRole( "link", { name: "https://www.example.org/found" } ) ).toBeVisible();
     await expect( page.getByText( "/found-it" ) ).toBeVisible();
@@ -295,10 +312,10 @@ test( "Lets the reader fix and retry the refused addresses, credits Google for t
     await expect( page.getByRole( "link", { name: "https://www.example.org/safe" } ) ).toBeVisible();
     await expect( advisory ).toHaveCount( 0 );
 
-    await expect( unreachable.getByText( "The server could not be reached or did not answer properly. Check your connection, then try again in a moment." ) ).toBeVisible();
+    await expect( unreachable.getByText( "The server does not answer. Check your connection, then try again." ) ).toBeVisible();
     await unreachable.getByRole( "button", { name: "Try again" } ).click();
-    await expect( page.getByText( "All 4 links are ready and the raven is on watch." ) ).toBeVisible();
-    await expect( page.getByRole( "heading", { level: 1, name: "Thank you! Your links are ready" } ) ).toBeVisible();
+    await expect( page.getByText( "The raven is on watch." ) ).toBeVisible();
+    await expect( page.getByRole( "heading", { level: 1, name: "Fresh from the nest. Your links are ready" } ) ).toBeVisible();
     await expect( page.getByText( "Failed" ) ).toBeHidden();
 
     captchaFailures = 2;
@@ -306,17 +323,17 @@ test( "Lets the reader fix and retry the refused addresses, credits Google for t
 
     const paste = page.getByLabel( "One or more addresses" );
 
-    for ( const address of [ "https://www.example.org/guide", "https://www.example.org/contact", `${ baseURL }/redirect/docs` ] )
+    for ( const address of [ "https://www.example.org/guide", "https://www.example.org/contact", `${ baseURL }/docs` ] )
     {
         await paste.fill( address );
         await paste.press( "Enter" );
     }
 
     await page.getByRole( "button", { name: "Continue to options" } ).click();
-    await page.getByRole( "button", { name: "Create the 3 links" } ).click();
+    await summaryOf( page ).getByRole( "button", { name: "Create the 3 links" } ).click();
 
     await expect( page.getByRole( "heading", { level: 1, name: "Caw... No link was created" } ) ).toBeFocused();
-    await expect( page.getByText( "The raven could not create any of the 3 links. Fix them below and try again." ) ).toBeVisible();
+    await expect( page.getByText( "The raven could not create any of the 3 links. The reasons are below." ) ).toBeVisible();
     await expect( page.getByText( "The anti-robot check failed. Try again." ) ).toHaveCount( 2 );
     await expect( page.getByText( "The specified URL leads to the URL shortener itself." ) ).toBeVisible();
 
@@ -331,4 +348,67 @@ test( "Lets the reader fix and retry the refused addresses, credits Google for t
     await expect( page.getByText( "The anti-robot check failed. Try again." ) ).toHaveCount( 0 );
     await expect( teapot ).toBeVisible();
     await expect( page.getByRole( "button", { name: "Try all again" } ) ).toHaveCount( 0 );
+} );
+
+test( "Lifts a quota with a key applied on the results, then sends the refused address again", async ( { page } ) =>
+{
+    const adminKey = "admin-secret-key";
+    const quota = "Your network has already created 100 short links. Ask an administrator for an access key that lifts this limit.";
+
+    await serveCaptcha( page );
+    await page.route( api( "/v1/instance" ), async ( route ) =>
+    {
+        const isAdmin = route.request().headers().authorization === `Bearer ${ adminKey }`;
+
+        await route.fulfill( { json: instanceBody( {}, isAdmin ? { admin: true } : {} ) } );
+    } );
+    await page.route( api( "/v1/link" ), async ( route ) =>
+    {
+        if ( route.request().headers().authorization === `Bearer ${ adminKey }` )
+        {
+            await route.fulfill( { status: 201, json: linkBody() } );
+
+            return;
+        }
+
+        await fulfillError( route, 429, quota );
+    } );
+
+    await goToOptions( page, [ "https://www.example.org/guide" ] );
+    await page.getByRole( "checkbox", { name: "I have read and accept" } ).check();
+    await summaryOf( page ).getByRole( "button", { name: "Create the link" } ).click();
+    await expect( page.getByText( "The raven could not create the link. The reason is below." ) ).toBeVisible();
+    await expect( page.getByText( quota ) ).toBeVisible();
+
+    await expect( page.getByRole( "main" ).getByRole( "link", { name: "contact@raven.test" } ) ).toBeVisible();
+    await page.getByRole( "button", { name: "Administrator or access key" } ).click();
+    await page.getByRole( "button", { name: "Apply" } ).click();
+    await expect( page.getByText( "Enter the key." ) ).toBeVisible();
+    await page.getByRole( "textbox", { name: "Administrator or access key" } ).fill( adminKey );
+    await page.getByRole( "button", { name: "Apply" } ).click();
+    await expect( page.getByText( "Administrator", { exact: true } ) ).toBeVisible();
+    await page.getByRole( "button", { name: /^Try again/ } ).click();
+    await expect( page.getByRole( "heading", { level: 1, name: /Your link is ready/ } ) ).toBeVisible();
+} );
+
+test( "Says in the card of the addresses that the server does not answer, until it does, then moves to the field", async ( { page } ) =>
+{
+    let isDown = true;
+
+    await page.route( api( "/v1/instance" ), ( route ) => isDown ? route.abort() : route.fulfill( { json: instanceBody() } ) );
+    await page.goto( "/shorten", { waitUntil: "networkidle" } );
+
+    const notice = page.getByRole( "status" ).filter( { hasText: "The server does not answer" } );
+
+    const retry = notice.getByRole( "button", { name: "Try again" } );
+
+    await expect( notice ).toBeVisible();
+    await expect( page.getByText( "The nest is empty." ) ).toHaveCount( 0 );
+    await retry.click();
+    await expect( retry ).toBeFocused();
+
+    isDown = false;
+    await retry.click();
+    await expect( notice ).toHaveCount( 0 );
+    await expect( page.getByLabel( "One or more addresses" ) ).toBeFocused();
 } );

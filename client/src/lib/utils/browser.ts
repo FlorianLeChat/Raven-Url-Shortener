@@ -1,4 +1,5 @@
 import { tick } from "svelte";
+import type { Attachment } from "svelte/attachments";
 
 /**
  * Copies a text to the clipboard.
@@ -61,6 +62,29 @@ export const canShareNatively = ( url: string ): boolean => "canShare" in naviga
  * @author Claude
  */
 export const shareNatively = ( url: string ): Promise<void> => navigator.share( { url } ).catch( () => undefined );
+
+/**
+ * Lets Escape answer a question asked in place as its cancel button does, while the focus is in it.
+ *
+ * @param cancel Drops the question.
+ * @returns Attachment of the element that holds the question.
+ * @author Claude
+ */
+export const onEscape = ( cancel: () => void ): Attachment<HTMLElement> => ( node ) =>
+{
+    const close = ( event: KeyboardEvent ): void =>
+    {
+        if ( event.key === "Escape" )
+        {
+            event.stopPropagation();
+            cancel();
+        }
+    };
+
+    node.addEventListener( "keydown", close );
+
+    return () => node.removeEventListener( "keydown", close );
+};
 
 /**
  * Moves the focus to an element once the page shows a change that removed the control the reader pressed.

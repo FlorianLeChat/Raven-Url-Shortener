@@ -40,8 +40,8 @@
 
 <div class="border-b border-zinc-200 px-5 py-4.5 last:border-b-0 dark:border-zinc-800">
     <div class="flex items-start gap-4">
-        <div class="flex-1">
-            <Heading class="flex items-center gap-2 font-medium text-base text-inherit dark:text-inherit" tag={level}>
+        <div class="min-w-0 flex-1 wrap-anywhere">
+            <Heading class="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-base text-inherit dark:text-inherit" tag={level}>
                 {title}
                 {#if badge}
                     <Badge color={badgeColor} rounded>{badge}</Badge>

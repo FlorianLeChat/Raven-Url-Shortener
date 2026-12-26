@@ -4,14 +4,14 @@ import type { LegalSettings } from "#lib/api/types.js";
 
 /**
  * The three legal documents of the site, in the order the footer and the legal pages list them: the path of
- * each page and the message naming it.
+ * each page, the message naming it and the short name it takes in the footer and beside the consent.
  *
  * @author Claude
  */
 export const LEGAL_DOCUMENTS = [
-    { path: resolve( "/legal" ), label: m.legal_title },
-    { path: resolve( "/terms" ), label: m.terms_title },
-    { path: resolve( "/privacy" ), label: m.privacy_title }
+    { path: resolve( "/legal" ), label: m.legal_title, shortLabel: m.legal_title },
+    { path: resolve( "/terms" ), label: m.terms_title, shortLabel: m.footer_terms },
+    { path: resolve( "/privacy" ), label: m.privacy_title, shortLabel: m.footer_privacy }
 ];
 
 /**
@@ -20,6 +20,20 @@ export const LEGAL_DOCUMENTS = [
  * @author Claude
  */
 export const TRUSTED_LINKS_ID = "trusted-links";
+
+/**
+ * Section of the help page for the administrators, where the management page leads.
+ *
+ * @author Claude
+ */
+export const ADMIN_HELP_ID = "admin";
+
+/**
+ * Identifier of the checkbox accepting the legal documents, which the create button leads to while it is not ticked.
+ *
+ * @author Claude
+ */
+export const CONSENT_ID = "legal-consent";
 
 /**
  * Day the legal documents in force were last changed, as an ISO date. The legal pages print it, and the consent
@@ -43,10 +57,3 @@ export const AUTHOR = { name: "Florian Trayon", url: "https://www.florian-trayon
  * @author Claude
  */
 export const EMPTY_LEGAL_FACTS: LegalSettings = { publisher: "", contact: "", host: "", country: "", jurisdiction: "" };
-
-/**
- * Home page of ALTCHA, the anti-robot check the footer names when it is enabled.
- *
- * @author Claude
- */
-export const ALTCHA_URL = "https://altcha.org/";

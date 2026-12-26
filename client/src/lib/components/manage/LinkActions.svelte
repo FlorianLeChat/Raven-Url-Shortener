@@ -1,9 +1,8 @@
 <script lang="ts">
     /**
-     * Actions on a managed link: replace its slug or its UUID when a short link leaked, replace its API key, disable
-     * or enable it, and delete it. Replacing the slug or the UUID breaks the short links shared before, a new key ends
-     * the one of every link that shares it, and deleting cannot be undone, so these ask once more, the key with the
-     * number of links it manages. The API accepts only the enabling and the deletion of a
+     * Actions on a managed link: replace its slug or its UUID when a short link leaked, disable
+     * or enable it, and delete it. Replacing the slug or the UUID breaks the short links shared before and
+     * deleting cannot be undone, so these ask once more. The key is replaced from its own tab (see KeySettings). The API accepts only the enabling and the deletion of a
      * disabled link, and refuses every action on a reported link waiting for its review, so the others stay locked
      * meanwhile. A trust request waiting for its review also locks the slug and the UUID for the creator. A creator can neither enable nor delete a link an administrator disabled after a report: the API says
      * so in its own words under the action, and every other outcome is said there too. Once the link is
@@ -16,14 +15,13 @@
     import { page } from "$app/state";
     import ActionRow from "./ActionRow.svelte";
     import * as m from "#lib/locales/messages.js";
-    import { keyValidity } from "#lib/utils/limits.js";
+    import { isSingular } from "#lib/utils/format.js";
     import Heading from "flowbite-svelte/Heading.svelte";
     import type { ManagedLink } from "#lib/api/types.js";
     import { manager } from "#lib/state/manager.svelte.js";
     import { clearManage, leaveLink } from "#lib/utils/history.js";
-    import { formatNumber, isSingular } from "#lib/utils/format.js";
     import { isLinkLocked, isUnderReview, isAwaitingTrust } from "#lib/utils/manage.js";
-    import { deleteLink, listKeyLinks, setLinkEnabled, replaceLinkPart, type ManageResult } from "#lib/api/manage.js";
+    import { deleteLink, listKeyLinks, setLinkEnabled, replaceLinkPart } from "#lib/api/manage.js";
 
     let { link }: { link: ManagedLink } = $props();
 
@@ -31,48 +29,51 @@
     const isLocked = $derived( isLinkLocked( link ) );
     const isAddressLocked = $derived( isLocked || isAwaitingTrust( link ) );
 
-    let isLastLink = false;
-    let keyLinkCount = $state<number | null>( null );
+    let keyLinks = $state<number | null>( null );
 
-    const keyQuestion = $derived.by( () =>
+    const isLastLink = $derived( keyLinks === 1 );
+
+    const deleteHelp = $derived.by( () =>
     {
-        if ( keyLinkCount === null )
+        if ( link.options.apiKeyExpiresAt === null )
         {
-            return m.manage_action_key_question();
+            return m.manage_action_delete_help_keyless();
         }
 
-        return isSingular( keyLinkCount )
-            ? m.manage_action_key_question_one( { slug: link.slug } )
-            : m.manage_action_key_question_other( { count: formatNumber( keyLinkCount ) } );
+        if ( keyLinks === null )
+        {
+            return m.manage_action_delete_help();
+        }
+
+        if ( isLastLink )
+        {
+            return m.manage_action_delete_help_last();
+        }
+
+        const count = keyLinks - 1;
+
+        return isSingular( count )
+            ? m.manage_action_delete_help_shared_one( { count } )
+            : m.manage_action_delete_help_shared_other( { count } );
     } );
 
     /**
-     * Counts the links the key manages, for the question to say how many its replacement reaches. Without an answer the
-     * question goes without the number.
+     * Reads how many links the management key opens before the question, so its line says what the deletion does to the
+     * key. A key issued during the session that manages other links then stays in view, since it is shown nowhere else.
+     * Without an answer the line keeps both cases.
      *
      * @author Claude
      */
-    const countKeyLinks = async (): Promise<void> =>
+    const readKeyLinks = async (): Promise<void> =>
     {
+        if ( link.options.apiKeyExpiresAt === null )
+        {
+            return;
+        }
+
         const links = await listKeyLinks( link.id, manager.key, 1 );
 
-        keyLinkCount = links.ok ? links.data.total : null;
-    };
-
-    /**
-     * Deletes the link. When its key was issued during the session, the page first reads whether that key manages other
-     * links: it then stays in view, since it is shown nowhere else.
-     *
-     * @author Claude
-     */
-    const remove = async (): Promise<ManageResult<undefined>> =>
-    {
-        const isKeyInView = manager.issuedKeyOf( link ) !== undefined;
-        const links = isKeyInView ? await listKeyLinks( link.id, manager.key, 1 ) : null;
-
-        isLastLink = links?.ok === true && links.data.total === 1;
-
-        return deleteLink( link.id, manager.key );
+        keyLinks = links.ok ? links.data.total : null;
     };
 
     /**
@@ -109,6 +110,17 @@
 
     <div class="divide-y divide-zinc-200 dark:divide-zinc-800">
         <ActionRow
+            title={link.enabled ? m.manage_action_disable() : m.manage_action_enable()}
+            description={link.enabled ? m.manage_action_disable_help() : m.manage_action_enable_help()}
+            label={link.enabled ? m.manage_action_disable_run() : m.manage_action_enable_run()}
+            icon={link.enabled ? "lock" : "check"}
+            disabled={isUnderReview( link )}
+            run={() => setLinkEnabled( link.id, manager.key, !link.enabled )}
+            success={( data ) => ( data.enabled ? m.manage_action_enable_done() : m.manage_action_disable_done() )}
+            ondone={( data ) => manager.update( data )}
+        />
+
+        <ActionRow
             title={m.manage_action_slug()}
             description={m.manage_action_slug_help()}
             label={m.manage_action_slug_run()}
@@ -133,38 +145,15 @@
         />
 
         <ActionRow
-            title={m.manage_action_key()}
-            description={m.manage_action_key_help( { validity: keyValidity() } )}
-            label={m.manage_action_key_run()}
-            confirmation={{ question: keyQuestion, label: m.manage_action_key_confirm() }}
-            icon="key"
-            disabled={isLocked}
-            prepare={countKeyLinks}
-            run={() => replaceLinkPart( link.id, manager.key, "api-key" )}
-            success={() => m.manage_action_key_done()}
-            ondone={( data ) => manager.update( data )}
-        />
-
-        <ActionRow
-            title={link.enabled ? m.manage_action_disable() : m.manage_action_enable()}
-            description={link.enabled ? m.manage_action_disable_help() : m.manage_action_enable_help()}
-            label={link.enabled ? m.manage_action_disable_run() : m.manage_action_enable_run()}
-            icon={link.enabled ? "lock" : "check"}
-            disabled={isUnderReview( link )}
-            run={() => setLinkEnabled( link.id, manager.key, !link.enabled )}
-            success={( data ) => ( data.enabled ? m.manage_action_enable_done() : m.manage_action_disable_done() )}
-            ondone={( data ) => manager.update( data )}
-        />
-
-        <ActionRow
             title={m.manage_action_delete()}
-            description={m.manage_action_delete_help()}
+            description={deleteHelp}
             label={m.manage_action_delete_run()}
             confirmation={{ question: m.manage_row_delete_title( { slug: link.slug } ), label: m.manage_action_delete_confirm() }}
             icon="trash"
             destructive
             disabled={isUnderReview( link )}
-            run={remove}
+            prepare={readKeyLinks}
+            run={() => deleteLink( link.id, manager.key )}
             ondone={closeDeleted}
         />
     </div>

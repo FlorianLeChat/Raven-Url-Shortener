@@ -179,7 +179,13 @@
     <figcaption class="flex flex-wrap items-center justify-between gap-2">
         <span class="text-sm font-medium text-zinc-950 dark:text-zinc-50">{label}</span>
 
-        <Button class="min-h-11 sm:min-h-0" size="xs" color="alternative" onclick={() => ( showsTable = !showsTable )}>
+        <Button
+            class="min-h-11 sm:min-h-0"
+            size="xs"
+            color="alternative"
+            aria-label={m.common_named_action( { action: showsTable ? m.statistics_show_chart() : m.statistics_show_table(), name: label } )}
+            onclick={() => ( showsTable = !showsTable )}
+        >
             {showsTable ? m.statistics_show_chart() : m.statistics_show_table()}
         </Button>
     </figcaption>

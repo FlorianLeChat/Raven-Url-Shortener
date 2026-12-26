@@ -1,5 +1,5 @@
 import type { Route } from "@playwright/test";
-import { api, test, expect, linkBody, goToOptions, fulfillError, instanceBody, serveCaptcha } from "./fixtures.js";
+import { api, test, expect, linkBody, summaryOf, goToOptions, fulfillError, instanceBody, serveCaptcha } from "./fixtures.js";
 
 /**
  * One day, in milliseconds.
@@ -30,64 +30,68 @@ test( "Validates the options, sums them up, remembers the consent until the read
     await goToOptions( page, addresses );
 
     const summary = page.getByRole( "complementary", { name: "Summary" } );
-    const tips = page.getByRole( "note" );
-    const createButton = page.getByRole( "button", { name: "Create the 2 links" } );
-    const consent = page.getByRole( "checkbox", { name: "I have read and accept these documents" } );
-    const invalidNotice = page.getByText( "Fill in or fix the options you turned on to continue." );
+    const createButton = summaryOf( page ).getByRole( "button", { name: "Create the 2 links" } );
+    const consent = page.getByRole( "checkbox", { name: "I have read and accept" } );
+    const invalidNotice = page.getByText( "Complete or fix the options you turned on." );
     const readConsent = () => page.evaluate( () => localStorage.getItem( "raven:consent" ) );
 
     await expect( page.getByText( "www.example.org", { exact: true } ) ).toBeVisible();
     await expect( page.getByText( "docs.example.org", { exact: true } ) ).toBeVisible();
-    await expect( summary.getByText( "2 links, same options for all." ) ).toBeVisible();
-    await expect( tips ).toHaveAccessibleName( "The raven's advice" );
-    await expect( tips.getByRole( "listitem" ) ).toHaveCount( 3 );
-    await expect( summary.getByText( "No options yet." ) ).toBeVisible();
-    await expect( createButton ).toHaveAccessibleDescription( "Accept the legal documents to create links." );
-    await expect( consent ).toHaveAccessibleDescription( /Legal notice.*Terms of use.*Privacy policy/ );
+    await expect( summary.getByText( "Link management", { exact: true } ) ).toBeVisible();
+    await expect( summary.getByText( "One for all", { exact: true } ) ).toBeVisible();
+    await expect( createButton ).toHaveAccessibleDescription( "Accept the legal documents." );
+    await expect( consent ).toHaveAccessibleDescription( /Legal notice.*Terms.*Privacy/ );
     await expect( summary.getByRole( "list" ).getByRole( "link" ) ).toHaveCount( 3 );
-    await expect( createButton ).toBeDisabled();
 
     if ( isMobile )
     {
         await page.getByRole( "button", { name: "Review and create" } ).click();
         await expect( consent ).toBeFocused();
+        await consent.blur();
     }
+
+    await createButton.click();
+    await expect( consent ).toBeFocused();
 
     await page.evaluate( () => localStorage.setItem( "raven:consent", "2020-01-01" ) );
     await page.getByRole( "button", { name: "Back to addresses" } ).click();
     await page.getByRole( "button", { name: "Continue to options" } ).click();
 
-    const renewal = page.getByRole( "checkbox", { name: /^The legal documents changed on \d{1,2} [A-Z][a-z]+ \d{4}\. I have read and accept their new version/ } );
+    const renewal = page.getByRole( "checkbox", { name: /^The legal documents changed on \d{1,2} [A-Z][a-z]+ \d{4}\. I have read and accept the new version/ } );
 
     await expect( renewal ).not.toBeChecked();
-    await expect( createButton ).toHaveAccessibleDescription( "The legal documents changed: accept them again to create links." );
+    await expect( createButton ).toHaveAccessibleDescription( "Accept the new version of the legal documents." );
     await renewal.check();
     await expect( consent ).toBeChecked();
-    await expect( createButton ).toBeEnabled();
     await expect( createButton ).not.toHaveAccessibleDescription( /./ );
 
+    await page.evaluate( () => sessionStorage.clear() );
     await goToOptions( page, addresses );
     await expect( consent ).toBeChecked();
-    await expect( createButton ).toBeEnabled();
+    await expect( createButton ).not.toHaveAccessibleDescription( /./ );
     await consent.uncheck();
-    await expect( createButton ).toBeDisabled();
+    await expect( createButton ).toHaveAccessibleDescription( "Accept the legal documents." );
     expect( await readConsent() ).toBeNull();
     await consent.check();
     expect( await readConsent() ).not.toBeNull();
 
-    await page.getByRole( "checkbox", { name: "Password", exact: true } ).press( "Space" );
-    await expect( page.getByText( "Wrong tries allowed for each visitor every 15 minutes: 10." ) ).toBeVisible();
-    await expect( invalidNotice ).toBeVisible();
-    await expect( createButton ).toBeDisabled();
-    await expect( summary.getByText( "To complete" ) ).toBeVisible();
+    await page.getByRole( "checkbox", { name: "Link management" } ).press( "Space" );
+    await expect( summary.getByText( "No options", { exact: true } ) ).toBeVisible();
 
-    const toComplete = summary.getByRole( "group", { name: "Options to complete" } );
+    await page.getByRole( "checkbox", { name: "Password", exact: true } ).press( "Space" );
+    await expect( page.getByText( "10 wrong tries per visitor every 15 minutes." ) ).toBeVisible();
+    await expect( invalidNotice ).toBeVisible();
+    const toComplete = summary.getByRole( "button", { name: "To complete: Password" } );
     const password = page.getByRole( "textbox", { name: "Password", exact: true } );
 
-    await toComplete.getByRole( "button", { name: "Password" } ).click();
+    await createButton.click();
     await expect( password ).toBeFocused();
-    await page.getByRole( "button", { name: "Show the password" } ).click();
-    const confirmation = page.getByRole( "textbox", { name: "Confirmation" } );
+    await expect( password ).toHaveAttribute( "aria-invalid", "true" );
+
+    await toComplete.click();
+    await expect( password ).toBeFocused();
+    await page.getByRole( "button", { name: "Show the password" } ).first().click();
+    const confirmation = page.getByRole( "textbox", { name: "Confirm the password" } );
 
     await password.fill( "short" );
     await expect( password ).toHaveAttribute( "aria-invalid", "true" );
@@ -96,7 +100,6 @@ test( "Validates the options, sums them up, remembers the consent until the read
     await expect( page.getByText( "The two passwords differ." ) ).toBeVisible();
     await confirmation.fill( "correct horse" );
     await expect( invalidNotice ).toBeHidden();
-    await expect( tips.getByText( "Guard a private destination with a password. (applied)" ) ).toBeVisible();
 
     await page.getByRole( "checkbox", { name: "Expiry date" } ).press( "Space" );
     await page.getByRole( "button", { name: "1 year" } ).click();
@@ -123,7 +126,7 @@ test( "Validates the options, sums them up, remembers the consent until the read
     await expect( webhook ).toBeDisabled();
     await expect( mqtt ).toBeDisabled();
 
-    const noManagement = summary.getByText( "Without link management, you will not be able to change or delete what you create here." );
+    const noManagement = summary.getByText( "Without a management key, you will never be able to change or delete these links." );
 
     await expect( noManagement ).toBeVisible();
     await summary.getByRole( "button", { name: "Turn on link management" } ).click();
@@ -155,10 +158,10 @@ test( "Validates the options, sums them up, remembers the consent until the read
     const service = page.getByRole( "combobox", { name: "Service" } );
 
     await webhookUrl.fill( "https://hooks.example.org/raven" );
-    await expect( page.getByText( "Every request is signed with a secret shown only once." ) ).toBeVisible();
+    await expect( page.getByText( "Each request is signed with a secret shown once." ) ).toBeVisible();
     await service.selectOption( "Discord" );
     await expect( page.getByText( "This is not the address of a Discord webhook." ) ).toBeVisible();
-    await expect( page.getByText( "Every request is signed with a secret shown only once." ) ).toBeHidden();
+    await expect( page.getByText( "Each request is signed with a secret shown once." ) ).toBeHidden();
     await webhookUrl.fill( "https://discord.com/api/webhooks/123/abc" );
     await expect( webhookUrl ).toHaveAttribute( "aria-invalid", "false" );
     await expect( webhookEvents.getByRole( "radio", { name: "All events" } ) ).toBeChecked();
@@ -186,20 +189,19 @@ test( "Validates the options, sums them up, remembers the consent until the read
     await brokerUrl.fill( "mqtt://broker.example.org" );
     await expect( page.getByText( "The address must start with mqtts://" ) ).toBeVisible();
     await advanced.click();
-    await toComplete.getByRole( "button", { name: "MQTT broker" } ).click();
+    await summary.getByRole( "button", { name: "To fix: MQTT broker" } ).click();
     await expect( brokerUrl ).toBeFocused();
     await brokerUrl.fill( "mqtts://broker.example.org:8883" );
     await expect( invalidNotice ).toBeVisible();
     await page.getByRole( "textbox", { name: "Topic" } ).fill( "raven/links" );
     await expect( invalidNotice ).toBeHidden();
 
-    await expect( tips ).toHaveAccessibleName( "Your links are well protected." );
     await expect( summary.getByText( "2 events" ) ).toBeVisible();
     await expect( summary.getByText( "All events", { exact: true } ) ).toBeVisible();
 
     await createButton.click();
-    await expect( page.getByText( "Both links are ready and the raven is on watch." ) ).toBeVisible();
-    await expect( page.getByText( /A confirmation email is on its way to owner@example\.org for these links\./ ) ).toBeVisible();
+    await expect( page.getByText( "The raven is on watch." ) ).toBeVisible();
+    await expect( page.getByText( /Confirm the reminders within 7 days, from the email sent to owner@example\.org\./ ) ).toBeVisible();
     expect( requests.map( ( request ) => request.url ) ).toEqual( addresses );
 
     const [ { options, captcha } ] = requests as { options: Record<string, unknown>; captcha: string }[];
@@ -225,6 +227,29 @@ test( "Validates the options, sums them up, remembers the consent until the read
         mqttUsername: "",
         mqttPassword: ""
     } );
+} );
+
+test( "Creates a plain link from the bar at the bottom of a phone once the legal documents were accepted", async ( { page, isMobile } ) =>
+{
+    test.skip( !isMobile, "The bar shows on narrow screens only." );
+
+    await serveCaptcha( page );
+    await page.route( api( "/v1/link" ), ( route ) => route.fulfill( { status: 201, json: linkBody() } ) );
+    await goToOptions( page, [ "https://www.example.org/guide" ] );
+
+    await page.getByRole( "button", { name: "Review and create" } ).click();
+    await page.getByRole( "checkbox", { name: "I have read and accept" } ).check();
+    await page.evaluate( () => sessionStorage.clear() );
+    await goToOptions( page, [ "https://www.example.org/guide" ] );
+
+    const create = page.getByRole( "button", { name: "Create the link" } ).last();
+
+    await expect( create ).not.toHaveAccessibleDescription( /./ );
+    await page.getByRole( "checkbox", { name: "Link management" } ).press( "Space" );
+    await expect( create ).toHaveAccessibleDescription( /^Without a management key/ );
+    await expect( create ).toBeInViewport();
+    await create.click();
+    await expect( page.getByRole( "heading", { level: 1, name: /Your link is ready$/ } ) ).toBeVisible();
 } );
 
 test( "Pauses the creation on a closed instance until an administrator key is applied in the summary, then sends the key instead of the anti-robot check", async ( { page } ) =>
@@ -268,45 +293,43 @@ test( "Pauses the creation on a closed instance until an administrator key is ap
     } );
 
     await page.goto( "/", { waitUntil: "networkidle" } );
-    await expect( page.getByText( "Link creation is paused on this instance" ) ).toBeVisible();
+    await expect( page.getByText( "Link creation is paused" ) ).toBeVisible();
     await page.goto( "/shorten", { waitUntil: "networkidle" } );
     await expect( page.getByText( "Link creation is paused" ) ).toBeVisible();
+    await expect( page.getByText( "The nest is empty." ) ).toHaveCount( 0 );
 
     await goToOptions( page, [ "https://www.example.org/guide" ] );
 
-    const createButton = page.getByRole( "button", { name: "Create the link" } );
+    const createButton = summaryOf( page ).getByRole( "button", { name: "Create the link" } );
     const keyField = page.getByRole( "textbox", { name: "Administrator or access key" } );
     const apply = page.getByRole( "button", { name: "Apply" } );
     const advanced = page.getByRole( "button", { name: "Webhook and MQTT broker Advanced" } );
 
-    await page.getByRole( "checkbox", { name: "I have read and accept these documents" } ).check();
-    await expect( createButton ).toBeDisabled();
+    await page.getByRole( "checkbox", { name: "I have read and accept" } ).check();
     await expect( createButton ).toHaveAccessibleDescription( "Only an administrator key can create links for now." );
     await expect( advanced ).toHaveCount( 0 );
     await expect( page.getByRole( "button", { name: "Administrator or access key" } ) ).toHaveAttribute( "aria-expanded", "true" );
-    await expect( keyField ).toBeVisible();
+    await createButton.click();
+    await expect( keyField ).toBeFocused();
 
     await keyField.fill( "not-a-key" );
     await apply.click();
-    await expect( page.getByText( /^The server does not recognize this key as an administrator or access key\./ ) ).toBeVisible();
+    await expect( page.getByText( /^This is not an administrator or access key\./ ) ).toBeVisible();
 
     await keyField.fill( accessKey );
     await apply.click();
-    await expect( page.getByText( "Your access key goes with each link and lifts the checks it was granted." ) ).toBeVisible();
-    await expect( page.getByText( "Your browser handles the anti-robot check" ) ).toHaveCount( 0 );
-    await expect( createButton ).toBeDisabled();
+    await expect( page.getByText( "It applies to every link and lifts the limits it covers." ) ).toBeVisible();
+    await expect( page.getByText( "Anti-robot check by ALTCHA, without a third-party service" ) ).toHaveCount( 0 );
+    await expect( createButton ).toHaveAccessibleDescription( "Only an administrator key can create links for now." );
     await page.getByRole( "button", { name: "Remove the key" } ).click();
 
     await keyField.fill( adminKey );
     await apply.click();
     await expect( page.getByText( "Administrator", { exact: true } ) ).toBeVisible();
-    await page.getByRole( "checkbox", { name: "Link management" } ).press( "Space" );
-    await expect( page.getByText( "You applied the administrator key, so each link gets its own new key." ) ).toBeVisible();
+    await expect( page.getByText( "With the administrator key, each link gets its own key." ) ).toBeVisible();
     await expect( page.getByRole( "radio" ) ).toHaveCount( 0 );
     await advanced.click();
     await expect( page.getByRole( "heading", { name: "Webhook", exact: true } ) ).toBeVisible();
-    await expect( createButton ).toBeEnabled();
-
     await createButton.click();
     await expect( page.getByRole( "heading", { level: 1, name: /Your link is ready/ } ) ).toBeVisible();
     expect( creations ).toEqual( [ { authorization: `Bearer ${ adminKey }`, captcha: undefined } ] );

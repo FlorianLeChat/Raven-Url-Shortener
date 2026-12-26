@@ -1,12 +1,12 @@
 <script lang="ts">
     /**
-     * Management of one link: which link it is, the alerts about its API key, the keys just issued, shown once, then its
-     * tabs, so the reader sees one part at a time: the overview with the trust, the settings with the actions, the links of its key
-     * when it has one, and the statistics. The tab chosen last stays while the administrator opens another link from
-     * the search; a link opened from the list of its key starts on its overview. Only the chosen tab is rendered, so
-     * the statistics, and the code of their charts, load when their tab opens. The administrator goes back to the
-     * search, as the back button of the browser does; the creator signs out, which forgets the key and takes the link
-     * out of the address.
+     * Management of one link: which link it is, the alerts about its API key, the keys just issued, shown once, then
+     * its tabs, so the reader sees one part at a time: the overview with the trust, the settings with the actions, the
+     * links of its key when it has one, and the statistics. The tab chosen last stays while the administrator opens
+     * another link from the search; a link opened from the list of its key starts on its overview. Only the chosen tab
+     * is rendered, so the statistics, and the code of their charts, load when their tab opens. The administrator goes
+     * back to the search, as the back button of the browser does; the creator signs out, which forgets the key and
+     * takes the link out of the address.
      *
      * @author Claude
      */
@@ -26,6 +26,7 @@
     import ManageHeader from "./ManageHeader.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
+    import Spinner from "flowbite-svelte/Spinner.svelte";
     import TabItem from "flowbite-svelte/TabItem.svelte";
     import type { ManagedLink } from "#lib/api/types.js";
     import { replaceLinkPart } from "#lib/api/manage.js";
@@ -43,6 +44,13 @@
      * @author Claude
      */
     const DAY = 86_400_000;
+
+    /**
+     * Button that leaves the link, smaller on a phone so it stays beside the title instead of taking a line of its own.
+     *
+     * @author Claude
+     */
+    const COMPACT_LEAVE = "max-sm:min-h-11 max-sm:px-3 max-sm:py-2 max-sm:text-xs";
 
     const isAdmin = $derived( manager.role === "admin" );
     const keyExpiresAt = $derived( link.options.apiKeyExpiresAt );
@@ -86,18 +94,18 @@
     };
 </script>
 
-<div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-    <div>
-        <ManageHeader keyword={m.manage_link_keyword()} title={m.manage_link_title()} lead={isAdmin ? m.manage_link_lead_admin() : m.manage_link_lead()} />
+<div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-4 max-sm:gap-x-4">
+    <div class="min-w-0 flex-1 basis-44">
+        <ManageHeader keyword={m.manage_link_keyword()} title={m.manage_link_title( { slug: link.slug } )} namesSlug />
     </div>
 
     {#if isAdmin}
-        <Button class="gap-2" color="alternative" onclick={backToSearch}>
+        <Button class={[ "shrink-0 gap-2", COMPACT_LEAVE ]} color="alternative" onclick={backToSearch}>
             <Icon name="back" />
             {m.manage_back_to_search()}
         </Button>
     {:else}
-        <Button color="alternative" onclick={() => manager.requestLeave( signOut )}>{m.manage_sign_out()}</Button>
+        <Button class={[ "shrink-0", COMPACT_LEAVE ]} color="alternative" onclick={() => manager.requestLeave( signOut )}>{m.manage_sign_out()}</Button>
     {/if}
 </div>
 
@@ -109,6 +117,7 @@
             title={m.manage_key_expiring_title( { date: formatApiDate( keyExpiresAt ) } )}
             text={m.manage_key_expiring_text( { grace: keyGrace() } )}
             label={m.manage_key_expiring_run()}
+            compact={tab !== "overview"}
             run={() => replaceLinkPart( link.id, manager.key, "api-key" )}
             ondone={( data ) => manager.update( data )}
         />
@@ -118,10 +127,10 @@
 <IssuedKeys />
 
 <Tabs
-    class="mt-6"
+    class="mt-6 max-sm:[&_button]:min-w-11"
     tabStyle="underline"
     selected={tab}
-    classes={{ active: "dark:bg-transparent", content: "mt-6 bg-transparent p-0 dark:bg-transparent" }}
+    classes={{ active: "dark:bg-transparent", content: "mt-6 min-h-dvh bg-transparent p-0 dark:bg-transparent" }}
     aria-label={m.manage_link_tabs()}
     {@attach tabKeys}
 >
@@ -148,7 +157,12 @@
     {/if}
 
     <TabItem key="statistics" title={m.manage_link_tab_statistics()} onclick={() => choose( "statistics" )}>
-        {#await import( "#lib/components/statistics/LinkStatisticsCard.svelte" ) then { default: LinkStatisticsCard }}
+        {#await import( "#lib/components/statistics/LinkStatisticsCard.svelte" )}
+            <P class="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400" role="status">
+                <Spinner size="4" color="gray" />
+                {m.statistics_loading()}
+            </P>
+        {:then { default: LinkStatisticsCard }}
             <LinkStatisticsCard {link} />
         {:catch}
             <P class="text-sm text-red-700 dark:text-red-400" role="alert">{m.common_error_network()}</P>

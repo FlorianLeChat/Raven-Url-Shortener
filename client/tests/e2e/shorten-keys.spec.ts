@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { api, test, expect, linkBody, goToOptions, fulfillError, serveCaptcha } from "./fixtures.js";
+import { api, test, expect, linkBody, summaryOf, goToOptions, fulfillError, serveCaptcha } from "./fixtures.js";
 
 /**
  * Management keys of the mocked API: the ones it issues, in order, and the one the reader already holds.
@@ -73,12 +73,11 @@ test( "Puts every link on one new key, which the first created link gets, then s
     const addresses = [ "https://www.example.org/missing", "https://www.example.org/a", "https://www.example.org/b" ];
 
     await goToOptions( page, addresses );
-    await page.getByRole( "checkbox", { name: "Link management" } ).press( "Space" );
     await page.getByRole( "textbox", { name: "Reminder email (optional)" } ).fill( "owner@example.org" );
-    await page.getByRole( "checkbox", { name: "I have read and accept these documents" } ).check();
-    await page.getByRole( "button", { name: "Create the 3 links" } ).click();
+    await page.getByRole( "checkbox", { name: "I have read and accept" } ).check();
+    await summaryOf( page ).getByRole( "button", { name: "Create the 3 links" } ).click();
 
-    await expect( page.getByText( "One management key opens all these links." ) ).toBeVisible();
+    await expect( page.getByText( "One key opens all these links." ) ).toBeVisible();
 
     await expect( page.getByText( "Your management key is shown only once." ) ).toBeVisible();
     await expect( page.getByRole( "button", { name: "Download the key (.txt)" } ) ).toBeVisible();
@@ -102,6 +101,14 @@ test( "Puts every link on one new key, which the first created link gets, then s
     await page.getByRole( "button", { name: "Show the details of link-3" } ).click();
     await expect( page.getByText( NEW_KEYS[ 0 ], { exact: true } ).last() ).toBeVisible();
     await expect( page.getByRole( "link", { name: "Manage this link: link-3 (new tab)" } ) ).toBeVisible();
+
+    const rememberAll = page.getByRole( "checkbox", { name: "Remember these links and their keys on this device" } );
+    const remembered = () => page.evaluate( () => ( JSON.parse( localStorage.getItem( "raven:remembered-links" ) ?? "[]" ) as unknown[] ).length );
+
+    await rememberAll.check();
+    expect( await remembered() ).toBe( 3 );
+    await rememberAll.uncheck();
+    expect( await remembered() ).toBe( 0 );
 } );
 
 test( "Starts another new key when the instance caps the shared one", async ( { page } ) =>
@@ -109,12 +116,11 @@ test( "Starts another new key when the instance caps the shared one", async ( { 
     const creations = await serveCreations( page, NEW_KEYS[ 0 ] );
 
     await goToOptions( page, [ "https://www.example.org/a", "https://www.example.org/b" ] );
-    await page.getByRole( "checkbox", { name: "Link management" } ).press( "Space" );
-    await page.getByRole( "checkbox", { name: "I have read and accept these documents" } ).check();
-    await page.getByRole( "button", { name: "Create the 2 links" } ).click();
+    await page.getByRole( "checkbox", { name: "I have read and accept" } ).check();
+    await summaryOf( page ).getByRole( "button", { name: "Create the 2 links" } ).click();
 
-    await expect( page.getByText( "Both links are ready and the raven is on watch." ) ).toBeVisible();
-    await expect( page.getByText( "One management key opens all these links." ) ).toHaveCount( 0 );
+    await expect( page.getByText( "The raven is on watch." ) ).toBeVisible();
+    await expect( page.getByText( "One key opens all these links." ) ).toHaveCount( 0 );
     expect( creations.map( ( creation ) => creation.key ) ).toEqual( [ undefined, NEW_KEYS[ 0 ], undefined ] );
 } );
 
@@ -166,18 +172,18 @@ test( "Checks a key the reader already holds, then puts the links on it without 
     await goToOptions( page, [ "https://www.example.org/a", "https://www.example.org/b" ] );
 
     const summary = page.getByRole( "complementary", { name: "Summary" } );
-    const createButton = page.getByRole( "button", { name: "Create the 2 links" } );
+    const createButton = summaryOf( page ).getByRole( "button", { name: "Create the 2 links" } );
     const field = page.getByRole( "textbox", { name: "Your management key" } );
     const check = page.getByRole( "button", { name: "Check", exact: true } );
     const change = page.getByRole( "button", { name: "Use another key" } );
 
-    await page.getByRole( "checkbox", { name: "I have read and accept these documents" } ).check();
-    await page.getByRole( "checkbox", { name: "Link management" } ).press( "Space" );
+    await page.getByRole( "checkbox", { name: "I have read and accept" } ).check();
     await page.getByRole( "textbox", { name: "Reminder email (optional)" } ).fill( "owner@example.org" );
     await page.getByRole( "radio", { name: "A key I already have" } ).check();
     await expect( page.getByRole( "textbox", { name: "Reminder email (optional)" } ) ).toHaveCount( 0 );
-    await expect( createButton ).toBeDisabled();
     await expect( createButton ).toHaveAccessibleDescription( "Check your management key to continue." );
+    await createButton.click();
+    await expect( field ).toBeFocused();
 
     for ( const [ key, refusal ] of [
         [ "wrong", "This key is not valid. Check it and try again." ],
@@ -192,7 +198,7 @@ test( "Checks a key the reader already holds, then puts the links on it without 
     }
 
     await field.fill( "w" );
-    await expect( field ).toHaveAccessibleDescription( /It is forgotten when you leave this form/ );
+    await expect( field ).toHaveAccessibleDescription( /Forgotten when you leave this form/ );
 
     const replaced = page.getByRole( "button", { name: "Use the key of a-slug-of-fifty-characters-for-the-spring-newsletter" } );
 
@@ -205,9 +211,9 @@ test( "Checks a key the reader already holds, then puts the links on it without 
     await field.fill( HELD_KEY );
     await field.press( "Enter" );
     await expect( change ).toBeFocused();
-    await expect( change ).toHaveAccessibleDescription( /^This key manages 12 links, .* Not enough room: it can take 1 more/ );
+    await expect( change ).toHaveAccessibleDescription( /^This key manages 12 links, .* Not enough room: this key can take 1 more/ );
     await expect( page.getByText( "This key manages 12 links, winter-sale being the latest. It expires on 14 Mar 2027, 08:16." ) ).toBeVisible();
-    await expect( page.getByText( "Not enough room: it can take 1 more." ) ).toBeVisible();
+    await expect( page.getByText( "Not enough room: this key can take 1 more." ) ).toBeVisible();
     await expect( createButton ).toHaveAccessibleDescription( "Your key has no room for all these links." );
 
     room = 88;
@@ -216,7 +222,7 @@ test( "Checks a key the reader already holds, then puts the links on it without 
     await expect( page.getByRole( "group", { name: "Or use the key of a link remembered on this device" } ).getByRole( "button" ) ).toHaveCount( 2 );
     await page.getByRole( "button", { name: "Use the key of winter-sale" } ).click();
     await expect( page.getByText( "It can take 88 more links." ) ).toBeVisible();
-    await expect( summary.getByText( "One you have" ) ).toBeVisible();
+    await expect( summary.getByText( "Your existing key" ) ).toBeVisible();
 
     await page.getByRole( "button", { name: "Webhook and MQTT broker Advanced" } ).click();
     await expect( page.getByRole( "checkbox", { name: "Webhook" } ) ).toBeDisabled();
@@ -224,7 +230,7 @@ test( "Checks a key the reader already holds, then puts the links on it without 
 
     await createButton.click();
     await expect( page.getByText( "Your links are managed with the key you chose." ) ).toBeVisible();
-    await expect( page.getByText( /A confirmation email is on its way/ ) ).toHaveCount( 0 );
+    await expect( page.getByText( /Confirm the reminders within 7 days/ ) ).toHaveCount( 0 );
     await expect( page.getByRole( "button", { name: "Download the keys (.txt)" } ) ).toHaveCount( 0 );
     await expect( page.getByText( HELD_KEY ) ).toHaveCount( 0 );
     await expect( page.getByRole( "link", { name: "Manage this link: link-1 (new tab)" } ) ).toBeVisible();
@@ -252,23 +258,22 @@ test( "Keeps the key of the submission while the links are created, and offers a
     } );
 
     await goToOptions( page, [ "https://www.example.org/a", "https://www.example.org/b" ] );
-    await page.getByRole( "checkbox", { name: "I have read and accept these documents" } ).check();
-    await page.getByRole( "checkbox", { name: "Link management" } ).press( "Space" );
+    await page.getByRole( "checkbox", { name: "I have read and accept" } ).check();
     await page.getByRole( "radio", { name: "A key I already have" } ).check();
     await page.getByRole( "textbox", { name: "Your management key" } ).fill( HELD_KEY );
     await page.getByRole( "button", { name: "Check", exact: true } ).click();
-    await page.getByRole( "button", { name: "Create the 2 links" } ).click();
+    await summaryOf( page ).getByRole( "button", { name: "Create the 2 links" } ).click();
 
-    await expect( page.getByRole( "button", { name: "Creating" } ) ).toBeVisible();
+    await expect( summaryOf( page ).getByRole( "button", { name: "Creating" } ) ).toBeVisible();
     await expect( page.getByRole( "region", { name: "Options" } ) ).toHaveAttribute( "inert" );
     answer.resolve( null );
 
-    await expect( page.getByText( "Your management key was refused." ) ).toHaveCount( 2 );
+    await expect( page.getByText( "Your management key was refused" ) ).toHaveCount( 2 );
     await page.getByRole( "button", { name: "Create with a new key" } ).first().click();
     await expect( page.getByRole( "button", { name: "Create with a new key" } ) ).toHaveCount( 1 );
     await page.getByRole( "button", { name: "Create with a new key" } ).click();
 
-    await expect( page.getByText( "One management key opens all these links." ) ).toBeVisible();
+    await expect( page.getByText( "One key opens all these links." ) ).toBeVisible();
     expect( creations.map( ( { key, options } ) => ( { key, options } ) ) ).toEqual( [
         { key: HELD_KEY, options: undefined },
         { key: HELD_KEY, options: undefined },

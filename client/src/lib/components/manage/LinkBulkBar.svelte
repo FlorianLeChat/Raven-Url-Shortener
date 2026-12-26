@@ -2,9 +2,10 @@
     /**
      * Bar above the links of the administrator's search: a box that selects the whole page and, once some links are
      * selected, the actions that take them all: enable, disable or delete. The API changes one link a request, so they
-     * go one after the other. Disabling and deleting ask once more in place, with the number of links. The outcome says
-     * how many links changed and names those the API refused, with its reason, such as a link waiting for the review of a
-     * report. It stays in view once a deletion left the page empty, and the results take the focus then.
+     * go one after the other, and the bar counts them. Disabling and deleting ask once more in place, with the number
+     * of links. The outcome says how many links changed and names those the API refused, with its reason, such as a
+     * link waiting for the review of a report. Links just disabled can be enabled again from there. The outcome stays
+     * in view once a deletion left the page empty, and the results take the focus then.
      *
      * @author Claude
      */
@@ -12,6 +13,8 @@
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import type { Link } from "#lib/api/types.js";
+    import BulkActions from "./BulkActions.svelte";
+    import { runInTurn } from "#lib/utils/bulk.js";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import ConfirmButton from "./ConfirmButton.svelte";
@@ -19,10 +22,10 @@
     import { formatNumber } from "#lib/utils/format.js";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import Checkbox from "flowbite-svelte/Checkbox.svelte";
-    import { DANGER_BUTTON } from "#lib/config/buttons.js";
+    import type { ManageResult } from "#lib/api/manage.js";
     import { manager } from "#lib/state/manager.svelte.js";
-    import { focusAfterUpdate } from "#lib/utils/browser.js";
     import { deleteLink, setLinkEnabled } from "#lib/api/manage.js";
+    import { onEscape, focusAfterUpdate } from "#lib/utils/browser.js";
 
     let {
         links,
@@ -37,13 +40,26 @@
     const questionId = `${ allId }-question`;
 
     let asked = $state<"disable" | "delete" | null>( null );
+    let bar = $state<HTMLElement | null>( null );
     let question = $state<HTMLElement | null>( null );
     let running = $state( false );
-    let outcome = $state<{ text: string; hasChanged: boolean; refusals: { reason: string; slugs: string }[] } | null>( null );
+    let progress = $state( "" );
+    let outcome = $state<{ text: string; hasChanged: boolean; undoable: Link[]; refusals: { reason: string; slugs: string }[] } | null>( null );
 
     const chosen = $derived( links.filter( ( link ) => selected.has( link.id ) ) );
     const isWholePage = $derived( chosen.length === links.length );
     const count = $derived( formatNumber( chosen.length ) );
+
+    /**
+     * Wording of each action while it runs, with the position of the link, and once done, with the number of links.
+     *
+     * @author Claude
+     */
+    const TEXTS = {
+        enable: { running: m.manage_bulk_enabling, done: m.manage_bulk_enabled },
+        delete: { running: m.manage_bulk_deleting, done: m.manage_bulk_deleted },
+        disable: { running: m.manage_bulk_disabling, done: m.manage_bulk_disabled }
+    };
 
     /**
      * Selects every link of the page, or none.
@@ -63,23 +79,26 @@
     };
 
     /**
-     * Runs an action on one link and shows the result in the list. A deleted link leaves it once the page is read again.
+     * Runs an action on one link and shows the result in the list. A deleted link leaves it once the page is read
+     * again.
      *
      * @param action Action to run.
      * @param link Link of the selection.
-     * @returns Why it was refused, or `null` once done.
+     * @returns The answer of the API.
      * @author Claude
      */
-    const apply = async ( action: BulkAction, link: Link ): Promise<string | null> =>
+    const apply = async ( action: BulkAction, link: Link ): Promise<ManageResult<Link | undefined>> =>
     {
-        const result = action === "delete"
+        const result: ManageResult<Link | undefined> = action === "delete"
             ? await deleteLink( link.id, manager.key )
             : await setLinkEnabled( link.id, manager.key, action === "enable" );
 
         if ( !result.ok )
         {
-            return result.error === "network" ? m.common_error_network() : result.error.message;
+            return result;
         }
+
+        selected.delete( link.id );
 
         if ( result.data )
         {
@@ -90,50 +109,34 @@
             manager.forgetLink( link.id );
         }
 
-        return null;
+        return result;
     };
 
     /**
-     * Runs an action on the selected links, one after the other, then tells the outcome. The links the API refused stay
-     * selected, unless the page is read again after a deletion.
+     * Runs an action on links, one after the other, then tells the outcome. The links the API refused stay
+     * selected, unless the page is read again after a deletion. Only the links that were enabled can be enabled
+     * again after a disabling: one closed before, such as after a report, stays closed.
      *
      * @param action Action to run.
+     * @param targets Links it takes, the selected ones by default.
      * @author Claude
      */
-    const run = async ( action: BulkAction ): Promise<void> =>
+    const run = async ( action: BulkAction, targets: Link[] = chosen ): Promise<void> =>
     {
-        const targets = chosen;
-        const refusals: { reason: string; slugs: string[] }[] = [];
-        let changed = 0;
+        const total = formatNumber( targets.length );
 
         running = true;
         outcome = null;
+        void tick().then( () => bar?.focus() );
 
-        for ( const link of targets )
-        {
-            const reason = await apply( action, link );
+        const { done, refusals } = await runInTurn(
+            targets,
+            ( link ) => apply( action, link ),
+            ( link ) => link.slug,
+            ( position ) => ( progress = TEXTS[ action ].running( { position: formatNumber( position ), total } ) )
+        );
 
-            if ( reason === null )
-            {
-                changed++;
-                selected.delete( link.id );
-                continue;
-            }
-
-            const known = refusals.find( ( refusal ) => refusal.reason === reason );
-
-            if ( known )
-            {
-                known.slugs.push( link.slug );
-            }
-            else
-            {
-                refusals.push( { reason, slugs: [ link.slug ] } );
-            }
-        }
-
-        const total = formatNumber( targets.length );
-        const done = formatNumber( changed );
+        const changed = done.map( ( { item } ) => item );
 
         if ( action === "delete" )
         {
@@ -143,9 +146,10 @@
         running = false;
         asked = null;
         outcome = {
-            text: action === "delete" ? m.manage_bulk_deleted( { done, total } ) : m.manage_bulk_changed( { done, total } ),
-            hasChanged: changed > 0,
-            refusals: refusals.map( ( { reason, slugs } ) => ( { reason, slugs: slugs.join( ", " ) } ) )
+            text: TEXTS[ action ].done( { done: formatNumber( changed.length ), total } ),
+            hasChanged: changed.length > 0,
+            undoable: action === "disable" ? changed.filter( ( link ) => link.enabled ) : [],
+            refusals
         };
 
         await focusAfterUpdate( links.length > 0 ? allId : resultsId );
@@ -176,6 +180,8 @@
         void focusAfterUpdate( allId );
     };
 
+    const isPinned = $derived( chosen.length > 0 || running );
+
     $effect( () =>
     {
         if ( chosen.length === 0 && !running )
@@ -185,7 +191,18 @@
     } );
 </script>
 
-<div class={[ "flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-zinc-200 px-4 py-2 dark:border-zinc-800", links.length === 0 && !outcome && "hidden" ]}>
+<div
+    bind:this={bar}
+    class={[
+        "flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-zinc-200 px-4 py-2 dark:border-zinc-800",
+        links.length === 0 && !outcome && "hidden",
+        isPinned && "sticky top-14 z-10 bg-white dark:bg-zinc-900"
+    ]}
+    data-top-bar={isPinned ? "" : undefined}
+    role="group"
+    tabindex="-1"
+    aria-label={m.manage_bulk_title()}
+>
     {#if links.length > 0}
         <Checkbox
             id={allId}
@@ -198,37 +215,17 @@
         </Checkbox>
     {/if}
 
-    {#if chosen.length > 0 && !asked}
-        <div class="flex flex-wrap items-center gap-2 sm:ms-auto" role="group" aria-label={m.manage_bulk_actions()}>
-            <span class="me-1 text-sm text-zinc-600 tabular-nums dark:text-zinc-400">{m.manage_bulk_selected( { count } )}</span>
-
-            <Button class="min-h-11 gap-1.5 sm:min-h-0" size="xs" color="alternative" disabled={running} onclick={() => void run( "enable" )}>
-                {#if running}
-                    <Spinner size="4" color="gray" />
-                {:else}
-                    <Icon name="check" class="size-3.5" />
-                {/if}
-
-                {m.manage_bulk_enable()}
-            </Button>
-
-            <Button class="min-h-11 gap-1.5 sm:min-h-0" size="xs" color="alternative" disabled={running} onclick={() => void ask( "disable" )}>
-                <Icon name="lock" class="size-3.5" />
-                {m.manage_bulk_disable()}
-            </Button>
-
-            <Button
-                class={`min-h-11 gap-1.5 sm:min-h-0 ${ DANGER_BUTTON }`}
-                size="xs"
-                color="alternative"
-                disabled={running}
-                onclick={() => void ask( "delete" )}
-            >
-                <Icon name="trash" class="size-3.5" />
-                {m.manage_bulk_delete()}
-            </Button>
-        </div>
-    {:else if asked}
+    {#if !running && chosen.length > 0 && !asked}
+        <BulkActions
+            label={m.manage_bulk_actions()}
+            {count}
+            actions={[
+                { label: m.manage_bulk_enable(), icon: "check", run: () => void run( "enable" ) },
+                { label: m.manage_bulk_disable(), icon: "lock", run: () => void ask( "disable" ) },
+                { label: m.manage_bulk_delete(), icon: "trash", destructive: true, run: () => void ask( "delete" ) }
+            ]}
+        />
+    {:else if !running && asked}
         {@const action = asked}
         <div
             class="flex flex-wrap items-center gap-2 sm:ms-auto"
@@ -236,12 +233,13 @@
             tabindex="-1"
             aria-labelledby={questionId}
             bind:this={question}
+            {@attach onEscape( cancel )}
         >
             <P class="text-sm font-medium text-zinc-950 dark:text-zinc-50" id={questionId}>
                 {action === "delete" ? m.manage_bulk_delete_question( { count } ) : m.manage_bulk_disable_question( { count } )}
             </P>
 
-            <Button class="min-h-11 sm:min-h-0" size="xs" color="alternative" disabled={running} onclick={cancel}>
+            <Button class="min-h-11 sm:min-h-0" size="xs" color="alternative" onclick={cancel}>
                 {m.common_cancel()}
             </Button>
 
@@ -256,7 +254,12 @@
     {/if}
 
     <div class="w-full empty:hidden" role="status">
-        {#if outcome}
+        {#if running}
+            <span class="flex min-h-11 items-center gap-2 text-sm text-zinc-600 tabular-nums sm:min-h-8.5 dark:text-zinc-400">
+                <Spinner size="4" color="gray" />
+                {progress}
+            </span>
+        {:else if outcome}
             <P class="flex items-start gap-1.5 text-sm text-zinc-950 dark:text-zinc-50">
                 <Icon
                     name={outcome.hasChanged ? "check" : "error"}
@@ -264,6 +267,14 @@
                 />
                 {outcome.text}
             </P>
+
+            {#if outcome.undoable.length > 0}
+                {@const disabled = outcome.undoable}
+                <Button class="mt-1.5 min-h-11 gap-1.5 sm:min-h-0" size="xs" color="alternative" onclick={() => void run( "enable", disabled )}>
+                    <Icon name="refresh" class="size-3.5" />
+                    {m.manage_bulk_enable_again()}
+                </Button>
+            {/if}
 
             {#each outcome.refusals as { reason, slugs } ( reason )}
                 <P class="mt-1 flex items-start gap-1.5 text-sm wrap-anywhere text-red-700 dark:text-red-400">

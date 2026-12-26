@@ -35,12 +35,12 @@ return [
         . 'expiresAt, maxVisits, reminderEmail.',
     'unreachable_url' => 'Cette URL est injoignable ou répond par une erreur. Vérifiez-la ou demandez à un '
         . 'administrateur une clé d\'accès qui lève cette vérification.',
-    'unsafe_url.MALWARE' => 'Cette URL est peut-être dangereuse : Google Safe Browsing la soupçonne de diffuser un '
+    'unsafe_url.MALWARE' => 'Cette URL est peut-être dangereuse : Google Safe Browsing la soupçonne de diffuser un '
         . 'logiciel malveillant.',
-    'unsafe_url.POTENTIALLY_HARMFUL_APPLICATION' => 'Cette URL est peut-être dangereuse : Google Safe Browsing la '
+    'unsafe_url.POTENTIALLY_HARMFUL_APPLICATION' => 'Cette URL est peut-être dangereuse : Google Safe Browsing la '
         . 'soupçonne de diffuser une application potentiellement dangereuse.',
-    'unsafe_url.SOCIAL_ENGINEERING' => 'Cette URL est peut-être dangereuse : Google Safe Browsing la soupçonne '
+    'unsafe_url.SOCIAL_ENGINEERING' => 'Cette URL est peut-être dangereuse : Google Safe Browsing la soupçonne '
         . 'd\'hameçonnage.',
-    'unsafe_url.UNWANTED_SOFTWARE' => 'Cette URL est peut-être dangereuse : Google Safe Browsing la soupçonne de '
+    'unsafe_url.UNWANTED_SOFTWARE' => 'Cette URL est peut-être dangereuse : Google Safe Browsing la soupçonne de '
         . 'diffuser un logiciel indésirable.'
 ];

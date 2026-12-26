@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { API_URL } from "./environment.js";
-import { test as base, expect, type Page, type Route } from "@playwright/test";
+import { test as base, expect, type Page, type Route, type Locator } from "@playwright/test";
 
 /**
  * Identifier of the link every mocked answer describes.
@@ -8,6 +8,13 @@ import { test as base, expect, type Page, type Route } from "@playwright/test";
  * @author Claude
  */
 export const LINK_ID = "0193b6a0-0000-7000-8000-000000000000";
+
+/**
+ * Stars an empty field shows for a saved secret, which the API never sends back.
+ *
+ * @author Claude
+ */
+export const SAVED_SECRET = "************";
 
 /**
  * Destination of the mocked links, answered by `serveTarget()`.
@@ -342,11 +349,47 @@ export const goToOptions = async ( page: Page, addresses: string[] ) =>
 };
 
 /**
+ * Summary of the options, which holds the main create button: on a narrow screen a bar pinned to the bottom holds
+ * another one.
+ *
+ * @param page Page of the test.
+ * @author Claude
+ */
+export const summaryOf = ( page: Page ): Locator => page.getByRole( "complementary", { name: "Summary" } );
+
+/**
+ * Opens a section of the settings of the instance, which shows one at a time.
+ *
+ * @param page Page of the test.
+ * @param section Title of the section.
+ * @author Claude
+ */
+export const openSettings = async ( page: Page, section: string ): Promise<void> =>
+{
+    const choice = page.getByRole( "combobox", { name: "Section", exact: true } );
+    const entries = page.getByRole( "navigation", { name: "Go to a section of the settings" } );
+
+    await choice.or( entries ).first().waitFor();
+
+    if ( await choice.isVisible() )
+    {
+        await choice.selectOption( { label: section } );
+    }
+    else
+    {
+        await entries.getByRole( "link", { name: section } ).click();
+    }
+
+    await expect( page.getByRole( "heading", { name: section, exact: true } ).first() ).toBeFocused();
+};
+
+/**
  * Test of the suite: any request to another host than the site that no `page.route()` answers is aborted, and fails
  * the test once it ends, so no spec ever reaches a real server and a missing mock names itself.
  * The features of the instance, which the shortener reads on every visit, answer an open instance unless a spec
  * routes `GET /v1/instance` itself: a route of the page wins over one of the context. In the same way, no report and
- * no trust request waits for the administrator, whose page reads both lists as soon as they sign in.
+ * no trust request waits for the administrator, whose page reads both lists as soon as they sign in, and a link has
+ * its visits, which its overview reads.
  *
  * @author Claude
  */
@@ -362,6 +405,7 @@ export const test = base.extend<{ isolateNetwork: undefined }>( {
             await route.abort( "blockedbyclient" );
         } );
         await context.route( api( "/v1/instance" ), ( route ) => route.fulfill( { json: instanceBody() } ) );
+        await context.route( `${ api( "/v1/link/*/statistics" ) }?*`, ( route ) => route.fulfill( { json: visitStatistics( 365 ) } ) );
         await context.route( `${ api( "/v1/report" ) }?*`, ( route ) => route.fulfill( { json: pageBody( [] ) } ) );
         await context.route( `${ api( "/v1/trust-request" ) }?*`, ( route ) => route.fulfill( { json: pageBody( [] ) } ) );
 

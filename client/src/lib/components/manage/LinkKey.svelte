@@ -1,6 +1,6 @@
 <script lang="ts">
     /**
-     * Key tab of a managed link: every link its API key manages, twenty a page, then, for the creator, the form that
+     * Key tab of a managed link: every link its API key manages, twenty a page, then the settings of the key (see KeySettings) and, for the creator, the form that
      * attaches another link to it. Each row opens a link or detaches it (see KeyLinkRow); the key a detachment issues
      * shows above the tabs. The administrator, who does not hold the key, reads the links and detaches them but gets
      * no form, since an attachment proves both keys.
@@ -14,6 +14,7 @@
     import AttachForm from "./AttachForm.svelte";
     import KeyLinkRow from "./KeyLinkRow.svelte";
     import PageFooter from "./PageFooter.svelte";
+    import KeySettings from "./KeySettings.svelte";
     import * as m from "#lib/locales/messages.js";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
@@ -206,6 +207,8 @@
             </P>
         {/if}
     </section>
+
+    <KeySettings {link} />
 
     {#if manager.role === "owner"}
         <AttachForm onattach={() => load( 1 )} />

@@ -32,6 +32,13 @@ export const CAPABILITIES: Capability[] = [
 ];
 
 /**
+ * Capability of the administrators, which covers all the others.
+ *
+ * @author Claude
+ */
+export const ADMIN_CAPABILITY = "admin";
+
+/**
  * Label of a capability, or its raw name when the API sends one the site does not know yet.
  *
  * @param value Name of the capability, as the API sends it.

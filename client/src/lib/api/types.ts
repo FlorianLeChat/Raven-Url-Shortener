@@ -193,7 +193,8 @@ export type TrustRequest = TrustRequestSummary & {
 /**
  * Report with its link, as `GET /v1/report` lists it to the administrators: sent by a visitor, or opened by the daily
  * Safe Browsing check, which leaves no address. `suspectedUrl` is the target address at the time of the report, which the
- * creator may have changed since, or null on an older report.
+ * creator may have changed since, or null on an older report. `totalVisits` counts every visit the statistics keep of the
+ * link, and is missing from the answer to a decision.
  *
  * @author Claude
  */
@@ -201,6 +202,7 @@ export type LinkReport = TrustRequest & {
     email: string | null;
     suspectedUrl: string | null;
     source: "visitor" | "safe_browsing";
+    totalVisits?: number;
 };
 
 /**
@@ -239,11 +241,26 @@ export type Page<T> = {
 };
 
 /**
+ * Order of the links the search of the administrators answers, empty for the most recent first.
+ *
+ * @author Claude
+ */
+export type LinkSort = "" | "oldest" | "visits";
+
+/**
+ * Link found by the search of the administrators, with every visit the statistics keep of it: `options.visits` only
+ * counts under a visit limit.
+ *
+ * @author Claude
+ */
+export type FoundLink = Link & { totalVisits: number };
+
+/**
  * Page of links answered by the search of the administrators, `GET /v1/link`.
  *
  * @author Claude
  */
-export type LinkPage = Page<Link>;
+export type LinkPage = Page<FoundLink>;
 
 /**
  * Field of a link `PATCH /v1/link/{identifier}` changes.

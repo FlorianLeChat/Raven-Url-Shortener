@@ -10,7 +10,8 @@
      * Nothing shows but a spinner and its line until the API answers: an API that cannot be reached leaves nothing to
      * set up, and an instance already set up has nothing to do here, so in both cases a notice takes the place of the
      * steps (see `SetupNotice`). Once the key is issued, the instance counts as set up for the rest of the visit, and
-     * the guard of the layout stops sending pages here. Until the operator saved the key, a navigation to
+     * the guard of the layout stops sending pages here. Features or settings changed and not sent yet ask before the
+     * operator leaves for another page. Until the operator saved the key, a navigation to
      * another page is cancelled and the reason shows beside the finish button: the key is never shown again. Closing
      * or reloading the tab opens the dialog of the browser meanwhile, as on the results of the shortener.
      *
@@ -30,7 +31,9 @@
     import { readFieldErrors } from "#lib/utils/settings.js";
     import SetupFeaturesStep from "./SetupFeaturesStep.svelte";
     import SetupSettingsStep from "./SetupSettingsStep.svelte";
+    import { DEFAULT_FEATURES } from "#lib/config/features.js";
     import { DEFAULT_SETTINGS } from "#lib/config/settings.js";
+    import LeaveDialog from "#lib/components/ui/LeaveDialog.svelte";
     import StepHeader from "#lib/components/shortener/StepHeader.svelte";
     import { setUpInstance, checkSetupToken } from "#lib/api/instance.js";
     import type { InstanceFeatures, InstanceSettingsInput } from "#lib/api/types.js";
@@ -41,7 +44,7 @@
 
     let step = $state<SetupStep>( "token" );
     let token = $state( "" );
-    let features = $state<InstanceFeatures>( { linkCreation: true, webhooks: true, mqtt: true, expiration: true } );
+    let features = $state<InstanceFeatures>( { ...DEFAULT_FEATURES } );
     let settings = $state<InstanceSettingsInput>( structuredClone( DEFAULT_SETTINGS ) );
     let saving = $state( false );
     let checking = $state( false );
@@ -51,7 +54,12 @@
     let apiKey = $state( "" );
     let saved = $state( false );
     let blocked = $state( false );
+    let siteUrl = $state( "" );
 
+    let pendingLeave = $state<( () => void ) | null>( null );
+
+    const pristine = $derived( JSON.stringify( [ DEFAULT_FEATURES, { ...DEFAULT_SETTINGS, frontendUrl: siteUrl } ] ) );
+    const hasUnsent = $derived( apiKey === "" && step !== "token" && JSON.stringify( [ features, settings ] ) !== pristine );
     const holdsKey = $derived( apiKey !== "" && !saved );
 
     const titles: Record<SetupStep, { title: () => string; lead: () => string }> = {
@@ -66,7 +74,8 @@
 
     onMount( () =>
     {
-        settings.frontendUrl = new URL( resolve( "/" ), location.href ).href.replace( TRAILING_SLASH, "" );
+        siteUrl = new URL( resolve( "/" ), location.href ).href.replace( TRAILING_SLASH, "" );
+        settings.frontendUrl = siteUrl;
 
         void access.load();
     } );
@@ -148,15 +157,22 @@
     };
 
     /**
-     * Leaves the setup for the home page once the key is saved.
+     * Leaves the setup for the management page, which the new key opens, once it is saved.
      *
      * @author Claude
      */
     const finish = async (): Promise<void> =>
     {
-        await goto( resolve( "/" ) );
+        await goto( resolve( "/manage" ) );
     };
 </script>
+
+<LeaveDialog
+    title={m.manage_leave_changes_title()}
+    text={m.manage_leave_changes_text()}
+    hasUnsaved={hasUnsent}
+    bind:pending={pendingLeave}
+/>
 
 {#if access.unavailable}
     <SetupNotice kind="unavailable" onretry={() => void access.load()} />

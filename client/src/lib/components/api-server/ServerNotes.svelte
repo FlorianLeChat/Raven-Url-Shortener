@@ -4,7 +4,8 @@
      * what changes once connected. Each value carries the name of its setting, as the settings of the instance print
      * it. Once the server answers, only the value that may still be missing stays. The addresses depend on the host
      * serving the site, so they are read once mounted: the origin the browser announces, and the address of the website
-     * with its path.
+     * with its path. On a wide screen what the server needs comes under the form and what changes beside it, in the grid
+     * of the page.
      *
      * @author Claude
      */
@@ -45,8 +46,8 @@
     } );
 </script>
 
-<div class="mt-12 grid max-w-4xl gap-10 md:grid-cols-2 md:gap-12">
-    <section>
+<div class="contents">
+    <section class="max-w-reading">
         <Heading class="text-xl font-semibold text-zinc-950 dark:text-zinc-50" tag="h2">{m.server_needs_title()}</Heading>
 
         <List class="mt-3 grid grid-cols-[minmax(0,1fr)] gap-4 ps-5 text-zinc-700 dark:text-zinc-300" position="outside">
@@ -80,7 +81,7 @@
         </A>
     </section>
 
-    <section>
+    <section class="max-w-reading lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <Heading class="text-xl font-semibold text-zinc-950 dark:text-zinc-50" tag="h2">{m.server_effects_title()}</Heading>
 
         <List class="mt-3 grid gap-4 ps-5 text-zinc-700 dark:text-zinc-300" position="outside">

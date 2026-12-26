@@ -7,6 +7,7 @@ namespace App\Domain\Report\Port;
 use App\Domain\Link\Entity\Link;
 use App\Domain\Report\Entity\Report;
 use App\Domain\Report\Enum\ReportStatus;
+use App\Domain\Report\ValueObject\ListedReport;
 
 /**
  * Storage of the reports.
@@ -31,10 +32,10 @@ interface ReportRepository
     public function hasAccepted(Link $link): bool;
 
     /**
-     * Lists the reports of the status with their link, every report when none is given, the oldest first, from the
+     * Lists the reports of the status with their link and its visits, every report when none is given, the oldest first, from the
      *  offset.
      *
-     * @return Report[]
+     * @return ListedReport[]
      *
      * @author Claude
      */

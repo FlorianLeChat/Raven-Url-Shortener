@@ -3,9 +3,9 @@
      * Language menu of the header: a globe button naming the language the page is written in, which opens a Flowbite
      * dropdown listing every language in its own words, each marked with its `lang` so a screen reader pronounces it
      * right, and the current one checked. Below `lg` the button keeps the globe alone, a 44px touch target, and its
-     * accessible name still starts with the visible text where there is one (WCAG 2.5.3). Choosing a language
-     * rewrites the page in place, through the language state, so nothing the reader typed is lost. The menu opens without
-     * the fade of Flowbite: in the sticky header, after the crossfade of a theme switch, it crashes the page in WebKit.
+     * accessible name still starts with the visible text where there is one (WCAG 2.5.3). Choosing a language rewrites
+     * the page in place, through the language state, so nothing the reader typed is lost. The menu opens without the
+     * fade of Flowbite: in the sticky header, after the crossfade of a theme switch, it crashes the page in WebKit.
      *
      * @author Claude
      */
@@ -53,6 +53,7 @@
         size="sm"
         color="light"
         aria-label={m.header_locale_label( { language: currentName } )}
+        aria-haspopup="dialog"
         aria-expanded={menu.isOpen}
         onclick={menu.toggle}
     >

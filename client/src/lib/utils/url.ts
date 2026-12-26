@@ -4,6 +4,8 @@ const MAX_URL_LENGTH = 2048;
 const SCHEME_PATTERN = /^https?:\/\//i;
 const BARE_HOST_PATTERN = /^[^\s/:?#@]+\.[^\s/:?#@.]+(?::\d+)?(?:[/?#]\S*)?$/;
 const BLANKS = /\s+/;
+const TRAILING_PUNCTUATION = /[,;.]+$/;
+const ADDRESS_MARK = /[/.]|:\d/;
 const ANY_SCHEME_PATTERN = /^[a-z][a-z\d+.-]*:/i;
 const HTTP_PROTOCOLS = [ "http:", "https:" ];
 
@@ -127,14 +129,35 @@ export const completeScheme = ( value: string ): string =>
 };
 
 /**
- * Splits pasted text into its addresses, each with its scheme: one per line, or apart from the next one by a space,
- * which no address holds.
+ * Splits a line into its addresses, apart from each other by a space, which no address holds. The plain words and the
+ * punctuation around them are left out, so a sentence gives the addresses it holds. A line without any address stays
+ * whole, for the reader to fix in one place.
+ *
+ * @param line Line of a text, without blanks around it.
+ * @author Claude
+ */
+const splitLine = ( line: string ): string[] =>
+{
+    const words = line.split( BLANKS );
+
+    if ( words.length === 1 )
+    {
+        return [ completeScheme( line ) ];
+    }
+
+    const addresses = words.map( ( word ) => completeScheme( word.replace( TRAILING_PUNCTUATION, "" ) ) );
+
+    return addresses.some( isHttpUrl ) ? addresses.filter( ( word ) => ADDRESS_MARK.test( word ) ) : [ line ];
+};
+
+/**
+ * Splits pasted text into its addresses, each with its scheme: one per line, or several on a line.
  *
  * @param text Text pasted or typed in the address field.
  * @author Claude
  */
 export const splitAddresses = ( text: string ): string[] =>
-    text.split( BLANKS ).map( completeScheme ).filter( ( line ) => line !== "" );
+    text.split( "\n" ).map( ( line ) => line.trim() ).filter( ( line ) => line !== "" ).flatMap( splitLine );
 
 /**
  * Returns the host name of an address for compact displays, or the address itself when it cannot be parsed.

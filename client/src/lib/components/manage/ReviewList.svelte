@@ -1,8 +1,9 @@
 <script lang="ts">
     /**
-     * One kind of review, the reports or the trust requests: its title with the number waiting, then a row each, by page.
-     * Once a row is reviewed it goes away, so the title takes the focus and a line under it tells the outcome, and the next
-     * items of the queue move up.
+     * One kind of review, the reports or the trust requests: its title with the number waiting, then a row each, by
+     * page. Once a row is reviewed it goes away, so the title takes the focus and a line under it tells the outcome,
+     * and the next items of the queue move up. From two rows, a bar above them takes one decision on several at once
+     * (see ReviewBulkBar): the line then counts them and names the links the API refused, with its reason.
      *
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
      *
@@ -12,10 +13,13 @@
     import ReviewRow from "./ReviewRow.svelte";
     import PageFooter from "./PageFooter.svelte";
     import * as m from "#lib/locales/messages.js";
+    import { SvelteSet } from "svelte/reactivity";
     import Badge from "flowbite-svelte/Badge.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
+    import ReviewBulkBar from "./ReviewBulkBar.svelte";
     import { formatNumber } from "#lib/utils/format.js";
     import Heading from "flowbite-svelte/Heading.svelte";
+    import type { BulkOutcome } from "#lib/utils/bulk.js";
     import { NEUTRAL_BADGE } from "#lib/config/badges.js";
     import type { ManageResult } from "#lib/api/manage.js";
     import { manager } from "#lib/state/manager.svelte.js";
@@ -45,7 +49,10 @@
 
     const hasOtherPages = $derived( page.total > page.items.length );
 
-    let outcome = $state<{ text: string; failed: boolean } | null>( null );
+    let outcome = $state<{ text: string; failed: boolean; refusals?: { reason: string; slugs: string }[] } | null>( null );
+    let running = $state( false );
+
+    const selected = new SvelteSet<string>();
 
     /**
      * Takes the reviewed row out of the queue, tells its outcome, then reads the page again when others follow it.
@@ -64,6 +71,38 @@
         {
             await onread( page.page );
         }
+    };
+
+    /**
+     * Takes the items reviewed at once out of the queue, reads the page again when others follow them or some were
+     * refused, then tells the outcome.
+     *
+     * @param result Items reviewed and refusals.
+     * @param decision Decision taken.
+     * @param total Number of items selected.
+     * @author Claude
+     */
+    const closeAll = async (
+        result: BulkOutcome<TrustRequest | LinkReport, TrustRequest>,
+        decision: ReviewDecision,
+        total: number
+    ): Promise<void> =>
+    {
+        const { done, refusals } = result;
+
+        done.forEach( ( { data } ) => manager.closeReview( data.id, data.link ) );
+
+        if ( hasOtherPages || refusals.length > 0 )
+        {
+            await onread( page.page );
+        }
+
+        outcome = {
+            text: decision.bulk.done( { done: formatNumber( done.length ), total: formatNumber( total ) } ),
+            failed: done.length === 0,
+            refusals
+        };
+        await focusAfterUpdate( titleId );
     };
 
     /**
@@ -104,18 +143,30 @@
                     />
                     {outcome.text}
                 </P>
+
+                {#each outcome.refusals ?? [] as { reason, slugs } ( reason )}
+                    <P class="mt-1 flex items-start gap-1.5 text-sm wrap-anywhere text-red-700 dark:text-red-400">
+                        <Icon name="error" class="mt-0.5 size-3.5 shrink-0" />
+                        {m.manage_bulk_refused( { slugs, reason } )}
+                    </P>
+                {/each}
             {/if}
         </div>
     </div>
 
+    {#if page.items.length > 1 || running}
+        <ReviewBulkBar items={page.items} {selected} {decisions} bind:running {review} ondone={closeAll} />
+    {/if}
+
     {#if page.items.length === 0}
         <P class="px-4 py-6 text-zinc-600 dark:text-zinc-400">{hasOtherPages ? m.manage_reviews_loading() : empty}</P>
     {:else}
-        <ul class="divide-y divide-zinc-200 dark:divide-zinc-800">
+        <ul class={[ "divide-y divide-zinc-200 dark:divide-zinc-800", running && "opacity-60" ]} inert={running}>
             {#each page.items as item ( item.id )}
                 <ReviewRow
                     {item}
                     {decisions}
+                    selected={page.items.length > 1 ? selected : null}
                     review={( decision ) => review( item.id, decision )}
                     ondone={close}
                     onstale={refresh}
@@ -127,7 +178,7 @@
     {#if hasOtherPages}
         <PageFooter
             results={page}
-            disabled={loading}
+            disabled={loading || running}
             countsLinks={false}
             onturn={( pageNumber ) => void onread( pageNumber )}
         />

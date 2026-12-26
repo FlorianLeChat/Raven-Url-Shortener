@@ -14,7 +14,7 @@
     import { formatDay } from "#lib/utils/format.js";
     import Checkbox from "flowbite-svelte/Checkbox.svelte";
     import { consent } from "#lib/state/consent.svelte.js";
-    import { LEGAL_VERSION, LEGAL_DOCUMENTS } from "#lib/config/legal.js";
+    import { CONSENT_ID, LEGAL_VERSION, LEGAL_DOCUMENTS } from "#lib/config/legal.js";
 
     const documentsId = $props.id();
 
@@ -26,8 +26,9 @@
 
 <div class="grid gap-1">
     <Checkbox
+        id={CONSENT_ID}
         class="mt-0.5 shrink-0"
-        classes={{ div: "items-start font-normal text-zinc-950 dark:text-zinc-50" }}
+        classes={{ div: "min-h-6 items-start font-normal text-zinc-950 dark:text-zinc-50" }}
         aria-describedby={documentsId}
         bind:checked={() => consent.accepted, ( accepted ) => consent.set( accepted )}
     >
@@ -43,11 +44,11 @@
         {/if}
     </Checkbox>
 
-    <ul id={documentsId} class="flex flex-wrap gap-x-3 ps-6 text-xs">
+    <ul id={documentsId} class="flex flex-wrap gap-x-3 ps-6 text-xs max-sm:-mt-3">
         {#each LEGAL_DOCUMENTS as document ( document.path )}
             <li>
                 <A class="inline-flex min-h-11 items-center text-primary-700 sm:min-h-6 dark:text-primary-400" href={document.path}>
-                    {document.label()}
+                    {document.shortLabel()}
                 </A>
             </li>
         {/each}

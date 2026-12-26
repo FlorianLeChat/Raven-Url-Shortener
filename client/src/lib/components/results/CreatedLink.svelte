@@ -3,15 +3,16 @@
      * One created link: the short link and its target, the rules it follows, its copy and share buttons, and a details
      * panel with its QR code, its API key and its webhook secret. The panel of the first link starts open so the
      * secrets shown only once are in view. A link held by a server the reader hosts ends on the name of that server,
-     * muted like the prefix. Both links open in a new tab, so following one never closes the page holding
-     * those secrets. The short link prefix depends on the host serving the site, so it is read once mounted. Both links
-     * are 24px tall, the smallest target WCAG 2.2 allows, since one sits right under the other. The expand button is
-     * 34px square, the height of the xs text buttons beside it. A link sharing a new API key shows it like the first
-     * one, though only the answer creating that one carried it. A link with an API key offers its management page in a
-     * new tab, the slug filled in from the address: the key never goes into an address, so the reader pastes it there,
-     * and the results stay open behind. Once this device remembers the link, when the reader ticks it below the key,
-     * that page opens it at once. A link that joined a key the reader holds offers the same page, without showing
-     * that key.
+     * muted like the prefix. Both links open in a new tab, so following one never closes the page holding those
+     * secrets. The short link prefix depends on the host serving the site, so it is read once mounted. Both links are
+     * 24px tall, the smallest target WCAG 2.2 allows, since one sits right under the other, and 44px on a phone, where
+     * the target address wraps instead of being cut. The expand button is 34px square, the height of the xs text
+     * buttons beside it. A link sharing a new API key shows it like the first one, though only the answer creating that
+     * one carried it. A link with an API key offers its management page in a new tab, which opens the link at once:
+     * this tab hands it the key, never through an address (see `openWithKey`), and the results stay open behind. A link
+     * that joined a key the reader holds offers the same page, without showing that key, which the reader types there.
+     * The only link created (`isOnly`) is what the reader came for: its copy button names the link, and is the primary
+     * one of the page (`isMain`) unless secrets are left to save.
      *
      * @author Claude
      */
@@ -27,6 +28,7 @@
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import { NEUTRAL_BADGE } from "#lib/config/badges.js";
+    import { openWithKey } from "#lib/utils/key-handover.js";
     import { remembered } from "#lib/state/remembered.svelte.js";
     import CopyButton from "#lib/components/ui/CopyButton.svelte";
     import NewTabMark from "#lib/components/ui/NewTabMark.svelte";
@@ -39,8 +41,20 @@
         link,
         apiKey,
         joined = false,
-        open = false
-    }: { id: string; link: Link; apiKey: string | null; joined?: boolean; open?: boolean } = $props();
+        isOneOfMany = false,
+        open = false,
+        isOnly = false,
+        isMain = false
+    }: {
+        id: string;
+        link: Link;
+        apiKey: string | null;
+        joined?: boolean;
+        isOneOfMany?: boolean;
+        open?: boolean;
+        isOnly?: boolean;
+        isMain?: boolean;
+    } = $props();
 
     let expanded = $derived( open );
     let prefix = $state( "/redirect/" );
@@ -72,6 +86,24 @@
         }
     };
 
+    /**
+     * Opens the management page in a new tab, signed in with the key of the link. A click that asks the browser for
+     * something else, such as a new window, and a link whose key is not here follow the address, which asks for the
+     * key.
+     *
+     * @param event Click on the button.
+     * @author Claude
+     */
+    const manage = ( event: MouseEvent ): void =>
+    {
+        const isPlain = !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+
+        if ( isPlain && apiKey && openWithKey( manageUrl, apiKey ) )
+        {
+            event.preventDefault();
+        }
+    };
+
     const facts = $derived( [
         options.passwordProtected ? m.common_password() : null,
         options.maxVisits === null
@@ -88,11 +120,11 @@
 </script>
 
 <li class="border-b md:col-span-full md:grid md:grid-cols-subgrid border-zinc-200 px-4 py-3 last:border-b-0 dark:border-zinc-800">
-    <div class="grid items-center gap-3 md:col-span-full md:grid-cols-subgrid">
+    <div class="grid grid-cols-[minmax(0,1fr)] items-center gap-3 md:col-span-full md:grid-cols-subgrid">
         <div class="min-w-0">
             <a
                 {id}
-                class="inline-block py-0.5 font-mono max-sm:py-2 font-medium wrap-anywhere text-primary-700 hover:underline dark:text-primary-400"
+                class="inline-block py-0.5 font-mono font-medium max-sm:py-2.5 wrap-anywhere text-primary-700 hover:underline dark:text-primary-400"
                 href={url}
                 target="_blank"
                 rel="external noopener noreferrer"
@@ -102,15 +134,16 @@
 
             {#if isSafeTarget}
                 <a
-                    class="block truncate py-0.5 text-sm text-zinc-600 hover:underline dark:text-zinc-400"
+                    class="block truncate py-0.5 text-sm text-zinc-600 hover:underline max-sm:py-3 max-sm:wrap-anywhere max-sm:whitespace-normal dark:text-zinc-400"
                     href={link.url}
+                    title={link.url}
                     target="_blank"
                     rel="external noopener noreferrer"
                 >
                     {link.url}
                 </a>
             {:else}
-                <span class="block truncate py-0.5 text-sm text-zinc-600 dark:text-zinc-400">{link.url}</span>
+                <span class="block truncate py-0.5 text-sm text-zinc-600 max-sm:wrap-anywhere max-sm:whitespace-normal dark:text-zinc-400" title={link.url}>{link.url}</span>
             {/if}
         </div>
 
@@ -124,8 +157,13 @@
             {/each}
         </div>
 
-        <div class="flex gap-1.5 md:justify-end">
-            <CopyButton text={url} label={m.common_copy()} name={m.common_named_action( { action: m.common_copy(), name: link.slug } )} />
+        <div class="flex gap-1.5 max-md:flex-wrap md:justify-end">
+            <CopyButton
+                text={url}
+                label={isOnly ? m.results_copy_link() : m.common_copy()}
+                color={isMain ? "primary" : "alternative"}
+                name={m.common_named_action( { action: isOnly ? m.results_copy_link() : m.common_copy(), name: link.slug } )}
+            />
 
             <ShareMenu {url} slug={link.slug} />
 
@@ -135,7 +173,7 @@
                 color="alternative"
                 onclick={() => ( expanded = !expanded )}
                 aria-expanded={expanded}
-                aria-controls={detailsId}
+                aria-controls={expanded ? detailsId : undefined}
                 aria-label={expanded ? m.results_details_hide( { slug: link.slug } ) : m.results_details_show( { slug: link.slug } )}
             >
                 <Icon name={expanded ? "chevronUp" : "chevronDown"} />
@@ -150,7 +188,7 @@
         >
             <QrCode {url} slug={link.slug} />
 
-            <div class="grid content-start gap-3">
+            <div class="grid grid-cols-[minmax(0,1fr)] content-start gap-3">
                 {#if apiKey || options.webhook?.secret}
                     <dl class="grid gap-2">
                         {#if apiKey}
@@ -163,7 +201,7 @@
                     </dl>
                 {/if}
 
-                {#if apiKey}
+                {#if apiKey && !isOneOfMany}
                     <RememberKey bind:checked={() => isRemembered, remember} />
                 {/if}
 
@@ -176,6 +214,7 @@
                             href={manageUrl}
                             target="_blank"
                             rel="noopener"
+                            onclick={manage}
                             aria-label={m.results_manage_label( { slug: link.slug } )}
                         >
                             <Icon name="key" class="size-3.5" />
@@ -183,7 +222,7 @@
                             <NewTabMark />
                         </Button>
 
-                        <span class="text-xs text-zinc-600 dark:text-zinc-400">{isRemembered ? m.results_manage_help_remembered() : m.results_manage_help()}</span>
+                        <span class="text-xs text-zinc-600 dark:text-zinc-400">{apiKey ? m.results_manage_help_signed_in() : m.results_manage_help()}</span>
                     </div>
                 {/if}
             </div>

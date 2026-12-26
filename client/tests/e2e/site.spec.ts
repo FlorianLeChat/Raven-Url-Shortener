@@ -9,11 +9,11 @@ import { api, test, expect, instanceBody } from "./fixtures.js";
 const MIN_TARGET_SIZE = 24;
 
 /**
- * Titles of the legal documents the footer links to, in its order.
+ * Legal documents the footer links to, in its order: the short name of the link, then the title of the page.
  *
  * @author Claude
  */
-const LEGAL_PAGES = [ "Legal notice", "Terms of use", "Privacy policy" ];
+const LEGAL_PAGES = [ [ "Legal notice", "Legal notice" ], [ "Terms", "Terms of use" ], [ "Privacy", "Privacy policy" ] ];
 
 test( "Presents the home page, its header and its footer, then leads to the shortener", async ( { page, isMobile } ) =>
 {
@@ -39,13 +39,13 @@ test( "Presents the home page, its header and its footer, then leads to the shor
     await expect( page.getByRole( "link", { name: "Skip to content" } ) ).toHaveAttribute( "href", "#content" );
     await expect( page.getByRole( "heading", { level: 1, name: "Short links watched by a raven, without a single cookie" } ) )
         .toBeVisible();
-    await expect( page.getByRole( "heading", { name: "Here's what the raven can do for you" } ) ).toBeVisible();
+    await expect( page.getByRole( "heading", { name: "What the raven can do" } ) ).toBeVisible();
 
     const footer = page.getByRole( "contentinfo" );
     const authorLink = footer.getByRole( "link", { name: "Florian Trayon" } );
 
-    await expect( footer.getByText( "All rights reserved." ) ).toBeVisible();
-    await expect( footer.getByText( "Version 1.2.3." ) ).toBeVisible();
+    await expect( footer.getByText( /^© \d{4} Raven Url Shortener/ ) ).toBeVisible();
+    await expect( footer.getByText( "1.2.3", { exact: true } ) ).toBeVisible();
     expect( trackers ).toEqual( [ "https://stats.raven.test/script.js" ] );
 
     const masked = await page.evaluate( () =>
@@ -59,7 +59,6 @@ test( "Presents the home page, its header and its footer, then leads to the shor
     } );
 
     expect( masked ).toEqual( { url: `${ new URL( page.url() ).origin }/redirect/[identifier]`, referrer: "https://www.linkedin.com/" } );
-    await expect( footer.getByRole( "link", { name: "ALTCHA" } ) ).toHaveCount( 0 );
     await expect( authorLink ).toHaveAttribute( "href", "https://www.florian-trayon.fr/" );
     await expect( authorLink ).toHaveAttribute( "rel", "external noopener noreferrer author" );
 
@@ -81,11 +80,15 @@ test( "Presents the home page, its header and its footer, then leads to the shor
         await expect( navigation ).toBeHidden();
     }
 
-    await page.getByRole( "main" ).getByRole( "link", { name: "Shorten links" } ).click();
+    const field = page.getByLabel( "One or more addresses" );
+
+    await field.fill( "example.org/one example.org/two" );
+    await field.press( "Enter" );
     await expect( page ).toHaveURL( /\/shorten$/ );
     await expect( page ).toHaveTitle( "Shorten links · Raven Url Shortener" );
     await expect( page.getByRole( "heading", { level: 1, name: "Shorten links" } ) ).toBeVisible();
-    await expect( footer.getByRole( "link", { name: "ALTCHA" } ) ).toHaveAttribute( "target", "_blank" );
+    await expect( page.getByLabel( "Address 1", { exact: true } ) ).toHaveValue( "https://example.org/one" );
+    await expect( page.getByLabel( "Address 2", { exact: true } ) ).toHaveValue( "https://example.org/two" );
 
     if ( !isMobile )
     {
@@ -101,15 +104,28 @@ test( "Presents the home page, its header and its footer, then leads to the shor
     }
 } );
 
+test( "Keeps the header on one row, its five controls included, on the narrowest phones", async ( { page } ) =>
+{
+    for ( const width of [ 320, 375, 412 ] )
+    {
+        await page.setViewportSize( { width, height: 700 } );
+        await page.goto( "/", { waitUntil: "networkidle" } );
+
+        const box = await page.getByRole( "banner" ).boundingBox();
+
+        expect( box?.height ).toBeLessThan( 60 );
+    }
+} );
+
 test( "Opens each legal document from the footer, under a header that stays in view", async ( { page } ) =>
 {
     await page.goto( "/", { waitUntil: "networkidle" } );
 
-    const legalLinks = page.getByRole( "navigation", { name: "Reports and legal links" } );
+    const legalLinks = page.getByRole( "navigation", { name: "Help, reports and legal links" } );
 
-    for ( const title of LEGAL_PAGES )
+    for ( const [ name, title ] of LEGAL_PAGES )
     {
-        const link = legalLinks.getByRole( "link", { name: title } );
+        const link = legalLinks.getByRole( "link", { name, exact: true } );
 
         expect( Math.round( ( await link.boundingBox() )?.height ?? 0 ) ).toBeGreaterThanOrEqual( MIN_TARGET_SIZE );
         await link.click();
@@ -124,6 +140,69 @@ test( "Opens each legal document from the footer, under a header that stays in v
 
     await page.getByRole( "link", { name: "Raven Url Shortener" } ).click();
     await expect( page ).toHaveTitle( "Raven Url Shortener" );
+} );
+
+test( "Answers the questions of the visitors and the creators, with the durations and the contact of the instance", async ( { page } ) =>
+{
+    await page.route( api( "/v1/instance" ), async ( route ) =>
+    {
+        const instance = instanceBody();
+
+        await route.fulfill( { json: { ...instance, limits: { ...instance.limits, unvisitedDays: 0 } } } );
+    } );
+    await page.goto( "/", { waitUntil: "networkidle" } );
+    await page.getByRole( "contentinfo" ).getByRole( "link", { name: "Help", exact: true } ).click();
+    await expect( page ).toHaveTitle( "Help · Raven Url Shortener" );
+    await expect( page.getByRole( "heading", { level: 1, name: "Help" } ) ).toBeVisible();
+
+    const expiredKey = page.getByText( "It works for 3 months. After that, you have 30 days to replace it" );
+
+    await expect( expiredKey ).toBeHidden();
+    await page.getByRole( "button", { name: "My management key has expired" } ).click();
+    await expect( expiredKey ).toBeVisible();
+    await page.getByRole( "button", { name: "My management key has expired" } ).click();
+    await expect( expiredKey ).toBeHidden();
+    await page.getByRole( "button", { name: "How long links last" } ).click();
+    await expect( page.getByText( "A link without one stays until its creator or the administrator deletes it." ) ).toBeVisible();
+    await expect( page.getByRole( "main" ).getByRole( "link", { name: "contact@raven.test" } ) ).toBeVisible();
+
+    await expect( page.getByRole( "region", { name: "For administrators" } ).getByRole( "heading", { level: 3 } ) ).toHaveCount( 5 );
+
+    await page.getByRole( "button", { name: "Report a dangerous link" } ).click();
+    await page.getByRole( "main" ).getByRole( "link", { name: "Report a link" } ).click();
+    await expect( page ).toHaveURL( /\/report$/ );
+
+    await page.goto( "/help#lost-key", { waitUntil: "networkidle" } );
+    await expect( page.getByRole( "button", { name: "I lost my management key" } ) ).toBeInViewport();
+    await expect( page.getByText( "Nobody can show it again. If this device remembers the link" ) ).toBeVisible();
+} );
+
+test( "Finds a question of the help by its words, without their accents or their order, and says when none matches", async ( { page } ) =>
+{
+    await page.goto( "/help", { waitUntil: "networkidle" } );
+
+    const search = page.getByRole( "searchbox", { name: "Find a question" } );
+    const questions = page.locator( "article button[aria-expanded]" );
+    const total = await questions.count();
+
+    await search.fill( "KÉY  lost" );
+    await expect( page.getByRole( "heading", { level: 2, name: "I lost my management key" } ) ).toBeVisible();
+    expect( await questions.count() ).toBeLessThan( total );
+    await expect( page.getByText( "Nobody can show it again. If this device remembers the link" ) ).toBeVisible();
+    await expect( page.getByText( /^Questions found: \d+\.$/ ) ).toBeAttached();
+
+    for ( const [ words, title ] of [ [ "scam", "Report a dangerous link" ], [ "edit", "Change or delete my link" ], [ "forgot key", "I lost my management key" ] ] )
+    {
+        await search.fill( words );
+        await expect( page.getByRole( "heading", { level: 2, name: title } ) ).toBeVisible();
+    }
+
+    await search.fill( "submarine" );
+    await expect( page.getByText( "No question matches \"submarine\"." ) ).toBeVisible();
+    await expect( questions ).toHaveCount( 0 );
+    await page.getByRole( "button", { name: "Show every question" } ).click();
+    await expect( search ).toBeFocused();
+    await expect( questions ).toHaveCount( total );
 } );
 
 test( "States in the legal documents what the administrator set, and says what is missing", async ( { page } ) =>
@@ -153,7 +232,7 @@ test( "States in the legal documents what the administrator set, and says what i
     await expect( page.getByText( "deletes a reviewed request 200 days after its review" ) ).toBeVisible();
     await expect( page.getByText( "complain to the CNIL" ) ).toBeVisible();
     await page.goto( "/terms" );
-    await expect( page.getByText( "The law of this country governs these terms: France" ) ).toBeVisible();
+    await expect( page.getByText( "Applicable law: France" ) ).toBeVisible();
     await expect( page.getByText( "The competent courts of Paris settle" ) ).toBeVisible();
     await expect( page.getByText( "after 180 days without a visit" ) ).toBeVisible();
 
@@ -161,7 +240,7 @@ test( "States in the legal documents what the administrator set, and says what i
     unvisitedDays = 0;
 
     await page.reload();
-    await expect( page.getByText( "The law of this country governs these terms: Not provided yet" ) ).toBeVisible();
+    await expect( page.getByText( "Applicable law: Not provided yet" ) ).toBeVisible();
     await expect( page.getByText( "The competent courts settle" ) ).toBeVisible();
     await expect( page.getByText( "A link without one stays until its creator or the administrator deletes it." ) ).toBeVisible();
     await page.goto( "/privacy" );
@@ -174,7 +253,11 @@ test( "States in the legal documents what the administrator set, and says what i
     isDown = true;
 
     await page.reload();
-    await expect( page.getByText( "The server did not answer. Reload the page to try again." ) ).toHaveCount( 3 );
+    await expect( page.getByText( "Unavailable for now" ) ).toHaveCount( 3 );
+    isDown = false;
+    await page.getByRole( "button", { name: "Try again" } ).click();
+    await expect( page.getByText( "Raven Association" ) ).toBeVisible();
+    await expect( page.getByText( /^The server does not answer/ ) ).toHaveCount( 0 );
 } );
 
 test( "Shows the error page on an unknown address, then leads back to the home page", async ( { page } ) =>

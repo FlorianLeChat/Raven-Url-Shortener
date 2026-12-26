@@ -1,12 +1,11 @@
 <script lang="ts">
     /**
-     * One access key of the Keys tab: its name, its state, its capabilities, its dates and the origins it
-     * declares, with the buttons that change
-     * or revoke it. Changing opens its capabilities and expiration day on the row itself; revoking asks once more on
-     * the row, as deleting a link does, and moves the focus to the question. The key the administrator is signed in
-     * with is marked "In use" and offers neither: the API refuses to change it, and another administrator key does.
-     * A revoked key offers nothing either. The outcome of an action shows on the row, in a region that stays
-     * mounted so screen readers announce it.
+     * One access key of the Keys tab: its name, its state, its capabilities, its dates and the origins it declares,
+     * with the buttons that change or revoke it. Changing opens its capabilities and expiration day on the row itself;
+     * revoking asks once more on the row, as deleting a link does, and moves the focus to the question. The key the
+     * administrator is signed in with is marked "This session" and offers neither: the API refuses to change it, and
+     * another administrator key does. A revoked key offers nothing either. The outcome of an action shows on the row,
+     * in a region that stays mounted so screen readers announce it.
      *
      * @author Claude
      */
@@ -21,10 +20,11 @@
     import { formatApiDate } from "#lib/utils/format.js";
     import { NEUTRAL_BADGE } from "#lib/config/badges.js";
     import KeyEditorFields from "./KeyEditorFields.svelte";
+    import { DANGER_BUTTON } from "#lib/config/buttons.js";
     import { manager } from "#lib/state/manager.svelte.js";
-    import { focusAfterUpdate } from "#lib/utils/browser.js";
     import type { AccessKey, ApiError } from "#lib/api/types.js";
     import { capabilityLabel } from "#lib/config/capabilities.js";
+    import { onEscape, focusAfterUpdate } from "#lib/utils/browser.js";
     import { revokeAccessKey, updateAccessKey, type AccessKeyInput } from "#lib/api/manage.js";
 
     let { accessKey, onchange }: { accessKey: AccessKey; onchange: ( accessKey: AccessKey ) => void } = $props();
@@ -152,11 +152,11 @@
     };
 </script>
 
-<li class="grid gap-3 px-4 py-4" id={rowId} tabindex="-1">
-    <div class="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-start md:gap-4">
+<li class="grid grid-cols-[minmax(0,1fr)] gap-3 px-4 py-4" id={rowId} tabindex="-1">
+    <div class="grid grid-cols-[minmax(0,1fr)] gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-start md:gap-4">
         <div class="min-w-0">
             <P class="flex flex-wrap items-center gap-2 font-medium text-zinc-950 dark:text-zinc-50">
-                <span class="truncate" title={accessKey.name}>{accessKey.name}</span>
+                <span class="max-w-full truncate" title={accessKey.name}>{accessKey.name}</span>
 
                 {#if accessKey.current}
                     <Badge color="primary" rounded>{m.keys_current()}</Badge>
@@ -221,6 +221,7 @@
                 tabindex="-1"
                 aria-labelledby={confirmId}
                 bind:this={confirmation}
+                {@attach onEscape( () => running || cancel( revokeId ) )}
             >
                 <P class="w-full text-sm text-zinc-950 md:text-end dark:text-zinc-50" id={confirmId}>
                     <strong class="block font-medium">{m.keys_revoke_title( { name: accessKey.name } )}</strong>
@@ -246,7 +247,7 @@
                 />
             </div>
         {:else if isEditable && mode === "view"}
-            <div class="flex items-center gap-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
                 <Button
                     id={editId}
                     class="min-h-11 sm:min-h-0"
@@ -260,7 +261,7 @@
 
                 <Button
                     id={revokeId}
-                    class="min-h-11 sm:min-h-0"
+                    class={[ "min-h-11 sm:min-h-0", DANGER_BUTTON ]}
                     size="xs"
                     color="alternative"
                     aria-label={m.keys_revoke_label( { name: accessKey.name } )}

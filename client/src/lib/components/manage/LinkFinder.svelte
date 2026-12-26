@@ -1,14 +1,15 @@
 <script lang="ts">
     /**
-     * Search of the administrator, the first tab of their screen: every link of the instance, the most recent first,
-     * narrowed by a part of its slug or of its target address, or by its UUID, and by its state, twenty a page. A state
-     * applies as soon as it is chosen. The boxes of the rows select links of the page for the actions that take several
-     * at once (see LinkBulkBar); a new search or page starts from an empty selection. Opening a link reads it
-     * for its management with the administrator API key; a link the API refuses, such as one waiting for the review of
-     * a report, says why on its own row. Each row also offers quick actions (see LinkFinderRow), and the pages are
-     * numbered, the current one and its neighbours in view. The search and its page stay in the session, so coming
-     * back from a link finds them again. Each search and each page adds an entry to the history of the browser, with
-     * the search in the address, so its back and forward buttons move between them.
+     * Search of the administrator, the first tab of their screen: every link of the instance, the most recent first
+     * until another order is chosen, narrowed by a part of its slug or of its target address, or by its UUID, and by
+     * its state, twenty a page. A state or an order applies as soon as it is chosen. The boxes of the rows select links
+     * of the page for the actions that take several at once (see LinkBulkBar); a new search or page starts from an
+     * empty selection. Opening a link reads it for its management with the administrator API key; a link the API
+     * refuses, such as one waiting for the review of a report, says why on its own row. Each row also offers quick
+     * actions (see LinkFinderRow), and the pages are numbered, the current one and its neighbours in view. The search
+     * and its page stay in the session, so coming back from a link finds them again. Each search and each page adds an
+     * entry to the history of the browser, with the search in the address, so its back and forward buttons move between
+     * them.
      *
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
      *
@@ -35,12 +36,13 @@
     import { recordManage } from "#lib/utils/history.js";
     import { manager } from "#lib/state/manager.svelte.js";
     import { focusAfterUpdate } from "#lib/utils/browser.js";
-    import { LINK_STATE_FILTERS } from "#lib/config/manage.js";
+    import { LINK_SORTS, LINK_STATE_FILTERS } from "#lib/config/manage.js";
 
     const titleId = $props.id();
 
     let query = $state( manager.query );
     let stateFilter = $state( manager.stateFilter );
+    let sort = $state( manager.sort );
     let searching = $state( false );
     let opening = $state<string | null>( null );
     let error = $state<string | null>( null );
@@ -49,6 +51,7 @@
 
     const selected = new SvelteSet<string>();
     const results = $derived( manager.results );
+    const isEmpty = $derived( !error && results !== null && results.items.length === 0 );
 
     /**
      * Asks the API for a page of links matching the search typed last. Only the answer to the latest search counts: a
@@ -61,14 +64,14 @@
     const search = async ( pageNumber: number, isRecorded = true ): Promise<void> =>
     {
         const request = ++lastSearch;
-        const wanted = { query: query.trim(), state: stateFilter };
+        const wanted = { query: query.trim(), state: stateFilter, sort };
 
         searching = true;
         manager.deletedSlug = null;
         error = null;
         rowErrors = {};
 
-        const result = await searchLinks( manager.key, wanted.query, wanted.state, pageNumber );
+        const result = await searchLinks( manager.key, wanted.query, wanted.state, wanted.sort, pageNumber );
 
         if ( request !== lastSearch )
         {
@@ -82,6 +85,7 @@
             selected.clear();
             manager.query = wanted.query;
             manager.stateFilter = wanted.state;
+            manager.sort = wanted.sort;
             manager.results = result.data;
 
             if ( isRecorded )
@@ -152,6 +156,19 @@
     };
 
     /**
+     * Drops the words and the state of a search that found nothing, then moves the focus to the results.
+     *
+     * @author Claude
+     */
+    const showAll = async (): Promise<void> =>
+    {
+        query = "";
+        stateFilter = "";
+        await search( 1 );
+        await focusAfterUpdate( titleId );
+    };
+
+    /**
      * Opens a link for its management, or tells on its row why the API refused it.
      *
      * @param id UUID of the link.
@@ -178,7 +195,7 @@
         untrack( () =>
         {
             const isSameSearch = entry?.query === manager.query && entry.state === manager.stateFilter
-                && entry.page === manager.searchEntry.page;
+                && entry.sort === manager.sort && entry.page === manager.searchEntry.page;
 
             if ( entry === undefined || entry.link || isSameSearch || manager.role !== "admin" )
             {
@@ -187,12 +204,11 @@
 
             query = entry.query;
             stateFilter = entry.state;
+            sort = entry.sort;
             void search( entry.page, false );
         } );
     } );
 </script>
-
-<P class="max-w-reading text-zinc-600 dark:text-zinc-400">{m.manage_search_lead()}</P>
 
 <section
     class="mt-4 rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
@@ -205,7 +221,7 @@
             <Input id="manage-search" type="search" placeholder={m.manage_search_placeholder()} bind:value={query} autocomplete="off" />
         </div>
 
-        <div class="basis-48 max-sm:grow">
+        <div class="min-w-0 basis-48 max-sm:grow max-sm:basis-28">
             <Label class="mb-1.5" for="manage-state">{m.manage_filter_label()}</Label>
 
             <Select
@@ -217,7 +233,19 @@
             />
         </div>
 
-        <Button class="gap-2 max-sm:w-full" type="submit" color="alternative" disabled={searching}>
+        <div class="min-w-0 basis-48 max-sm:grow max-sm:basis-28">
+            <Label class="mb-1.5" for="manage-sort">{m.manage_sort_label()}</Label>
+
+            <Select
+                id="manage-sort"
+                items={LINK_SORTS.map( ( { value, label } ) => ( { value, name: label() } ) )}
+                placeholder=""
+                bind:value={sort}
+                onchange={() => void search( 1 )}
+            />
+        </div>
+
+        <Button class="gap-2 max-sm:w-full" type="submit" color="alternative">
             {#if searching}
                 <Spinner class="me-1" size="4" color="gray" />
             {/if}
@@ -237,9 +265,21 @@
             <Icon name="error" class="mt-0.5 size-3.5" />
             {error}
         </P>
-    {:else if results && results.items.length === 0}
-        <P class="px-4 py-6 text-zinc-600 dark:text-zinc-400">{m.manage_search_empty()}</P>
-    {:else if results}
+    {/if}
+
+    <P class="px-4 pt-6 wrap-anywhere text-zinc-600 empty:absolute empty:p-0 dark:text-zinc-400" role="status">
+        {#if isEmpty}{manager.query === "" ? m.manage_search_empty() : m.manage_search_empty_query( { query: manager.query } )}{/if}
+    </P>
+
+    {#if isEmpty}
+        <div class="px-4 pt-3 pb-6 empty:pt-0">
+            {#if manager.query !== "" || manager.stateFilter !== ""}
+                <Button class="min-h-11 sm:min-h-0" size="xs" color="alternative" onclick={() => void showAll()}>
+                    {m.manage_search_all()}
+                </Button>
+            {/if}
+        </div>
+    {:else if results && !error}
         <ul class="divide-y divide-zinc-200 dark:divide-zinc-800">
             {#each results.items as link ( link.id )}
                 <LinkFinderRow
@@ -257,5 +297,7 @@
         </ul>
     {/if}
 
-    <PageFooter {results} disabled={searching} onturn={( pageNumber ) => void search( pageNumber )} />
+    {#if results === null || results.total > 0}
+        <PageFooter {results} disabled={searching} onturn={( pageNumber ) => void search( pageNumber )} />
+    {/if}
 </section>

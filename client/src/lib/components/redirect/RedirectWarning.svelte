@@ -1,7 +1,7 @@
 <script lang="ts">
     /**
-     * Warning shown before following a link nobody vouched for: where it leads, when it was made, and the button that
-     * goes there. The host is printed on its own, large and in mono, since it decides whether the address can be
+     * Warning shown before following a link nobody vouched for: where it leads, when it was made (beside it on a wide
+     * screen), and the button that goes there. The host is printed on its own, large and in mono, since it decides whether the address can be
      * trusted; the browser gives it in punycode, so a look-alike name in another alphabet shows as what it is. Above
      * the button the visitor picks whether to see this page again, for this link or for every link, in this browser. On
      * a phone these choices wait behind a button, so the address and the way on fit the first screen. A choice that
@@ -50,19 +50,20 @@
     const destination = $derived( new URL( link.url ) );
 
     const facts = $derived( [
-        { label: m.common_slug(), value: link.slug, isMachine: true },
+        { label: m.manage_link_label(), value: link.slug, isMachine: true },
         { label: m.common_created(), value: formatApiDate( link.createdAt ), isMachine: false },
         { label: m.common_updated(), value: link.updatedAt ? formatApiDate( link.updatedAt ) : null, isMachine: false }
     ] );
 
-    const trustChoices: { value: TrustChoice; title: () => string; help: () => string }[] = [
-        { value: "once", title: m.redirect_trust_once, help: m.redirect_trust_once_help },
-        { value: "link", title: m.redirect_trust_link, help: m.redirect_trust_link_help },
+    const trustChoices: { value: TrustChoice; title: () => string; help?: () => string }[] = [
+        { value: "once", title: m.redirect_trust_once },
+        { value: "link", title: m.redirect_trust_link },
         { value: "all", title: m.redirect_trust_all, help: m.redirect_trust_all_help }
     ];
 
     let trust = $state<TrustChoice>( "once" );
     let isChoosing = $state( false );
+    const chosenTitle = $derived( trustChoices.find( ( { value } ) => value === trust )?.title() ?? "" );
     let isReporting = $derived( reporting );
     let isReported = $state( false );
     let isFramed = $state( false );
@@ -108,28 +109,30 @@
 {/if}
 
 <section
-    class="mt-6 max-w-3xl rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
+    class="mt-6 rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
     aria-labelledby={titleId}
 >
-    <div class="border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-        <Heading class="text-sm text-zinc-600 dark:text-zinc-400 font-normal" tag="h2" id={titleId}>{m.redirect_destination()}</Heading>
+    <div class="lg:grid lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div class="border-zinc-200 px-4 py-3 max-lg:border-b dark:border-zinc-800">
+            <Heading class="text-sm text-zinc-600 dark:text-zinc-400 font-normal" tag="h2" id={titleId}>{m.redirect_destination()}</Heading>
 
-        <P class="mt-1 font-mono text-xl font-medium wrap-anywhere text-zinc-950 dark:text-zinc-50">{destination.hostname}</P>
+            <P class="mt-1 font-mono text-xl font-medium wrap-anywhere text-zinc-950 dark:text-zinc-50">{destination.hostname}</P>
 
-        <P class="mt-1 text-sm break-all text-zinc-600 dark:text-zinc-400">{destination.href}</P>
+            <P class="mt-1 text-sm break-all text-zinc-600 dark:text-zinc-400">{destination.href}</P>
+        </div>
+
+        <dl class="border-zinc-200 px-4 py-1 text-sm lg:border-s dark:border-zinc-800">
+            {#each facts as fact ( fact.label )}
+                {#if fact.value}
+                    <div class="flex justify-between gap-3 border-b border-zinc-200 py-2.5 last:border-b-0 dark:border-zinc-800">
+                        <dt class="text-zinc-600 dark:text-zinc-400">{fact.label}</dt>
+
+                        <dd class={[ "text-end font-medium break-all", fact.isMachine && "font-mono" ]}>{fact.value}</dd>
+                    </div>
+                {/if}
+            {/each}
+        </dl>
     </div>
-
-    <dl class="px-4 py-1 text-sm">
-        {#each facts as fact ( fact.label )}
-            {#if fact.value}
-                <div class="flex justify-between gap-3 border-b border-zinc-200 py-2.5 last:border-b-0 dark:border-zinc-800">
-                    <dt class="text-zinc-600 dark:text-zinc-400">{fact.label}</dt>
-
-                    <dd class={[ "text-end font-medium break-all", fact.isMachine && "font-mono" ]}>{fact.value}</dd>
-                </div>
-            {/if}
-        {/each}
-    </dl>
 
     {#if isFramed}
         <div class="border-t border-zinc-200 p-4 dark:border-zinc-800">
@@ -154,14 +157,14 @@
     {:else if !isReported}
         <form
             class={[
-                "grid gap-4 border-t border-zinc-200 p-4 dark:border-zinc-800",
+                "grid grid-cols-[minmax(0,1fr)] gap-4 border-t border-zinc-200 p-4 dark:border-zinc-800",
                 serverName !== null && "max-sm:border-t-0 max-sm:pt-0"
             ]}
             onsubmit={proceed}
         >
             {#if serverName === null}
                 <Button
-                    class="gap-2 sm:hidden"
+                    class="gap-2 justify-self-start border-0 bg-transparent px-0 font-normal text-zinc-600 hover:bg-transparent hover:text-zinc-950 dark:bg-transparent dark:text-zinc-400 dark:hover:bg-transparent dark:hover:text-zinc-50"
                     color="light"
                     aria-expanded={isChoosing}
                     aria-controls={choicesId}
@@ -171,7 +174,11 @@
                     <Icon name={isChoosing ? "chevronUp" : "chevronDown"} />
                 </Button>
 
-                <fieldset class={isChoosing ? undefined : "max-sm:hidden"} id={choicesId}>
+                {#if !isChoosing && trust !== "once"}
+                    <P class="text-sm text-zinc-950 dark:text-zinc-50">{m.redirect_trust_chosen( { choice: chosenTitle } )}</P>
+                {/if}
+
+                <fieldset hidden={!isChoosing} id={choicesId}>
                     <legend class="mb-2 text-sm font-medium">{m.redirect_trust_legend()}</legend>
 
                     <div class="grid gap-2.5 sm:grid-cols-3">
@@ -180,7 +187,7 @@
                                 name="trust"
                                 value={choice.value}
                                 title={choice.title()}
-                                help={choice.help()}
+                                help={choice.help?.()}
                                 bind:group={trust}
                             />
                         {/each}
@@ -199,13 +206,13 @@
 
             <div
                 class={[
-                    "flex flex-wrap items-center justify-between gap-3 max-sm:flex-col-reverse max-sm:items-stretch max-sm:gap-2",
+                    "flex flex-wrap items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-2",
                     "max-sm:sticky max-sm:bottom-0 max-sm:-mx-4 max-sm:-mb-4 max-sm:rounded-b-xl max-sm:border-t",
                     "max-sm:border-zinc-200 max-sm:bg-white max-sm:p-4 dark:max-sm:border-zinc-800 dark:max-sm:bg-zinc-900"
                 ]}
                 data-bottom-bar
             >
-                <div class="flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2">
+                <div class="flex flex-wrap gap-2 max-sm:*:flex-auto">
                     <Button
                         class="gap-2 max-sm:px-2"
                         type="button"
@@ -222,8 +229,8 @@
                     <Button class="max-sm:px-2" color="alternative" href={resolve( "/" )}>{m.redirect_decline()}</Button>
                 </div>
 
-                <Button class={`gap-2 ${ GLOW_BUTTON }`} type="submit" color="primary" shadow>
-                    {m.redirect_continue( { host: destination.hostname } )}
+                <Button class={`max-w-full gap-2 ${ GLOW_BUTTON }`} type="submit" color="primary" shadow>
+                    <span class="min-w-0 wrap-anywhere">{m.redirect_continue( { host: destination.hostname } )}</span>
                     <Icon name="forward" />
                 </Button>
             </div>

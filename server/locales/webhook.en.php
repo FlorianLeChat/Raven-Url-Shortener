@@ -36,7 +36,7 @@ return [
     'detail.status' => 'Decision',
     'detail.slugs' => 'Links of the key',
     'detail.expiresAt' => 'Expiration',
-    'detail.rotationDeadline' => 'Last chance to replace the key',
+    'detail.rotationDeadline' => 'Deadline to replace the key',
 
     'action.expire' => 'It expires',
     'action.delete' => 'It is deleted',
@@ -51,8 +51,8 @@ return [
 
     'changed.id' => 'identifier',
     'changed.url' => 'target address',
-    'changed.slug' => 'slug',
-    'changed.enabled' => 'activation',
+    'changed.slug' => 'ending',
+    'changed.enabled' => 'state (enabled or disabled)',
     'changed.trusted' => 'trust',
     'changed.options.password' => 'password',
     'changed.options.expiresAt' => 'expiration date',

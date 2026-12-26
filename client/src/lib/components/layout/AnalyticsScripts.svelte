@@ -15,9 +15,10 @@
      * the statistics never hold the slug or the UUID of a link, a password protected one included. A referrer from
      * another site keeps its origin only.
      *
-     * The management and setup pages never carry the tracker, since they hold access keys and the administrator key:
-     * the links leading there reload the document (`data-sveltekit-reload`), so a tracker started on another page
-     * stops running before them.
+     * The management and setup pages never carry the tracker, since they hold access keys and the administrator key. A
+     * tracker runs until the document is loaded again, so the links leading there load it again once one started
+     * (`tracker.hasStarted`), and so does this component for any other way in, such as the back button. The other way
+     * round, no tracker starts on any page while the management page keeps a key in memory.
      *
      * @author Claude
      */
@@ -25,6 +26,8 @@
     import { page } from "$app/state";
     import { isHttpUrl } from "#lib/utils/url.js";
     import { access } from "#lib/state/access.svelte.js";
+    import { manager } from "#lib/state/manager.svelte.js";
+    import { tracker } from "#lib/state/tracker.svelte.js";
 
     const BEFORE_SEND_HOOK = "ravenAnalyticsBeforeSend";
     const REDIRECT_IDENTIFIER = /\/redirect\/[^/?#]+/;
@@ -38,9 +41,22 @@
     const hasEndpoint = $derived( analytics !== null && isHttpUrl( analytics.endpoint ) );
     const honoursOptOut = $derived( analytics?.respectDnt === true && optedOut === true );
     const isPrivatePage = $derived( PRIVATE_ROUTES.includes( page.route.id ?? "" ) );
+    const holdsKey = $derived( manager.role !== null );
     const canTrack = $derived(
-        analytics?.enabled === true && hasEndpoint && optedOut !== null && !honoursOptOut && !isPrivatePage
+        analytics?.enabled === true && hasEndpoint && optedOut !== null && !honoursOptOut && !isPrivatePage && !holdsKey
     );
+
+    $effect( () =>
+    {
+        if ( canTrack )
+        {
+            tracker.hasStarted = true;
+        }
+        else if ( isPrivatePage && tracker.hasStarted )
+        {
+            window.location.reload();
+        }
+    } );
 
     /**
      * Reduces an address of another site to its origin, since its path and query may name the visitor or what they

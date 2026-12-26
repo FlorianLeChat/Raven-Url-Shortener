@@ -91,7 +91,7 @@
 </script>
 
 <li class="border-b md:col-span-full md:grid md:grid-cols-subgrid border-zinc-200 bg-red-50 px-4 py-3 last:rounded-b-xl last:border-b-0 dark:border-zinc-800 dark:bg-red-950/30">
-    <form class="grid items-center gap-3 md:col-span-full md:grid-cols-subgrid" onsubmit={send}>
+    <form class="grid grid-cols-[minmax(0,1fr)] items-center gap-3 md:col-span-full md:grid-cols-subgrid" onsubmit={send}>
         <div class="min-w-0">
             {#if editing}
                 <div class="grid gap-2 lg:grid-cols-[minmax(0,1fr)_9rem]">
@@ -120,10 +120,10 @@
                     {problem === null ? "" : ADDRESS_PROBLEMS[ problem ]()}
                 </P>
             {:else}
-                <span class="block truncate text-sm">{result.row.url}</span>
+                <span class="block truncate text-sm" title={result.row.url}>{result.row.url}</span>
 
                 {#if result.row.slug.trim() !== ""}
-                    <span class="block truncate font-mono text-xs text-zinc-600 dark:text-zinc-400">/{result.row.slug}</span>
+                    <span class="block truncate font-mono text-xs text-zinc-600 dark:text-zinc-400" title={result.row.slug}>/{result.row.slug}</span>
                 {/if}
             {/if}
 
@@ -154,14 +154,14 @@
             {/if}
         </div>
 
-        <div class="flex items-center justify-between gap-3 md:contents">
+        <div class="flex flex-wrap items-center justify-between gap-3 md:contents">
             <div>
                 <Badge class="whitespace-nowrap" color="red" rounded>
                     {result.isSelfReference ? m.results_state_teapot() : m.results_state_failed()}
                 </Badge>
             </div>
 
-            <div class="flex gap-1.5 md:justify-end">
+            <div class="flex flex-wrap gap-1.5 md:justify-end">
                 {#if editing}
                     <Button class="min-h-11 sm:min-h-0" size="xs" color="alternative" disabled={busy} onclick={cancel}>
                         {m.common_cancel()}
@@ -169,7 +169,7 @@
                 {:else}
                     <Button
                         id={editId}
-                        class="min-h-11 sm:min-h-0"
+                        class="min-h-11 min-w-11 sm:min-h-0"
                         size="xs"
                         color="alternative"
                         disabled={busy}

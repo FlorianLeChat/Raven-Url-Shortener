@@ -1,5 +1,17 @@
-import type { Page, Route } from "@playwright/test";
-import { api, test, expect, LINK_ID, linkBody, pageBody, fulfillError, instanceBody, serveStatistics } from "./fixtures.js";
+import type { Page, Route, Locator } from "@playwright/test";
+import {
+    api,
+    test,
+    expect,
+    LINK_ID,
+    linkBody,
+    pageBody,
+    fulfillError,
+    instanceBody,
+    SAVED_SECRET,
+    openSettings,
+    serveStatistics
+} from "./fixtures.js";
 
 /**
  * Administrator key of the mocked instance.
@@ -37,6 +49,29 @@ const waiting = ( id: string, slug: string, reason: string ) => ( {
 } );
 
 /**
+ * Chooses an action on the selected items, in the menu that holds them all on a phone.
+ *
+ * @param page Page of the test.
+ * @param actions Group of the actions.
+ * @param name Name of the action.
+ * @author Claude
+ */
+const act = async ( page: Page, actions: Locator, name: string ): Promise<void> =>
+{
+    const menu = actions.getByRole( "button", { name: "Actions", exact: true } );
+
+    if ( await menu.isVisible() )
+    {
+        await menu.click();
+        await page.getByRole( "dialog", { name: /^Actions on the selected/ } ).getByRole( "button", { name } ).click();
+
+        return;
+    }
+
+    await actions.getByRole( "button", { name } ).click();
+};
+
+/**
  * Signs in with the administrator key, which opens the list of the links.
  *
  * @param page Page of the test.
@@ -48,11 +83,11 @@ const signIn = async ( page: Page ): Promise<void> =>
     await page.getByText( "I run this instance" ).click();
     await page.getByRole( "textbox", { name: "Administrator key" } ).fill( ADMIN_KEY );
     await page.getByRole( "button", { name: "Open the links" } ).click();
-    await expect( page.getByRole( "heading", { level: 1, name: "The whole flock. Run the instance" } ) ).toBeFocused();
+    await expect( page.getByRole( "heading", { level: 1, name: "The whole flock. Manage the instance" } ) ).toBeFocused();
 };
 
 /**
- * Answers the search of the links with the given links, and writes down its state filter.
+ * Answers the search of the links with the given links, each visited 12 times, and writes down its state filter.
  *
  * @param page Page of the test.
  * @param states List the state filters are written into.
@@ -63,7 +98,7 @@ const serveSearch = ( page: Page, states: ( string | null )[] = [], links = LINK
     page.route( `${ api( "/v1/link" ) }?*`, async ( route ) =>
     {
         states.push( new URL( route.request().url() ).searchParams.get( "state" ) );
-        await route.fulfill( { json: { items: links, total: links.length, page: 1, pageSize: 20 } } );
+        await route.fulfill( { json: { items: links.map( ( link ) => ( { ...link, totalVisits: 12 } ) ), total: links.length, page: 1, pageSize: 20 } } );
     } );
 
 test( "Lets the administrator review the reports and the trust requests, each decision asked once more", async ( { page } ) =>
@@ -71,7 +106,7 @@ test( "Lets the administrator review the reports and the trust requests, each de
     const decisions: unknown[] = [];
     let isListDown = true;
     let isRefused = true;
-    const report = { ...waiting( "0001", "phishing", "The page copies the login form of my bank." ), email: "jane@example.org", suspectedUrl: "https://phishing.example.net/login", source: "visitor" };
+    const report = { ...waiting( "0001", "phishing", "The page copies the login form of my bank." ), email: "jane@example.org", suspectedUrl: "https://phishing.example.net/login", source: "visitor", totalVisits: 1284 };
     const otherReport = {
         ...waiting( "0002", "harmless", "Google Safe Browsing suspects the target address: malware." ),
         email: null,
@@ -122,7 +157,7 @@ test( "Lets the administrator review the reports and the trust requests, each de
     await expect( page.getByRole( "tab", { name: "To review (3)" } ) ).toHaveAttribute( "aria-selected", "true" );
 
     await page.getByRole( "tab", { name: "Statistics" } ).click();
-    await page.getByRole( "button", { name: "Review them" } ).click();
+    await page.getByRole( "button", { name: "Open the reviews" } ).click();
 
     const reports = page.getByRole( "region", { name: "Reports" } );
     const requests = page.getByRole( "region", { name: "Trust requests" } );
@@ -131,49 +166,68 @@ test( "Lets the administrator review the reports and the trust requests, each de
     const disable = row.getByRole( "button", { name: "Disable the link" } );
 
     await expect( row.getByText( "The page copies the login form of my bank." ) ).toBeVisible();
-    await expect( row.getByText( "The outcome goes to jane@example.org." ) ).toBeVisible();
+    await expect( row.getByText( "The outcome will be sent to jane@example.org." ) ).toBeVisible();
     await expect( row.getByRole( "link", { name: "Open the target address (opens in a new tab)" } ) ).toHaveAttribute( "target", "_blank" );
 
     await expect( row.getByText( "https://phishing.example.net/login" ) ).toBeVisible();
-    await expect( row.getByRole( "link", { name: "Open the reported address (opens in a new tab)" } ) ).toHaveAttribute( "href", "https://phishing.example.net/login" );
-    await expect( reports.getByText( "The address has changed since the report. The reported one was:" ) ).toHaveCount( 1 );
+    await expect( row.getByRole( "link", { name: "Open it anyway" } ) ).toHaveCount( 0 );
+    await row.getByRole( "button", { name: "Open the reported address..." } ).click();
 
+    const reportedLink = row.getByRole( "link", { name: "Open it anyway (opens in a new tab)" } );
+
+    await expect( reportedLink ).toBeFocused();
+    await expect( reportedLink ).toHaveAttribute( "href", "https://phishing.example.net/login" );
+    await expect( reportedLink ).toHaveAccessibleDescription( /^It may lead to phishing or malware\./ );
+    await expect( reports.getByText( "Current address (changed since the report)" ) ).toHaveCount( 1 );
+    await expect( row.getByText( "Created on 6 Dec 2026, 10:00 · 1,284 visits", { exact: true } ) ).toBeVisible();
+
+    await expect( row.getByText( "Still online", { exact: true } ) ).toBeVisible();
     await expect( row.getByText( "Google Safe Browsing", { exact: true } ) ).toHaveCount( 0 );
     await expect( reports.getByRole( "listitem" ).filter( { hasText: "harmless" } ).getByText( "Google Safe Browsing", { exact: true } ) ).toBeVisible();
 
+    await page.route( api( "/v1/link/*/manage" ), ( route ) => fulfillError( route, 500, "The link cannot be read." ) );
+    await row.getByRole( "button", { name: "Manage phishing" } ).click();
+    await expect( row.getByRole( "status" ) ).toHaveText( "The link cannot be read." );
+
     await disable.click();
     await expect( question ).toBeFocused();
-    await expect( question.getByRole( "button", { name: "Confirm the decision" } ) ).toBeInViewport( { ratio: 1 } );
+    await expect( question.getByRole( "button", { name: "Disable the link" } ) ).toBeInViewport( { ratio: 1 } );
     await expect( question.getByRole( "button", { name: "Cancel" } ) ).toBeInViewport( { ratio: 1 } );
     await question.getByRole( "button", { name: "Cancel" } ).click();
+    await expect( disable ).toBeFocused();
+    await disable.click();
+    await expect( question ).toBeFocused();
+    await page.keyboard.press( "Escape" );
+    await expect( question ).toHaveCount( 0 );
     await expect( disable ).toBeFocused();
     expect( decisions ).toEqual( [] );
 
     await disable.click();
-    await question.getByRole( "button", { name: "Confirm the decision" } ).click();
+    await question.getByRole( "button", { name: "Disable the link" } ).click();
     await expect( reports.getByText( "This report was already reviewed." ) ).toBeVisible();
     await expect( reports.getByRole( "heading", { name: "Reports" } ) ).toBeFocused();
     await disable.click();
-    await question.getByRole( "button", { name: "Confirm the decision" } ).click();
+    await question.getByRole( "button", { name: "Disable the link" } ).click();
     await expect( reports.getByText( "Report accepted: phishing is disabled." ) ).toBeVisible();
     await expect( row ).toHaveCount( 0 );
     await expect( page.getByRole( "tab", { name: "To review (2)" } ) ).toBeVisible();
 
     await expect( reports.getByRole( "link", { name: "Advisory provided by Google (opens in a new tab)" } ) ).toBeVisible();
-    await reports.getByRole( "button", { name: "Keep and trust it" } ).click();
-    await expect( reports.getByText( "Google will not check this address again for 30 days, unless the link gets another one." ) ).toBeVisible();
-    await reports.getByRole( "button", { name: "Confirm the decision" } ).click();
+    await expect( reports.getByRole( "button", { name: "Keep and trust it" } ) ).toHaveCount( 0 );
+    await reports.getByRole( "button", { name: "Keep the link" } ).click();
+    await expect( reports.getByText( "Google will not check this address again for 30 days, unless it changes." ) ).toBeVisible();
+    await reports.getByRole( "group" ).getByRole( "button", { name: "Keep the link" } ).click();
     await expect( reports.getByText( "No report is waiting. The nest is quiet." ) ).toBeVisible();
 
     await requests.getByRole( "button", { name: "Trust the link" } ).click();
-    await requests.getByRole( "button", { name: "Confirm the decision" } ).click();
+    await requests.getByRole( "group" ).getByRole( "button", { name: "Trust the link" } ).click();
     await expect( requests.getByText( "Request accepted: handbook is now trusted." ) ).toBeVisible();
     await expect( page.getByRole( "tab", { name: "To review", exact: true } ) ).toBeVisible();
 
     expect( decisions ).toEqual( [
         { status: "accepted", trusted: false },
         { status: "accepted", trusted: false },
-        { status: "rejected", trusted: true },
+        { status: "rejected", trusted: false },
         { status: "accepted" }
     ] );
 } );
@@ -210,7 +264,7 @@ test( "Reads a long queue by page, brings the next reports up after a decision a
     const keep = async ( slug: string ): Promise<void> =>
     {
         await rows.filter( { hasText: slug } ).getByRole( "button", { name: "Keep the link" } ).click();
-        await reports.getByRole( "button", { name: "Confirm the decision" } ).click();
+        await reports.getByRole( "group", { name: `Reject this report and keep ${ slug }?` } ).getByRole( "button", { name: "Keep the link" } ).click();
         await expect( reports.getByText( `Report rejected: ${ slug } stays online.` ) ).toBeVisible();
     };
 
@@ -226,6 +280,58 @@ test( "Reads a long queue by page, brings the next reports up after a decision a
     await expect( rows ).toHaveCount( 20 );
     await expect( reports.getByText( "Page 2 of 2" ) ).toHaveCount( 0 );
     await expect( page.getByRole( "tab", { name: "To review (20)" } ) ).toBeVisible();
+} );
+
+test( "Reviews several reports at once, then names those the API refused", async ( { page } ) =>
+{
+    const queue = [ "0001", "0002", "0003" ].map( ( number ) =>
+        ( { ...waiting( number, `report-${ number }`, "Spam." ), email: null, source: "visitor" } ) );
+    const decisions: unknown[] = [];
+
+    await serveSearch( page );
+    await page.route( `${ api( "/v1/report" ) }?*`, ( route ) => route.fulfill( { json: pageBody( queue ) } ) );
+    await page.route( api( "/v1/report/*" ), async ( route ) =>
+    {
+        const index = queue.findIndex( ( { id } ) => route.request().url().endsWith( id ) );
+
+        decisions.push( route.request().postDataJSON() );
+
+        if ( queue[ index ].link.slug === "report-0002" )
+        {
+            await fulfillError( route, 409, "This report was already reviewed." );
+
+            return;
+        }
+
+        const [ reviewed ] = queue.splice( index, 1 );
+
+        await route.fulfill( { json: { ...reviewed, status: "accepted" } } );
+    } );
+
+    await signIn( page );
+    await page.getByRole( "tab", { name: "To review (3)" } ).click();
+
+    const reports = page.getByRole( "region", { name: "Reports" } );
+    const actions = reports.getByRole( "group", { name: "Actions on the selected items" } );
+    const question = reports.getByRole( "group", { name: "Accept the selected reports (2) and disable their links for visitors?" } );
+
+    await reports.getByRole( "checkbox", { name: "Select the whole page" } ).check();
+    await expect( actions.getByText( "Selected: 3" ) ).toBeVisible();
+    await reports.getByRole( "checkbox", { name: "Select report-0003" } ).uncheck();
+    await act( page, actions, "Disable them" );
+    await expect( question ).toBeFocused();
+    await question.getByRole( "button", { name: "Cancel" } ).click();
+    await expect( actions.getByText( "Selected: 2" ) ).toBeVisible();
+    expect( decisions ).toEqual( [] );
+
+    await act( page, actions, "Disable them" );
+    await question.getByRole( "button", { name: "Disable them" } ).click();
+    await expect( reports.getByText( "Reports accepted and links disabled: 1 of 2." ) ).toBeVisible();
+    await expect( reports.getByText( "Refused for report-0002: This report was already reviewed." ) ).toBeVisible();
+    await expect( reports.getByRole( "heading", { name: "Reports" } ) ).toBeFocused();
+    await expect( reports.getByText( "report-0001", { exact: true } ) ).toHaveCount( 0 );
+    await expect( page.getByRole( "tab", { name: "To review (2)" } ) ).toBeVisible();
+    expect( decisions ).toEqual( [ { status: "accepted", trusted: false }, { status: "accepted", trusted: false } ] );
 } );
 
 test( "Filters the links by state, then enables, disables or deletes several of them at once", async ( { page } ) =>
@@ -276,23 +382,33 @@ test( "Filters the links by state, then enables, disables or deletes several of 
     await page.getByRole( "checkbox", { name: "Select closed" } ).uncheck();
     await expect( actions.getByText( "Selected: 2" ) ).toBeVisible();
 
-    await actions.getByRole( "button", { name: "Disable" } ).click();
+    await act( page, actions, "Disable" );
 
-    const question = page.getByRole( "group", { name: "Disable the selected links (2)? Their visitors will be told so." } );
+    const question = page.getByRole( "group", { name: /^Disable the selected links/ } );
 
     await expect( question ).toBeFocused();
     await question.getByRole( "button", { name: "Disable them" } ).click();
-    await expect( page.getByText( "Links changed: 1 of 2." ) ).toBeVisible();
+    await expect( page.getByText( "Links disabled: 1 of 2." ) ).toBeVisible();
     await expect( page.getByText( "Refused for stubborn: This link is under review." ) ).toBeVisible();
+
+    await page.getByRole( "button", { name: "Enable them again" } ).click();
+    await expect( page.getByText( "Links enabled: 1 of 1." ) ).toBeVisible();
+    await expect( page.getByRole( "button", { name: "Enable them again" } ) ).toHaveCount( 0 );
 
     await page.getByRole( "checkbox", { name: "Select stubborn" } ).uncheck();
     await page.getByRole( "checkbox", { name: "Select closed" } ).check();
-    await actions.getByRole( "button", { name: "Delete" } ).click();
+    await act( page, actions, "Disable" );
+    await question.getByRole( "button", { name: "Disable them" } ).click();
+    await expect( page.getByText( "Links disabled: 1 of 1." ) ).toBeVisible();
+    await expect( page.getByRole( "button", { name: "Enable them again" } ) ).toHaveCount( 0 );
+
+    await page.getByRole( "checkbox", { name: "Select closed" } ).check();
+    await act( page, actions, "Delete" );
     await page.getByRole( "button", { name: "Delete for good" } ).click();
     await expect( page.getByText( "Links deleted: 1 of 1." ) ).toBeVisible();
     await expect( page.getByRole( "button", { name: "Manage closed" } ) ).toHaveCount( 0 );
 
-    expect( calls ).toEqual( [ "POST docs disable", "POST stubborn disable", "DELETE closed" ] );
+    expect( calls ).toEqual( [ "POST docs disable", "POST stubborn disable", "POST docs enable", "POST closed disable", "DELETE closed" ] );
 } );
 
 test( "Leads to each group of settings, takes back what is not saved and tests the mail server", async ( { page } ) =>
@@ -333,11 +449,11 @@ test( "Leads to each group of settings, takes back what is not saved and tests t
     await signIn( page );
     isInstanceDown = true;
     await page.getByRole( "tab", { name: "Settings" } ).click();
-    await expect( page.getByRole( "alert" ).filter( { hasText: "The server could not be reached" } ) ).toBeVisible();
+    await expect( page.getByRole( "alert" ).filter( { hasText: "The server does not answer." } ) ).toBeVisible();
     isInstanceDown = false;
     await page.getByRole( "button", { name: "Try again" } ).click();
 
-    await page.getByRole( "navigation", { name: "Go to a section of the settings" } ).getByRole( "link", { name: "Mail and notifications" } ).click();
+    await openSettings( page, "Mail and notifications" );
     await expect( page.getByRole( "heading", { name: "Mail and notifications" } ) ).toBeFocused();
 
     const port = page.getByRole( "spinbutton", { name: "Port", exact: true } );
@@ -345,19 +461,38 @@ test( "Leads to each group of settings, takes back what is not saved and tests t
     const send = page.getByRole( "button", { name: "Send the test" } );
 
     await expect( save ).toBeDisabled();
+    await expect( page.getByText( "No changes to save." ) ).toBeVisible();
+    await openSettings( page, "Features" );
+    await expect( save ).toBeHidden();
+    await openSettings( page, "Mail and notifications" );
+    await port.fill( "70000" );
+    await expect( port ).not.toHaveAttribute( "aria-invalid", "true" );
+    await port.blur();
+    await expect( port ).toHaveAccessibleDescription( "Enter a whole number from 1 to 65,535." );
+    await openSettings( page, "Protection" );
+    await save.click();
+    await expect( port ).toBeFocused();
+    await expect( page.getByText( "Fix the fields in red, then try again." ) ).toBeVisible();
     await port.fill( "587" );
+    await expect( port ).toHaveAttribute( "aria-invalid", "false" );
+    await expect( page.getByText( "Fix the fields in red, then try again." ) ).toHaveCount( 0 );
     await expect( page.getByText( "Implicit TLS usually goes with port 465." ) ).toBeVisible();
     await expect( save ).toBeEnabled();
     await expect( send ).toBeDisabled();
-    await expect( page.getByText( "Save the settings first: the test goes through the saved mail server." ) ).toBeVisible();
+    await expect( page.getByText( "Save the settings first." ) ).toBeVisible();
+    await page.getByRole( "button", { name: "Discard the changes" } ).click();
+    await expect( port ).toHaveValue( "465" );
+    await page.getByRole( "button", { name: "Undo" } ).click();
+    await expect( port ).toHaveValue( "587" );
+    await expect( page.getByText( "Changes not saved yet." ) ).toBeVisible();
     await page.getByRole( "button", { name: "Discard the changes" } ).click();
     await expect( port ).toHaveValue( "465" );
     await expect( save ).toBeDisabled();
 
-    await expect( page.getByRole( "textbox", { name: "Address to write to" } ) ).toHaveValue( "raven@example.com" );
+    await expect( page.getByRole( "textbox", { name: "Recipient address" } ) ).toHaveValue( "raven@example.com" );
     await send.click();
     await expect( page.getByText( "The mail server refused the email." ) ).toBeVisible();
-    await page.getByRole( "textbox", { name: "Address to write to" } ).fill( "jane@example.org" );
+    await page.getByRole( "textbox", { name: "Recipient address" } ).fill( "jane@example.org" );
     await send.click();
     await expect( page.getByText( "Sent: the mail server accepted the email." ) ).toBeVisible();
     expect( recipients ).toEqual( [ { email: "raven@example.com" }, { email: "jane@example.org" } ] );
@@ -399,7 +534,7 @@ test( "Turns Google Safe Browsing on with its key, once the key is given", async
 
     await signIn( page );
     await page.getByRole( "tab", { name: "Settings" } ).click();
-    await page.getByRole( "navigation", { name: "Go to a section of the settings" } ).getByRole( "link", { name: "Protection" } ).click();
+    await openSettings( page, "Protection" );
     await expect( page.getByRole( "heading", { name: "Protection" } ) ).toBeFocused();
 
     const key = page.getByRole( "textbox", { name: "Google API key" } );
@@ -413,18 +548,181 @@ test( "Turns Google Safe Browsing on with its key, once the key is given", async
     await save.click();
     await expect( page.getByText( "Enter the Google API key to turn this check on." ) ).toBeVisible();
     await expect( key ).toBeFocused();
+    await expect( key ).not.toHaveAttribute( "placeholder" );
 
     await key.fill( "test-key" );
     await page.getByRole( "spinbutton", { name: "Google checks per visitor" } ).fill( "50" );
     await block.press( "Space" );
     await save.click();
-    await expect( page.getByText( "One is saved and never shown again. Leave the field empty to keep it." ) ).toBeVisible();
+    await expect( page.getByText( "Already saved. Leave empty to keep it." ) ).toBeVisible();
     await expect( key ).toHaveValue( "" );
+    await expect( key ).toHaveAttribute( "placeholder", SAVED_SECRET );
     await expect( block ).not.toBeChecked();
     expect( bodies ).toEqual( [
         { enabled: true, apiKey: null, blockWhenUnavailable: true, checksPerClient: 200 },
         { enabled: true, apiKey: "test-key", blockWhenUnavailable: false, checksPerClient: 50 }
     ] );
+
+    await page.getByRole( "button", { name: "Remove", exact: true } ).click();
+    await expect( key ).not.toHaveAttribute( "placeholder" );
+    await page.getByRole( "button", { name: "Keep", exact: true } ).click();
+    await expect( key ).toHaveAttribute( "placeholder", SAVED_SECRET );
+} );
+
+test( "Restores the defaults of a row, of a section and of the whole instance, each to be saved, and opens the features at once", async ( { page } ) =>
+{
+    const bodies: Record<string, unknown>[] = [];
+    const instance = instanceBody( { webhooks: false }, { admin: true } );
+    const smtp = { enabled: true, host: "smtp.example.com", port: 465, implicitTls: true, username: "raven@example.com", hasPassword: true };
+    const trustRequests = { delayDays: 7, retentionDays: 365 };
+    let areFeaturesDown = true;
+
+    await serveSearch( page );
+    await page.route( api( "/v1/instance" ), async ( route ) =>
+    {
+        const isUpdate = route.request().method() === "PATCH";
+
+        if ( isUpdate && areFeaturesDown )
+        {
+            areFeaturesDown = false;
+            await fulfillError( route, 500, "The features could not be saved." );
+
+            return;
+        }
+
+        if ( isUpdate )
+        {
+            bodies.push( route.request().postDataJSON() as Record<string, unknown> );
+            await route.fulfill( { json: instanceBody( {}, { admin: true } ) } );
+
+            return;
+        }
+
+        await route.fulfill( { json: { ...instance, settings: { ...instance.settings, smtp, trustRequests } } } );
+    } );
+
+    await signIn( page );
+    await page.getByRole( "tab", { name: "Settings" } ).click();
+
+    const openFeatures = page.getByRole( "button", { name: "Turn every feature on" } );
+    const question = page.getByRole( "group", { name: /^Turn every feature on, for every visitor, at once\?/ } );
+    const confirmFeatures = question.getByRole( "button", { name: "Turn every feature on" } );
+    const changes = page.getByRole( "status" ).filter( { hasText: "Defaults restored." } );
+    const undo = page.getByRole( "button", { name: "Undo" } );
+    const save = page.getByRole( "button", { name: "Save the settings" } );
+
+    await openFeatures.click();
+    await expect( question ).toBeFocused();
+    expect( bodies ).toEqual( [] );
+    await confirmFeatures.click();
+    await expect( page.getByText( "The features could not be saved." ) ).toBeVisible();
+    await openFeatures.click();
+    await confirmFeatures.click();
+    await expect( page.getByText( "Every feature is turned on again." ) ).toBeVisible();
+    await expect( openFeatures ).toHaveCount( 0 );
+    await expect( page.getByRole( "checkbox", { name: "Webhooks" } ) ).toBeChecked();
+    expect( bodies ).toEqual( [ { linkCreation: true, webhooks: true, mqtt: true, expiration: true } ] );
+
+    await openSettings( page, "Reports" );
+    const delay = page.getByRole( "spinbutton", { name: "Days between two requests" } );
+    const restoreTrust = page.getByRole( "button", { name: "Restore the defaults: Trust requests" } );
+
+    await expect( page.getByRole( "button", { name: "Restore the defaults: Reports" } ) ).toHaveCount( 0 );
+    await expect( delay ).toHaveValue( "7" );
+    await restoreTrust.click();
+    await expect( delay ).toHaveValue( "30" );
+    await expect( changes ).toHaveText( /Defaults restored\. Save to apply them\./ );
+    await expect( changes ).toBeFocused();
+    await expect( restoreTrust ).toHaveCount( 0 );
+    await undo.click();
+    await expect( delay ).toHaveValue( "7" );
+    await expect( save ).toBeDisabled();
+
+    await delay.fill( "7" );
+    await openSettings( page, "Mail and notifications" );
+    await expect( page.getByRole( "button", { name: "Restore the defaults: Mail server" } ) ).toBeVisible();
+    await page.getByRole( "button", { name: "Restore this section: Mail and notifications" } ).click();
+    await expect( page.getByText( "Defaults restored. Saving will also delete saved keys or passwords." ) ).toBeVisible();
+    await expect( page.getByRole( "checkbox", { name: "Mail server" } ) ).not.toBeChecked();
+    await undo.click();
+    await expect( page.getByRole( "textbox", { name: "Password" } ) ).toHaveAttribute( "placeholder", SAVED_SECRET );
+
+    await page.getByRole( "button", { name: "Restore all the defaults" } ).click();
+    await expect( page.getByRole( "button", { name: "Restore all the defaults" } ) ).toHaveCount( 0 );
+    expect( bodies ).toHaveLength( 1 );
+    await save.click();
+    await expect( page.getByText( "Settings saved." ) ).toBeVisible();
+    expect( bodies[ 1 ] ).toMatchObject( {
+        smtp: { enabled: false, host: "", port: 587, implicitTls: false, username: "", password: "" },
+        legal: { publisher: "", country: "" },
+        frontendUrl: "",
+        rateLimits: { enabled: true },
+        operatorMqtt: { password: null },
+        trustRequests: { delayDays: 30, retentionDays: 365 }
+    } );
+} );
+
+test( "Sets the sensitive settings to a security level, one group or all at once, and tells when their values are custom", async ( { page } ) =>
+{
+    const bodies: Record<string, unknown>[] = [];
+
+    await serveSearch( page );
+    await page.route( api( "/v1/instance" ), async ( route ) =>
+    {
+        if ( route.request().method() === "PATCH" )
+        {
+            bodies.push( route.request().postDataJSON() as Record<string, unknown> );
+        }
+
+        await route.fulfill( { json: instanceBody( {}, { admin: true } ) } );
+    } );
+
+    await signIn( page );
+    await page.getByRole( "tab", { name: "Settings" } ).click();
+    await openSettings( page, "Protection" );
+
+    const overall = page.getByRole( "group", { name: "Security level", exact: true } );
+    const passwords = page.getByRole( "group", { name: "Security level: Link passwords" } );
+    const tries = page.getByRole( "spinbutton", { name: "Wrong tries per visitor" } );
+
+    await expect( overall.getByRole( "radio", { checked: true } ) ).toHaveCount( 0 );
+    await expect( page.getByText( "Custom values" ) ).toHaveCount( 1 );
+    await expect( passwords.getByRole( "radio", { name: "Normal" } ) ).toBeChecked();
+    await expect( tries ).toBeHidden();
+    await page.getByRole( "button", { name: "Show the values: Link passwords" } ).click();
+    await page.getByRole( "button", { name: "Show the values: Check of the addresses" } ).click();
+
+    await passwords.getByRole( "radio", { name: "Normal" } ).press( "ArrowRight" );
+    await expect( passwords.getByRole( "radio", { name: "Hardened" } ) ).toBeChecked();
+    await expect( tries ).toHaveValue( "5" );
+    await tries.fill( "7" );
+    await expect( passwords.getByRole( "radio", { checked: true } ) ).toHaveCount( 0 );
+    await expect( page.getByText( "Custom values" ) ).toHaveCount( 2 );
+
+    await overall.getByText( "Relaxed" ).click();
+    await expect( page.getByRole( "textbox", { name: "Accepted HTTP codes" } ) ).toHaveValue( "200-299\n403\n429" );
+    await expect( tries ).toHaveValue( "20" );
+    await overall.getByText( "Hardened" ).click();
+    await expect( page.getByRole( "checkbox", { name: "Rate limits" } ) ).toBeChecked();
+    await expect( page.getByText( "Custom values" ) ).toHaveCount( 0 );
+    await openSettings( page, "Links and keys" );
+    await expect( page.getByRole( "group", { name: "Security level: Management keys" } ).getByRole( "radio", { name: "Hardened" } ) ).toBeChecked();
+    await openSettings( page, "Protection" );
+    expect( bodies ).toEqual( [] );
+
+    await page.getByRole( "button", { name: "Save the settings" } ).click();
+    await expect( page.getByText( "Settings saved." ) ).toBeVisible();
+    expect( bodies ).toHaveLength( 1 );
+    expect( bodies[ 0 ] ).toMatchObject( {
+        captcha: { enabled: true },
+        safeBrowsing: { enabled: false, apiKey: null, checksPerClient: 100 },
+        targetCheck: { enabled: true, acceptedStatuses: [ "200-299" ], maxRedirects: 0 },
+        rateLimits: { enabled: true, readApi: 30, writeApi: 20, webhook: 30, passwordFailures: 5, linkPasswordFailures: 50 },
+        linkQuotas: { perClient: 5, batchSize: 5 },
+        randomSlugLength: 12,
+        managementKeys: { validityMonths: 1, graceDays: 30 },
+        reports: { lockingReports: 2, emailDays: 30, retentionDays: 365 }
+    } );
 } );
 
 test( "Keeps the name of the link above its tabs, fills its dates with the presets and tries its statistics again", async ( { page } ) =>
@@ -444,6 +742,7 @@ test( "Keeps the name of the link above its tabs, fills its dates with the prese
         patches.push( patch );
         await route.fulfill( { json: linkBody( { trustRequest: null } ) } );
     } );
+    await page.route( `${ api( `/v1/link/${ LINK_ID }/api-key/links` ) }?*`, ( route ) => route.fulfill( { json: pageBody( [ linkBody() ] ) } ) );
     await serveStatistics( page );
     await page.route( ( url ) => url.pathname === `/v1/link/${ LINK_ID }/statistics`, async ( route ) =>
     {
@@ -461,9 +760,11 @@ test( "Keeps the name of the link above its tabs, fills its dates with the prese
     await signIn( page );
     await page.getByRole( "button", { name: "Manage docs" } ).click();
 
-    const name = page.getByRole( "heading", { level: 2, name: /\/redirect\/docs$/ } );
+    const name = page.getByRole( "heading", { level: 1, name: "Under the wing. Manage docs" } );
 
     await expect( page.getByRole( "img", { name: /^QR code for / } ) ).toBeVisible();
+    await expect( page.getByText( "Not available" ) ).toBeVisible();
+    areStatisticsDown = true;
 
     for ( const tab of [ "Statistics", "Settings" ] )
     {
@@ -478,7 +779,9 @@ test( "Keeps the name of the link above its tabs, fills its dates with the prese
         }
     }
 
-    await expect( page.getByText( "The webhook and the MQTT broker of this link are changed through the API." ) ).toBeVisible();
+    await page.getByRole( "tab", { name: "Key", exact: true } ).click();
+    await expect( page.getByRole( "button", { name: "Add: Webhook" } ) ).toBeVisible();
+    await page.getByRole( "tab", { name: "Settings" } ).click();
     await page.getByRole( "button", { name: "1 week" } ).click();
     await page.getByLabel( "Expiry date", { exact: true } ).press( "Enter" );
     await expect.poll( () => patches.length ).toBe( 1 );
@@ -486,7 +789,8 @@ test( "Keeps the name of the link above its tabs, fills its dates with the prese
     expect( Date.parse( patches[ 0 ]?.value ?? "" ) - Date.now() ).toBeGreaterThan( 6 * 86_400_000 );
 
     await page.getByRole( "spinbutton", { name: "Visit limit" } ).fill( "0" );
-    await expect( page.getByText( "From 1 to 1,000,000." ) ).toBeVisible();
+    await page.getByRole( "button", { name: "Save: Visit limit" } ).click();
+    await expect( page.getByText( "Enter a whole number from 1 to 1,000,000." ) ).toBeVisible();
 } );
 
 test( "Saves the rules of the links with every group, and releases a slug at once", async ( { page } ) =>
@@ -512,7 +816,7 @@ test( "Saves the rules of the links with every group, and releases a slug at onc
 
         if ( body.slug === "free" )
         {
-            await fulfillError( route, 409, "No link gave up this slug: it is free, or a link uses it." );
+            await fulfillError( route, 409, "No link gave up this ending: it is free, or a link uses it." );
 
             return;
         }
@@ -524,13 +828,17 @@ test( "Saves the rules of the links with every group, and releases a slug at onc
     await page.getByRole( "tab", { name: "Settings" } ).click();
     await expect( page.getByRole( "checkbox", { name: "Expiry dates" } ) ).toBeChecked();
 
-    const slug = page.getByRole( "textbox", { name: "Slug to release" } );
+    await openSettings( page, "Links and keys" );
+
+    const slug = page.getByRole( "textbox", { name: "Ending to release" } );
     const release = page.getByRole( "button", { name: "Release", exact: true } );
 
-    await expect( release ).toBeDisabled();
+    await release.click();
+    await expect( slug ).toBeFocused();
+    await expect( page.getByText( "Enter the ending to release." ) ).toBeVisible();
     await slug.fill( "free" );
     await release.click();
-    await expect( page.getByText( "No link gave up this slug: it is free, or a link uses it." ) ).toBeVisible();
+    await expect( page.getByText( "No link gave up this ending: it is free, or a link uses it." ) ).toBeVisible();
     await expect( slug ).toHaveAttribute( "aria-invalid", "true" );
     await slug.fill( "old-slug" );
     await release.click();
@@ -538,25 +846,49 @@ test( "Saves the rules of the links with every group, and releases a slug at onc
     await expect( slug ).toHaveValue( "" );
     await expect( page.getByRole( "button", { name: "Save the settings" } ) ).toBeDisabled();
 
+    await openSettings( page, "Protection" );
+    await page.getByRole( "button", { name: "Show the values: Check of the addresses" } ).click();
+    await page.getByRole( "button", { name: "Show the values: Link limits" } ).click();
+    await page.getByRole( "button", { name: "Show the values: Link passwords" } ).click();
     await page.getByRole( "textbox", { name: "Accepted HTTP codes" } ).fill( "200-299\n403" );
     await page.getByRole( "textbox", { name: "Domains", exact: true } ).fill( "example.org" );
     await page.getByRole( "spinbutton", { name: "Links per visitor", exact: true } ).fill( "20" );
     await page.getByRole( "spinbutton", { name: "Addresses per submission" } ).fill( "15" );
-    await page.getByRole( "spinbutton", { name: "Shortest chosen slug" } ).fill( "3" );
+    await page.getByRole( "spinbutton", { name: "Wrong tries per visitor" } ).fill( "4" );
+    await page.getByRole( "spinbutton", { name: "Wrong tries for all visitors together" } ).fill( "40" );
+    await page.getByRole( "spinbutton", { name: "Passwords checked a minute" } ).fill( "50" );
+
+    await openSettings( page, "Links and keys" );
+    await page.getByRole( "button", { name: "Show the values: Link endings" } ).click();
+    await page.getByRole( "button", { name: "Show the values: Management keys" } ).click();
+    await page.getByRole( "spinbutton", { name: "Shortest chosen ending" } ).fill( "3" );
     await page.getByRole( "spinbutton", { name: "Validity, in months" } ).fill( "6" );
-    await page.getByRole( "spinbutton", { name: "Pending reports on a trusted link" } ).fill( "4" );
-    await page.getByRole( "checkbox", { name: "Freeze a reported link for its creator" } ).uncheck();
     await page.getByRole( "spinbutton", { name: "Days kept" } ).fill( "90" );
     await page.getByRole( "spinbutton", { name: "Days without a visit" } ).fill( "180" );
-    await page.getByRole( "spinbutton", { name: "Length of a random slug" } ).fill( "12" );
+    await page.getByRole( "spinbutton", { name: "Length of a random ending" } ).fill( "12" );
     await page.getByRole( "spinbutton", { name: "Longest time before expiry, in days" } ).fill( "60" );
-    await page.getByRole( "spinbutton", { name: "Wrong tries per visitor" } ).fill( "4" );
-    await page.getByRole( "spinbutton", { name: "Wrong tries for everyone" } ).fill( "40" );
-    await page.getByRole( "spinbutton", { name: "Passwords checked a minute" } ).fill( "50" );
+
+    await openSettings( page, "Reports" );
+    await page.getByRole( "button", { name: "Show the values: Report thresholds" } ).click();
+    await page.getByRole( "spinbutton", { name: "Pending reports on a trusted link" } ).fill( "4" );
+    await page.getByRole( "checkbox", { name: "Freeze a reported link for its creator" } ).uncheck();
     await page.getByRole( "spinbutton", { name: "Days a reviewed report is kept" } ).fill( "100" );
     await page.getByRole( "spinbutton", { name: "Days the reporter's email address is kept" } ).fill( "5" );
     await page.getByRole( "spinbutton", { name: "Days between two requests" } ).fill( "15" );
     await page.getByRole( "spinbutton", { name: "Days a reviewed request is kept" } ).fill( "200" );
+
+    const search = page.getByRole( "searchbox", { name: "Find a setting" } );
+
+    await search.fill( "raven has none" );
+    await expect( page.getByText( "No setting matches \"raven has none\"." ) ).toBeVisible();
+    await search.fill( "captcha" );
+    await expect( page.getByRole( "checkbox", { name: "Anti-robot check" } ) ).toBeVisible();
+    await search.fill( "mqtt" );
+    await expect( page.getByRole( "checkbox", { name: "MQTT brokers" } ) ).toBeVisible();
+    await search.fill( "retain" );
+    await expect( page.getByRole( "checkbox", { name: "Mail server" } ) ).toBeHidden();
+    await search.fill( "applicable law" );
+    await expect( page.getByRole( "textbox", { name: "Address of the website" } ) ).toBeHidden();
     await expect( page.getByRole( "combobox", { name: "Applicable law" } ) ).toHaveValue( "FR" );
     await page.getByRole( "combobox", { name: "Applicable law" } ).selectOption( "Belgium" );
     await expect( page.getByRole( "textbox", { name: "Contact email address" } ) ).toHaveValue( "contact@raven.test" );
@@ -581,4 +913,45 @@ test( "Saves the rules of the links with every group, and releases a slug at onc
         unvisitedLinks: { enabled: true, days: 180 },
         legal: { publisher: "Nest Association", contact: "contact@raven.test", country: "BE", jurisdiction: "Paris" }
     } );
+} );
+
+test( "Sorts the links by date or by visits, in the address and the history too", async ( { page } ) =>
+{
+    const sorts: ( string | null )[] = [];
+
+    await page.route( `${ api( "/v1/link" ) }?*`, async ( route ) =>
+    {
+        sorts.push( new URL( route.request().url() ).searchParams.get( "sort" ) );
+        await route.fulfill( { json: pageBody( [ linkBody( { totalVisits: 1284 } ) ] ) } );
+    } );
+    await signIn( page );
+    await expect( page.getByText( "Created on 6 Dec 2026, 10:00 · 1,284 visits" ) ).toBeVisible();
+
+    const order = page.getByRole( "combobox", { name: "Sort by" } );
+
+    await order.selectOption( "Most visited" );
+    await expect( page ).toHaveURL( /\/manage\?sort=visits$/ );
+    await order.selectOption( "Oldest first" );
+    await expect( page ).toHaveURL( /\/manage\?sort=oldest$/ );
+    await page.goBack();
+    await expect( order ).toHaveValue( "visits" );
+    await expect.poll( () => sorts ).toEqual( [ "", "visits", "oldest", "visits" ] );
+} );
+
+test( "Offers every link again after a search that found nothing", async ( { page } ) =>
+{
+    await page.route( `${ api( "/v1/link" ) }?*`, async ( route ) =>
+    {
+        const isEmpty = new URL( route.request().url() ).searchParams.get( "query" ) === "nothing";
+
+        await route.fulfill( { json: pageBody( isEmpty ? [] : [ linkBody( { totalVisits: 0 } ) ] ) } );
+    } );
+    await signIn( page );
+    await page.getByRole( "searchbox", { name: "Search the links" } ).fill( "nothing" );
+    await page.getByRole( "button", { name: "Search", exact: true } ).click();
+    await page.getByRole( "button", { name: "Show every link" } ).click();
+
+    await expect( page.getByRole( "button", { name: "Manage docs" } ) ).toBeVisible();
+    await expect( page.getByRole( "searchbox" ) ).toHaveValue( "" );
+    await expect( page.getByRole( "heading", { name: "Links found" } ) ).toBeFocused();
 } );

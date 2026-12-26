@@ -4,11 +4,14 @@ import type {
     Link,
     Page,
     LinkPage,
+    LinkSort,
     AccessKey,
+    LinkEvent,
     LinkField,
     LinkReport,
     ManagedLink,
     TrustRequest,
+    WebhookFormat,
     LinkStateFilter,
     InstanceSettingsInput
 } from "#lib/api/types.js";
@@ -22,8 +25,8 @@ import type {
 export type ManagerRole = "owner" | "admin";
 
 /**
- * Tab of the administrator's screen: the search of the links, the reports and trust requests to review, the statistics of
- * the instance, its settings or its keys.
+ * Tab of the administrator's screen: the search of the links, the reports and trust requests to review, the statistics
+ * of the instance, its settings or its keys.
  *
  * @author Claude
  */
@@ -37,13 +40,29 @@ export type AdminTab = "links" | "reviews" | "instance" | "settings" | "keys";
 export type LinkTab = "overview" | "settings" | "key" | "statistics";
 
 /**
- * API key the API issued during the session, with what it was issued for: a rotation replaces the key of
- * every link that shares it, a detachment gives the link a key of its own, and the administrator creates access keys.
- * `name` is the slug of the link, or the holder of an access key.
+ * Tabs an address may name, those of the administrator's screen, then those of a link.
  *
  * @author Claude
  */
-export type IssuedKey = { kind: "rotated" | "detached" | "access"; name: string; key: string };
+const ADMIN_TABS: AdminTab[] = [ "links", "reviews", "instance", "settings", "keys" ];
+const LINK_TABS: LinkTab[] = [ "overview", "settings", "key", "statistics" ];
+
+/**
+ * Start of the identifier of a section of the settings, which its name in the address leaves out.
+ *
+ * @author Claude
+ */
+const SECTION_PREFIX = "settings-";
+
+/**
+ * API key the API issued during the session, with what it was issued for: a rotation replaces the key of every link
+ * that shares it, a detachment gives the link a key of its own, and the administrator creates access keys. A `webhook`
+ * is no key but the secret that signs the requests of a new webhook, shown once in the same way. `name` is the slug of
+ * the link, or the holder of an access key.
+ *
+ * @author Claude
+ */
+export type IssuedKey = { kind: "rotated" | "detached" | "access" | "webhook"; name: string; key: string };
 
 /**
  * Pages in view of the reports and of the trust requests waiting for a review.
@@ -60,9 +79,23 @@ export type ReviewPages = { reports: Page<LinkReport>; trustRequests: Page<Trust
 type LinkDraft = { linkId: string; field: LinkField; value: string | number };
 
 /**
+ * Webhook or MQTT broker of a key being edited: the fields of both, the events empty for all of them, and the values it
+ * started from, written as text to tell whether something changed.
+ *
+ * @author Claude
+ */
+export type DestinationDraft = {
+    linkId: string;
+    kind: "webhook" | "mqtt";
+    isNew: boolean;
+    values: { url: string; topic: string; format: WebhookFormat; events: LinkEvent[]; username: string; password: string };
+    saved: string;
+};
+
+/**
  * Session of the management page: the key the reader typed, the search of the administrator and the link opened.
- * The key lives in this object alone, never in the storage of the browser nor in the address, and the page forgets
- * it once the reader leaves it.
+ * The key lives in this object alone, never in the storage of the browser nor in the address: it stays while the reader
+ * visits the other pages of the site, and goes away with the document or once they sign out.
  *
  * @author Claude
  */
@@ -79,6 +112,9 @@ class Manager
 
     /** State the last search is narrowed to, empty for every link. */
     stateFilter = $state<LinkStateFilter>( "" );
+
+    /** Order of the last search, empty for the most recent first. */
+    sort = $state<LinkSort>( "" );
 
     /** Reports and trust requests waiting for a review, a page of each, or `null` until they are read. */
     reviews = $state<ReviewPages | null>( null );
@@ -107,6 +143,9 @@ class Manager
     /** Links opened from the list of a key, so the page starts again on each one. */
     opened = $state( 0 );
 
+    /** Identifier of the section of the settings in view, or `null` on the first one. */
+    settingsSection = $state<string | null>( null );
+
     /**
      * Settings of the instance being edited, kept while the administrator goes to another tab, and the saved ones they
      * started from, written as text to tell whether something changed.
@@ -119,13 +158,21 @@ class Manager
      */
     linkDrafts = $state<LinkDraft[]>( [] );
 
+    /** Webhook or MQTT broker being edited, kept while the reader goes to another tab, or `null`. */
+    destinationDraft = $state<DestinationDraft | null>( null );
+
+    /** Whether the destination being edited holds changes the reader did not save. */
+    hasDestinationChanges = $derived(
+        this.destinationDraft !== null && JSON.stringify( this.destinationDraft.values ) !== this.destinationDraft.saved
+    );
+
     /** Whether the settings of the instance hold changes the administrator did not save. */
     hasSettingsChanges = $derived(
         this.settingsDraft !== null && JSON.stringify( this.settingsDraft.input ) !== this.settingsDraft.saved
     );
 
     /** Whether something typed in the settings, of a link or of the instance, would be lost by leaving the page. */
-    hasUnsavedChanges = $derived( this.hasSettingsChanges || this.linkDrafts.length > 0 );
+    hasUnsavedChanges = $derived( this.hasSettingsChanges || this.hasDestinationChanges || this.linkDrafts.length > 0 );
 
     /** Slug of the link deleted last, so the page can say which link is gone. */
     deletedSlug = $state<string | null>( null );
@@ -137,7 +184,55 @@ class Manager
      */
     get searchEntry(): ManageEntry
     {
-        return { query: this.query, state: this.stateFilter, page: this.results?.page ?? 1, link: false };
+        return { query: this.query, state: this.stateFilter, sort: this.sort, page: this.results?.page ?? 1, link: false };
+    }
+
+    /**
+     * Tab in view, as the address of the page names it: none for the first tab of a screen.
+     *
+     * @author Claude
+     */
+    get addressTab(): string | null
+    {
+        const tab = this.link === null ? this.adminTab : this.linkTab;
+
+        return tab === "links" || tab === "overview" ? null : tab;
+    }
+
+    /**
+     * Section of the settings in view, as the address of the page names it: none outside the settings, nor on their
+     * first section.
+     *
+     * @author Claude
+     */
+    get addressSection(): string | null
+    {
+        const isOnSettings = this.link === null && this.adminTab === "settings";
+        const isFirst = this.settingsSection === null || this.settingsSection === `${ SECTION_PREFIX }features`;
+
+        return isOnSettings && !isFirst ? this.settingsSection?.slice( SECTION_PREFIX.length ) ?? null : null;
+    }
+
+    /**
+     * Opens the page on the tab an address names, a tab of a link when it names a link too.
+     *
+     * @param tab Tab read in the address, or `null`.
+     * @param isLink Whether the address names a link.
+     * @param section Section of the settings read in the address, or `null`; the form ignores one it does not know.
+     * @author Claude
+     */
+    adoptTab( tab: string | null, isLink: boolean, section: string | null )
+    {
+        this.settingsSection = section === null ? null : `${ SECTION_PREFIX }${ section }`;
+
+        if ( isLink )
+        {
+            this.linkTab = LINK_TABS.find( ( candidate ) => candidate === tab ) ?? "overview";
+
+            return;
+        }
+
+        this.adminTab = ADMIN_TABS.find( ( candidate ) => candidate === tab ) ?? "links";
     }
 
     /**
@@ -150,7 +245,11 @@ class Manager
     issuedKeyOf( link: Link ): IssuedKey | undefined
     {
         return this.issuedKeys.find( ( { kind, name, key } ) =>
-            ( this.role === "owner" ? key === this.key : kind !== "access" && name === link.slug ) );
+        {
+            const isManagementKey = kind === "rotated" || kind === "detached";
+
+            return this.role === "owner" ? key === this.key : isManagementKey && name === link.slug;
+        } );
     }
 
     /**
@@ -235,9 +334,15 @@ class Manager
 
         this.link = { ...link, trustRequest: this.link?.trustRequest ?? null };
 
+        if ( this.destinationDraft?.linkId === previousId )
+        {
+            this.destinationDraft.linkId = link.id;
+        }
+
         this.issuedKeys = this.issuedKeys.map( ( issued ) =>
             ( issued.kind !== "access" && issued.name === previousSlug ? { ...issued, name: link.slug } : issued ) );
 
+        this.#showWebhookSecret( link );
         remembered.follow( previousId, link, null );
 
         if ( issuedKey === null )
@@ -327,7 +432,10 @@ class Manager
         {
             const deleted = isKeyDeleted ? this.issuedKeyOf( this.link ) : undefined;
 
-            this.issuedKeys = this.issuedKeys.filter( ( issued ) => issued !== deleted );
+            const { slug } = this.link;
+
+            this.issuedKeys = this.issuedKeys.filter( ( issued ) =>
+                issued !== deleted && !( isKeyDeleted && issued.kind === "webhook" && issued.name === slug ) );
             remembered.forget( this.link.id );
             this.#dropDrafts( this.link.id );
         }
@@ -393,15 +501,15 @@ class Manager
     {
         if ( this.results )
         {
-            this.results.items = this.results.items.map( ( item ) => ( item.id === link.id ? link : item ) );
+            this.results.items = this.results.items.map( ( item ) => ( item.id === link.id ? { ...item, ...link } : item ) );
         }
 
         this.deletedSlug = null;
     }
 
     /**
-     * Takes a report or a trust request out of the queue and of its count once it is reviewed, and shows its link in the search as the
-     * review left it, as do the other rows of the queue about it.
+     * Takes a report or a trust request out of the queue and of its count once it is reviewed, and shows its link in
+     * the search as the review left it, as do the other rows of the queue about it.
      *
      * @param id UUID of the report or of the request.
      * @param link Link the API answered.
@@ -453,7 +561,8 @@ class Manager
     }
 
     /**
-     * Forgets what this device and the page keep of a deleted link: its remembered key and what was typed in its settings.
+     * Forgets what this device and the page keep of a deleted link: its remembered key and what was typed in its
+     * settings.
      *
      * @param linkId UUID of the link.
      * @author Claude
@@ -462,6 +571,23 @@ class Manager
     {
         remembered.forget( linkId );
         this.#dropDrafts( linkId );
+    }
+
+    /**
+     * Drops what the page alone may hold once the reader left it for another page of the site: the keys shown once and
+     * what was typed and not saved, which the leave dialog asked about. The key, the search and the link stay.
+     *
+     * @author Claude
+     */
+    pause()
+    {
+        this.reviewsRevision++;
+        this.issuedKeys = [];
+        this.deletedSlug = null;
+        this.pendingLeave = null;
+        this.settingsDraft = null;
+        this.destinationDraft = null;
+        this.linkDrafts = [];
     }
 
     /**
@@ -475,15 +601,13 @@ class Manager
         this.key = "";
         this.query = "";
         this.stateFilter = "";
+        this.sort = "";
         this.reviews = null;
-        this.reviewsRevision++;
         this.results = null;
         this.adminTab = "links";
         this.linkTab = "overview";
-        this.issuedKeys = [];
-        this.pendingLeave = null;
-        this.settingsDraft = null;
-        this.linkDrafts = [];
+        this.settingsSection = null;
+        this.pause();
         this.close();
     }
 
@@ -496,6 +620,33 @@ class Manager
     #dropDrafts( linkId: string )
     {
         this.linkDrafts = this.linkDrafts.filter( ( draft ) => draft.linkId !== linkId );
+
+        if ( this.destinationDraft?.linkId === linkId )
+        {
+            this.destinationDraft = null;
+        }
+    }
+
+    /**
+     * Shows the secret of a webhook the API just answered in place of the former one, and drops the one of a webhook
+     * that is gone.
+     *
+     * @param link Link answered by the API.
+     * @author Claude
+     */
+    #showWebhookSecret( link: Link )
+    {
+        const { webhook } = link.options;
+        const secret = webhook?.secret ?? null;
+
+        if ( webhook !== null && secret === null )
+        {
+            return;
+        }
+
+        const others = this.issuedKeys.filter( ( { kind, name } ) => kind !== "webhook" || name !== link.slug );
+
+        this.issuedKeys = secret === null ? others : [ ...others, { kind: "webhook", name: link.slug, key: secret } ];
     }
 }
 

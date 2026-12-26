@@ -7,9 +7,8 @@
      * @author Claude
      */
     import * as m from "#lib/locales/messages.js";
-    import SettingInput from "./SettingInput.svelte";
-    import { findFieldError } from "#lib/utils/settings.js";
-    import { RATE_LIMIT_MAX } from "#lib/config/settings.js";
+    import NumberSetting from "./NumberSetting.svelte";
+    import { SETTING_RANGES } from "#lib/config/settings.js";
     import type { InstanceSettingsInput } from "#lib/api/types.js";
 
     let {
@@ -24,25 +23,21 @@
 </script>
 
 <div class="grid gap-4 sm:grid-cols-2">
-    <SettingInput
+    <NumberSetting
         label={m.settings_rate_limits_read()}
-        type="number"
         bind:value={value.readApi}
-        min={1}
-        max={RATE_LIMIT_MAX}
-        mono
-        error={findFieldError( errors, "rateLimits.readApi" )}
+        range={SETTING_RANGES.rateLimit}
+        {errors}
+        path="rateLimits.readApi"
         {disabled}
     />
 
-    <SettingInput
+    <NumberSetting
         label={m.settings_rate_limits_write()}
-        type="number"
         bind:value={value.writeApi}
-        min={1}
-        max={RATE_LIMIT_MAX}
-        mono
-        error={findFieldError( errors, "rateLimits.writeApi" )}
+        range={SETTING_RANGES.rateLimit}
+        {errors}
+        path="rateLimits.writeApi"
         {disabled}
     />
 </div>

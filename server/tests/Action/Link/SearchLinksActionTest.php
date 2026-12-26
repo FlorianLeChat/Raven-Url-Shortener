@@ -7,6 +7,7 @@ namespace App\Tests\Action\Link;
 use DateTimeImmutable;
 use App\Tests\TestHelperTrait;
 use App\Domain\Link\Entity\Link;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -121,6 +122,35 @@ final class SearchLinksActionTest extends WebTestCase
         sort($slugs);
 
         return $slugs;
+    }
+
+    public function testSearchLinksSorted(): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+
+        foreach (['test3', 'test1', 'test5', 'test2', 'test4'] as $age => $slug) {
+            $entityManager->getConnection()->executeStatement(
+                'UPDATE link SET created_at = :date WHERE slug = :slug',
+                ['date' => new DateTimeImmutable(sprintf('2026-01-0%d', $age + 1)), 'slug' => $slug],
+                ['date' => Types::DATETIMETZ_IMMUTABLE]
+            );
+        }
+
+        $slugs = fn (array $parameters): array => array_column($this->search($parameters)['items'], 'slug');
+
+        self::assertSame(['test4', 'test2', 'test5', 'test1', 'test3'], $slugs([]));
+        self::assertSame(['test4', 'test2', 'test5', 'test1', 'test3'], $slugs(['sort' => 'newest']));
+        self::assertSame(['test3', 'test1', 'test5', 'test2', 'test4'], $slugs(['sort' => 'oldest']));
+
+        $body = $this->search(['sort' => 'visits']);
+
+        self::assertSame(['test1', 'test2', 'test4', 'test5', 'test3'], array_column($body['items'], 'slug'));
+        self::assertSame([21, 3, 0, 0, 0], array_column($body['items'], 'totalVisits'));
+
+        $body = $this->search(['sort' => 'random']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertSame('NO_SUCH_CHOICE_ERROR', $body['errors']['sort'][0]['code']);
     }
 
     public function testSearchLinksByState(): void

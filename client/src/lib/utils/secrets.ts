@@ -53,9 +53,8 @@ export const saveIssuedKeys = ( kind?: IssuedKey[ "kind" ] ): void =>
 
     const blocks = issuedKeys.map( ( { kind: origin, name, key } ) =>
     {
-        const heading = origin === "access"
-            ? m.keys_created_title( { name } )
-            : `${ shortUrl( name ) }\n${ m.results_api_key() }`;
+        const label = origin === "webhook" ? m.results_webhook_secret() : m.results_api_key();
+        const heading = origin === "access" ? m.keys_created_title( { name } ) : `${ shortUrl( name ) }\n${ label }`;
 
         return `${ heading }: ${ key }`;
     } );

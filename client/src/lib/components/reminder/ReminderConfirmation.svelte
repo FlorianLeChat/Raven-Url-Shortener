@@ -9,14 +9,15 @@
      * tokens. An address without a token is a dead end, drawn as the error page with the ways out, rather than a page
      * asking to confirm an address it does not hold. Once read, the token leaves the address bar and the history, so a
      * shared screen or a later visitor of the browser never finds it there; the page keeps it in memory until it is
-     * closed. The links to the management page reload the document, so no analytics tracker runs there (see
+     * closed. Another confirmation link opened in the same tab changes the fragment alone, so it is read again then.
+     * The links to the management page reload the document once an analytics tracker started, so none runs there (see
      * AnalyticsScripts).
      *
      * @author Claude
      */
     import { resolve } from "$app/paths";
-    import { tick, onMount } from "svelte";
     import { goto } from "$app/navigation";
+    import { tick, onMount } from "svelte";
     import A from "flowbite-svelte/A.svelte";
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
@@ -25,6 +26,7 @@
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import { confirmReminder } from "#lib/api/reminder.js";
+    import { tracker } from "#lib/state/tracker.svelte.js";
     import PageTitle from "#lib/components/ui/PageTitle.svelte";
     import RavenNotice from "#lib/components/ui/RavenNotice.svelte";
 
@@ -87,26 +89,51 @@
         }
     };
 
-    onMount( () =>
+    /**
+     * Reads the token of the address, starts the page again with it, then takes it out of the address.
+     *
+     * @author Claude
+     */
+    const readToken = (): void =>
     {
         const fragment = window.location.hash.slice( 1 );
 
         token = TOKEN_PATTERN.test( fragment ) ? fragment : null;
         isRead = true;
+        confirmed = false;
+        isRefused = false;
+        error = null;
 
         if ( fragment !== "" )
         {
             void goto( resolve( "/reminder" ), { state: {}, shallow: true, replace: true } );
         }
-    } );
+    };
+
+    /**
+     * Reads the token again when a new fragment came with another confirmation link.
+     *
+     * @author Claude
+     */
+    const readNewToken = (): void =>
+    {
+        if ( window.location.hash.length > 1 )
+        {
+            readToken();
+        }
+    };
+
+    onMount( readToken );
 </script>
+
+<svelte:window onhashchange={readNewToken} />
 
 {#snippet ways()}
     <Button class={GLOW_BUTTON} color="primary" size="lg" shadow href={resolve( "/" )}>
         {m.error_home()}
     </Button>
 
-    <Button class="gap-2" color="alternative" size="lg" href={resolve( "/manage" )} data-sveltekit-reload>
+    <Button class="gap-2" color="alternative" size="lg" href={resolve( "/manage" )} data-sveltekit-reload={tracker.hasStarted}>
         <Icon name="key" />
         {m.reminder_manage()}
     </Button>
@@ -120,7 +147,7 @@
 {/snippet}
 
 {#snippet manage()}
-    <Button class="mt-6 gap-2" color="alternative" href={resolve( "/manage" )} data-sveltekit-reload>
+    <Button class="mt-6 gap-2" color="alternative" href={resolve( "/manage" )} data-sveltekit-reload={tracker.hasStarted}>
         <Icon name="key" />
         {m.reminder_manage()}
     </Button>

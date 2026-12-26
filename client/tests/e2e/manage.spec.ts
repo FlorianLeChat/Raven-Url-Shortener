@@ -5,8 +5,11 @@ import {
     expect,
     LINK_ID,
     linkBody,
+    pageBody,
     fulfillError,
     instanceBody,
+    SAVED_SECRET,
+    openSettings,
     refuseUnsafeUrl,
     serveStatistics,
     UNSAFE_URL_MESSAGE
@@ -135,10 +138,10 @@ test( "Lets the creator sign in with the management key, change and rotate the l
     await page.route( api( `/v1/link/${ LINK_ID }/disable` ), async ( route ) =>
     {
         keys.push( `POST ${ keyOf( route ) }` );
-        await route.fulfill( { json: linkBody( { url: link.url, enabled: false } ) } );
+        await route.fulfill( { json: linkBody( { url: link.url, enabled: false, options: { apiKeyExpiresAt: apiDate( 90 ) } } ) } );
     } );
     await page.route( api( `/v1/link/${ LINK_ID }/enable` ), ( route ) =>
-        route.fulfill( { json: linkBody( { url: link.url } ) } ) );
+        route.fulfill( { json: linkBody( { url: link.url, options: { apiKeyExpiresAt: apiDate( 90 ) } } ) } ) );
     await page.route( api( `/v1/link/${ LINK_ID }/trust-request` ), ( route ) => route.fulfill( { status: 201, json: {
         id: "0193b6a0-0000-7000-8000-00000000aaaa",
         reason: ( route.request().postDataJSON() as { reason: string } ).reason,
@@ -157,27 +160,29 @@ test( "Lets the creator sign in with the management key, change and rotate the l
 
     await page.getByLabel( "Management key of the link" ).fill( OWNER_KEY );
     await page.getByText( "Remember this link and its key on this device" ).click();
-    await expect( page.getByText( "The key stays unencrypted in this browser until you forget it" ) ).toBeVisible();
+    await expect( page.getByText( "The key is stored unencrypted" ) ).toBeVisible();
     await page.getByRole( "button", { name: "Open the link" } ).click();
-    await expect( page.getByRole( "heading", { level: 1, name: "Under the wing. Manage this link" } ) ).toBeFocused();
+    await expect( page.getByRole( "heading", { level: 1, name: "Under the wing. Manage docs" } ) ).toBeFocused();
 
     const rememberedLinks = page.getByRole( "region", { name: "Remembered on this device" } );
 
     await page.getByRole( "button", { name: "Sign out" } ).click();
     await rememberedLinks.getByRole( "button", { name: "Open docs" } ).click();
-    await expect( page.getByRole( "heading", { level: 1, name: "Under the wing. Manage this link" } ) ).toBeFocused();
-    await expect( page.getByRole( "heading", { level: 2, name: /\/redirect\/docs$/ } ) ).toBeVisible();
+    await expect( page.getByRole( "heading", { level: 1, name: "Under the wing. Manage docs" } ) ).toBeFocused();
+    await expect( page.getByText( /\/redirect\/docs$/ ) ).toBeVisible();
     await expect( page ).toHaveURL( /\/manage\?link=docs$/ );
     await expect( page.getByText( LINK_ID ) ).toBeVisible();
-    await expect( page.getByText( "Management key expires", { exact: true } ) ).toBeVisible();
+    await expect( page.getByText( "Key expires", { exact: true } ) ).toBeVisible();
     await expect( page.getByText( /^The management key expires on / ) ).toBeVisible();
     await expect( page.getByRole( "tab", { name: "Overview" } ) ).toHaveAttribute( "aria-selected", "true" );
-    expect( statisticsRequests ).toEqual( [] );
+    await expect( page.getByRole( "definition" ).filter( { hasText: /^\s*9\s*$/ } ) ).toBeVisible();
+    await expect( page.getByText( "Visits over 12 months" ) ).toBeVisible();
+    expect( new Set( statisticsRequests.splice( 0 ) ) ).toEqual( new Set( [ `/v1/link/${ LINK_ID }/statistics?days=365 ${ OWNER_KEY }` ] ) );
 
     await page.getByRole( "tab", { name: "Overview" } ).press( "ArrowLeft" );
 
     const statistics = page.getByRole( "region", { name: "Statistics", exact: true } );
-    const chart = statistics.getByRole( "slider", { name: "Visits a day" } );
+    const chart = statistics.getByRole( "slider", { name: "Visits per day" } );
 
     await expect( statistics.getByText( "Busiest day" ) ).toBeVisible();
     await expect( chart ).toHaveAttribute( "aria-valuetext", / 4 visits$/ );
@@ -213,6 +218,12 @@ test( "Lets the creator sign in with the management key, change and rotate the l
     const addressForm = page.locator( "form" ).filter( { has: url } );
     const advisory = addressForm.getByRole( "link", { name: "Advisory provided by Google (opens in a new tab)" } );
 
+    await url.fill( "ftp://www.example.org" );
+    await url.press( "Enter" );
+    await expect( addressForm.getByText( "The address must start with http:// or https://" ) ).toBeVisible();
+    await expect( url ).toHaveAttribute( "aria-invalid", "true" );
+    await expect( url ).toBeFocused();
+
     await url.fill( "https://www.example.org/login" );
     await url.press( "Enter" );
     await expect( addressForm.getByText( UNSAFE_URL_MESSAGE ) ).toBeVisible();
@@ -224,9 +235,9 @@ test( "Lets the creator sign in with the management key, change and rotate the l
     await url.press( "Enter" );
     await expect( page.getByText( "Saved." ) ).toBeVisible();
 
-    const slug = page.getByRole( "textbox", { name: "Slug" } );
+    const slug = page.getByRole( "textbox", { name: "Link ending" } );
 
-    const slugQuestion = page.getByRole( "group", { name: "Replace the slug docs?" } );
+    const slugQuestion = page.getByRole( "group", { name: "Replace the ending docs?" } );
 
     await slug.fill( "taken" );
     await slug.press( "Enter" );
@@ -239,12 +250,15 @@ test( "Lets the creator sign in with the management key, change and rotate the l
     await expect( slug ).toHaveAttribute( "aria-invalid", "true" );
     await expect( page.getByText( "This slug is already taken." ) ).toBeVisible();
 
+    await page.getByRole( "tab", { name: "Key", exact: true } ).click();
+
     const reminder = page.getByRole( "textbox", { name: "Reminder email" } );
 
-    await expect( page.getByText( "No reminder. Leave an address to be reminded a week before the management key expires, then again the day before." ) ).toBeVisible();
+    await expect( page.getByText( "Be reminded a week, then a day before the key expires." ) ).toBeVisible();
     await reminder.fill( "owner@example.org" );
     await reminder.press( "Enter" );
     await expect( page.getByRole( "button", { name: "Remove" } ) ).toBeVisible();
+    await page.getByRole( "tab", { name: "Settings" } ).click();
     await expect( slug ).toHaveValue( "taken" );
 
     const password = page.getByRole( "textbox", { name: "Password" } );
@@ -272,6 +286,7 @@ test( "Lets the creator sign in with the management key, change and rotate the l
         { field: "maxVisits", value: "250" }
     ] );
 
+    await page.getByRole( "tab", { name: "Key", exact: true } ).click();
     await page.getByRole( "button", { name: "Replace the key" } ).click();
     await expect( page.getByRole( "group", { name: "Replace the key of docs? The old one stops working at once." } ) ).toBeFocused();
     await page.getByRole( "button", { name: "Replace the key" } ).click();
@@ -287,10 +302,11 @@ test( "Lets the creator sign in with the management key, change and rotate the l
     const question = page.getByRole( "group", { name: "Delete docs?" } );
 
     await page.getByRole( "button", { name: "Disable", exact: true } ).click();
+    await expect( page.getByRole( "button", { name: "Enable", exact: true } ) ).toBeFocused();
     await expect( page.getByText( "The link is disabled: enable it to change its settings." ) ).toBeVisible();
     await expect( remove ).toBeEnabled();
-    await expect( page.getByRole( "button", { name: "Replace the slug" } ) ).toBeDisabled();
-    await expect( page.getByText( "The link is disabled. Its visitors are told so." ) ).toBeVisible();
+    await expect( page.getByRole( "button", { name: "Replace the ending" } ) ).toBeDisabled();
+    await expect( page.getByText( "The link is disabled." ) ).toBeVisible();
     await expect( url ).toBeDisabled();
     await page.getByRole( "button", { name: "Enable", exact: true } ).click();
     await expect( url ).toBeEnabled();
@@ -298,21 +314,24 @@ test( "Lets the creator sign in with the management key, change and rotate the l
     await page.getByRole( "tab", { name: "Overview" } ).click();
     await expect( page.getByText( "https://www.example.org/new", { exact: true } ) ).toBeVisible();
 
-    const reason = page.getByLabel( "Why should the administrator trust this link?" );
+    const reason = page.getByLabel( "Why trust this link?" );
 
     await reason.fill( "My own documentation, linked from my website." );
     await page.getByRole( "button", { name: "Ask for trust" } ).click();
     await expect( page.getByText( "Pending" ) ).toBeVisible();
     await expect( page.getByText( "My own documentation, linked from my website." ) ).toBeVisible();
     await page.getByRole( "tab", { name: "Settings" } ).click();
-    await expect( page.getByText( "The trust request is waiting for an administrator" ) ).toBeVisible();
+    await expect( page.getByText( "The settings are locked until an administrator answers the trust request" ) ).toBeVisible();
     await expect( page.getByRole( "textbox", { name: "Target address" } ) ).toBeDisabled();
-    await expect( page.getByRole( "button", { name: "Replace the slug" } ) ).toBeDisabled();
+    await expect( page.getByRole( "button", { name: "Replace the ending" } ) ).toBeDisabled();
+    await page.getByRole( "tab", { name: "Key", exact: true } ).click();
     await expect( page.getByRole( "button", { name: "Replace the key" } ) ).toBeEnabled();
+    await page.getByRole( "tab", { name: "Settings" } ).click();
 
     await remove.focus();
     await page.keyboard.press( "Enter" );
     await expect( question ).toBeFocused();
+    await expect( question ).toHaveAccessibleDescription( /^Its management key, its webhook and its MQTT broker are deleted too/ );
     await page.getByRole( "button", { name: "Cancel" } ).click();
     await expect( remove ).toBeFocused();
     await remove.dblclick();
@@ -367,7 +386,7 @@ test( "Offers the creator of a key expired within its grace period to replace it
 
     await expect( page.getByText( "Under review", { exact: true } ) ).toBeVisible();
     await page.getByRole( "tab", { name: "Settings" } ).click();
-    await expect( page.getByText( "The link is under review after a report: it accepts no change" ) ).toBeVisible();
+    await expect( page.getByText( "The link was reported: it accepts no change" ) ).toBeVisible();
     await expect( page.getByRole( "button", { name: "Disable", exact: true } ) ).toBeDisabled();
 } );
 
@@ -395,10 +414,10 @@ test( "Locks the trust request of a link rejected less than 30 days ago, then of
         await page.getByLabel( "Management key of the link" ).fill( OWNER_KEY );
         await page.getByRole( "button", { name: "Open the link" } ).click();
 
-        const reason = page.getByLabel( "Why should the administrator trust this link?" );
+        const reason = page.getByLabel( "Why trust this link?" );
 
         await expect( page.getByText( /^Your last request was rejected on / ) ).toBeVisible();
-        const wait = page.getByText( /^Two requests must be 30 days apart\. The next one is possible from / );
+        const wait = page.getByText( /^Time between two requests: 30 days\. You can send the next one from / );
 
         await expect( wait ).toHaveCount( isTooSoon ? 1 : 0 );
         await expect( reason ).toBeEnabled( { enabled: !isTooSoon } );
@@ -419,7 +438,7 @@ test( "Leaves the actions of a trusted link in place while its report waits for 
     await expect( page.getByText( "Active", { exact: true } ) ).toBeVisible();
     await expect( page.getByText( "Under review", { exact: true } ) ).toBeVisible();
     await page.getByRole( "tab", { name: "Settings" } ).click();
-    await expect( page.getByText( "The link is under review after a report" ) ).toHaveCount( 0 );
+    await expect( page.getByText( "The link was reported" ) ).toHaveCount( 0 );
     await expect( page.getByRole( "button", { name: "Disable", exact: true } ) ).toBeEnabled();
 } );
 
@@ -436,7 +455,7 @@ test( "Lets the administrator search every link, open one and come back to the r
         const params = new URL( route.request().url() ).searchParams;
 
         searches.push( `${ params.get( "query" ) }:${ params.get( "page" ) }:${ keyOf( route ) }` );
-        await route.fulfill( { json: { items: [ linkBody(), reported ], total: 25, page: Number( params.get( "page" ) ), pageSize: 20 } } );
+        await route.fulfill( { json: { items: [ linkBody( { totalVisits: 0 } ), { ...reported, totalVisits: 0 } ], total: 25, page: Number( params.get( "page" ) ), pageSize: 20 } } );
     } );
     await page.route( api( `/v1/link/${ LINK_ID }/manage` ), ( route ) => route.fulfill( { json: linkBody( { trustRequest: null, options: {
         apiKeyExpiresAt: apiDate( 60 ),
@@ -449,16 +468,19 @@ test( "Lets the administrator search every link, open one and come back to the r
         await route.fulfill( { json: linkBody() } );
     } );
     await page.route( api( "/v1/link/docs/manage" ), ( route ) => route.fulfill( { json: linkBody( { trustRequest: null } ) } ) );
+    await page.route( `${ api( `/v1/link/${ LINK_ID }/api-key/links` ) }?*`, ( route ) => route.fulfill( { json: pageBody( [ linkBody() ] ) } ) );
     await page.route( api( `/v1/link/${ reported.id }/manage` ), ( route ) => fulfillError( route, 403, "The specified shortcut link has been reported by one or more users." ) );
 
     await page.goto( "/manage", { waitUntil: "networkidle" } );
     await page.getByText( "I run this instance" ).click();
-    await expect( page.getByText( "Sent only to the server. It is never kept in this browser." ) ).toBeVisible();
+    await expect( page.getByText( "Never stored on this device." ) ).toBeVisible();
     await expect( page.getByLabel( "Short link" ) ).toHaveCount( 0 );
-    await expect( page.getByRole( "button", { name: "Open the links" } ) ).toHaveAccessibleDescription( "Enter the administrator key to open the links." );
+    await page.getByRole( "button", { name: "Open the links" } ).click();
+    await expect( page.getByRole( "textbox", { name: "Administrator key" } ) ).toBeFocused();
+    await expect( page.getByText( "Enter the key." ) ).toBeVisible();
     await page.getByRole( "textbox", { name: "Administrator key" } ).fill( ADMIN_KEY );
     await page.getByRole( "button", { name: "Open the links" } ).click();
-    await expect( page.getByRole( "heading", { level: 1, name: "The whole flock. Run the instance" } ) ).toBeFocused();
+    await expect( page.getByRole( "heading", { level: 1, name: "The whole flock. Manage the instance" } ) ).toBeFocused();
     await expect( page.getByRole( "tab", { name: "Links" } ) ).toHaveAttribute( "aria-selected", "true" );
     await expect( page.getByText( "25 links" ) ).toBeVisible();
     await expect( page.getByText( "Page 1 of 2" ) ).toBeVisible();
@@ -473,21 +495,29 @@ test( "Lets the administrator search every link, open one and come back to the r
     await page.getByRole( "button", { name: "Manage flagged" } ).click();
     await expect( page.getByText( "The specified shortcut link has been reported by one or more users." ) ).toBeVisible();
 
-    const managed = page.getByText( "You manage this link with the administrator key. Every change applies at once." );
+    const managed = page.getByRole( "heading", { level: 1, name: "Under the wing. Manage docs" } );
     const searchbox = page.getByRole( "searchbox", { name: "Search the links" } );
 
     await page.getByRole( "button", { name: "Manage docs" } ).click();
     await expect( managed ).toBeVisible();
-    await page.getByRole( "tab", { name: "Settings" } ).click();
+    await page.getByRole( "tab", { name: "Key", exact: true } ).click();
     await expect( page.getByRole( "textbox", { name: "Reminder email" } ) ).toHaveValue( "owner@example.org" );
-    await expect( page.getByText( "Confirmed: reminders go to this address a week before the management key expires, then again the day before." ) ).toBeVisible();
-    await expect( page ).toHaveURL( /\/manage\?q=docs&link=docs$/ );
+    await expect( page.getByText( "Confirmed: reminders come a week, then a day before the key expires." ) ).toBeVisible();
+    await expect( page ).toHaveURL( /\/manage\?q=docs&link=docs&tab=key$/ );
 
-    await page.getByRole( "button", { name: "Remove", exact: true } ).first().click();
+    await page.locator( "form" ).filter( { has: page.getByRole( "textbox", { name: "Reminder email" } ) } ).getByRole( "button", { name: "Remove" } ).click();
+    await expect( page.getByRole( "group", { name: "Remove the reminder address?" } ) ).toBeFocused();
+    await page.getByRole( "button", { name: "Cancel" } ).click();
+    expect( patches ).toEqual( [] );
+
+    await page.getByRole( "tab", { name: "Settings" } ).click();
+    await expect( page.getByRole( "textbox", { name: "Password" } ) ).toHaveAttribute( "placeholder", SAVED_SECRET );
+    await page.getByRole( "button", { name: "Remove: Password" } ).click();
     await expect( page.getByRole( "group", { name: "Remove the password?" } ) ).toBeFocused();
     expect( patches ).toEqual( [] );
     await page.getByRole( "button", { name: "Remove the password" } ).click();
     await expect( page.getByRole( "textbox", { name: "Password" } ) ).toBeFocused();
+    await expect( page.getByRole( "textbox", { name: "Password" } ) ).not.toHaveAttribute( "placeholder" );
     await expect( page.getByText( "Saved." ) ).toBeVisible();
     expect( patches ).toEqual( [ { field: "password", value: "" } ] );
 
@@ -509,8 +539,8 @@ test( "Lets the administrator search every link, open one and come back to the r
 
     await instanceTab.click();
     await expect( instance.getByText( "Reports: 1 · Trust: 2" ) ).toBeVisible();
-    await expect( instance.getByText( "Review them" ) ).toBeVisible();
-    await expect( instance.getByRole( "slider", { name: "Links created a day" } ) ).toHaveAttribute( "aria-valuetext", / 0 links$/ );
+    await expect( instance.getByRole( "button", { name: "Open the reviews" } ) ).toBeVisible();
+    await expect( instance.getByRole( "slider", { name: "Links created per day" } ) ).toHaveAttribute( "aria-valuetext", / 0 links$/ );
     await instance.getByRole( "button", { name: "Manage docs" } ).click();
     await expect( managed ).toBeVisible();
     await page.getByRole( "button", { name: "Back to the search" } ).click();
@@ -636,7 +666,7 @@ test( "Lets the creator attach links to one key, open and detach them, and keeps
 
     await page.getByRole( "button", { name: "Detach other" } ).click();
     await expect( page.getByRole( "group", { name: "Detach other?" } ) ).toBeFocused();
-    await expect( page.getByRole( "group", { name: "Detach other?" } ) ).toHaveAccessibleDescription( /^The shared key will no longer open this link/ );
+    await expect( page.getByRole( "group", { name: "Detach other?" } ) ).toHaveAccessibleDescription( /The shared key no longer opens it\.$/ );
     await page.getByRole( "button", { name: "Cancel" } ).click();
     await expect( page.getByRole( "button", { name: "Detach other" } ) ).toBeFocused();
     await page.getByRole( "button", { name: "Detach other" } ).click();
@@ -651,10 +681,13 @@ test( "Lets the creator attach links to one key, open and detach them, and keeps
     const keyField = form.getByLabel( "Current management key of that link" );
     const submit = form.getByRole( "button", { name: "Attach the link" } );
 
-    await expect( submit ).toHaveAccessibleDescription( "Give the short link and its current key to attach it." );
+    await submit.click();
+    await expect( linkField ).toBeFocused();
+    await expect( form.getByText( "Enter the short link." ) ).toBeVisible();
+    await expect( form.getByText( "Enter the key." ) ).toBeVisible();
 
     for ( const [ name, key, message ] of [
-        [ "not a link", guestKey, "This is not a short link, a slug or a UUID." ],
+        [ "not a link", guestKey, "This is not a short link, an ending or a UUID." ],
         [ "unknown", guestKey, "This short link does not exist." ],
         [ "guest", "wrong-key", "This key is not valid. Check it and try again." ],
         [ "guest", expiredKey, "This management key has expired. Sign in with it to replace it, then attach the link." ]
@@ -694,7 +727,7 @@ test( "Lets the creator attach links to one key, open and detach them, and keeps
 
     await page.getByRole( "tab", { name: "Key" } ).click();
     await page.getByRole( "button", { name: "Detach docs" } ).click();
-    await expect( page.getByText( "You will go on with a new key for this link" ) ).toBeVisible();
+    await expect( page.getByText( "It gets a key of its own" ) ).toBeVisible();
     await page.getByRole( "button", { name: "Detach the link" } ).click();
     await expect( page.getByText( "1 link", { exact: true } ) ).toBeVisible();
     await expect( page.getByRole( "button", { name: /^Detach / } ) ).toHaveCount( 0 );
@@ -827,32 +860,39 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
 
     const mailServer = page.getByRole( "checkbox", { name: "Mail server" } );
 
+    await openSettings( page, "Mail and notifications" );
     await mailServer.press( "Space" );
     await page.getByRole( "textbox", { name: "SMTP host" } ).fill( "smtp.example.com" );
     await page.getByRole( "checkbox", { name: "Use implicit TLS (usually on port 465) instead of STARTTLS" } ).check();
     await page.getByRole( "textbox", { name: "Username" } ).fill( "raven@example.com" );
     await page.getByLabel( "Password", { exact: true } ).fill( "smtp-password" );
 
-    await page.getByRole( "checkbox", { name: "Operator webhook" } ).press( "Space" );
+    await page.getByRole( "checkbox", { name: "Administrator webhook" } ).press( "Space" );
     await expect( page.getByLabel( "Signing secret" ) ).toBeVisible();
     await page.getByRole( "combobox", { name: "Service" } ).selectOption( "Slack" );
     await expect( page.getByLabel( "Signing secret" ) ).toHaveCount( 0 );
     await page.getByRole( "textbox", { name: "Address of the webhook" } ).fill( "https://hooks.slack.com/services/T0/B0/abc" );
 
+    await openSettings( page, "Links and keys" );
+
     const tlsPorts = page.getByRole( "checkbox", { name: "Accept link brokers on ports 8883 and 443 only" } );
 
     await expect( tlsPorts ).toBeChecked();
     await tlsPorts.uncheck();
+    await page.getByRole( "button", { name: "Show the values: Management keys" } ).click();
     await page.getByRole( "spinbutton", { name: "Links per key" } ).fill( "250" );
     await page.getByRole( "textbox", { name: "Words", exact: true } ).fill( "login\n\nbank" );
     await page.getByRole( "tab", { name: "Links", exact: true } ).click();
     await page.getByRole( "tab", { name: "Settings" } ).click();
+    await openSettings( page, "Links and keys" );
     await expect( page.getByRole( "spinbutton", { name: "Links per key" } ) ).toHaveValue( "250" );
     await expect( page.getByText( "Changes not saved yet." ) ).toBeVisible();
+    await openSettings( page, "Site" );
     await page.getByRole( "textbox", { name: "Address of the website" } ).scrollIntoViewIfNeeded();
     await expect( page.getByRole( "button", { name: "Save the settings" } ) ).toBeInViewport();
     await page.getByRole( "button", { name: "Save the settings" } ).click();
     await expect( page.getByText( "Settings saved." ) ).toBeVisible();
+    await openSettings( page, "Mail and notifications" );
     await expect( mailServer ).not.toBeChecked();
 
     const keyBody = ( overrides: Record<string, unknown> ) => ( {
@@ -902,14 +942,26 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
 
     await page.getByRole( "tab", { name: "Keys" } ).click();
     await expect( page.getByRole( "tab", { name: "Keys" } ) ).toBeInViewport( { ratio: 0.99 } );
-    await expect( page.getByText( "In use" ) ).toBeVisible();
+    await expect( page.getByText( "This session", { exact: true } ) ).toBeVisible();
     await expect( page.getByRole( "button", { name: "Change the key of Administrator" } ) ).toHaveCount( 0 );
     await expect( page.getByRole( "button", { name: "Revoke the key of Administrator" } ) ).toHaveCount( 0 );
 
     await page.getByRole( "button", { name: "New key" } ).click();
-    await expect( page.getByRole( "textbox", { name: "Holder" } ) ).toBeFocused();
-    await page.getByRole( "textbox", { name: "Holder" } ).fill( "Partner" );
-    await page.getByRole( "checkbox", { name: /^Trusted links/ } ).check();
+
+    const keyName = page.getByRole( "textbox", { name: "Name", exact: true } );
+    const trustedLinks = page.getByRole( "checkbox", { name: /^Create trusted links/ } );
+
+    await expect( keyName ).toBeFocused();
+    await page.getByRole( "button", { name: "Create the key" } ).click();
+    await expect( page.getByText( "Enter a name for the key." ) ).toBeVisible();
+    await expect( keyName ).toBeFocused();
+    await keyName.fill( "Partner" );
+    await page.getByRole( "checkbox", { name: /^Administrator/ } ).check();
+    await expect( trustedLinks ).toBeChecked();
+    await expect( trustedLinks ).toBeDisabled();
+    await page.getByRole( "checkbox", { name: /^Administrator/ } ).uncheck();
+    await expect( trustedLinks ).not.toBeChecked();
+    await trustedLinks.check();
     await page.getByRole( "button", { name: "Create the key" } ).click();
     await expect( page.getByRole( "group", { name: "New keys" } ) ).toBeFocused();
     await expect( page.getByRole( "listitem" ).filter( { hasText: "Partner" } ) ).toBeVisible();
@@ -920,8 +972,8 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
     await expect( page.getByText( "partner-secret-key" ) ).toHaveCount( 0 );
 
     await page.getByRole( "button", { name: "Change the key of Monitoring" } ).click();
-    await expect( page.getByRole( "checkbox", { name: /^No anti-robot check/ } ) ).toBeChecked();
-    await page.getByRole( "checkbox", { name: /^No rate limit/ } ).check();
+    await expect( page.getByRole( "checkbox", { name: /^Skip the anti-robot check/ } ) ).toBeChecked();
+    await page.getByRole( "checkbox", { name: /^Skip the rate limit/ } ).check();
     await page.getByRole( "button", { name: "Save" } ).click();
     await expect( page.getByText( "Key saved." ) ).toBeVisible();
 
@@ -949,4 +1001,123 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
         "PATCH key {\"capabilities\":[\"captcha_bypass\",\"rate_limit_bypass\"],\"expiresAt\":\"\"}",
         "DELETE key null"
     ] );
+} );
+
+test( "Changes the webhook of the key and shows its new secret once, then adds a broker", async ( { page } ) =>
+{
+    const webhook = { url: "https://hooks.example.org/former", format: "generic", events: [ "link.visited" ], enabled: true, secret: null };
+    const link = linkBody( { trustRequest: null, options: { apiKeyExpiresAt: apiDate( 90 ), webhook } } );
+    const changes: unknown[] = [];
+    let isRefused = true;
+
+    await serveStatistics( page );
+    await page.route( api( "/v1/link/docs/manage" ), ( route ) => route.fulfill( { json: link } ) );
+    await page.route( `${ api( `/v1/link/${ LINK_ID }/api-key/links` ) }?*`, ( route ) => route.fulfill( { json: pageBody( [ link ] ) } ) );
+    await page.route( api( `/v1/link/${ LINK_ID }` ), async ( route ) =>
+    {
+        const { options } = route.request().postDataJSON() as { options: Record<string, string> };
+
+        changes.push( options );
+
+        if ( isRefused )
+        {
+            isRefused = false;
+            await fulfillError( route, 400, "The webhook did not answer the verification request." );
+
+            return;
+        }
+
+        const changed = { ...webhook, url: "https://hooks.example.net/new", secret: options.webhookUrl ? "whsec_new" : null };
+        const mqtt = options.mqttUrl ? { url: options.mqttUrl, topic: options.mqttTopic, events: [], enabled: true } : null;
+
+        await route.fulfill( { json: { ...link, options: { ...link.options, webhook: changed, mqtt } } } );
+    } );
+
+    await page.goto( "/manage", { waitUntil: "networkidle" } );
+    await page.getByLabel( "Short link" ).fill( "docs" );
+    await page.getByRole( "textbox", { name: "Management key" } ).fill( OWNER_KEY );
+    await page.getByRole( "button", { name: "Open the link" } ).click();
+    await page.getByRole( "tab", { name: "Key", exact: true } ).click();
+
+    const form = page.getByRole( "form", { name: "Webhook" } );
+    const address = form.getByRole( "textbox", { name: "HTTPS address" } );
+    const save = form.getByRole( "button", { name: "Save" } );
+
+    await page.getByRole( "button", { name: "Change: Webhook" } ).click();
+    await expect( address ).toHaveValue( "https://hooks.example.org/former" );
+    await form.getByRole( "button", { name: "Cancel" } ).click();
+    await expect( page.getByRole( "button", { name: "Change: Webhook" } ) ).toBeFocused();
+
+    await page.getByRole( "button", { name: "Change: Webhook" } ).click();
+    await address.fill( "" );
+    await save.click();
+    await expect( address ).toBeFocused();
+    await expect( form.getByText( "The address must start with https://" ) ).toBeVisible();
+    expect( changes ).toEqual( [] );
+
+    await address.fill( "https://hooks.example.net/new" );
+    await page.getByRole( "tab", { name: "Overview" } ).click();
+    await page.getByRole( "tab", { name: "Key", exact: true } ).click();
+    await expect( address ).toHaveValue( "https://hooks.example.net/new" );
+    await save.click();
+    await expect( form.getByText( "The webhook did not answer the verification request." ) ).toBeVisible();
+    await save.click();
+    await expect( page.getByRole( "group", { name: "New keys" } ) ).toBeFocused();
+    await expect( page.getByText( "whsec_new" ) ).toBeVisible();
+    await expect( page.getByText( "hooks.example.net · Active", { exact: true } ) ).toBeVisible();
+    expect( changes[ 1 ] ).toEqual( { webhookUrl: "https://hooks.example.net/new", webhookFormat: "generic", webhookEvents: [ "link.visited" ] } );
+
+    await page.getByRole( "button", { name: "Add: MQTT broker" } ).click();
+
+    const broker = page.getByRole( "form", { name: "MQTT broker" } );
+
+    await broker.getByRole( "textbox", { name: "Broker address" } ).fill( "mqtts://broker.example.org:8883" );
+    await broker.getByRole( "button", { name: "Save" } ).click();
+    await expect( broker.getByRole( "textbox", { name: "Topic" } ) ).toBeFocused();
+    await expect( broker.getByText( "Enter the topic the events go to." ) ).toBeVisible();
+    await expect( broker.getByRole( "textbox", { name: "Username (optional)" } ) ).toBeVisible();
+    await broker.getByRole( "textbox", { name: "Topic" } ).fill( "raven" );
+    await broker.getByRole( "button", { name: "Save" } ).click();
+    await expect( page.getByText( "MQTT broker saved." ) ).toBeFocused();
+    await expect( page.getByText( "whsec_new" ) ).toBeVisible();
+    expect( changes[ 2 ] ).toEqual( { mqttUrl: "mqtts://broker.example.org:8883", mqttTopic: "raven", mqttEvents: [] } );
+} );
+
+test( "Names the webhook and the broker of the key by their host alone, then removes the webhook once confirmed", async ( { page } ) =>
+{
+    const link = linkBody( { trustRequest: null, options: {
+        apiKeyExpiresAt: apiDate( 90 ),
+        webhook: { url: "https://hooks.example.org/token-of-the-channel", format: "slack", events: [], enabled: false, secret: null },
+        mqtt: { url: "mqtts://broker.example.org:8883", topic: "raven", events: [], enabled: true }
+    } } );
+    const changes: unknown[] = [];
+
+    await serveStatistics( page );
+    await page.route( api( "/v1/link/docs/manage" ), ( route ) => route.fulfill( { json: link } ) );
+    await page.route( `${ api( `/v1/link/${ LINK_ID }/api-key/links` ) }?*`, ( route ) => route.fulfill( { json: pageBody( [ link ] ) } ) );
+    await page.route( api( `/v1/link/${ LINK_ID }` ), async ( route ) =>
+    {
+        changes.push( route.request().method(), route.request().postDataJSON() );
+        await route.fulfill( { json: { ...link, options: { ...link.options, webhook: null } } } );
+    } );
+
+    await page.goto( "/manage", { waitUntil: "networkidle" } );
+    await page.getByLabel( "Short link" ).fill( "docs" );
+    await page.getByRole( "textbox", { name: "Management key" } ).fill( OWNER_KEY );
+    await page.getByRole( "button", { name: "Open the link" } ).click();
+    await page.getByRole( "tab", { name: "Key", exact: true } ).click();
+
+    await expect( page.getByText( "hooks.example.org · Disabled", { exact: true } ) ).toBeVisible();
+    await expect( page.getByText( "broker.example.org:8883 · Active", { exact: true } ) ).toBeVisible();
+    await expect( page.getByText( "token-of-the-channel" ) ).toHaveCount( 0 );
+
+    const settings = page.getByRole( "region", { name: "Settings of the key" } );
+
+    await settings.getByRole( "button", { name: /^Remove/ } ).first().click();
+    await expect( page.getByText( "Remove this destination (Webhook)?" ) ).toBeVisible();
+    expect( changes ).toEqual( [] );
+    await settings.getByRole( "button", { name: /^Remove/ } ).first().click();
+    await expect( page.getByText( "Webhook removed." ) ).toBeFocused();
+    await expect( page.getByText( "hooks.example.org" ) ).toHaveCount( 0 );
+    expect( changes ).toEqual( [ "PUT", { options: { webhookUrl: "" } } ] );
 } );

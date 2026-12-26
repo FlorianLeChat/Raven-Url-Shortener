@@ -2,7 +2,7 @@
     /**
      * API keys issued during the session, each shown once: the key a rotation replaced, then the keys of the links
      * detached from a shared key, named by their slug, and the access keys the administrator created, named by their
-     * holder. They stay on the screen of the link, on the search of the
+     * holder, then the secret of a webhook just set. They stay on the screen of the link, on the search of the
      * administrator and on the sign-in once the creator deleted the link, until the reader says they saved them. A
      * detachment or a creation moves the focus to them (see LinkKey and AccessKeys), since they show above the tabs.
      *
@@ -22,6 +22,24 @@
     const rotated = $derived( manager.issuedKeys.filter( ( issued ) => issued.kind === "rotated" ) );
     const access = $derived( manager.issuedKeys.filter( ( issued ) => issued.kind === "access" ) );
     const detached = $derived( manager.issuedKeys.filter( ( issued ) => issued.kind === "detached" ) );
+
+    const webhook = $derived( manager.issuedKeys.filter( ( issued ) => issued.kind === "webhook" ) );
+
+    /**
+     * Names an issued key: what it is for the one of the link in view, otherwise whom or what it belongs to.
+     *
+     * @param issued Key issued during the session.
+     * @author Claude
+     */
+    const describe = ( { kind, name }: IssuedKey ): string =>
+    {
+        if ( kind === "webhook" )
+        {
+            return m.results_webhook_secret();
+        }
+
+        return kind === "rotated" ? m.results_api_key() : name;
+    };
 
     /**
      * Takes the saved keys out of view, and keeps the focus where they were, since the button goes with them.
@@ -51,10 +69,10 @@
             <dl class="grid gap-3">
                 {#each issuedKeys as issued ( issued.key )}
                     <SecretRow
-                        label={issued.kind === "rotated" ? m.results_api_key() : issued.name}
+                        label={describe( issued )}
                         value={issued.key}
                         slug={issued.name}
-                        stacked={issued.kind !== "rotated"}
+                        stacked={issued.kind === "detached" || issued.kind === "access"}
                         mono={issued.kind === "detached"}
                     />
                 {/each}
@@ -81,5 +99,9 @@
 
     {#if access.length > 0}
         {@render keys( m.keys_created_once(), m.keys_created_text(), "access", access )}
+    {/if}
+
+    {#if webhook.length > 0}
+        {@render keys( m.manage_webhook_secret_title(), m.manage_webhook_secret_text(), "webhook", webhook )}
     {/if}
 </div>

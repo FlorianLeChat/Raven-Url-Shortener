@@ -15,6 +15,7 @@
     import * as m from "#lib/locales/messages.js";
     import type { Link } from "#lib/api/types.js";
     import Badge from "flowbite-svelte/Badge.svelte";
+    import { onEscape } from "#lib/utils/browser.js";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import ConfirmButton from "./ConfirmButton.svelte";
@@ -144,6 +145,7 @@
             aria-labelledby={confirmId}
             aria-describedby={helpId}
             bind:this={confirmation}
+            {@attach onEscape( () => running !== null || void cancel() )}
         >
             <Button class="min-h-11 sm:min-h-0" size="xs" color="alternative" disabled={running !== null} onclick={cancel}>{m.common_cancel()}</Button>
 

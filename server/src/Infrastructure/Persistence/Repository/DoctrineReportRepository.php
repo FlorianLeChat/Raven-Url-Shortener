@@ -11,6 +11,7 @@ use App\Domain\Report\Enum\ReportStatus;
 use Doctrine\ORM\Exception\ORMException;
 use Doctrine\Persistence\ManagerRegistry;
 use App\Domain\Report\Port\ReportRepository;
+use App\Domain\Report\ValueObject\ListedReport;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 
@@ -43,14 +44,14 @@ final class DoctrineReportRepository extends ServiceEntityRepository implements 
 
     /**
      * Loads the link of each report in the same query, since the list describes it, with its API key, webhook and
-     *  broker (see LinkKeysJoin).
+     *  broker (see LinkKeysJoin) and its visits (see DoctrineLinkSearch::TOTAL_VISITS).
      *
      * @author Claude
      */
     public function findByStatus(?ReportStatus $status, int $offset, int $limit): array
     {
         $query = $this->createQueryBuilder('report')
-            ->addSelect('link')
+            ->addSelect('link', DoctrineLinkSearch::TOTAL_VISITS)
             ->join('report.link', 'link')
             ->orderBy('report.createdAt', 'ASC')
             ->addOrderBy('report.id', 'ASC')
@@ -61,8 +62,10 @@ final class DoctrineReportRepository extends ServiceEntityRepository implements 
             $query->where('report.status = :status')->setParameter('status', $status->value);
         }
 
-        /** @var Report[] */
-        return LinkKeysJoin::apply($query, 'link')->getQuery()->getResult();
+        /** @var list<array{0: Report, totalVisits: int|string}> $rows */
+        $rows = LinkKeysJoin::apply($query, 'link')->getQuery()->getResult();
+
+        return array_map(static fn (array $row) => new ListedReport($row[0], (int) $row['totalVisits']), $rows);
     }
 
     /**

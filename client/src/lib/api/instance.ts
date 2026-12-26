@@ -1,5 +1,6 @@
 import { getLocale } from "#lib/locales/runtime.js";
 import { server } from "#lib/state/api-server.svelte.js";
+import { READ_TIMEOUT, WRITE_TIMEOUT } from "#lib/config/api.js";
 import type { Instance, ApiError, InstanceSetup, InstanceFeatures, InstanceSettingsInput } from "./types.js";
 
 /**
@@ -59,6 +60,7 @@ export const getInstance = async (
     {
         const response = await fetch( `${ address }/v1/instance`, {
             cache: "no-store",
+            signal: AbortSignal.timeout( READ_TIMEOUT ),
             headers: { ...headers, "Accept-Language": getLocale() }
         } );
 
@@ -207,6 +209,7 @@ export const setUpInstance = async (
             body: JSON.stringify( { token, ...features, ...settings } ),
             cache: "no-store",
             method: "POST",
+            signal: AbortSignal.timeout( WRITE_TIMEOUT ),
             headers: { "Content-Type": "application/json", "Accept-Language": getLocale() }
         } );
 
@@ -238,6 +241,7 @@ export const checkSetupToken = async ( token: string ): Promise<ApiError | "netw
             body: JSON.stringify( { token } ),
             cache: "no-store",
             method: "POST",
+            signal: AbortSignal.timeout( READ_TIMEOUT ),
             headers: { "Content-Type": "application/json", "Accept-Language": getLocale() }
         } );
 

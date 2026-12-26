@@ -27,17 +27,25 @@
     let running = $state( false );
     let outcome = $state<{ text: string; failed: boolean } | null>( null );
 
-    const canSend = $derived( !disabled && !running && email.trim() !== "" );
     const shown = $derived( disabled ? null : outcome );
-    const help = $derived( disabled ? m.settings_test_unsaved() : m.settings_test_help() );
+    const help = $derived( disabled ? m.settings_test_unsaved() : "" );
 
     /**
-     * Has the server write to the address, and tells whether the mail server took the email.
+     * Has the server write to the address, and tells whether the mail server took the email, or asks for an address
+     * when none is typed.
      *
      * @author Claude
      */
     const send = async (): Promise<void> =>
     {
+        if ( email.trim() === "" )
+        {
+            outcome = { text: m.settings_test_missing(), failed: true };
+            document.getElementById( fieldId )?.focus();
+
+            return;
+        }
+
         running = true;
         outcome = null;
 
@@ -67,13 +75,15 @@
         <Input
             id={fieldId}
             type="email"
+            color={shown?.failed ? "red" : "default"}
+            aria-invalid={shown?.failed ?? false}
             bind:value={email}
             autocomplete="email"
             aria-describedby={helpId}
         />
     </div>
 
-    <Button class="gap-2 max-sm:order-last max-sm:mt-1.5" color="alternative" disabled={!canSend} onclick={send}>
+    <Button class="gap-2 max-sm:order-last max-sm:mt-1.5" color="alternative" disabled={disabled || running} onclick={send}>
         {#if running}
             <Spinner class="me-1" size="4" color="gray" />
         {:else}
@@ -83,7 +93,7 @@
         {m.settings_test_send()}
     </Button>
 
-    <Helper class={[ "sm:col-span-2", shown?.failed ? HELPER_TONE.error : HELPER_TONE.help ]} id={helpId} role="status">
+    <Helper class={[ "max-w-reading sm:col-span-2", shown?.failed ? HELPER_TONE.error : HELPER_TONE.help, "empty:hidden" ]} id={helpId} role="status">
         {#if shown && !shown.failed}
             <span class="inline-flex items-center gap-1.5 text-zinc-950 dark:text-zinc-100">
                 <Icon name="check" class="size-3.5 text-primary-700 dark:text-primary-400" />

@@ -1,3 +1,4 @@
+import { WRITE_TIMEOUT } from "#lib/config/api.js";
 import { getLocale } from "#lib/locales/runtime.js";
 import type { ApiError, ReportInput } from "./types.js";
 import { server } from "#lib/state/api-server.svelte.js";
@@ -25,6 +26,7 @@ export const reportLink = async ( id: string, input: ReportInput ): Promise<Repo
         const response = await fetch( `${ server.apiUrl }/v1/link/${ encodeURIComponent( id ) }/report`, {
             body: JSON.stringify( input ),
             method: "POST",
+            signal: AbortSignal.timeout( WRITE_TIMEOUT ),
             headers: { "Content-Type": "application/json", "Accept-Language": getLocale() }
         } );
 
