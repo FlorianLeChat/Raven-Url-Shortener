@@ -18,6 +18,13 @@ use Symfony\Component\Validator\Constraints as Assert;
 final class TrustRequestSettings
 {
     /**
+     * Longest time an instance under the GDPR keeps a reviewed request, in days.
+     *
+     * @author Claude
+     */
+    private const int GDPR_RETENTION_DAYS = 365;
+
+    /**
      * Days a link waits between two requests, counted from the previous one, whatever its outcome (see
      *  RequestTrustService). The previous one must still be stored to be counted, so the delay never exceeds the
      *  retention.
@@ -37,4 +44,14 @@ final class TrustRequestSettings
     #[ORM\Column(type: Types::SMALLINT, options: ['default' => 365])]
     #[Assert\Range(min: 30, max: 3_650)]
     public int $retentionDays = 365;
+
+    /**
+     * Brings the retention back to the longest one the GDPR allows here, a shorter one being kept.
+     *
+     * @author Claude
+     */
+    public function limitRetention(): void
+    {
+        $this->retentionDays = min($this->retentionDays, self::GDPR_RETENTION_DAYS);
+    }
 }

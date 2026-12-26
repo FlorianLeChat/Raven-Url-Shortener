@@ -7,6 +7,7 @@ namespace App\Domain\Instance\ValueObject;
 use App\Domain\Instance\Entity\SmtpSettings;
 use App\Domain\Instance\Entity\LegalSettings;
 use App\Domain\Instance\Entity\CaptchaSettings;
+use App\Domain\Instance\Entity\PrivacySettings;
 use App\Domain\Instance\Entity\AnalyticsSettings;
 use App\Domain\Instance\Entity\RateLimitSettings;
 use App\Domain\Instance\Entity\PrivateApiSettings;
@@ -61,4 +62,6 @@ class InstanceSettingsUpdate extends LinkSettingsUpdate
 
     #[Assert\Valid]
     public ?LegalSettings $legal = null;
+
+    public ?PrivacySettings $privacy = null;
 }

@@ -250,7 +250,7 @@ test( "Lets the creator sign in with the management key, change and rotate the l
     await expect( slug ).toHaveAttribute( "aria-invalid", "true" );
     await expect( page.getByText( "This slug is already taken." ) ).toBeVisible();
 
-    await page.getByRole( "tab", { name: "Key", exact: true } ).click();
+    await page.getByRole( "tab", { name: "Key expires soon" } ).click();
 
     const reminder = page.getByRole( "textbox", { name: "Reminder email" } );
 
@@ -286,7 +286,7 @@ test( "Lets the creator sign in with the management key, change and rotate the l
         { field: "maxVisits", value: "250" }
     ] );
 
-    await page.getByRole( "tab", { name: "Key", exact: true } ).click();
+    await page.getByRole( "tab", { name: "Key expires soon" } ).click();
     await page.getByRole( "button", { name: "Replace the key" } ).click();
     await expect( page.getByRole( "group", { name: "Replace the key of docs? The old one stops working at once." } ) ).toBeFocused();
     await page.getByRole( "button", { name: "Replace the key" } ).click();
@@ -347,6 +347,71 @@ test( "Lets the creator sign in with the management key, change and rotate the l
         `POST ${ NEW_KEY }`,
         `DELETE ${ NEW_KEY }`
     ] );
+} );
+
+test( "Asks before a key is replaced from its alert, takes back an emptied field and warns of a limit already reached", async ( { page } ) =>
+{
+    const patches: unknown[] = [];
+    let rotations = 0;
+    const link = linkBody( { trustRequest: null, options: { visits: 12, maxVisits: 100, apiKeyExpiresAt: apiDate( 3 ) } } );
+
+    await page.route( api( "/v1/link/docs/manage" ), ( route ) => route.fulfill( { json: link } ) );
+    await page.route( api( `/v1/link/${ LINK_ID }` ), async ( route ) =>
+    {
+        patches.push( route.request().postDataJSON() );
+        await route.fulfill( { json: { ...link, options: { ...link.options, maxVisits: 5 } } } );
+    } );
+    await page.route( `${ api( `/v1/link/${ LINK_ID }/api-key/links` ) }?*`, ( route ) => route.fulfill( { json: pageBody( [ link, { ...link, id: "other-link", slug: "blog" } ] ) } ) );
+    await page.route( api( `/v1/link/${ LINK_ID }/api-key/rotate` ), async ( route ) =>
+    {
+        rotations += 1;
+        await route.fulfill( { json: linkBody( { trustRequest: null, options: { apiKey: NEW_KEY, apiKeyExpiresAt: apiDate( 90 ) } } ) } );
+    } );
+
+    await page.goto( "/manage", { waitUntil: "networkidle" } );
+    await page.getByRole( "textbox", { name: "Short link" } ).fill( "docs" );
+    await page.getByLabel( "Management key of the link" ).fill( OWNER_KEY );
+    await page.getByRole( "button", { name: "Open the link" } ).click();
+
+    const replace = page.getByRole( "button", { name: "Replace it now" } );
+    const keyQuestion = page.getByRole( "group", { name: /^Replace the key/ } );
+
+    await replace.click();
+    await expect( keyQuestion ).toBeFocused();
+    await expect( keyQuestion ).toContainText( "2" );
+    await keyQuestion.getByRole( "button", { name: "Cancel" } ).click();
+    await expect( replace ).toBeFocused();
+    expect( rotations ).toBe( 0 );
+
+    await page.getByRole( "tab", { name: "Settings" } ).click();
+
+    const url = page.getByRole( "textbox", { name: "Target address" } );
+    const limit = page.getByRole( "spinbutton", { name: "Visit limit" } );
+    const limitQuestion = page.getByRole( "group", { name: "Set the limit to 5? The link already has 12 visits." } );
+
+    await url.fill( "" );
+    await expect( url ).toHaveAccessibleDescription( "This field cannot be empty." );
+    await page.getByRole( "button", { name: "Cancel: Target address" } ).click();
+    await expect( url ).toHaveValue( link.url );
+
+    await limit.fill( "5" );
+    await limit.press( "Enter" );
+    await expect( limitQuestion ).toHaveAccessibleDescription( "The link closes at once." );
+    expect( patches ).toEqual( [] );
+    await page.getByRole( "button", { name: "Cancel", exact: true } ).click();
+    await page.getByRole( "button", { name: "Open the \"Key\" tab" } ).click();
+    await expect( page.getByRole( "tab", { name: "Key expires soon" } ) ).toBeFocused();
+    await page.getByRole( "tab", { name: "Settings" } ).click();
+    await limit.press( "Enter" );
+    await page.getByRole( "button", { name: "Save this limit" } ).click();
+    await expect.poll( () => patches ).toEqual( [ { field: "maxVisits", value: "5" } ] );
+
+    await expect( replace ).toBeHidden();
+    await page.getByRole( "tab", { name: "Overview" } ).click();
+    await replace.click();
+    await keyQuestion.getByRole( "button", { name: "Replace the key" } ).click();
+    await expect( page.getByText( NEW_KEY ) ).toBeVisible();
+    expect( rotations ).toBe( 1 );
 } );
 
 test( "Offers the creator of a key expired within its grace period to replace it, then opens the link under review with the new key", async ( { page } ) =>
@@ -765,7 +830,7 @@ test( "Lets the creator attach links to one key, open and detach them, and keeps
     ] );
 } );
 
-test( "Lets the administrator act on a link from its row, turn the pages by number and switch the features and the keys of the instance", async ( { page, context, browserName } ) =>
+test( "Lets the administrator act on a link from its row, turn the pages by number and switch the features and the keys of the instance", async ( { page, context } ) =>
 {
     const calls: string[] = [];
     const other = linkBody( { id: "0193b6a0-0000-7000-8000-00000000cccc", slug: "other" } );
@@ -808,10 +873,7 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
         await route.fulfill( { json: instanceBody( features ?? {}, { admin: true } ) } );
     } );
 
-    if ( browserName === "chromium" )
-    {
-        await context.grantPermissions( [ "clipboard-read", "clipboard-write" ] );
-    }
+    await context.grantPermissions( [ "clipboard-read", "clipboard-write" ] );
 
     await page.goto( "/manage", { waitUntil: "networkidle" } );
     await page.getByText( "I run this instance" ).click();
@@ -836,13 +898,10 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
     await expect( page.getByRole( "button", { name: "Manage other" } ) ).toHaveCount( 0 );
     await expect( page.getByText( "44 links" ) ).toBeVisible();
 
-    if ( browserName === "chromium" )
-    {
-        await page.getByRole( "button", { name: "Actions for docs" } ).click();
-        await page.getByRole( "button", { name: "Copy the short link" } ).click();
-        await expect( page.getByText( "Copied", { exact: true } ) ).toBeVisible();
-        expect( await page.evaluate( () => navigator.clipboard.readText() ) ).toMatch( /\/redirect\/docs$/ );
-    }
+    await page.getByRole( "button", { name: "Actions for docs" } ).click();
+    await page.getByRole( "button", { name: "Copy the short link" } ).click();
+    await expect( page.getByText( "Copied", { exact: true } ) ).toBeVisible();
+    expect( await page.evaluate( () => navigator.clipboard.readText() ) ).toMatch( /\/redirect\/docs$/ );
 
     await page.getByRole( "tab", { name: "Settings" } ).click();
 
@@ -886,7 +945,7 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
     await page.getByRole( "tab", { name: "Settings" } ).click();
     await openSettings( page, "Links and keys" );
     await expect( page.getByRole( "spinbutton", { name: "Links per key" } ) ).toHaveValue( "250" );
-    await expect( page.getByText( "Changes not saved yet." ) ).toBeVisible();
+    await expect( page.getByText( /^Not saved yet: .*Links and keys/ ) ).toBeVisible();
     await openSettings( page, "Site" );
     await page.getByRole( "textbox", { name: "Address of the website" } ).scrollIntoViewIfNeeded();
     await expect( page.getByRole( "button", { name: "Save the settings" } ) ).toBeInViewport();
@@ -1057,7 +1116,7 @@ test( "Changes the webhook of the key and shows its new secret once, then adds a
 
     await address.fill( "https://hooks.example.net/new" );
     await page.getByRole( "tab", { name: "Overview" } ).click();
-    await page.getByRole( "tab", { name: "Key", exact: true } ).click();
+    await page.getByRole( "tab", { name: "Key has changes to save" } ).click();
     await expect( address ).toHaveValue( "https://hooks.example.net/new" );
     await save.click();
     await expect( form.getByText( "The webhook did not answer the verification request." ) ).toBeVisible();

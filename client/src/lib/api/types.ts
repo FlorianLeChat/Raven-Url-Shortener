@@ -422,6 +422,27 @@ export type LegalSettings = {
 };
 
 /**
+ * How much personal data the logs of the server mask: email and web addresses, web addresses alone, or neither. The
+ * secrets stay masked in every case.
+ *
+ * @author Claude
+ */
+export type LogMasking = "full" | "partial" | "none";
+
+/**
+ * What the administrator declares about the personal data of the instance, hosted in Europe or processed under the GDPR,
+ * and what the logs of the server hold of it.
+ *
+ * @author Claude
+ */
+export type PrivacySettings = {
+    hostedInEurope: boolean;
+    gdpr: boolean;
+    fullIpAddresses: boolean;
+    logMasking: LogMasking;
+};
+
+/**
  * Rate limits of the instance: requests per minute of each address, events per minute of each destination of a link,
  * `0` for no limit, link passwords checked per minute for each address, then wrong ones in 15 minutes from an address
  * on a link and on the link in all.
@@ -538,6 +559,7 @@ export type InstanceSettingsInput = LinkRuleSettings & {
     operatorMqtt: Omit<InstanceAdminSettings[ "operatorMqtt" ], "hasPassword"> & { password: string | null };
     analytics: AnalyticsSettings;
     legal: LegalSettings;
+    privacy: PrivacySettings;
 };
 
 /**
@@ -554,6 +576,7 @@ export type Instance = {
     captcha: { enabled: boolean };
     analytics: AnalyticsSettings;
     legal: LegalSettings;
+    privacy: PrivacySettings;
     caller: { admin: boolean; capabilities: string[] };
     updatedAt: ApiDate | null;
     settings?: InstanceAdminSettings;

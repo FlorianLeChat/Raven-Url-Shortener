@@ -30,6 +30,7 @@
     import TabItem from "flowbite-svelte/TabItem.svelte";
     import { ADMIN_HELP_ID } from "#lib/config/legal.js";
     import InstanceSettings from "./InstanceSettings.svelte";
+    import ChangeMark from "#lib/components/ui/ChangeMark.svelte";
     import NewTabMark from "#lib/components/ui/NewTabMark.svelte";
     import { manager, type AdminTab } from "#lib/state/manager.svelte.js";
 
@@ -72,18 +73,18 @@
     };
 </script>
 
-<div class="flex items-start justify-between gap-x-6 gap-y-4 max-[26rem]:flex-col">
+<div class="flex items-start justify-between gap-x-6 gap-y-4 max-sm:flex-col max-sm:gap-y-1">
     <div class="min-w-0">
         <ManageHeader keyword={m.manage_search_keyword()} title={m.manage_admin_title()} />
     </div>
 
-    <div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+    <div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 max-sm:w-full max-sm:justify-between">
         <A class="gap-1 py-0.5 text-sm max-sm:min-h-11" href={resolve( `/help#${ ADMIN_HELP_ID }` )} target="_blank">
             {m.manage_admin_help()}
             <NewTabMark />
         </A>
 
-        <Button color="alternative" onclick={() => manager.requestLeave( signOut )}>{m.manage_sign_out()}</Button>
+        <Button class="max-sm:min-h-11 max-sm:px-3 max-sm:py-2 max-sm:text-xs" color="alternative" onclick={() => manager.requestLeave( signOut )}>{m.manage_sign_out()}</Button>
     </div>
 </div>
 
@@ -96,7 +97,7 @@
 <IssuedKeys />
 
 <Tabs
-    class="mt-6"
+    class="mt-6 max-sm:mt-2 max-sm:justify-between max-sm:space-x-0 max-sm:[&_button]:px-1!"
     tabStyle="underline"
     selected={manager.adminTab}
     classes={{ active: "dark:bg-transparent", content: "mt-6 min-h-dvh bg-transparent p-0 dark:bg-transparent" }}
@@ -124,7 +125,17 @@
         {/await}
     </TabItem>
 
-    <TabItem key="settings" title={m.manage_admin_tab_settings()} onclick={() => choose( "settings" )}>
+    <TabItem key="settings" onclick={() => choose( "settings" )}>
+        {#snippet titleSlot()}
+            <span class="inline-flex items-center gap-1.5">
+                {m.manage_admin_tab_settings()}
+
+                {#if manager.hasSettingsChanges}
+                    <ChangeMark />
+                {/if}
+            </span>
+        {/snippet}
+
         <InstanceSettings />
     </TabItem>
 

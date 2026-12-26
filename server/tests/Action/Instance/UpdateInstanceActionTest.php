@@ -410,6 +410,58 @@ final class UpdateInstanceActionTest extends WebTestCase
     }
 
     /**
+     * The settings about the personal data are free until the instance declares the GDPR, which holds them to their
+     *  protective values whatever the request sends.
+     */
+    public function testUpdatePrivacy(): void
+    {
+        $free = [
+            'privacy' => ['hostedInEurope' => true, 'logMasking' => 'none'],
+            'reports' => ['emailDays' => 90, 'retentionDays' => 730],
+            'trustRequests' => ['delayDays' => 15, 'retentionDays' => 730],
+            'analytics' => ['respectDnt' => false]
+        ];
+
+        $this->patchInstance($free);
+
+        self::assertResponseIsSuccessful();
+
+        $body = json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+
+        self::assertSame(
+            ['hostedInEurope' => true, 'gdpr' => false, 'fullIpAddresses' => true, 'logMasking' => 'none'],
+            $body['privacy']
+        );
+        self::assertSame(730, $body['limits']['reportDays']);
+        self::assertFalse($body['analytics']['respectDnt']);
+
+        $this->patchInstance([...$free, 'privacy' => ['gdpr' => true, 'fullIpAddresses' => true, 'logMasking' => 'none']]);
+        $this->client->request('GET', '/v1/instance');
+
+        $body = json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+
+        self::assertSame(
+            ['hostedInEurope' => false, 'gdpr' => true, 'fullIpAddresses' => false, 'logMasking' => 'full'],
+            $body['privacy']
+        );
+        self::assertSame(30, $body['limits']['reportEmailDays']);
+        self::assertSame(365, $body['limits']['reportDays']);
+        self::assertSame(365, $body['limits']['trustDays']);
+        self::assertTrue($body['analytics']['respectDnt']);
+
+        $this->patchInstance(['reports' => ['emailDays' => 5, 'retentionDays' => 100]]);
+
+        $body = json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+
+        self::assertSame(5, $body['limits']['reportEmailDays']);
+        self::assertSame(100, $body['limits']['reportDays']);
+
+        $this->patchInstance(['privacy' => ['logMasking' => 'some']]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+    }
+
+    /**
      * Rules the API refuses, with the field its answer names.
      *
      * @return array<string, array{array<string, mixed>, string}>

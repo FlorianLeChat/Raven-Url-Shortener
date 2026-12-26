@@ -282,6 +282,7 @@
                         placeholder={m.manage_link_placeholder()}
                         bind:value={link}
                         oninput={() => ( errors.link = undefined )}
+                        autocapitalize="none"
                         autocomplete="off"
                         spellcheck="false"
                         aria-invalid={errors.link !== undefined}

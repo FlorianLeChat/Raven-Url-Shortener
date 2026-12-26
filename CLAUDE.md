@@ -63,7 +63,10 @@ Before `phpunit`, rebuild the test database from `server/`: delete `var/data.db`
 - `ContextSanitizerProcessor` passes every context value of every record through `LogSanitizer::value()`, so a value is handed to the logger as it is: no `LogSanitizer::value()` or `text()` call at the call site. It masks secrets by key, partially masks email addresses and reduces URLs to their host. A request or response body still goes through `LogSanitizer::body()`, and a log message built from a runtime value through `LogSanitizer::text()`.
 - Every record of a request carries `extra.request_id`, the identifier returned in `X-RVN-Request-Id` and in the `requestId` of the error bodies; a console command carries `extra.run_id`. The credential of the request (`extra.credential`, `extra.credential_status`) comes from `Credential::record()`.
 - The `alloy` service of both Compose files sends these files to the Loki server of `LOKI_URL`, and only runs with the `loki` Compose profile (`COMPOSE_PROFILES=loki`, `server/docker/configuration/config.alloy`), which `.gitlab/ansible/deploy.yml` always turns on. It parses the `raven_line` format: a change to that format, or to the keys of `extra`, updates the Alloy configuration in the same commit. Only `service`, `environment`, `channel` and `level` are labels; an identifier goes to structured metadata. The Loki and Grafana servers, dashboards and alerts are the operator's, outside this repository.
-- Never log a key, a password, a secret, a hash, a full email address, a full IP address (anonymize it with `IpUtils::anonymize()`) or the path and query of an outbound URL (log its host).
+- The administrator may loosen this masking (`PrivacySettings`, `LogMasking`), unless the instance declares the GDPR.
+  `RequestLogSubscriber` reads the settings once a request (`LogPrivacy`), never while a record is written; outside a
+  request, the masking is full. Secrets and webhook URLs stay masked at every level.
+- Never log a key, a password, a secret, a hash, a full email address, a full IP address (write it with `LogPrivacy::describeAddress()`) or the path and query of an outbound URL (log its host).
 
 ## Code style
 

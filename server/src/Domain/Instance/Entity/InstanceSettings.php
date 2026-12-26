@@ -16,9 +16,9 @@ use App\Domain\Instance\ValueObject\InstanceSettingsUpdate;
 /**
  * Settings the administrator changes at runtime, from the setup page then the administration page, in place of the
  *  environment variables: the features open to the visitors (creation of links, webhooks and MQTT brokers of the
- *  links), the rules the links are held to (see LinkSettings), the website (see WebsiteSettings), the CAPTCHA, the
- *  private API, the rate limits, the trust requests, the mail server and the destinations of the administrator
- *  receiving the events of every link.
+ *  links), the rules the links are held to (see LinkSettings), the website and the personal data (see
+ *  WebsiteSettings), the CAPTCHA, the private API, the rate limits, the trust requests, the mail server and the
+ *  destinations of the administrator receiving the events of every link.
  * A single row holds them; an instance that never saved it runs with every feature open and every other setting
  *  off. Closing a feature keeps the existing destinations, which receive no event until it opens again.
  *  The administrator API key goes through every closed feature (see InstanceSettingsService).
@@ -141,10 +141,31 @@ class InstanceSettings
     }
 
     /**
+     * Holds the settings to the privacy the administrator declares. Under the GDPR, the logs are masked, the analytics
+     *  honour the opt-out signals of the visitors, and the reports, the addresses of their authors and the trust
+     *  requests stay no longer than on a new instance. A shorter time is kept.
+     *
+     * @author Claude
+     */
+    private function protectPersonalData(): void
+    {
+        $this->website->privacy->align();
+
+        if (!$this->website->privacy->gdpr) {
+            return;
+        }
+
+        $this->website->analytics->respectDnt = true;
+        $this->links->reports->limitRetention();
+        $this->trustRequests->limitRetention();
+    }
+
+    /**
      * Applies the changes of the administrator: a null value keeps the current setting, a group given replaces the
      *  whole group, its secret merged (see mergeSecret()). The password of the mail server or of the MQTT broker is
      *  kept only while their host, port and username stay the same (see mergeServerPassword()). The key signing the
      *  CAPTCHA challenges never comes from a request: it is kept, or drawn the first time the CAPTCHA is turned on.
+     *  The GDPR has the last word over the values sent (see protectPersonalData()).
      *
      * @throws RandomException
      * @throws ValidationFailed When the mail server or the MQTT broker changed without its password, or when the Safe
@@ -209,5 +230,6 @@ class InstanceSettings
 
         $this->rateLimits = $update->rateLimits ?? $this->rateLimits;
         $this->trustRequests = $update->trustRequests ?? $this->trustRequests;
+        $this->protectPersonalData();
     }
 }

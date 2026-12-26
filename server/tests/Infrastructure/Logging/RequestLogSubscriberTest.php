@@ -10,14 +10,23 @@ use RuntimeException;
 use Monolog\LogRecord;
 use App\Tests\TestHelperTrait;
 use Monolog\Handler\TestHandler;
+use App\Domain\Instance\Enum\LogMasking;
+use App\Infrastructure\Logging\LogPrivacy;
+use App\Infrastructure\Logging\LoggedRequest;
+use Doctrine\DBAL\Exception as DBALException;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\KernelEvents;
+use App\Domain\Instance\Entity\InstanceSettings;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
-use Symfony\Component\HttpKernel\Event\RequestEvent;
 use App\Infrastructure\Logging\RequestLogSubscriber;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use App\Tests\Mock\InMemoryInstanceSettingsRepository;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
+use Symfony\Component\HttpKernel\Event\TerminateEvent;
+use App\Domain\Instance\Port\InstanceSettingsRepository;
 use App\Infrastructure\Logging\ContextSanitizerProcessor;
 use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
 
@@ -82,6 +91,70 @@ final class RequestLogSubscriberTest extends WebTestCase
         self::assertStringContainsString('"slug":"test1"', $response->context['body']);
     }
 
+    /**
+     * The administrator may lift the masking, but never the one of the keys.
+     */
+    public function testLogRequestUnmasked(): void
+    {
+        self::changeSettings(static function (InstanceSettings $settings): void {
+            $settings->website->privacy->logMasking = LogMasking::None;
+            $settings->website->privacy->align();
+        });
+
+        $this->client->request('GET', '/v1/link/test1?email=jane@domain.com&token=abc', server: [
+            'HTTP_AUTHORIZATION' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY,
+            'HTTP_REFERER' => 'https://example.com/page?id=4'
+        ]);
+
+        $request = $this->findRecords('→')[0];
+        $summary = $this->findRecords('{method} {path} {status}')[0];
+
+        self::assertSame('127.0.0.1', $summary->context['ip']);
+        self::assertSame(['email' => 'jane@domain.com', 'token' => '***'], $summary->context['query']);
+        self::assertSame('***', $request->context['headers']['authorization']);
+        self::assertSame(['https://example.com/page?id=4'], $request->context['headers']['referer']);
+    }
+
+    /**
+     * The protective defaults hold while the database cannot be read.
+     */
+    public function testPrivacyWithoutDatabase(): void
+    {
+        $repository = $this->createStub(InstanceSettingsRepository::class);
+        $repository->method('get')->willThrowException(
+            new class ('Connection refused') extends RuntimeException implements DBALException {
+            }
+        );
+        $request = Request::create('/v1/link/test1');
+
+        new LogPrivacy($repository)->read($request);
+
+        self::assertSame(LogMasking::Full, LogPrivacy::fromRequest($request)->logMasking);
+        self::assertSame('127.0.0.0', LogPrivacy::describeAddress($request));
+    }
+
+    /**
+     * At the `info` level of production, the summary line stands alone and still follows the privacy settings.
+     */
+    public function testLogRequestAtInfoLevel(): void
+    {
+        $handler = new TestHandler(Level::Info);
+        $repository = new InMemoryInstanceSettingsRepository();
+        $repository->settings->website->privacy->fullIpAddresses = true;
+        $subscriber = new RequestLogSubscriber(new Logger('app', [$handler]), new LogPrivacy($repository));
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $request = Request::create('/v1/link/test1');
+
+        $subscriber->onRequest(new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST));
+        $subscriber->onTerminate(new TerminateEvent($kernel, $request, new Response()));
+
+        $records = $handler->getRecords();
+
+        self::assertCount(1, $records);
+        self::assertSame(Level::Info, $records[0]->level);
+        self::assertSame('127.0.0.1', $records[0]->context['ip']);
+    }
+
     public function testLogException(): void
     {
         $this->client->request('GET', '/v1/link/missing-link');
@@ -109,7 +182,8 @@ final class RequestLogSubscriberTest extends WebTestCase
     {
         $kernel = $this->createStub(HttpKernelInterface::class);
         $subscriber = new RequestLogSubscriber(
-            new Logger('app', [$this->handler], [new ContextSanitizerProcessor()])
+            new Logger('app', [$this->handler], [new ContextSanitizerProcessor(new LoggedRequest())]),
+            new LogPrivacy(new InMemoryInstanceSettingsRepository())
         );
         $subRequest = new RequestEvent($kernel, new Request(), HttpKernelInterface::SUB_REQUEST);
         $exception = new RuntimeException('Failed for jane@domain.com');

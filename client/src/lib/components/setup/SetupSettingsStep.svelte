@@ -14,6 +14,7 @@
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import type { InstanceSettingsInput } from "#lib/api/types.js";
     import SettingsForm from "#lib/components/instance/SettingsForm.svelte";
+    import SettingsProblem from "#lib/components/instance/SettingsProblem.svelte";
 
     let {
         settings = $bindable(),
@@ -50,8 +51,14 @@
 </script>
 
 <SettingsForm bind:this={form} bind:settings secrets={NO_SECRETS} {errors} {error} disabled={saving}>
-    {#snippet footer()}
-        <div class="flex flex-wrap justify-between gap-2 px-5 py-4 max-sm:flex-col">
+    {#snippet footer( problem: string | null )}
+        <div class="flex flex-wrap justify-between gap-2 px-5 py-4 max-sm:flex-col-reverse">
+            <div class="w-full not-empty:mb-1 max-sm:order-last" role="status">
+                {#if problem}
+                    <SettingsProblem {problem} />
+                {/if}
+            </div>
+
             <Button class="gap-2" color="alternative" disabled={saving} onclick={onback}>
                 <Icon name="back" />
                 {m.setup_back()}

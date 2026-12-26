@@ -52,8 +52,13 @@
             value: m.manage_fact_visits_limit( { visits: formatNumber( link.options.visits ), max: formatNumber( link.options.maxVisits ) } )
         } );
 
+    const atLimit = $derived( link.options.maxVisitsAction === "delete"
+        ? m.manage_fact_visits_after_delete()
+        : m.manage_fact_visits_after_expire() );
+
     const facts = $derived( [
         visits,
+        { label: m.manage_fact_visits_after(), value: hasLimit ? atLimit : null },
         { label: m.manage_fact_visits_period( { period: period.label() } ), value: hasLimit ? null : recentText },
         { label: m.common_password(), value: link.options.passwordProtected ? m.common_yes() : m.common_no() },
         { label: m.manage_fact_expires(), value: link.options.expiresAt ? formatApiDate( link.options.expiresAt ) : m.manage_fact_never() },

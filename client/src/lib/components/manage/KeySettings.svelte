@@ -25,10 +25,9 @@
     import { ISSUED_KEYS_ID } from "#lib/config/manage.js";
     import { focusAfterUpdate } from "#lib/utils/browser.js";
     import type { Link, ManagedLink } from "#lib/api/types.js";
-    import { formatNumber, isSingular } from "#lib/utils/format.js";
     import { manager, type DestinationDraft } from "#lib/state/manager.svelte.js";
-    import { describeLock, isLinkLocked, isAwaitingTrust } from "#lib/utils/manage.js";
-    import { listKeyLinks, removeDestination, replaceLinkPart } from "#lib/api/manage.js";
+    import { removeDestination, replaceLinkPart } from "#lib/api/manage.js";
+    import { describeLock, isLinkLocked, isAwaitingTrust, askKeyReplacement } from "#lib/utils/manage.js";
 
     let { link }: { link: ManagedLink } = $props();
 
@@ -135,7 +134,7 @@
         void focusAfterUpdate( hasSecret ? ISSUED_KEYS_ID : noticeId );
     };
 
-    let keyLinkCount = $state<number | null>( null );
+    let keyQuestion = $state<string>( m.manage_action_key_question() );
 
     const reminderHelp = $derived.by( () =>
     {
@@ -145,18 +144,6 @@
         }
 
         return reminder.confirmed ? m.manage_setting_reminder_confirmed() : m.manage_setting_reminder_pending();
-    } );
-
-    const keyQuestion = $derived.by( () =>
-    {
-        if ( keyLinkCount === null )
-        {
-            return m.manage_action_key_question();
-        }
-
-        return isSingular( keyLinkCount )
-            ? m.manage_action_key_question_one( { slug: link.slug } )
-            : m.manage_action_key_question_other( { count: formatNumber( keyLinkCount ) } );
     } );
 
     /**
@@ -171,19 +158,6 @@
         manager.update( data );
         notice = m.manage_destination_removed( { name: label } );
         void focusAfterUpdate( noticeId );
-    };
-
-    /**
-     * Counts the links the key manages, for the question to say how many its replacement reaches. Without an answer the
-     * question goes without the number.
-     *
-     * @author Claude
-     */
-    const countKeyLinks = async (): Promise<void> =>
-    {
-        const links = await listKeyLinks( link.id, manager.key, 1 );
-
-        keyLinkCount = links.ok ? links.data.total : null;
     };
 </script>
 
@@ -219,7 +193,10 @@
             confirmation={{ question: keyQuestion, label: m.manage_action_key_confirm() }}
             icon="key"
             disabled={isLocked}
-            prepare={countKeyLinks}
+            prepare={async () =>
+            {
+                keyQuestion = await askKeyReplacement( link );
+            }}
             run={() => replaceLinkPart( link.id, manager.key, "api-key" )}
             success={() => m.manage_action_key_done()}
             ondone={( data ) => manager.update( data )}

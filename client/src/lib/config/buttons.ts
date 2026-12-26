@@ -15,6 +15,15 @@ export const GLOW_BUTTON = [
 ].join( " " );
 
 /**
+ * Classes of a button repeated in many rows, such as the one putting a row back to its defaults, added to an xs
+ * alternative Flowbite `Button`: muted text without a frame, its icon on the edge of the text above, so the fields of
+ * the row stay ahead of it.
+ *
+ * @author Claude
+ */
+export const QUIET_BUTTON = "border-0 bg-transparent px-0 text-zinc-600 hover:bg-transparent dark:bg-transparent dark:text-zinc-400 dark:hover:bg-transparent";
+
+/**
  * Classes of the button of an action that destroys something for good, deleting a link or revoking a key, added to an
  * alternative Flowbite `Button` or a dropdown item: red text on the neutral fill, so it stands apart from the actions
  * beside it that can be undone. A filled red button would outweigh the rest of the row.

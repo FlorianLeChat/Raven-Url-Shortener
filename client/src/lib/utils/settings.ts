@@ -1,6 +1,15 @@
-import { DEFAULT_SETTINGS, type SettingPath } from "#lib/config/settings.js";
+import { formatNumber } from "./format.js";
+import * as m from "#lib/locales/messages.js";
 import { SECURITY_LEVELS, SETTING_PRESETS, type PresetRow, type SecurityLevel } from "#lib/config/presets.js";
 import type { Instance, ApiError, InstanceAdminSettings, InstanceSettingsInput } from "#lib/api/types.js";
+import {
+    SETTING_ROWS,
+    GDPR_RETENTION,
+    DATA_RETENTIONS,
+    DEFAULT_SETTINGS,
+    type SettingPath,
+    type SettingsSection
+} from "#lib/config/settings.js";
 
 /**
  * Secrets of the settings, and whether the instance holds one, as the administrator sees them: the API never sends
@@ -82,9 +91,65 @@ export const toSettingsInput = ( instance: Instance, settings: InstanceAdminSett
             events: [ ...mqtt.events ]
         },
         analytics: { ...instance.analytics },
-        legal: { ...instance.legal }
+        legal: { ...instance.legal },
+        privacy: { ...instance.privacy }
     };
 };
+
+/**
+ * Declares the GDPR and gives the settings it holds the values the API forces, so the administrator sees them before
+ * saving. A shorter retention is kept.
+ *
+ * @param settings Settings the administrator edits.
+ * @returns A copy of the settings.
+ * @author Claude
+ */
+export const declareGdpr = ( settings: InstanceSettingsInput ): InstanceSettingsInput => ( {
+    ...settings,
+    privacy: { ...settings.privacy, gdpr: true, fullIpAddresses: false, logMasking: "full" },
+    analytics: { ...settings.analytics, respectDnt: true },
+    reports: {
+        ...settings.reports,
+        emailDays: Math.min( settings.reports.emailDays, GDPR_RETENTION.email ),
+        retentionDays: Math.min( settings.reports.retentionDays, GDPR_RETENTION.archive )
+    },
+    trustRequests: {
+        ...settings.trustRequests,
+        retentionDays: Math.min( settings.trustRequests.retentionDays, GDPR_RETENTION.archive )
+    }
+} );
+
+/**
+ * Takes the declaration of the GDPR back and gives the settings it changed the values they had before it.
+ *
+ * @param settings Settings the administrator edits.
+ * @param before Settings before the declaration.
+ * @returns A copy of the settings.
+ * @author Claude
+ */
+export const withdrawGdpr = ( settings: InstanceSettingsInput, before: InstanceSettingsInput ): InstanceSettingsInput => ( {
+    ...settings,
+    privacy: {
+        ...settings.privacy,
+        gdpr: false,
+        fullIpAddresses: before.privacy.fullIpAddresses,
+        logMasking: before.privacy.logMasking
+    },
+    analytics: { ...settings.analytics, respectDnt: before.analytics.respectDnt },
+    reports: { ...settings.reports, emailDays: before.reports.emailDays, retentionDays: before.reports.retentionDays },
+    trustRequests: { ...settings.trustRequests, retentionDays: before.trustRequests.retentionDays }
+} );
+
+/**
+ * Range of a retention, shorter while the instance declares the GDPR.
+ *
+ * @param range Range the API accepts otherwise.
+ * @param longest Longest time under the GDPR.
+ * @param isGdpr Whether the instance declares the GDPR.
+ * @author Claude
+ */
+export const limitRange = ( range: { min: number; max: number }, longest: number, isGdpr: boolean ): { min: number; max: number } =>
+    ( isGdpr ? { ...range, max: longest } : range );
 
 /**
  * Tells which secrets the instance holds.
@@ -192,6 +257,71 @@ export const areDefaults = ( settings: InstanceSettingsInput, secrets: SettingsS
 };
 
 /**
+ * Takes a change of several settings back, such as a security level, and leaves alone those it did not touch.
+ *
+ * @param settings Settings the administrator edits.
+ * @param before Settings before the change.
+ * @param after Settings right after it.
+ * @returns A copy of the settings.
+ * @author Claude
+ */
+export const undoChange = (
+    settings: InstanceSettingsInput,
+    before: InstanceSettingsInput,
+    after: InstanceSettingsInput
+): InstanceSettingsInput =>
+{
+    const undone = structuredClone( settings );
+    const paths = Object.values( SETTING_ROWS ).flatMap( ( rows ) => Object.values<SettingPath[]>( rows ).flat() );
+
+    for ( const path of paths )
+    {
+        const former = readSetting( before, path );
+
+        if ( JSON.stringify( former ) !== JSON.stringify( readSetting( after, path ) ) )
+        {
+            writeSetting( undone, path, structuredClone( former ) );
+        }
+    }
+
+    return undone;
+};
+
+/**
+ * Words what a save would delete for good: the data the instance would keep for less time, which goes with the next
+ * daily cleanup, and the saved secrets, which go at once.
+ *
+ * @param settings Settings the administrator edits.
+ * @param saved Settings the instance holds.
+ * @returns The sentences, empty when nothing is lost.
+ * @author Claude
+ */
+export const describeLosses = ( settings: InstanceSettingsInput, saved: InstanceSettingsInput ): string =>
+{
+    const data = DATA_RETENTIONS
+        .filter( ( { read } ) => read( settings ) < read( saved ) )
+        .map( ( { read, text } ) => text( { days: formatNumber( read( settings ) ) } ) );
+
+    return [
+        data.length > 0 && m.settings_loss_help( { data: data.join( ", " ) } ),
+        removesSecret( saved, settings ) && m.settings_loss_secrets()
+    ].filter( Boolean ).join( " " );
+};
+
+/**
+ * Finds the sections of the form that hold a change waiting to be saved.
+ *
+ * @param settings Settings the administrator edits.
+ * @param saved Settings the instance holds.
+ * @returns The sections, in the order of the form.
+ * @author Claude
+ */
+export const findChangedSections = ( settings: InstanceSettingsInput, saved: InstanceSettingsInput ): SettingsSection[] =>
+    ( Object.keys( SETTING_ROWS ) as SettingsSection[] ).filter( ( section ) =>
+        Object.values<SettingPath[]>( SETTING_ROWS[ section ] ).flat()
+            .some( ( path ) => JSON.stringify( readSetting( settings, path ) ) !== JSON.stringify( readSetting( saved, path ) ) ) );
+
+/**
  * Writes a setting or a group of them in place. The names of a group keep their order, since the changes are told by
  * comparing the settings as text.
  *
@@ -272,6 +402,27 @@ const presetValues = ( rows: PresetRow[], level: SecurityLevel ): { path: Settin
     } ) ) );
 
 /**
+ * Tells whether rows of the form are at a security level. A row can be at several, when they fill the same values.
+ *
+ * @param settings Settings the administrator edits.
+ * @param rows Rows of the form.
+ * @param level Security level.
+ * @author Claude
+ */
+export const isAtLevel = ( settings: InstanceSettingsInput, rows: PresetRow[], level: SecurityLevel ): boolean =>
+    presetValues( rows, level ).every( ( { path, value } ) => isSameSetting( readSetting( settings, path ), value ) );
+
+/**
+ * Tells whether the option a row of the form holds is off, so its level says nothing.
+ *
+ * @param settings Settings the administrator edits.
+ * @param row Row of the form.
+ * @author Claude
+ */
+export const isRowOff = ( settings: InstanceSettingsInput, row: PresetRow ): boolean =>
+    presetValues( [ row ], "normal" ).some( ( { path } ) => path.endsWith( ".enabled" ) && readSetting( settings, path ) === false );
+
+/**
  * Finds the security level rows of the form are at, or `null` when their values are custom.
  *
  * @param settings Settings the administrator edits.
@@ -279,8 +430,7 @@ const presetValues = ( rows: PresetRow[], level: SecurityLevel ): { path: Settin
  * @author Claude
  */
 export const findLevel = ( settings: InstanceSettingsInput, rows: PresetRow[] ): SecurityLevel | null =>
-    SECURITY_LEVELS.find( ( level ) => presetValues( rows, level.value )
-        .every( ( { path, value } ) => isSameSetting( readSetting( settings, path ), value ) ) )?.value ?? null;
+    SECURITY_LEVELS.find( ( { value } ) => isAtLevel( settings, rows, value ) )?.value ?? null;
 
 /**
  * Sets rows of the form to a security level and leaves the other settings alone.

@@ -7,6 +7,7 @@ namespace App\Tests\Infrastructure\Logging;
 use stdClass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Uuid;
+use App\Domain\Instance\Enum\LogMasking;
 use App\Infrastructure\Logging\LogSanitizer;
 use App\Infrastructure\Logging\PersonalDataMasker;
 
@@ -86,5 +87,42 @@ final class LogSanitizerTest extends TestCase
         self::assertSame('[unreadable body, 23 bytes]', LogSanitizer::body('password=MySecretPass99'));
         self::assertSame('[unreadable body, 2 bytes]', LogSanitizer::body('42'));
         self::assertSame('***', PersonalDataMasker::maskEmail('not an address'));
+    }
+
+    /**
+     * Less masking shows the personal data, never a secret, a webhook address nor the parameters of a statement.
+     */
+    public function testLessMasking(): void
+    {
+        $values = [
+            'email' => 'jane@domain.com',
+            'password' => 'hunter2',
+            'url' => 'https://user:pass@example.com/page?id=4&token=abc#key',
+            'page' => 'https://example.com',
+            'message' => 'Failed for jane@domain.com on https://hooks.example.com/T0/secret',
+            'options' => ['webhookUrl' => 'https://hooks.example.com/T0/secret'],
+            'operatorWebhook' => ['url' => 'https://hooks.example.com/T0/secret'],
+            'params' => ['url' => 'https://hooks.example.com/T0/secret']
+        ];
+        $shown = [
+            'email' => 'jane@domain.com',
+            'password' => '***',
+            'url' => 'https://example.com/***',
+            'page' => 'https://example.com',
+            'message' => 'Failed for jane@domain.com on https://hooks.example.com/***',
+            'options' => ['webhookUrl' => 'https://hooks.example.com/***'],
+            'operatorWebhook' => ['url' => 'https://hooks.example.com/***'],
+            'params' => ['url' => 'https://hooks.example.com/***']
+        ];
+
+        self::assertSame($shown, LogSanitizer::value($values, masking: LogMasking::Partial));
+        self::assertSame(
+            [...$shown, 'url' => 'https://example.com/page?id=4&token=***#***'],
+            LogSanitizer::value($values, masking: LogMasking::None)
+        );
+        self::assertSame(
+            '{"url":"https://example.com/page","email":"jane@domain.com"}',
+            LogSanitizer::body('{"url": "https://example.com/page", "email": "jane@domain.com"}', LogMasking::None)
+        );
     }
 }

@@ -114,6 +114,9 @@
             oninput={scheduleSlugCheck}
             maxlength={50}
             placeholder={m.addresses_slug_random()}
+            autocapitalize="none"
+            autocomplete="off"
+            spellcheck={false}
             aria-label={m.addresses_slug_label( { position } )}
             aria-invalid={slugProblem !== null}
             aria-describedby={slugProblem ? slugProblemId : undefined}

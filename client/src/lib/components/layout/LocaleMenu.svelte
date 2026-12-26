@@ -74,7 +74,7 @@
             {#each LANGUAGES as language ( language.code )}
                 {@const isCurrent = language.code === locale.current}
                 <DropdownItem
-                    class="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-start aria-[current=true]:font-medium dark:hover:bg-zinc-700"
+                    class="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-2.5 text-start aria-[current=true]:font-medium dark:hover:bg-zinc-700"
                     lang={language.code}
                     aria-current={isCurrent ? "true" : undefined}
                     onclick={() => choose( language.code )}

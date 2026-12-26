@@ -22,6 +22,7 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use App\Tests\Mock\InMemoryInstanceSettingsRepository;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use App\Infrastructure\Logging\LoggedRequest;
 use App\Infrastructure\Logging\ContextSanitizerProcessor;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -307,7 +308,8 @@ final class OriginListenerTest extends TestCase
     public function testPrivateApiLogsRefusedApiKey(array $headers, string $expectedMessage): void
     {
         $handler = new TestHandler();
-        $logger = new Logger('app', [$handler], [new ContextSanitizerProcessor(), new PsrLogMessageProcessor()]);
+        $sanitizer = new ContextSanitizerProcessor(new LoggedRequest());
+        $logger = new Logger('app', [$handler], [$sanitizer, new PsrLogMessageProcessor()]);
         $listener = $this->createListener(true, logger: $logger);
 
         try {
