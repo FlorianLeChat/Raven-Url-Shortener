@@ -76,7 +76,8 @@ final class CreateAccessKeyActionTest extends WebTestCase
             'name' => '  Partner  ',
             'capabilities' => ['trusted_links', 'captcha_bypass'],
             'allowedOrigins' => [' https://Partner.example.com:8443/ '],
-            'expiresAt' => '+1 month'
+            'expiresAt' => '+1 month',
+            'assistantTools' => ['get_link']
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
@@ -87,6 +88,7 @@ final class CreateAccessKeyActionTest extends WebTestCase
         self::assertSame(44, strlen($accessKey['key']));
         self::assertSame(['trusted_links', 'captcha_bypass'], $accessKey['capabilities']);
         self::assertSame(['https://partner.example.com:8443'], $accessKey['allowedOrigins']);
+        self::assertSame(['get_link'], $accessKey['assistantTools']);
         self::assertTrue($accessKey['active']);
         self::assertNotNull($accessKey['expiresAt']);
         self::assertNull($accessKey['revokedAt']);
@@ -95,6 +97,7 @@ final class CreateAccessKeyActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         self::assertTrue($link['trusted']);
+        self::assertSame('access_key', $link['trustedBy']);
     }
 
     public function testCreateAccessKeyWithInvalidData(): void
@@ -113,7 +116,8 @@ final class CreateAccessKeyActionTest extends WebTestCase
             'name' => ' ',
             'capabilities' => ['superuser'],
             'allowedOrigins' => ['https://partner.example.com/path'],
-            'expiresAt' => '+2 years'
+            'expiresAt' => '+2 years',
+            'assistantTools' => ['format_disk']
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
@@ -124,6 +128,7 @@ final class CreateAccessKeyActionTest extends WebTestCase
         self::assertSame('NO_SUCH_CHOICE_ERROR', $violations['errors']['capabilities'][0]['code']);
         self::assertSame('REGEX_FAILED_ERROR', $violations['errors']['allowedOrigins[0]'][0]['code']);
         self::assertSame('NOT_IN_RANGE_ERROR', $violations['errors']['expiresAt'][0]['code']);
+        self::assertSame('NO_SUCH_CHOICE_ERROR', $violations['errors']['assistantTools'][0]['code']);
 
         $this->requestAsAdmin('POST', '/v1/access-key', ['name' => 'Partner']);
 

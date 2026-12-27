@@ -8,6 +8,7 @@ use Exception;
 use App\Domain\Shared\Caller;
 use App\Domain\Link\Entity\Link;
 use App\Domain\Link\Enum\LinkEvent;
+use App\Domain\Link\AccessKeyTrust;
 use App\Domain\Shared\ExpirationDate;
 use App\Domain\Link\Factory\LinkFactory;
 use App\Domain\Link\Port\LinkRepository;
@@ -15,7 +16,6 @@ use App\Domain\Link\Port\LinkEventPublisher;
 use App\Domain\Link\ValueObject\LinkOptions;
 use App\Domain\Link\ValueObject\OptionsInput;
 use App\Domain\Link\Factory\LinkWebhookFactory;
-use App\Domain\AccessKey\Enum\AccessKeyCapability;
 use App\Domain\Link\Factory\LinkMqttBrokerFactory;
 
 /**
@@ -69,7 +69,7 @@ final readonly class UpdateLinkService
         return [
             'url' => $link->url,
             'slug' => $link->slug,
-            'trusted' => $link->trusted,
+            'trusted' => $link->trust->granted,
             'options.expiresAt' => $link->expiresAt,
             'options.maxVisits' => $link->maxVisits,
             'options.maxVisitsAction' => $link->maxVisitsAction,
@@ -104,19 +104,8 @@ final readonly class UpdateLinkService
     {
         $this->publisher->notify(LinkEvent::Updated, $link, ['fields' => array_values(array_unique($fields))]);
 
-        if (!$wasTrusted && $link->trusted) {
+        if (!$wasTrusted && $link->trust->granted) {
             $this->publisher->notify(LinkEvent::Trusted, $link);
-        }
-    }
-
-    /**
-     * Marks the link as trusted when the caller holds an access key granting the `trusted_links` capability.
-     *  LinkFactory computes the flag again from the URL each time it changes, so this runs after it.
-     */
-    private static function applyAccessKeyTrust(Caller $caller, Link $link): void
-    {
-        if ($caller->hasCapability(AccessKeyCapability::TrustedLinks)) {
-            $link->trusted = true;
         }
     }
 
@@ -135,13 +124,14 @@ final readonly class UpdateLinkService
     public function patchLink(Caller $caller, Link $link, string $field, string $value): Link
     {
         $this->accessGuard->checkEditing($caller, $link);
+        $this->linkCheck->ensureChangeLeft($caller);
 
         $value = trim($value);
-        $wasTrusted = $link->trusted;
+        $wasTrusted = $link->trust->granted;
         $previousUrl = $link->url;
 
         if ($field === 'slug') {
-            $this->slugAvailability->takeForRename($caller, $value);
+            $this->slugAvailability->ensureAllowed($caller, $value);
         }
 
         if ($field === 'expiresAt') {
@@ -164,9 +154,15 @@ final readonly class UpdateLinkService
             $this->factory->patch($link, $field, $value);
         }
 
-        self::applyAccessKeyTrust($caller, $link);
+        AccessKeyTrust::apply($caller, $link);
 
-        $this->linkCheck->checkChange($caller, $link, $previousUrl);
+        $finalUrl = $this->linkCheck->check($caller, $link, $previousUrl);
+
+        if ($link->url !== $previousUrl) {
+            $this->factory->confirmDomainTrust($link, $finalUrl);
+        }
+
+        $this->linkCheck->countChange($caller, $link, $previousUrl, $finalUrl);
 
         $this->repository->save($link);
         $this->reminderEmail->queueConfirmation($link, $reminderToken);
@@ -181,8 +177,8 @@ final readonly class UpdateLinkService
      * `options.apiManagement` set to false takes the link off its API key, deleted with its webhook and its MQTT broker
      *  when it manages no other link: the link can then no longer be managed, for good. A new password is reported as
      *  changed even when it matches the former one.
-     * The target URL is checked only when it changes. A disabled or reported link, or one waiting for the review of its
-     *  trust request, cannot be updated.
+     * The target URL is checked only when it changes, and the link keeps its trust until then. A disabled or reported
+     *  link, or one waiting for the review of its trust request, cannot be updated.
      * @throws Exception
      *
      * @author Florian Trayon
@@ -190,6 +186,7 @@ final readonly class UpdateLinkService
     public function replaceLink(Caller $caller, Link $link, ?string $url, ?string $slug, OptionsInput $optionsInput): Link
     {
         $this->accessGuard->checkEditing($caller, $link);
+        $this->linkCheck->ensureChangeLeft($caller);
 
         $before = self::getUpdatableFields($link);
         $previousUrl = $link->url;
@@ -203,17 +200,24 @@ final readonly class UpdateLinkService
         }
 
         if ($link->slug !== $slug) {
-            $this->slugAvailability->takeForRename($caller, $slug);
+            $this->slugAvailability->ensureAllowed($caller, $slug);
         }
 
         $this->factory->update($link, $url, $slug, $options);
-        self::applyAccessKeyTrust($caller, $link);
+        AccessKeyTrust::apply($caller, $link);
         LinkWebhookFactory::apply($link, $options, $caller->locale);
         LinkMqttBrokerFactory::apply($link, $options->mqtt);
         $reminderToken = $this->reminderEmail->apply($link, $options->reminderEmail, $caller->locale);
 
-        $this->linkCheck->checkChange($caller, $link, $previousUrl);
+        $finalUrl = $this->linkCheck->check($caller, $link, $previousUrl);
+
+        if ($link->url !== $previousUrl) {
+            $this->factory->confirmDomainTrust($link, $finalUrl);
+        }
+
+        $this->factory->applyPassword($link, $options->password);
         $this->destinationCheck->check($caller, $link, $options);
+        $this->linkCheck->countChange($caller, $link, $previousUrl, $finalUrl);
 
         if ($options->apiManagement) {
             $this->repository->save($link);

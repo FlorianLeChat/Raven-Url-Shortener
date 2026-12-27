@@ -49,6 +49,10 @@
             </Heading>
 
             <P class="mt-0.5 max-w-reading text-sm text-zinc-600 dark:text-zinc-400" id={descriptionId}>{description}</P>
+
+            {#if details && checked && !disabled}
+                <P class="mt-1.5 max-w-reading text-sm text-zinc-600 dark:text-zinc-400">{details}</P>
+            {/if}
         </div>
 
         <Toggle
@@ -63,10 +67,6 @@
 
     {#if checked && !disabled && children}
         <div class="mt-4 grid grid-cols-1 gap-4">
-            {#if details}
-                <P class="max-w-reading text-sm text-zinc-600 dark:text-zinc-400">{details}</P>
-            {/if}
-
             {@render children()}
         </div>
     {/if}

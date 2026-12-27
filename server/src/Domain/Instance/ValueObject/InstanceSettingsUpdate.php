@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Instance\ValueObject;
 
+use App\Domain\Instance\Entity\McpSettings;
 use App\Domain\Instance\Entity\SmtpSettings;
 use App\Domain\Instance\Entity\LegalSettings;
 use App\Domain\Instance\Entity\CaptchaSettings;
@@ -47,6 +48,9 @@ class InstanceSettingsUpdate extends LinkSettingsUpdate
 
     #[Assert\Valid]
     public ?TrustRequestSettings $trustRequests = null;
+
+    #[Assert\Valid]
+    public ?McpSettings $mcp = null;
 
     #[Assert\Valid]
     public ?SmtpSettings $smtp = null;

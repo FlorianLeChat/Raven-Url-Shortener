@@ -336,7 +336,7 @@
             <ReleaseSlug />
         {/snippet}
 
-        {#snippet footer( problem: string | null, holdsFields: boolean )}
+        {#snippet footer( problem: string | null, check: Snippet, holdsFields: boolean )}
             <div
                 class={[
                     "flex-wrap items-center justify-end gap-3 rounded-b-xl bg-white px-5 py-4 dark:bg-zinc-900",
@@ -346,6 +346,8 @@
                 ]}
                 data-bottom-bar={isFooterPinned ? "" : undefined}
             >
+                {@render check()}
+
                 {#if losses !== ""}
                     <div
                         class="flex w-full flex-wrap items-center justify-end gap-2 max-sm:[&>button]:grow max-sm:[&>button]:px-3"

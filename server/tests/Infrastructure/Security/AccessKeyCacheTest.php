@@ -30,10 +30,10 @@ final class AccessKeyCacheTest extends KernelTestCase
         $activeKey = SecretKey::generate();
         $expiredKey = SecretKey::generate();
 
-        $pool->save($pool->getItem('access_key.' . SecretKey::hash($activeKey))->set(
+        $pool->save($pool->getItem('access_key.v2.' . SecretKey::hash($activeKey))->set(
             new CachedAccessKey('cached', ['trusted_links'], [], time() + 60)
         ));
-        $pool->save($pool->getItem('access_key.' . SecretKey::hash($expiredKey))->set(
+        $pool->save($pool->getItem('access_key.v2.' . SecretKey::hash($expiredKey))->set(
             new CachedAccessKey('expired', ['trusted_links'], [], time() - 60)
         ));
 

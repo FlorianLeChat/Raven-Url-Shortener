@@ -325,6 +325,46 @@ final class GetLinkActionTest extends WebTestCase
         self::assertSame(0, $link->apiKey->webhook->failures);
     }
 
+    /**
+     * Finds the queries that read the database before the end of the request.
+     *
+     * @return LogRecord[]
+     *
+     * @author Claude
+     */
+    private static function findReads(TestHandler $handler): array
+    {
+        $records = $handler->getRecords();
+        $messages = array_map(static fn (LogRecord $record): string => $record->message, $records);
+
+        return array_filter(
+            array_slice($records, 0, (int) array_search(self::REQUEST_SUMMARY, $messages, true)),
+            static fn (LogRecord $record): bool => str_starts_with($record->context['sql'] ?? '', 'SELECT')
+        );
+    }
+
+    /**
+     * Only the first visit of a group counts the groups of the day: the next ones read the link and the settings alone.
+     */
+    public function testReadsOfAKnownVisitor(): void
+    {
+        $reads = [];
+
+        $this->client->disableReboot();
+
+        for ($visit = 0; $visit < 2; $visit++) {
+            $handler = new TestHandler();
+            self::getContainer()->get('logger')->pushHandler($handler);
+
+            $this->client->request('GET', '/v1/link/test1?referrer=www.example.com');
+
+            self::assertResponseIsSuccessful();
+            $reads[] = count(self::findReads($handler));
+        }
+
+        self::assertSame([3, 2], $reads);
+    }
+
     public function testGetLinkDetailsWithValidSlug(): void
     {
         $today = new DateTimeImmutable('today');
@@ -339,21 +379,14 @@ final class GetLinkActionTest extends WebTestCase
                 . '(KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'
         ]);
 
-        $records = $handler->getRecords();
-        $messages = array_map(static fn (LogRecord $record): string => $record->message, $records);
-        $requestRecords = array_slice($records, 0, (int) array_search(self::REQUEST_SUMMARY, $messages, true));
-        $reads = array_filter(
-            $requestRecords,
-            static fn (LogRecord $record): bool => str_starts_with($record->context['sql'] ?? '', 'SELECT')
-        );
-
+        $reads = self::findReads($handler);
         $settingsReads = array_filter(
             $reads,
             static fn (LogRecord $record): bool => str_contains($record->context['sql'], 'link_creation')
         );
 
         self::assertResponseIsSuccessful();
-        self::assertCount(2, $reads);
+        self::assertCount(3, $reads);
         self::assertCount(1, $settingsReads);
         self::assertJson($this->client->getResponse()->getContent());
         self::assertEquals($today, $this->getVisitedAt());

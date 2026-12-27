@@ -13,6 +13,7 @@ use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
 /**
  * Reserves the administrator routes, those declaring `OriginListener::ADMIN_API_KEY` as their secret,
  *  to the requests AdminApiKeyListener recognized. No access key opens them, whatever its capabilities.
+ * It guards the tools of the AI assistants too, whose sub-request declares the same secret (see McpToolCaller).
  * It runs on `kernel.request` after the routing, the locale and OriginListener, and before the action resolves its
  *  arguments (see `config/services.php`): its refusals are translated, and a non-administrator cannot tell whether
  *  an identifier exists.
@@ -51,7 +52,7 @@ final readonly class AdminRouteListener
         $routeSecret = $request->attributes->get(OriginListener::CREDENTIALS_ROUTE);
         $isAdminRoute = $routeSecret === OriginListener::ADMIN_API_KEY;
 
-        if ($isAdminRoute && $event->isMainRequest()) {
+        if ($isAdminRoute) {
             $this->denyAccessUnlessAdmin($request);
         }
     }

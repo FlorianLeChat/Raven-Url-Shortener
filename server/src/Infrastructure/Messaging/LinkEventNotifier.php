@@ -25,8 +25,9 @@ use Symfony\Component\Messenger\Exception\ExceptionInterface;
  *  its owner subscribed them to, within the limits of LinkDestinationGuard, while the administrator keeps the
  *  webhooks and the MQTT brokers of the links open for the instance (see InstanceSettings).
  * Events are queued during the request and handed to Messenger on `kernel.terminate` (see `config/services.php`),
- *  once the response is sent; the scheduled tasks hand theirs on `console.terminate`. The `worker` service delivers
- *  them (see LinkEventDeliveryHandler): a slow endpoint holds neither the visitor nor the FrankenPHP worker.
+ *  once the response is sent; the commands hand theirs on `console.terminate`, and the notices and the cleanup
+ *  of the links after each batch, so the queue never holds more than one. The `worker` service delivers them (see
+ *  LinkEventDeliveryHandler): a slow endpoint holds neither the visitor nor the FrankenPHP worker.
  *  The limit of a destination is consumed here, when the event happens, so the retries of a delivery never use it.
  */
 final class LinkEventNotifier implements LinkEventPublisher, DestinationVerifier
@@ -148,8 +149,9 @@ final class LinkEventNotifier implements LinkEventPublisher, DestinationVerifier
 
     /**
      * Sends `link.ping` to the webhook of the link at once, whether it is enabled or not, and enables it
-     *  again when the endpoint answers with a 2xx status. A failed ping does not count against the webhook.
-     * @throws DestinationRateLimited When the webhook has used its events of the minute.
+     *  again when the endpoint answers with a 2xx status. A failed ping does not count against the webhook, but its
+     *  duration is spent from the delivery time of the webhook, as any delivery.
+     * @throws DestinationRateLimited When the webhook has used its events or its delivery time of the minute.
      */
     public function ping(Link $link, LinkWebhook $webhook): WebhookPing
     {
@@ -157,7 +159,8 @@ final class LinkEventNotifier implements LinkEventPublisher, DestinationVerifier
         $this->guard->consumeWebhook($target);
 
         $message = $this->createMessage(LinkEvent::Ping, $link);
-        $ping = new WebhookPing($this->webhookSender->send($target, $message));
+        $send = fn (): ?int => $this->webhookSender->send($target, $message);
+        $ping = new WebhookPing($this->guard->runTest($webhook->id, $send));
 
         if ($ping->delivered) {
             $this->guard->recordOutcome(LinkWebhook::class, $webhook->id, $webhook->failures, true);
@@ -169,16 +172,18 @@ final class LinkEventNotifier implements LinkEventPublisher, DestinationVerifier
 
     /**
      * Publishes `link.ping` on the broker of the link at once, whether it is enabled or not, and enables it
-     *  again when the broker acknowledges it. A failed ping does not count against the broker.
+     *  again when the broker acknowledges it. A failed ping does not count against the broker, but its duration is
+     *  spent from the delivery time of the broker, as any delivery.
      *
-     * @throws DestinationRateLimited When the broker has used its events of the minute.
+     * @throws DestinationRateLimited When the broker has used its events or its delivery time of the minute.
      */
     public function pingMqtt(Link $link, LinkMqttBroker $broker): bool
     {
         $this->guard->consume($broker->id);
 
         $message = $this->createMessage(LinkEvent::Ping, $link);
-        $isDelivered = $this->mqttPublisher->publish(MqttTarget::fromBroker($broker), [$message]);
+        $publish = fn (): bool => $this->mqttPublisher->publish(MqttTarget::fromBroker($broker), [$message]);
+        $isDelivered = $this->guard->runTest($broker->id, $publish);
 
         if ($isDelivered) {
             $this->guard->recordOutcome(LinkMqttBroker::class, $broker->id, $broker->failures, true);

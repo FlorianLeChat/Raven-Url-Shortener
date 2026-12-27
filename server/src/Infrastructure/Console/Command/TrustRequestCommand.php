@@ -11,6 +11,7 @@ use App\Domain\Shared\ValidationFailed;
 use App\Domain\Trust\Entity\TrustRequest;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputOption;
+use App\Domain\Trust\Exception\TrustedUrlChanged;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\InputArgument;
@@ -143,7 +144,7 @@ final class TrustRequestCommand extends Command
             $io->error('The decision must be accepted or rejected.');
 
             return Command::FAILURE;
-        } catch (TrustRequestAlreadyReviewed $exception) {
+        } catch (TrustRequestAlreadyReviewed | TrustedUrlChanged $exception) {
             $io->error(MessageTranslator::translate($this->translator, $exception->toMessage()));
 
             return Command::FAILURE;

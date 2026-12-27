@@ -29,12 +29,14 @@ final readonly class RegenerateLinkService
         private SlugGenerator $slugGenerator,
         private SlugAvailability $slugAvailability,
         private ManagementKeys $managementKeys,
+        private LinkCreationAccess $creationAccess,
         private LinkEventPublisher $publisher
     ) {
     }
 
     /**
-     * Gives the link a new random slug once its API key is checked: the former short URL stops working.
+     * Gives the link a new random slug once its API key is checked: the former short URL stops working. It counts as a
+     *  new link (see SlugAvailability::takeForRegeneration()).
      * @throws Exception
      */
     public function regenerateSlug(Caller $caller, Link $link): Link
@@ -42,7 +44,7 @@ final readonly class RegenerateLinkService
         $this->accessGuard->checkEditing($caller, $link);
 
         $slug = $this->slugGenerator->generate();
-        $this->slugAvailability->ensureAvailable($slug);
+        $this->slugAvailability->takeForRegeneration($caller, $slug);
 
         $this->factory->patch($link, 'slug', $slug);
 
@@ -54,7 +56,8 @@ final readonly class RegenerateLinkService
 
     /**
      * Gives the link a new random UUID v7 once its API key is checked: the short URL under the former UUID stops
-     *  working, while the slug, the options, the API key and the reports stay on the link.
+     *  working, while the slug, the options, the API key and the reports stay on the link. It counts against the
+     *  client, as a new slug does.
      * @throws Exception
      *
      * @author Claude
@@ -62,6 +65,8 @@ final readonly class RegenerateLinkService
     public function regenerateId(Caller $caller, Link $link): Link
     {
         $this->accessGuard->checkEditing($caller, $link);
+
+        $this->creationAccess->consume($caller);
 
         $link->updatedAt = new DateTimeImmutable();
 
@@ -78,7 +83,7 @@ final readonly class RegenerateLinkService
      *  the former key is refused from then on, and the new one is returned once. A key expired for less than its
      *  grace period can still be rotated (see LinkAccessGuard::checkRotation()). The webhook and the MQTT broker
      *  stay on the key, and the new key manages every link the former one did. `link.updated` warns the owner, whose
-     *  key someone else may have used.
+     *  key someone else may have used. It counts against the client but is never refused for it.
      * @throws LinkApiKeyMissing When an administrator rotates the key of a link without API key.
      * @throws RandomException
      */
@@ -93,6 +98,7 @@ final readonly class RegenerateLinkService
         $this->managementKeys->rotate($link->apiKey);
 
         $this->repository->save($link);
+        $this->creationAccess->record($caller);
         $this->publisher->notify(LinkEvent::Updated, $link, ['fields' => ['options.apiKey']]);
 
         return $link;

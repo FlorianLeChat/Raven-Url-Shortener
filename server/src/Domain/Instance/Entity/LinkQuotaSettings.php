@@ -33,13 +33,14 @@ final class LinkQuotaSettings
     public const int MAX_BATCH_SIZE = 50;
 
     /**
-     * Links a client creates, or gives another address or slug.
+     * Links a client creates or changes (see LinkCreationAccess::consume()): enough for one full batch of the website
+     *  and two changes of each of its links.
      *
      * @author Claude
      */
-    #[ORM\Column(type: Types::INTEGER, options: ['default' => 10])]
+    #[ORM\Column(type: Types::INTEGER, options: ['default' => 30])]
     #[Assert\Range(min: 1, max: self::MAX_QUOTA)]
-    public int $perClient = 10;
+    public int $perClient = 30;
 
     #[ORM\Column(type: Types::INTEGER, options: ['default' => 100])]
     #[Assert\Range(min: 1, max: self::MAX_QUOTA)]
@@ -50,35 +51,37 @@ final class LinkQuotaSettings
      *
      * @author Claude
      */
-    #[ORM\Column(type: Types::INTEGER, options: ['default' => 10])]
+    #[ORM\Column(type: Types::INTEGER, options: ['default' => 20])]
     #[Assert\Range(min: 1, max: self::MAX_QUOTA)]
-    public int $perSite = 10;
+    public int $perSite = 20;
 
     /**
-     * New links one site receives from the same client.
+     * New links one site receives from the same client: enough for one full batch of the website.
      *
      * @author Claude
      */
-    #[ORM\Column(type: Types::INTEGER, options: ['default' => 5])]
+    #[ORM\Column(type: Types::INTEGER, options: ['default' => 10])]
     #[Assert\Range(min: 1, max: self::MAX_QUOTA)]
-    public int $perClientSite = 5;
+    public int $perClientSite = 10;
 
     /**
-     * Target URLs the API requests for a client. The webhooks and the MQTT brokers it verifies have a count of their
+     * Target URLs the API requests for a client, more than the links it may create, since a refused address counts
+     *  too. The webhooks and the MQTT brokers it verifies have a count of their
      *  own, with the same quota.
      *
      * @author Claude
      */
-    #[ORM\Column(type: Types::INTEGER, options: ['default' => 30])]
+    #[ORM\Column(type: Types::INTEGER, options: ['default' => 60])]
     #[Assert\Range(min: 1, max: self::MAX_QUOTA)]
-    public int $checksPerClient = 30;
+    public int $checksPerClient = 60;
 
     #[ORM\Column(type: Types::INTEGER, options: ['default' => 300])]
     #[Assert\Range(min: 1, max: self::MAX_QUOTA)]
     public int $checksPerBlock = 300;
 
     /**
-     * Addresses the website shortens at once. Only the website reads it: the API creates one link a request.
+     * Addresses the website shortens at once. The API creates one link a request, and an AI assistant is held
+     *  to 10 (see McpLinkBatch).
      *
      * @author Claude
      */

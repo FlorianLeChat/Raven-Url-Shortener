@@ -36,6 +36,15 @@ class VisitCount
      */
     public const string OTHER_REFERRERS = 'other';
 
+    /**
+     * Groups counted apart for a link on a day: the visitor names its browser and its referrer, so forged ones would
+     *  otherwise add rows without limit. Past them, a visit of a new group counts among the others (see
+     *  Visitor::withoutDetails()).
+     *
+     * @author Claude
+     */
+    public const int MAX_DAILY_GROUPS = 1_000;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column(type: Types::INTEGER)]

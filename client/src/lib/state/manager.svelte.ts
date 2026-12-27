@@ -9,6 +9,7 @@ import type {
     LinkEvent,
     LinkField,
     LinkReport,
+    ReviewItem,
     ManagedLink,
     TrustRequest,
     WebhookFormat,
@@ -524,7 +525,7 @@ class Manager
      */
     closeReview( id: string, link: Link )
     {
-        const refresh = <T extends TrustRequest>( page: Page<T> ): Page<T> =>
+        const refresh = <T extends ReviewItem>( page: Page<T> ): Page<T> =>
         {
             const items = page.items.filter( ( item ) => item.id !== id );
 

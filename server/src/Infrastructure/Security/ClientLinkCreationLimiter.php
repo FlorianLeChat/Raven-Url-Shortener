@@ -16,6 +16,8 @@ use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 /**
  * Gives each client (see ClientKey) the links a day set by the administrator (see LinkQuotaSettings), whether the API
  *  limits are on or not, and more of them to an IPv6 /48 block, which a single subscriber may hold whole.
+ * An AI assistant creating a link without the CAPTCHA (see CaptchaVerifier::IS_EXEMPT) is held to a lower number first,
+ *  shared by its whole block (see McpSettings).
  * An access key granting `rate_limit_bypass` is not counted, as for the API limits. The limit fails open like them (see
  *  LimiterListener).
  *
@@ -26,13 +28,14 @@ final readonly class ClientLinkCreationLimiter implements LinkCreationLimiter
     public function __construct(
         private RequestStack $requestStack,
         private RateLimiterFactoryInterface $linkCreationLimiter,
-        private RateLimiterFactoryInterface $linkBlockLimiter
+        private RateLimiterFactoryInterface $linkBlockLimiter,
+        private RateLimiterFactoryInterface $assistantLinkLimiter
     ) {
     }
 
     /**
-     * Takes links from the client of the request, then from its block, none to only read what is left. A client past its
-     *  own limit takes nothing from its block, so it cannot use up the share of its neighbours. What is left goes below
+     * Takes links from each limit the request is held to, the narrowest first, none to only read what is left. A client
+     *  past one takes nothing from the next, so it cannot use up the share of its neighbours. What is left goes below
      *  zero once the administrator lowers a limit the client is already past.
      *
      * @return RateLimit|null The limit with the fewest links left, null when the access key of the request skips them.
@@ -49,17 +52,26 @@ final readonly class ClientLinkCreationLimiter implements LinkCreationLimiter
 
         $client = ClientKey::fromRequest($request);
         $block = ClientKey::blockFromRequest($request);
-        $limit = $this->linkCreationLimiter->create($client)->consume($links);
+        $isExempt = $this->requestStack->getCurrentRequest()?->attributes->getBoolean(CaptchaVerifier::IS_EXEMPT);
+        $limiters = [
+            ...($isExempt === true ? [$this->assistantLinkLimiter->create($block)] : []),
+            $this->linkCreationLimiter->create($client),
+            ...($block === $client ? [] : [$this->linkBlockLimiter->create($block)])
+        ];
+        $strictest = null;
 
-        if ($block === $client || !$limit->isAccepted()) {
-            return $limit;
+        foreach ($limiters as $limiter) {
+            $limit = $limiter->consume($links);
+
+            if (!$limit->isAccepted()) {
+                return $limit;
+            }
+
+            $isStricter = $strictest === null || $limit->getRemainingTokens() < $strictest->getRemainingTokens();
+            $strictest = $isStricter ? $limit : $strictest;
         }
 
-        $blockLimit = $this->linkBlockLimiter->create($block)->consume($links);
-        $isBlockStricter = !$blockLimit->isAccepted()
-            || $blockLimit->getRemainingTokens() < $limit->getRemainingTokens();
-
-        return $isBlockStricter ? $blockLimit : $limit;
+        return $strictest;
     }
 
     /**
@@ -79,6 +91,11 @@ final readonly class ClientLinkCreationLimiter implements LinkCreationLimiter
         if ($limit !== null && $limit->getRemainingTokens() <= 0) {
             throw self::refuse($limit);
         }
+    }
+
+    public function record(): void
+    {
+        $this->take(1);
     }
 
     public function consume(): void

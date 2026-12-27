@@ -114,6 +114,9 @@ services:
         image: registry.florian-dev.fr:443/floriantrayon/raven-url-shortener/api:${VERSION:-latest}-${ENVIRONMENT}
         restart: unless-stopped
         command: /usr/local/bin/php bin/console messenger:consume scheduler_raven --time-limit=3600 --memory-limit=96M
+        dns_opt:
+            - timeout:2
+            - attempts:2
         volumes:
             - ./logs:/var/www/html/logs
         cap_drop:
@@ -145,7 +148,10 @@ services:
         user: "${UID:-1000}:${GID:-1000}"
         image: registry.florian-dev.fr:443/floriantrayon/raven-url-shortener/api:${VERSION:-latest}-${ENVIRONMENT}
         restart: unless-stopped
-        command: /usr/local/bin/php bin/console messenger:consume async --sleep=0 --time-limit=3600 --memory-limit=96M
+        command: /usr/local/bin/php bin/console messenger:consume emails async --sleep=0 --time-limit=3600 --memory-limit=96M
+        dns_opt:
+            - timeout:2
+            - attempts:2
         volumes:
             - ./logs:/var/www/html/logs
         cap_drop:
@@ -179,6 +185,9 @@ services:
         image: registry.florian-dev.fr:443/floriantrayon/raven-url-shortener/api:${VERSION:-latest}-${ENVIRONMENT}
         restart: unless-stopped
         command: frankenphp run --config /etc/frankenphp/Caddyfile
+        dns_opt:
+            - timeout:2
+            - attempts:2
         volumes:
             - ./logs:/var/www/html/logs
         cap_drop:

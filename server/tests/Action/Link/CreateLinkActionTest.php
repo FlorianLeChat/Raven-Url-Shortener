@@ -70,6 +70,26 @@ final class CreateLinkActionTest extends WebTestCase
         self::assertStringContainsString('TOO_LONG_ERROR', $this->client->getResponse()->getContent());
     }
 
+    public function testTrustOfRedirectedLink(): void
+    {
+        $url = sprintf('https://%s/', HttpClientResponseFactory::REDIRECTING_HOST);
+        $trusts = [];
+
+        foreach ([[HttpClientResponseFactory::REDIRECTING_HOST], ['example.com']] as $domains) {
+            self::changeSettings(static function (InstanceSettings $settings) use ($domains): void {
+                $settings->links->trustedDomains = $domains;
+            });
+
+            $this->client->request('POST', '/v1/link', ['url' => $url]);
+
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+            $trusts[] = json_decode((string) $this->client->getResponse()->getContent(), true)['trusted'];
+        }
+
+        self::assertSame([false, true], $trusts);
+    }
+
     public function testCreateLinkWithAuthorization(): void
     {
         $this->client->request('POST', '/v1/link', ['url' => 'https://www.google.com/'], server: self::OWNER_HEADERS);
@@ -162,18 +182,18 @@ final class CreateLinkActionTest extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
         self::assertStringContainsString('RESERVED_SLUG_ERROR', (string) $this->client->getResponse()->getContent());
 
-        for ($link = 1; $link <= 10; $link++) {
+        for ($link = 1; $link <= 30; $link++) {
             $create('link-' . $link);
 
             self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         }
 
-        $create('link-11');
+        $create('link-31');
 
         self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
         self::assertResponseHasHeader('Retry-After');
         self::assertErrorBody(
-            '{"code":429,"message":"Your network has already created 10 short links, or changed their address, in the '
+            '{"code":429,"message":"Your network has already created or changed short links 30 times in the '
             . 'last 24 hours. Try again later, or ask an administrator for an access key that lifts this limit."}',
             (string) $this->client->getResponse()->getContent()
         );
@@ -185,7 +205,7 @@ final class CreateLinkActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
 
-        $create('link-11', ['HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY]);
+        $create('link-31', ['HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
     }
@@ -199,17 +219,17 @@ final class CreateLinkActionTest extends WebTestCase
         };
 
         foreach (['203.0.113.1', '203.0.113.2'] as $address) {
-            for ($link = 1; $link <= 5; $link++) {
+            for ($link = 1; $link <= 10; $link++) {
                 $create($address, sprintf('https://page-%d.example.com/', $link));
 
                 self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
             }
         }
 
-        self::assertStringContainsString('Your network has already created 5 short links to this site', $create('203.0.113.1'));
+        self::assertStringContainsString('Your network has already created 10 short links to this site', $create('203.0.113.1'));
         self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
         self::assertResponseHasHeader('Retry-After');
-        self::assertStringContainsString('This site has already received 10 new short links', $create('203.0.113.3'));
+        self::assertStringContainsString('This site has already received 20 new short links', $create('203.0.113.3'));
         self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
 
         $create('203.0.113.1', 'https://www.example.net/');
@@ -664,5 +684,38 @@ final class CreateLinkActionTest extends WebTestCase
         $this->client->request('GET', '/v1/link/protected-slug');
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+    }
+
+    /**
+     * PostgreSQL refuses a NUL character in a text column, and so does bcrypt in a password.
+     */
+    public function testCreateLinkWithNulCharacters(): void
+    {
+        $this->client->request('POST', '/v1/link', [
+            'url' => 'https://example.com',
+            'options' => ['password' => "secret\x00123"]
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString(
+            '"password":[{"code":"REGEX_FAILED_ERROR","value":""',
+            (string) $this->client->getResponse()->getContent()
+        );
+
+        $this->client->jsonRequest('POST', '/v1/link', [
+            'url' => 'https://example.com',
+            'options' => [
+                'apiManagement' => true,
+                'mqttUrl' => 'mqtts://' . self::LINK_BROKER,
+                'mqttTopic' => 'home/raven',
+                'mqttUsername' => "raven\x00"
+            ]
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString(
+            '"mqttUsername":[{"code":"REGEX_FAILED_ERROR"',
+            (string) $this->client->getResponse()->getContent()
+        );
     }
 }

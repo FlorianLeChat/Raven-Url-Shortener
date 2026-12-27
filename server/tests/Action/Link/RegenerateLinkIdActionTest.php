@@ -8,6 +8,7 @@ use App\Tests\TestHelperTrait;
 use App\Domain\Report\Entity\Report;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
+use App\Domain\Instance\Entity\InstanceSettings;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
@@ -110,5 +111,22 @@ final class RegenerateLinkIdActionTest extends WebTestCase
         $report = $entityManager->getRepository(Report::class)->find($reportId);
 
         self::assertSame($linkId, (string) $report?->link->id);
+    }
+
+    public function testRegenerateIdPastTheLimitOfTheDay(): void
+    {
+        self::changeSettings(static function (InstanceSettings $settings): void {
+            $settings->links->quotas->perClient = 1;
+        });
+
+        $headers = ['HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='];
+
+        $this->client->request('POST', '/v1/link/test1/id/regenerate', server: $headers);
+
+        self::assertResponseIsSuccessful();
+
+        $this->client->request('POST', '/v1/link/test1/id/regenerate', server: $headers);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
     }
 }

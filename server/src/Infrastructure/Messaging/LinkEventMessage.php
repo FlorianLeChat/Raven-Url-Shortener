@@ -53,6 +53,7 @@ final readonly class LinkEventMessage
     ): self {
         $values = LinkNormalizer::normalize($link);
         unset(
+            $values['trustedBy'],
             $values['options']['apiKey'],
             $values['options']['apiKeyExpiresAt'],
             $values['options']['webhook'],

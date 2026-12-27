@@ -25,6 +25,8 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
  * Logs each request of the API on one summary line, written once the response is sent: method, path, query, status,
  *  `duration_ms` and IP address (see LogPrivacy), at `info` below 400, `warning` for a 4xx status and `error` for a 5xx.
  *  An exception gets its own `✗` line before the JSON error replaces it (see ErrorResponder).
+ * The summary line of a request calling a tool of the MCP server also gives the tool and the status the API gave it, which
+ *  sets its level (see ToolCall). The exception of a tool gets its `✗` line as well.
  * At the `debug` level, a `→` line describes the request before the action (user agent, sanitized headers and body)
  *  and a `←` line the sanitized response body; both are built only when a handler takes `debug` records.
  * The Docker health check (`GET /`) and the CORS preflight requests (`OPTIONS`) are not logged. Every request still
@@ -154,7 +156,7 @@ final readonly class RequestLogSubscriber implements EventSubscriberInterface
         $request = $event->getRequest();
         $exception = $event->getThrowable();
 
-        if (!$event->isMainRequest() || self::isSkipped($request)) {
+        if (self::isSkipped($request)) {
             return;
         }
 
@@ -196,10 +198,14 @@ final readonly class RequestLogSubscriber implements EventSubscriberInterface
 
         $statusCode = $response->getStatusCode();
 
-        $this->logger->log(self::getLevel($statusCode), '{method} {path} {status} ({duration_ms} ms)', [
+        $toolCall = ToolCall::fromRequest($request);
+        $level = self::getLevel(max($statusCode, $toolCall['tool_status'] ?? 0));
+        $outcome = $toolCall === null ? '{status}' : '{status}, {tool} {tool_status}';
+
+        $this->logger->log($level, '{method} {path} ' . $outcome . ' ({duration_ms} ms)', [
             'status' => $statusCode,
             'duration_ms' => self::getDuration($request)
-        ] + self::describe($request));
+        ] + ($toolCall ?? []) + self::describe($request));
 
         if ($this->logger->isHandling(Level::Debug)) {
             $this->logger->debug('← {method} {path} {status}', [

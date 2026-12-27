@@ -7,6 +7,7 @@ namespace App\Infrastructure\Security;
 use Symfony\Component\HttpFoundation\Request;
 use App\Infrastructure\Http\AccessKeyListener;
 use App\Domain\Link\Port\OutboundCheckLimiter;
+use App\Infrastructure\Http\AdminApiKeyListener;
 use App\Domain\AccessKey\Enum\AccessKeyCapability;
 use Symfony\Component\HttpFoundation\RequestStack;
 use App\Domain\Link\Exception\TooManyOutboundChecks;
@@ -14,9 +15,10 @@ use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
 /**
  * Gives each client, then each IPv6 /48 block, the checks a day set by the administrator (see LinkQuotaSettings), the
- *  target URLs counted apart from the webhooks and the MQTT brokers, whether the API limits are on or not. It counts
- *  the same clients as ClientLinkCreationLimiter. The defaults give them three checks for each link they may create: a
- *  webhook, a broker and a mistake, or a target URL and two mistakes.
+ *  target URLs counted apart from the webhooks, the MQTT brokers and the domains of the email addresses, whether the
+ *  API limits are on or not. It counts the same clients as ClientLinkCreationLimiter. The defaults give them three
+ *  checks for each link of a full batch of the website: a webhook, a broker and a mistake, or a target URL and two
+ *  mistakes.
  * An access key granting `rate_limit_bypass` is not counted, as for the API limits. The limits fail open like them (see
  *  LimiterListener).
  *
@@ -75,6 +77,21 @@ final readonly class ClientOutboundCheckLimiter implements OutboundCheckLimiter
 
         if ($retryAfter !== null) {
             throw TooManyOutboundChecks::ofDestinations($retryAfter);
+        }
+    }
+
+    public function consumeEmailDomain(): void
+    {
+        $request = $this->requestStack->getMainRequest();
+
+        if ($request === null || $request->attributes->getBoolean(AdminApiKeyListener::IS_ADMIN)) {
+            return;
+        }
+
+        $retryAfter = $this->take($this->destinationLimiter, $this->destinationBlocks);
+
+        if ($retryAfter !== null) {
+            throw TooManyOutboundChecks::ofEmails($retryAfter);
         }
     }
 }

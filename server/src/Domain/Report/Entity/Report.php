@@ -40,9 +40,9 @@ class Report
     public ReportSource $source = ReportSource::Visitor;
 
     /**
-     * Target URL of the link when it was reported, null for a report older than this field. The owner may change the URL
-     *  before the review, so the administrator reads the reported one. Once a report of the daily check is rejected, the
-     *  check leaves the link alone only while it keeps that URL (see LinkThreatScan).
+     * Target URL of the link when it was reported, null for a report older than this field. The owner may change the
+     *  URL before the review, so the administrator reads the reported one. Once a report of the daily check is
+     *  rejected, the check leaves the link alone only while it keeps that URL (see LinkThreatScan).
      *
      * @author Claude
      */
@@ -51,6 +51,7 @@ class Report
 
     #[ORM\Column(type: Types::STRING, length: 500)]
     #[Assert\Length(min: 10, max: 500)]
+    #[Assert\Regex(pattern: '/\x00/', match: false)]
     #[Assert\NotBlank(normalizer: 'trim')]
     public string $reason;
 

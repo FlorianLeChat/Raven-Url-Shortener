@@ -6,6 +6,7 @@ namespace App\Tests\Domain\Link\Factory;
 
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
+use App\Domain\Link\Enum\TrustSource;
 use App\Domain\Link\Port\ThreatChecker;
 use App\Tests\Mock\PlainPasswordHasher;
 use App\Domain\Link\Factory\LinkFactory;
@@ -46,9 +47,9 @@ final class LinkFactoryTest extends TestCase
 
         self::assertSame('https://example.com', $link->url);
         self::assertSame('example', $link->slug);
-        self::assertSame('hashed:password', $link->password);
+        self::assertNull($link->password);
         self::assertTrue($link->enabled);
-        self::assertFalse($link->trusted);
+        self::assertFalse($link->trust->granted);
         self::assertNotNull($link->createdAt);
         self::assertNull($link->updatedAt);
         self::assertSame('2023-12-31', $link->expiresAt->format('Y-m-d'));
@@ -61,7 +62,8 @@ final class LinkFactoryTest extends TestCase
     {
         $link = $this->factory->create('https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'example', new LinkOptions());
 
-        self::assertTrue($link->trusted);
+        self::assertTrue($link->trust->granted);
+        self::assertSame(TrustSource::Domain, $link->trust->source);
         self::assertNull($link->password);
         self::assertNull($link->expiresAt);
         self::assertNull($link->maxVisits);
@@ -71,24 +73,40 @@ final class LinkFactoryTest extends TestCase
     public function testUpdateLink(): void
     {
         $link = $this->factory->create('https://my-example.com', 'example', new LinkOptions(
-            password: 'password',
             expiresAt: new DateTimeImmutable('2023-12-20'),
             maxVisits: 10
         ));
-        $hash = $link->password;
 
         $link = $this->factory->update($link, 'https://updated.com', 'updated', new LinkOptions());
 
         self::assertSame('https://updated.com', $link->url);
         self::assertSame('updated', $link->slug);
-        self::assertSame($hash, $link->password);
         self::assertTrue($link->enabled);
         self::assertNotNull($link->createdAt);
         self::assertNotNull($link->updatedAt);
         self::assertNull($link->expiresAt);
         self::assertNull($link->maxVisits);
 
-        $this->factory->update($link, 'https://updated.com', 'updated', new LinkOptions(password: ''));
+        $link->trust->grant(TrustSource::Administrator);
+        $this->factory->update($link, 'https://updated.com', 'renamed', new LinkOptions());
+
+        self::assertSame(TrustSource::Administrator, $link->trust->source);
+
+        $this->factory->update($link, 'https://moved.com', 'renamed', new LinkOptions());
+
+        self::assertFalse($link->trust->granted);
+    }
+
+    public function testApplyPassword(): void
+    {
+        $link = $this->factory->create('https://example.com', 'example', new LinkOptions());
+
+        $this->factory->applyPassword($link, 'password');
+        $this->factory->applyPassword($link, null);
+
+        self::assertSame('hashed:password', $link->password);
+
+        $this->factory->applyPassword($link, '');
 
         self::assertNull($link->password);
     }
@@ -96,13 +114,14 @@ final class LinkFactoryTest extends TestCase
     public function testPatchLink(): void
     {
         $link = $this->factory->create('https://not-my-example.com', 'example', new LinkOptions(
-            password: 'password',
             expiresAt: new DateTimeImmutable('2023-12-30')
         ));
+        $this->factory->applyPassword($link, 'password');
 
         $link = $this->factory->patch($link, 'url', 'https://not-updated.com');
 
         self::assertSame('https://not-updated.com', $link->url);
+        self::assertNull($link->trust->source);
         self::assertSame('example', $link->slug);
         self::assertSame('hashed:password', $link->password);
         self::assertTrue($link->enabled);

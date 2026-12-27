@@ -209,7 +209,7 @@
 
         <Input
             id={FIELD_ID}
-            class="font-mono"
+            class="font-mono max-sm:px-2"
             color={problem ? "red" : "default"}
             bind:value={address}
             inputmode="url"

@@ -99,6 +99,13 @@ final class LinkCommandTest extends KernelTestCase
         $this->tester->assertCommandIsSuccessful();
         self::assertStringContainsString('Link "test1" is already disabled.', $this->tester->getDisplay());
 
+        self::findLink('test1')?->setEnabled(true, true);
+        self::findLink('test1')?->setEnabled(false, false);
+        $this->tester->execute(['action' => 'disable', 'target' => 'test1']);
+
+        self::assertStringContainsString('is now disabled.', $this->tester->getDisplay());
+        self::assertTrue(self::findLink('test1')?->moderation->disabledByAdmin);
+
         foreach (['enable', 'trust', 'untrust'] as $action) {
             $this->tester->execute(['action' => $action, 'target' => 'test1']);
 
@@ -117,7 +124,7 @@ final class LinkCommandTest extends KernelTestCase
         $link = self::findLink('test1');
 
         self::assertTrue($link?->enabled);
-        self::assertFalse($link?->trusted);
+        self::assertFalse($link?->trust->granted);
     }
 
     public function testDeleteLink(): void
@@ -190,7 +197,7 @@ final class LinkCommandTest extends KernelTestCase
         $this->tester->execute(['action' => 'search', 'target' => 'youtube.com', '--disable' => true]);
 
         $this->tester->assertCommandIsSuccessful();
-        self::assertStringContainsString('Disabled 5 of the 6 link(s) to youtube.com.', $this->tester->getDisplay());
+        self::assertStringContainsString('Disabled 6 of the 6 link(s) to youtube.com.', $this->tester->getDisplay());
 
         $this->tester->execute(['action' => 'search', 'target' => '%.com']);
 

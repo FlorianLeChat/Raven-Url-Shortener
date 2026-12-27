@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Mailer;
 
+use App\Domain\Instance\Enum\SmtpTls;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mime\RawMessage;
 use Symfony\Component\Mailer\SentMessage;
@@ -19,8 +20,8 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 /**
  * Transport of the mailer sending through the mail server of the settings of the instance (see SmtpSettings): each
  *  email opens an SMTP connection with the current settings, so a change of the administrator applies to the next
- *  email, in the API as in the `worker` service, without a restart. The connection uses implicit TLS (`smtps`) when the
- *  settings ask for it, STARTTLS otherwise, when the server offers it (see SmtpSettings::$implicitTls).
+ *  email, in the API as in the `worker` service, without a restart. The settings say how the
+ *  connection is encrypted (see SmtpTls).
  * It keeps no connection between emails: a FrankenPHP worker or a Messenger worker reuses the service.
  * A silent mail server is given up after TIMEOUT: the administrator waits for the test email during the request
  *  (see SettingsTestMailer).
@@ -61,8 +62,9 @@ final readonly class SettingsTransport implements TransportInterface
             throw new TransportException('SMTP is turned off in the settings of the instance.');
         }
 
-        $scheme = $smtp->implicitTls ? 'smtps' : 'smtp';
-        $dsn = new Dsn($scheme, $smtp->host, $smtp->username, $smtp->password, $smtp->port);
+        $scheme = $smtp->tls === SmtpTls::Implicit ? 'smtps' : 'smtp';
+        $options = ['require_tls' => $smtp->tls !== SmtpTls::Optional];
+        $dsn = new Dsn($scheme, $smtp->host, $smtp->username, $smtp->password, $smtp->port, $options);
 
         $transport = $this->smtpFactory->create($dsn);
         $stream = $transport instanceof SmtpTransport ? $transport->getStream() : null;

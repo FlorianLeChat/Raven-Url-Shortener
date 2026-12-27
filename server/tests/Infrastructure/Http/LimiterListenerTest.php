@@ -91,7 +91,8 @@ final class LimiterListenerTest extends TestCase
         string $method,
         bool $isAdmin = false,
         array $capabilities = [],
-        string $clientIp = self::CLIENT_IP
+        string $clientIp = self::CLIENT_IP,
+        int $requestType = HttpKernelInterface::MAIN_REQUEST
     ): void {
         $request = Request::create('/v1/link', $method, server: ['REMOTE_ADDR' => $clientIp]);
         $request->attributes->set(AdminApiKeyListener::IS_ADMIN, $isAdmin);
@@ -100,7 +101,7 @@ final class LimiterListenerTest extends TestCase
         $listener(new RequestEvent(
             $this->createStub(HttpKernelInterface::class),
             $request,
-            HttpKernelInterface::MAIN_REQUEST
+            $requestType
         ));
     }
 
@@ -122,6 +123,7 @@ final class LimiterListenerTest extends TestCase
         $this->dispatch($listener, 'GET');
         $this->dispatch($listener, 'GET', true);
         $this->dispatch($listener, 'GET', capabilities: [AccessKeyCapability::RateLimitBypass->value]);
+        $this->dispatch($listener, 'GET', requestType: HttpKernelInterface::SUB_REQUEST);
         $this->dispatch($listener, 'POST');
 
         $this->expectNotToPerformAssertions();

@@ -58,7 +58,7 @@ final class GetInstanceActionTest extends WebTestCase
 
         self::assertTrue($anonymous['initialized']);
         self::assertSame(
-            ['linkCreation' => true, 'webhooks' => true, 'mqtt' => true, 'expiration' => true],
+            ['linkCreation' => true, 'webhooks' => true, 'mqtt' => true, 'mcp' => true, 'expiration' => true],
             $anonymous['features']
         );
         self::assertSame([

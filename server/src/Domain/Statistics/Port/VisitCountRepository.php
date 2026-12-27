@@ -6,10 +6,11 @@ namespace App\Domain\Statistics\Port;
 
 use DateTimeImmutable;
 use App\Domain\Link\Entity\Link;
+use App\Domain\Link\Entity\LinkApiKey;
 use App\Domain\Statistics\ValueObject\Period;
+use App\Domain\Statistics\Enum\VisitDimension;
 use App\Domain\Statistics\ValueObject\TopLink;
 use App\Domain\Statistics\ValueObject\Visitor;
-use App\Domain\Statistics\Enum\VisitDimension;
 
 /**
  * Storage of the visits counted by group (see VisitCount). Each method reads the visits of one link, or of every
@@ -20,9 +21,9 @@ use App\Domain\Statistics\Enum\VisitDimension;
 interface VisitCountRepository
 {
     /**
-     * Adds a visit to the group of the visitor on the day, in a single write: two concurrent visits both count.
-     *  Past the hosts a link counts apart on a day (see StatisticsSettings), a new host counts as
-     *  VisitCount::OTHER_REFERRERS.
+     * Adds a visit to the group of the visitor on the day: two concurrent visits both count. Past the hosts a link
+     *  counts apart on a day (see StatisticsSettings), a new host counts as VisitCount::OTHER_REFERRERS, and past
+     *  VisitCount::MAX_DAILY_GROUPS, a new group loses its details (see Visitor::withoutDetails()).
      */
     public function record(Link $link, Visitor $visitor, DateTimeImmutable $day): void;
 
@@ -59,9 +60,9 @@ interface VisitCountRepository
     public function findTopReferrers(Period $period, int $limit, ?Link $link = null): array;
 
     /**
-     * Finds the links visited the most over the period, the most visited first.
+     * Finds the links visited the most over the period, the most visited first, those of the key only when one is given.
      *
      * @return list<TopLink>
      */
-    public function findTopLinks(Period $period, int $limit): array;
+    public function findTopLinks(Period $period, int $limit, ?LinkApiKey $apiKey = null): array;
 }

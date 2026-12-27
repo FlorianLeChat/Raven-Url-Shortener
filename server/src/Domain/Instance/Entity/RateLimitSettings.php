@@ -39,9 +39,9 @@ final class RateLimitSettings
     #[ORM\Column(type: Types::BOOLEAN, options: ['default' => true])]
     public bool $enabled = true;
 
-    #[ORM\Column(type: Types::INTEGER, options: ['default' => 60])]
+    #[ORM\Column(type: Types::INTEGER, options: ['default' => 120])]
     #[Assert\Range(min: 1, max: self::MAX_LIMIT)]
-    public int $readApi = 60;
+    public int $readApi = 120;
 
     #[ORM\Column(type: Types::INTEGER, options: ['default' => 30])]
     #[Assert\Range(min: 1, max: self::MAX_LIMIT)]

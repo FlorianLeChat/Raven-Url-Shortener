@@ -36,7 +36,7 @@ final readonly class TrustRequestResponder
     }
 
     /**
-     * Describes the request with its link.
+     * Describes the request with its link and the target URL that link had then.
      *
      * @return array<string, mixed>
      *
@@ -44,7 +44,10 @@ final readonly class TrustRequestResponder
      */
     private static function normalize(TrustRequest $request): array
     {
-        return ['link' => LinkNormalizer::normalize($request->link)] + self::summarize($request);
+        return [
+            'link' => LinkNormalizer::normalize($request->link),
+            'requestedUrl' => $request->requestedUrl
+        ] + self::summarize($request);
     }
 
     /**

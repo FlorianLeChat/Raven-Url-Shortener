@@ -23,14 +23,14 @@
     import Label from "flowbite-svelte/Label.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import { isSingular } from "#lib/utils/format.js";
+    import { CONSENT_ID } from "#lib/config/legal.js";
     import Button from "flowbite-svelte/Button.svelte";
     import Helper from "flowbite-svelte/Helper.svelte";
-    import { CONSENT_ID } from "#lib/config/legal.js";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import { access } from "#lib/state/access.svelte.js";
-    import { consent } from "#lib/state/consent.svelte.js";
     import { shortUrlPrefix } from "#lib/utils/links.js";
+    import { consent } from "#lib/state/consent.svelte.js";
     import { createLinks } from "#lib/utils/create-links.js";
     import { focusAfterUpdate } from "#lib/utils/browser.js";
     import { continueToOptions } from "#lib/utils/history.js";
@@ -248,7 +248,7 @@
         <Label class="mb-1.5" for={pasteId}>{m.addresses_paste_label()}</Label>
 
         <div class="flex flex-wrap gap-2">
-            <div class="min-w-32 flex-1">
+            <div class="min-w-40 flex-1">
                 <Input
                     id={pasteId}
                     class="font-sans"
@@ -272,7 +272,7 @@
             </Button>
         </div>
 
-        <Helper class="mt-1.5 text-red-700 empty:hidden dark:text-red-400" id={missingId} aria-live="polite">
+        <Helper class="mt-1.5 text-red-700 empty:absolute dark:text-red-400" id={missingId} aria-live="polite">
             {#if needsAddress}{m.addresses_problem_empty()}{/if}
         </Helper>
     </div>

@@ -81,9 +81,10 @@
         <form class="mt-8 max-w-reading motion-safe:animate-rise" style:animation-delay="180ms" onsubmit={start}>
             <Label class="mb-1.5" for={fieldId}>{m.addresses_paste_label()}</Label>
 
-            <div class="flex gap-2 max-sm:flex-col">
+            <div class="flex flex-wrap gap-2 max-sm:flex-col">
                 <Input
                     id={fieldId}
+                    class="sm:w-auto sm:min-w-48 sm:flex-1"
                     inputmode="url"
                     autocapitalize="none"
                     autocomplete="off"

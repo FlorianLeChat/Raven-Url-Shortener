@@ -75,6 +75,14 @@ final class UpdateAccessKeyActionTest extends WebTestCase
 
         self::assertStringContainsString('"admin":true', (string) $this->client->getResponse()->getContent());
 
+        foreach ([['get_link', 'list_links'], null, []] as $tools) {
+            $this->updateAccessKey('trusted', $tools !== null ? ['assistantTools' => $tools] : ['expiresAt' => '']);
+
+            $body = json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+
+            self::assertSame($tools ?? ['get_link', 'list_links'], $body['assistantTools']);
+        }
+
         $this->updateAccessKey('trusted', ['capabilities' => ['superuser']]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
@@ -85,6 +93,11 @@ final class UpdateAccessKeyActionTest extends WebTestCase
         $this->updateAccessKey('admin', ['capabilities' => ['trusted_links']]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+
+        $this->updateAccessKey('expired', ['expiresAt' => '']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertStringContainsString('has expired', (string) $this->client->getResponse()->getContent());
 
         $this->updateAccessKey('trusted', ['capabilities' => ['admin']], ['HTTP_X-RVN-Api-Key' => self::TRUSTED_KEY]);
 

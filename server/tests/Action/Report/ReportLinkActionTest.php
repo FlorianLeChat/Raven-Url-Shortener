@@ -49,6 +49,32 @@ final class ReportLinkActionTest extends WebTestCase
         self::assertStringContainsString('TOO_SHORT_ERROR', $content);
         self::assertStringContainsString('UNDELIVERABLE_ERROR', $content);
         self::assertStringContainsString('The domain of this email address cannot receive mail.', $content);
+
+        $this->client->request('POST', '/v1/link/test1/report', ['reason' => "This is \x00 a test"]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString('"reason":[{"code":"REGEX_FAILED_ERROR"', (string) $this->client->getResponse()->getContent());
+    }
+
+    public function testReportWithTooManyEmailChecks(): void
+    {
+        self::changeSettings(static function (InstanceSettings $settings): void {
+            $settings->links->quotas->checksPerClient = 1;
+        });
+
+        foreach (['short', 'This link is a phishing page.'] as $reason) {
+            $this->client->request('POST', '/v1/link/test1/report', [
+                'email' => 'johndoe@domain.com',
+                'reason' => $reason
+            ]);
+        }
+
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+        self::assertResponseHasHeader('Retry-After');
+        self::assertStringContainsString(
+            'Your network has sent too many email addresses to check today.',
+            (string) $this->client->getResponse()->getContent()
+        );
     }
 
     public function testReportWithExistingEmail(): void
@@ -65,6 +91,15 @@ final class ReportLinkActionTest extends WebTestCase
 
         self::assertCount(1, $reports);
         self::assertSame([], self::getWebhookEvents(self::OPERATOR_WEBHOOK));
+
+        foreach (['johndoe@domain.com', 'unknown@domain.com'] as $email) {
+            $this->client->request('POST', '/v1/link/0196cb17-b0f8-7e9c-b381-ef17aa05f3d5/report', [
+                'email' => $email,
+                'reason' => 'This is a test'
+            ]);
+
+            self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+        }
     }
 
     /**
@@ -93,7 +128,7 @@ final class ReportLinkActionTest extends WebTestCase
 
         $this->client->request('POST', '/v1/link/test1/report', ['reason' => 'Inappropriate content']);
 
-        self::assertStringContainsString('"reported":true', (string) $this->client->getResponse()->getContent());
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
 
         $this->client->request('GET', '/v1/link/test1');
 
@@ -171,7 +206,7 @@ final class ReportLinkActionTest extends WebTestCase
         $report = $entityManager->find(Report::class, $content['id']);
 
         self::assertSame('pending', $content['status']);
-        self::assertFalse($content['link']['reported']);
+        self::assertSame(['id', 'reason', 'status', 'createdAt'], array_keys($content));
         self::assertSame('fr', $report?->locale);
         self::assertSame([], self::getWebhookEvents(self::LINK_WEBHOOK));
 

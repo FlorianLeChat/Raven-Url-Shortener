@@ -13,6 +13,7 @@ return [
         . 'the account credentials.',
     'mail_server_not_configured' => 'No mail server is turned on for this instance. Save the mail server settings '
         . 'first, then send the test again.',
+    'mcp_disabled' => 'The administrator has closed this instance to AI assistants.',
     'mqtt_disabled' => 'The administrator has turned off the MQTT brokers on this instance: remove the "mqttUrl" '
         . 'option.',
     'password_required_again' => 'Type the password again: the server or the account changed.',
@@ -20,5 +21,7 @@ return [
         . 'its project.',
     'safe_browsing_key_required' => 'Enter the Google API key to turn this check on.',
     'webhooks_disabled' => 'The administrator has turned off the webhooks on this instance: remove the "webhookUrl" '
-        . 'option.'
+        . 'option.',
+    'website_address_missing' => 'The administrator has not set the address of the website, so this short link has no '
+        . 'address to draw.'
 ];

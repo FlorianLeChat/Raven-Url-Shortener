@@ -86,8 +86,16 @@ export type ReportInput = {
 };
 
 /**
+ * Who vouched for a trusted link: the list of trusted domains, an access key or an administrator.
+ *
+ * @author Claude
+ */
+export type TrustSource = "domain" | "access_key" | "administrator";
+
+/**
  * Link answered by the API. The API key and the webhook secret are only filled in the response creating it, and
- * the expiration date of the key and the reminder address in the responses to its owner or the administrator.
+ * the reason of its trust, the expiration date of the key and the reminder address in the responses to its owner or
+ * the administrator. A link trusted before the API kept the reason has none.
  *
  * @author Claude
  */
@@ -97,6 +105,7 @@ export type Link = {
     slug: string;
     enabled: boolean;
     trusted: boolean;
+    trustedBy: TrustSource | null;
     reported: boolean;
     createdAt: ApiDate;
     updatedAt: ApiDate | null;
@@ -182,12 +191,14 @@ export type TrustRequestSummary = {
 };
 
 /**
- * Trust request with its link, as `GET /v1/trust-request` lists it to the administrators.
+ * Trust request with its link, as `GET /v1/trust-request` lists it to the administrators. `requestedUrl` is the target
+ * address at the time of the request: once it changed, the request can only be rejected.
  *
  * @author Claude
  */
 export type TrustRequest = TrustRequestSummary & {
     link: Link;
+    requestedUrl: string;
 };
 
 /**
@@ -198,12 +209,19 @@ export type TrustRequest = TrustRequestSummary & {
  *
  * @author Claude
  */
-export type LinkReport = TrustRequest & {
+export type LinkReport = Omit<TrustRequest, "requestedUrl"> & {
     email: string | null;
     suspectedUrl: string | null;
     source: "visitor" | "safe_browsing";
     totalVisits?: number;
 };
+
+/**
+ * What the administrator reviews: a trust request or a report.
+ *
+ * @author Claude
+ */
+export type ReviewItem = TrustRequest | LinkReport;
 
 /**
  * Decision of an administrator on a report or on a trust request.
@@ -430,6 +448,14 @@ export type LegalSettings = {
 export type LogMasking = "full" | "partial" | "none";
 
 /**
+ * How the connection to the mail server is encrypted: STARTTLS when it offers it, STARTTLS always, or TLS from
+ * the start.
+ *
+ * @author Claude
+ */
+export type SmtpTls = "optional" | "explicit" | "implicit";
+
+/**
  * What the administrator declares about the personal data of the instance, hosted in Europe or processed under the GDPR,
  * and what the logs of the server hold of it.
  *
@@ -500,6 +526,63 @@ export type LinkRuleSettings = {
 };
 
 /**
+ * Tool an AI assistant calls through the MCP server of the API.
+ *
+ * @author Claude
+ */
+export type AssistantTool =
+    | "create_link"
+    | "check_slug"
+    | "report_link"
+    | "get_link"
+    | "list_links"
+    | "get_link_statistics"
+    | "update_link"
+    | "set_link_state"
+    | "rotate_key"
+    | "delete_link"
+    | "create_links"
+    | "inspect_link"
+    | "get_qr_code"
+    | "get_management_key"
+    | "compare_statistics"
+    | "attach_link"
+    | "detach_link"
+    | "regenerate_slug"
+    | "regenerate_id"
+    | "request_trust"
+    | "test_webhook"
+    | "test_mqtt"
+    | "search_links"
+    | "get_statistics"
+    | "release_slug"
+    | "list_reports"
+    | "review_report"
+    | "list_trust_requests"
+    | "review_trust_request"
+    | "list_access_keys"
+    | "create_access_key"
+    | "update_access_key"
+    | "revoke_access_key"
+    | "get_settings"
+    | "update_settings"
+    | "send_test_email";
+
+/**
+ * What the AI assistants may do: whether the MCP server answers, the tools it opens, and whether they create links
+ * without the anti-robot check, up to a number a day.
+ *
+ * @author Claude
+ */
+export type McpSettings = {
+    enabled: boolean;
+    readOnly: boolean;
+    tools: AssistantTool[];
+    captchaFree: boolean;
+    dailyLinks: number;
+};
+
+/**
  * Settings only the administrator reads, as `GET /v1/instance` answers them: each secret is replaced by whether one
  * is set.
  *
@@ -511,11 +594,12 @@ export type InstanceAdminSettings = LinkRuleSettings & {
     safeBrowsing: { enabled: boolean; hasApiKey: boolean; blockWhenUnavailable: boolean; checksPerClient: number };
     rateLimits: RateLimitSettings;
     trustRequests: { delayDays: number; retentionDays: number };
+    mcp: McpSettings;
     smtp: {
         enabled: boolean;
         host: string;
         port: number;
-        implicitTls: boolean;
+        tls: SmtpTls;
         username: string;
         hasPassword: boolean;
     };
@@ -554,6 +638,7 @@ export type InstanceSettingsInput = LinkRuleSettings & {
     safeBrowsing: { enabled: boolean; apiKey: string | null; blockWhenUnavailable: boolean; checksPerClient: number };
     rateLimits: RateLimitSettings;
     trustRequests: { delayDays: number; retentionDays: number };
+    mcp: McpSettings;
     smtp: Omit<InstanceAdminSettings[ "smtp" ], "hasPassword"> & { password: string | null };
     operatorWebhook: Omit<InstanceAdminSettings[ "operatorWebhook" ], "hasSecret"> & { secret: string | null };
     operatorMqtt: Omit<InstanceAdminSettings[ "operatorMqtt" ], "hasPassword"> & { password: string | null };
@@ -571,7 +656,7 @@ export type InstanceSettingsInput = LinkRuleSettings & {
 export type Instance = {
     initialized: boolean;
     version: string;
-    features: InstanceFeatures;
+    features: InstanceFeatures & { mcp: boolean };
     limits: InstanceLimits;
     captcha: { enabled: boolean };
     analytics: AnalyticsSettings;
@@ -601,6 +686,7 @@ export type AccessKey = {
     key: string | null;
     capabilities: string[];
     allowedOrigins: string[];
+    assistantTools: AssistantTool[];
     active: boolean;
     createdAt: ApiDate;
     expiresAt: ApiDate | null;

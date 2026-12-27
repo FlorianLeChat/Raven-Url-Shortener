@@ -6,8 +6,8 @@ namespace App\Responder;
 
 use App\Domain\Shared\Page;
 use App\Domain\Report\Entity\Report;
-use App\Domain\Report\ValueObject\ListedReport;
 use Symfony\Component\HttpFoundation\Response;
+use App\Domain\Report\ValueObject\ListedReport;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
 /**
@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 final readonly class ReportResponder
 {
     /**
-     * Describes the report with the reported link.
+     * Describes the report with the reported link, for the administrator.
      *
      * @return array<string, mixed>
      */
@@ -38,11 +38,17 @@ final readonly class ReportResponder
     }
 
     /**
-     * Answers the new report with a 201 status.
+     * Answers the new report with a 201 status, without its link: anyone can report a link, also one whose password,
+     *  visit limit or state keeps its target URL from them.
      */
     public function created(Report $report): JsonResponse
     {
-        return new JsonResponse(self::normalize($report), Response::HTTP_CREATED);
+        return new JsonResponse([
+            'id' => $report->id,
+            'reason' => $report->reason,
+            'status' => $report->status->value,
+            'createdAt' => $report->createdAt
+        ], Response::HTTP_CREATED);
     }
 
     /**

@@ -187,6 +187,7 @@ test( "Asks the password of a protected link and shows the refusals of the API",
     await unlock.click();
     await expect( page.getByText( "The password you provided for the shortcut link is invalid." ) ).toBeVisible();
     await expect( field ).toHaveAttribute( "aria-invalid", "true" );
+    await expect( field ).toBeFocused();
 
     await field.fill( "guess-10" );
     await unlock.click();

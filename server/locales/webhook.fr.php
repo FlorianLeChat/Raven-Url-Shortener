@@ -9,8 +9,8 @@ return [
     'mqtt_missing' => 'Ce lien court n\'a pas de serveur MQTT.',
     'mqtt_verification_failed' => 'Le serveur MQTT a refusé la connexion ou n\'a pas acquitté l\'évènement de '
         . 'vérification.',
-    'rate_limited' => 'Le webhook ou le serveur MQTT de ce lien court a reçu son nombre maximal d\'évènements pour '
-        . 'cette minute. Réessayez plus tard.',
+    'rate_limited' => 'Le webhook ou le serveur MQTT de ce lien court a utilisé ses évènements ou son temps de '
+        . 'livraison pour cette minute. Réessayez plus tard.',
     'service_verification_failed' => '%service% a refusé le message de test. Vérifiez l\'adresse du webhook.',
     'verification_failed' => 'Le webhook n\'a pas renvoyé le défi reçu dans la requête de vérification.',
 
@@ -31,7 +31,7 @@ return [
     'detail.link' => 'Lien court',
     'detail.target' => 'Adresse cible',
     'detail.visits' => 'Visites',
-    'detail.action' => 'Ce que devient le lien',
+    'detail.action' => 'Effet sur le lien',
     'detail.fields' => 'Modifications',
     'detail.reason' => 'Raison',
     'detail.status' => 'Décision',

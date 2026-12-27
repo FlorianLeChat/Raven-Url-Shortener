@@ -47,7 +47,7 @@ export const SETTING_PRESETS = {
     ],
     rateLimits: [
         { path: "rateLimits.enabled", relaxed: true, hardened: true },
-        { path: "rateLimits.readApi", relaxed: 120, hardened: 30 },
+        { path: "rateLimits.readApi", relaxed: 240, hardened: 30 },
         { path: "rateLimits.writeApi", relaxed: 60, hardened: 20 }
     ],
     passwords: [
@@ -56,11 +56,11 @@ export const SETTING_PRESETS = {
         { path: "rateLimits.passwordChecks", relaxed: 40, hardened: 10 }
     ],
     quotas: [
-        { path: "linkQuotas.perClient", relaxed: 50, hardened: 5 },
+        { path: "linkQuotas.perClient", relaxed: 150, hardened: 15 },
         { path: "linkQuotas.perBlock", relaxed: 500, hardened: 50 },
-        { path: "linkQuotas.perSite", relaxed: 50, hardened: 5 },
-        { path: "linkQuotas.perClientSite", relaxed: 25, hardened: 3 },
-        { path: "linkQuotas.checksPerClient", relaxed: 150, hardened: 15 },
+        { path: "linkQuotas.perSite", relaxed: 50, hardened: 10 },
+        { path: "linkQuotas.perClientSite", relaxed: 25, hardened: 5 },
+        { path: "linkQuotas.checksPerClient", relaxed: 300, hardened: 30 },
         { path: "linkQuotas.checksPerBlock", relaxed: 1500, hardened: 150 },
         { path: "linkQuotas.batchSize", relaxed: 20, hardened: 5 }
     ],

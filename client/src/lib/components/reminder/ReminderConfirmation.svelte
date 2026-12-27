@@ -26,6 +26,7 @@
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
     import { confirmReminder } from "#lib/api/reminder.js";
+    import { restoreFocus } from "#lib/utils/browser.js";
     import { tracker } from "#lib/state/tracker.svelte.js";
     import PageTitle from "#lib/components/ui/PageTitle.svelte";
     import RavenNotice from "#lib/components/ui/RavenNotice.svelte";
@@ -38,6 +39,7 @@
     const TOKEN_PATTERN = /^[0-9a-f]{64}$/;
 
     const titleId = $props.id();
+    const confirmId = `${ titleId }-confirm`;
 
     let token = $state<string | null>( null );
     let isRead = $state( false );
@@ -86,6 +88,10 @@
         if ( confirmed || isRefused )
         {
             document.getElementById( titleId )?.focus();
+        }
+        else
+        {
+            await restoreFocus( confirmId );
         }
     };
 
@@ -187,7 +193,14 @@
             {@render otherServer()}
             {@render manage()}
         {:else}
-            <Button class={`mt-6 gap-2 ${ GLOW_BUTTON }`} color="primary" shadow disabled={token === null || confirming} onclick={confirm}>
+            <Button
+                id={confirmId}
+                class={`mt-6 gap-2 ${ GLOW_BUTTON }`}
+                color="primary"
+                shadow
+                disabled={token === null || confirming}
+                onclick={confirm}
+            >
                 {#if confirming}
                     <Spinner class="me-1" size="4" color="gray" />
                 {:else}

@@ -31,13 +31,15 @@ final class AccessKeyFactory
      * @param list<string> $capabilities Values of AccessKeyCapability, checked by the constraints of AccessKey.
      * @param list<string> $allowedOrigins Browser origins of the key, checked by the constraints of AccessKey.
      * @param DateTimeImmutable|null $expiresAt Null, the key never expires.
+     * @param list<string> $assistantTools Values of AssistantTool, checked by the constraints of AccessKey.
      * @throws RandomException
      */
     public static function create(
         string $name,
         array $capabilities,
         array $allowedOrigins,
-        ?DateTimeImmutable $expiresAt
+        ?DateTimeImmutable $expiresAt,
+        array $assistantTools = []
     ): AccessKey {
         $plainKey = SecretKey::generate();
 
@@ -48,6 +50,7 @@ final class AccessKeyFactory
         $accessKey->capabilities = $capabilities;
         $accessKey->allowedOrigins = self::normalizeOrigins($allowedOrigins);
         $accessKey->expiresAt = $expiresAt;
+        $accessKey->assistantTools = $assistantTools;
 
         return $accessKey;
     }

@@ -25,10 +25,10 @@
 - Démarrer le serveur local Symfony avec la commande `symfony server:start` ;
 - Ouvrir le site Internet, qui mène à la page d'installation, puis saisir le jeton que crée la commande `php bin/console app:setup-token` (avec Docker : `docker compose -f compose.development.yml exec server php bin/console app:setup-token`), valable 60 minutes ;
 - *(Facultatif, Docker uniquement)* Pour consulter les journaux de l'API dans Grafana, renseigner `COMPOSE_PROFILES=loki`, `LOKI_URL`, `LOKI_USERNAME` et `LOKI_PASSWORD` : [Grafana Alloy](https://grafana.com/docs/alloy/latest/) envoie ces journaux à votre serveur [Loki](https://grafana.com/docs/loki/latest/) (Loki et Grafana ne sont pas fournis) ;
-- *(Facultatif, Docker uniquement)* Dans les réglages de l'instance, activer le serveur de courriel avec l'hôte `mailer`, le port `1025` et n'importe quelle adresse comme identifiant, sans TLS implicite ni mot de passe, pour que [Mailpit](https://mailpit.axllent.org/) intercepte les courriels de l'API, à lire sur http://localhost:8025/ ;
+- *(Facultatif, Docker uniquement)* Dans les réglages de l'instance, activer le serveur de courriel avec l'hôte `mailer`, le port `1025` et n'importe quelle adresse comme identifiant, avec un TLS facultatif et sans mot de passe, pour que [Mailpit](https://mailpit.axllent.org/) intercepte les courriels de l'API, à lire sur http://localhost:8025/ ;
 - *(Facultatif)* Exécuter les commandes :
   - `php bin/console messenger:consume scheduler_raven` pour les tâches planifiées (ce processus doit rester actif en permanence) ;
-  - `php bin/console messenger:consume async --sleep=0` pour les tâches mises en file d'attente par l'API (un ou plusieurs processus).
+  - `php bin/console messenger:consume emails async --sleep=0` pour les tâches mises en file d'attente par l'API (un ou plusieurs processus).
 
 > [!TIP]
 > Pour tester le projet, vous pouvez utiliser [Docker](https://www.docker.com/). Une fois installé, il suffit de lancer l'image Docker de développement à l'aide de la commande `docker compose -f compose.development.yml up --detach --build`. L'API devrait être accessible à l'adresse suivante : http://localhost:8000/. 🐳
@@ -56,7 +56,7 @@
 - *(Facultatif)* Pour consulter les journaux de l'API dans Grafana, renseigner `COMPOSE_PROFILES=loki`, `LOKI_URL`, `LOKI_USERNAME` et `LOKI_PASSWORD` : [Grafana Alloy](https://grafana.com/docs/alloy/latest/) envoie ces journaux à votre serveur [Loki](https://grafana.com/docs/loki/latest/) (Loki et Grafana ne sont pas fournis) ;
 - *(Facultatif)* Exécuter les commandes :
   - `php bin/console messenger:consume scheduler_raven` pour les tâches planifiées (ce processus doit rester actif en permanence) ;
-  - `php bin/console messenger:consume async --sleep=0` pour les tâches mises en file d'attente par l'API (un ou plusieurs processus).
+  - `php bin/console messenger:consume emails async --sleep=0` pour les tâches mises en file d'attente par l'API (un ou plusieurs processus).
 
 > [!CAUTION]
 > Le déploiement en environnement de production (**avec ou sans Docker**) **nécessite des connaissances approfondies pour déployer, optimiser et sécuriser correctement votre installation** afin d'éviter toute conséquence indésirable. ⚠️
@@ -88,10 +88,10 @@
 - Start local Symfony server with `symfony server:start` ;
 - Open the website, which leads to the setup page, then enter the token printed by `php bin/console app:setup-token` (with Docker: `docker compose -f compose.development.yml exec server php bin/console app:setup-token`), valid for 60 minutes ;
 - *(Optional, Docker only)* To read the API logs in Grafana, set `COMPOSE_PROFILES=loki`, `LOKI_URL`, `LOKI_USERNAME` and `LOKI_PASSWORD`: [Grafana Alloy](https://grafana.com/docs/alloy/latest/) sends these logs to your [Loki](https://grafana.com/docs/loki/latest/) server (Loki and Grafana are not provided) ;
-- *(Optional, Docker only)* In the instance settings, enable the mail server with the host `mailer`, the port `1025` and any email address as the username, without implicit TLS or a password, to have [Mailpit](https://mailpit.axllent.org/) catch the API emails, which you can read at http://localhost:8025/ ;
+- *(Optional, Docker only)* In the instance settings, enable the mail server with the host `mailer`, the port `1025` and any email address as the username, with optional TLS and no password, to have [Mailpit](https://mailpit.axllent.org/) catch the API emails, which you can read at http://localhost:8025/ ;
 - *(Optional)* Run the commands:
   - `php bin/console messenger:consume scheduler_raven` for the scheduled tasks (this process must keep running) ;
-  - `php bin/console messenger:consume async --sleep=0` for the tasks queued by the API (one or more processes).
+  - `php bin/console messenger:consume emails async --sleep=0` for the tasks queued by the API (one or more processes).
 
 > [!TIP]
 > To test the project, you can use [Docker](https://www.docker.com/). Once installed, simply start the development Docker image using the command `docker compose -f compose.development.yml up --detach --build`. The API should be accessible at the following address: http://localhost:8000/. 🐳
@@ -119,7 +119,7 @@
 - *(Optional)* To read the API logs in Grafana, set `COMPOSE_PROFILES=loki`, `LOKI_URL`, `LOKI_USERNAME` and `LOKI_PASSWORD`: [Grafana Alloy](https://grafana.com/docs/alloy/latest/) sends these logs to your [Loki](https://grafana.com/docs/loki/latest/) server (Loki and Grafana are not provided) ;
 - *(Optional)* Run the commands:
   - `php bin/console messenger:consume scheduler_raven` for the scheduled tasks (this process must keep running) ;
-  - `php bin/console messenger:consume async --sleep=0` for the tasks queued by the API (one or more processes).
+  - `php bin/console messenger:consume emails async --sleep=0` for the tasks queued by the API (one or more processes).
 
 > [!CAUTION]
 > Deploying in a production environment (**with or without Docker**) **requires advanced knowledge to properly deploy, optimize, and secure your installation** in order to avoid any unwanted consequences. ⚠️

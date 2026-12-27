@@ -11,6 +11,7 @@ use Symfony\Component\Uid\Uuid;
 use App\Domain\Link\Entity\LinkApiKey;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bridge\Doctrine\Types\UuidType;
+use Doctrine\ORM\Tools\Pagination\Paginator;
 use App\Domain\Link\Port\ReminderTokenFinder;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 
@@ -72,23 +73,34 @@ final class LinkApiKeyRepository extends ServiceEntityRepository implements Remi
 
     /**
      * Finds the keys expiring after `$from`, up to `$until` included, with their links (see ApiKeyExpirationNotice).
+     *  Reads `$limit` keys at most, after the identifier of the last key read, or from the first one.
      *
      * @return LinkApiKey[]
      *
      * @author Claude
      */
-    public function findExpiringBetween(DateTimeImmutable $from, DateTimeImmutable $until): array
-    {
-        /** @var LinkApiKey[] */
-        return $this->createQueryBuilder('apiKey')
+    public function findExpiringBetween(
+        DateTimeImmutable $from,
+        DateTimeImmutable $until,
+        int $limit,
+        ?Uuid $afterId = null
+    ): array {
+        $query = $this->createQueryBuilder('apiKey')
             ->addSelect('link')
             ->join('apiKey.links', 'link')
             ->where('apiKey.expiresAt > :from')
             ->andWhere('apiKey.expiresAt <= :until')
             ->setParameter('from', $from, Types::DATETIMETZ_IMMUTABLE)
             ->setParameter('until', $until, Types::DATETIMETZ_IMMUTABLE)
-            ->getQuery()
-            ->getResult();
+            ->orderBy('apiKey.id', 'ASC')
+            ->setMaxResults($limit);
+
+        if ($afterId !== null) {
+            $query->andWhere('apiKey.id > :afterId')->setParameter('afterId', $afterId, UuidType::NAME);
+        }
+
+        /** @var LinkApiKey[] */
+        return iterator_to_array(new Paginator($query), false);
     }
 
     public function findApiKeysByReminderToken(string $tokenHash): array

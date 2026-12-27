@@ -13,8 +13,9 @@
 
     let {
         checked = $bindable(),
-        label = m.manage_remember_label()
-    }: { checked: boolean; label?: string } = $props();
+        label = m.manage_remember_label(),
+        warning = m.manage_remember_warning()
+    }: { checked: boolean; label?: string; warning?: string } = $props();
 
     const helpId = $props.id();
 </script>
@@ -40,6 +41,6 @@
             <Icon name="alert" class="mt-0.5 size-3.5 shrink-0" />
         {/if}
 
-        {m.manage_remember_warning()}
+        {warning}
     </P>
 </div>

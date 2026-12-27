@@ -11,12 +11,11 @@ use App\Domain\Link\Enum\LinkEvent;
 use App\Domain\Link\Port\LinkRepository;
 use App\Domain\Link\Exception\LinkReported;
 use App\Domain\Link\Port\LinkEventPublisher;
-use App\Domain\Report\Port\ReportRepository;
 use App\Domain\Link\ValueObject\ManagedLink;
 use App\Domain\Link\Exception\InvalidApiKey;
 use App\Domain\Link\Exception\ApiKeyRequired;
 use App\Domain\Trust\Port\TrustRequestRepository;
-use App\Domain\Link\Exception\LinkDisabledAfterReview;
+use App\Domain\Link\Exception\LinkDisabledByAdmin;
 
 /**
  * Reads a link for its management and lets its owner switch it off and on, through its API key.
@@ -30,7 +29,6 @@ final readonly class ManageLinkService
     public function __construct(
         private LinkAccessGuard $accessGuard,
         private LinkRepository $repository,
-        private ReportRepository $reportRepository,
         private TrustRequestRepository $trustRequests,
         private LinkEventPublisher $publisher
     ) {
@@ -54,10 +52,11 @@ final readonly class ManageLinkService
     /**
      * Enables or disables the link once its API key is checked, then sends `link.updated` with `enabled`.
      *  A disabled link redirects no one until its owner enables it again. Asking for the current state changes
-     *  nothing and sends no event. Only an administrator enables again a link disabled by an accepted report.
+     *  nothing and sends no event. Only an administrator enables again a link one of them disabled (see
+     *  LinkModeration::$disabledByAdmin); disabling one its owner disabled already sends no event either.
      * @throws ApiKeyRequired|InvalidApiKey
      * @throws LinkReported When a report of the link still waits for an administrator.
-     * @throws LinkDisabledAfterReview When the owner enables a link an administrator disabled after a report.
+     * @throws LinkDisabledByAdmin When the owner enables a link an administrator disabled.
      *
      * @author Claude
      */
@@ -65,19 +64,23 @@ final readonly class ManageLinkService
     {
         $this->accessGuard->checkOwnership($caller, $link);
 
-        if ($link->enabled === $enabled) {
+        if ($enabled && !$caller->isAdmin && $link->moderation->disabledByAdmin) {
+            throw new LinkDisabledByAdmin();
+        }
+
+        $wasEnabled = $link->enabled;
+
+        if (!$link->setEnabled($enabled, $caller->isAdmin)) {
             return $link;
         }
 
-        if ($enabled && !$caller->isAdmin && $this->reportRepository->hasAccepted($link)) {
-            throw new LinkDisabledAfterReview();
-        }
-
-        $link->enabled = $enabled;
         $link->updatedAt = new DateTimeImmutable();
 
         $this->repository->save($link);
-        $this->publisher->notify(LinkEvent::Updated, $link, ['fields' => ['enabled']]);
+
+        if ($link->enabled !== $wasEnabled) {
+            $this->publisher->notify(LinkEvent::Updated, $link, ['fields' => ['enabled']]);
+        }
 
         return $link;
     }

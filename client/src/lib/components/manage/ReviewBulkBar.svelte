@@ -16,15 +16,14 @@
     import ConfirmButton from "./ConfirmButton.svelte";
     import type { SvelteSet } from "svelte/reactivity";
     import { formatNumber } from "#lib/utils/format.js";
+    import type { ReviewItem } from "#lib/api/types.js";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import type { BulkOutcome } from "#lib/utils/bulk.js";
     import Checkbox from "flowbite-svelte/Checkbox.svelte";
     import type { ManageResult } from "#lib/api/manage.js";
     import type { ReviewDecision } from "#lib/config/manage.js";
-    import type { LinkReport, TrustRequest } from "#lib/api/types.js";
     import { onEscape, focusAfterUpdate } from "#lib/utils/browser.js";
-
-    type Item = TrustRequest | LinkReport;
+    import { offerDecisions, isOutdatedRequest } from "#lib/utils/manage.js";
 
     let {
         items,
@@ -34,12 +33,12 @@
         review,
         ondone
     }: {
-        items: Item[];
+        items: ReviewItem[];
         selected: SvelteSet<string>;
         decisions: ReviewDecision[];
         running: boolean;
-        review: ( id: string, decision: ReviewDecision ) => Promise<ManageResult<TrustRequest>>;
-        ondone: ( outcome: BulkOutcome<Item, TrustRequest>, decision: ReviewDecision, total: number ) => Promise<void>;
+        review: ( id: string, decision: ReviewDecision ) => Promise<ManageResult<ReviewItem>>;
+        ondone: ( outcome: BulkOutcome<ReviewItem, ReviewItem>, decision: ReviewDecision, total: number ) => Promise<void>;
     } = $props();
 
     const allId = $props.id();
@@ -55,7 +54,8 @@
     const isWholePage = $derived( chosen.length === items.length );
     const count = $derived( formatNumber( chosen.length ) );
     const holdsScan = $derived( chosen.some( ( item ) => "source" in item && item.source === "safe_browsing" ) );
-    const offered = $derived( decisions.filter( ( { isUnsafe } ) => !holdsScan || !isUnsafe ) );
+    const holdsOutdated = $derived( chosen.some( isOutdatedRequest ) );
+    const offered = $derived( offerDecisions( decisions, chosen ) );
 
     /**
      * Selects every item of the page, or none.
@@ -167,6 +167,10 @@
                 run: () => void ask( decision )
             } ) )}
         />
+
+        {#if holdsOutdated}
+            <P class="w-full text-sm text-zinc-600 dark:text-zinc-400">{m.manage_reviews_bulk_outdated()}</P>
+        {/if}
     {:else if !running && asked}
         {@const decision = asked}
         {@const scanNote = holdsScan ? decision.scanNote?.() : undefined}
@@ -191,7 +195,7 @@
         </div>
     {/if}
 
-    <div class="w-full empty:hidden" role="status">
+    <div class="w-full empty:absolute" role="status">
         {#if running}
             <span class="flex min-h-11 items-center gap-2 text-sm text-zinc-600 tabular-nums sm:min-h-8.5 dark:text-zinc-400">
                 <Spinner size="4" color="gray" />

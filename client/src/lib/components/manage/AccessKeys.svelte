@@ -3,7 +3,8 @@
      * Keys tab of the administrator: every access key of the instance, administrator ones included, read once the
      * tab opens, and the form creating a new one above the list. A created key shows its value this once, above the
      * tabs with the other keys issued during the session (see IssuedKeys), so changing tab does not lose it; the list
-     * then holds it like any other. The rows change and revoke the keys themselves (see AccessKeyRow). Its frame is
+     * then holds it like any other. The settings of the AI assistants are read too, so the fields say which tools they
+     * close; without them, the fields say nothing. The rows change and revoke the keys themselves (see AccessKeyRow). Its frame is
      * hand-written: the Flowbite card always renders a `<div>`, and this one is a labelled `<section>`.
      *
      * @author Claude
@@ -18,7 +19,6 @@
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import Helper from "flowbite-svelte/Helper.svelte";
-    import type { AccessKey } from "#lib/api/types.js";
     import Heading from "flowbite-svelte/Heading.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { NEUTRAL_BADGE } from "#lib/config/badges.js";
@@ -26,6 +26,8 @@
     import { ISSUED_KEYS_ID } from "#lib/config/manage.js";
     import { manager } from "#lib/state/manager.svelte.js";
     import { focusAfterUpdate } from "#lib/utils/browser.js";
+    import { getInstance, keyHeaders } from "#lib/api/instance.js";
+    import type { AccessKey, McpSettings } from "#lib/api/types.js";
     import { createAccessKey, listAccessKeys, type AccessKeyInput } from "#lib/api/manage.js";
 
     const titleId = $props.id();
@@ -33,11 +35,13 @@
     const nameId = `${ titleId }-name`;
 
     let keys = $state<AccessKey[] | null>( null );
+    let mcp = $state.raw<McpSettings | null>( null );
     let loadError = $state<string | null>( null );
     let isCreating = $state( false );
     let isNameMissing = $state( false );
     let name = $state( "" );
-    let input = $state<AccessKeyInput>( { capabilities: [], expiresAt: "" } );
+    let input = $state<AccessKeyInput>( { capabilities: [], expiresAt: "", assistantTools: null } );
+    let fields = $state<ReturnType<typeof KeyEditorFields>>();
     let running = $state( false );
     let createError = $state<string | null>( null );
     let nameField = $state<HTMLInputElement | undefined>( undefined );
@@ -63,9 +67,22 @@
         loadError = result.error === "network" ? m.common_error_network() : result.error.message;
     };
 
+    /**
+     * Reads the settings of the AI assistants, for the tools they close.
+     *
+     * @author Claude
+     */
+    const loadAssistants = async (): Promise<void> =>
+    {
+        const result = await getInstance( keyHeaders( { kind: "admin" }, manager.key ) );
+
+        mcp = result.ok ? result.data.settings?.mcp ?? null : null;
+    };
+
     onMount( () =>
     {
         void load();
+        void loadAssistants();
     } );
 
     /**
@@ -77,7 +94,7 @@
     {
         name = "";
         isNameMissing = false;
-        input = { capabilities: [], expiresAt: "" };
+        input = { capabilities: [], expiresAt: "", assistantTools: null };
         createError = null;
         isCreating = true;
         await tick();
@@ -85,7 +102,8 @@
     };
 
     /**
-     * Creates the key, whose value shows above the tabs and takes the focus, or asks for its holder when none is typed.
+     * Creates the key, whose value shows above the tabs and takes the focus, or asks for its holder when none is typed, or
+     * for a tool when its limit holds none.
      *
      * @param event Submission of the form.
      * @author Claude
@@ -99,6 +117,11 @@
             isNameMissing = true;
             nameField?.focus();
 
+            return;
+        }
+
+        if ( fields?.refusesTools() )
+        {
             return;
         }
 
@@ -192,12 +215,12 @@
                     aria-describedby={`${ nameId }-help`}
                 />
 
-                <Helper class="text-red-700 empty:hidden dark:text-red-400" id={`${ nameId }-help`} role="status">
+                <Helper class="text-red-700 empty:absolute dark:text-red-400" id={`${ nameId }-help`} role="status">
                     {isNameMissing ? m.keys_name_missing() : ""}
                 </Helper>
             </div>
 
-            <KeyEditorFields bind:input disabled={running} />
+            <KeyEditorFields bind:this={fields} bind:input {mcp} disabled={running} />
 
             <div role="status">
                 {#if createError}
@@ -227,7 +250,7 @@
     {#if keys}
         <ul class="divide-y divide-zinc-200 dark:divide-zinc-800">
             {#each keys as accessKey ( accessKey.id )}
-                <AccessKeyRow {accessKey} onchange={replace} />
+                <AccessKeyRow {accessKey} {mcp} onchange={replace} />
             {/each}
         </ul>
     {:else if loadError}

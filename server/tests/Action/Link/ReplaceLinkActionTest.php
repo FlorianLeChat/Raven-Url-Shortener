@@ -10,6 +10,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use App\Domain\Link\Entity\LinkMqttBroker;
 use App\Tests\Mock\HttpClientResponseFactory;
 use Symfony\Component\HttpFoundation\Response;
+use App\Domain\Instance\Entity\InstanceSettings;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
@@ -151,7 +152,7 @@ final class ReplaceLinkActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
         self::assertSame(
-            ['fields' => ['trusted', 'options.maxVisits', 'options.maxVisitsAction', 'options.password']],
+            ['fields' => ['options.maxVisits', 'options.maxVisitsAction', 'options.password']],
             self::getWebhookRequests(self::LINK_WEBHOOK)[0]['body']['data']
         );
 
@@ -295,5 +296,36 @@ final class ReplaceLinkActionTest extends WebTestCase
     private function countWebhooks(): int
     {
         return self::getContainer()->get(EntityManagerInterface::class)->getRepository(LinkWebhook::class)->count();
+    }
+
+    public function testReplaceLinkCountsOneLinkForEachRequest(): void
+    {
+        self::changeSettings(static function (InstanceSettings $settings): void {
+            $settings->links->quotas->perClient = 2;
+        });
+
+        $headers = ['HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='];
+
+        for ($refusal = 1; $refusal <= 2; $refusal++) {
+            $this->client->jsonRequest('PUT', '/v1/link/test1', [
+                'options' => ['webhookUrl' => sprintf('https://%s/', HttpClientResponseFactory::NO_ECHO_HOST)]
+            ], $headers);
+            self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        }
+
+        $this->client->jsonRequest('PUT', '/v1/link/test1', [
+            'url' => 'https://www.example.org/moved',
+            'slug' => 'renamed-once'
+        ], $headers);
+        self::assertResponseIsSuccessful();
+
+        $this->client->jsonRequest('PUT', '/v1/link/renamed-once', ['options' => ['maxVisits' => 50]], $headers);
+        self::assertResponseIsSuccessful();
+
+        $this->client->jsonRequest('PUT', '/v1/link/renamed-once', ['slug' => 'renamed-again'], $headers);
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+
+        $this->client->request('POST', '/v1/link/renamed-once/api-key/rotate', server: $headers);
+        self::assertResponseIsSuccessful();
     }
 }

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Responder;
 
 use App\Domain\Shared\Caller;
-use Symfony\Component\HttpFoundation\Response;
 use App\Domain\Instance\Entity\LinkSettings;
+use Symfony\Component\HttpFoundation\Response;
 use App\Domain\Instance\Entity\InstanceSettings;
 use App\Domain\Instance\ValueObject\InstanceSetup;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -54,6 +54,7 @@ final readonly class InstanceResponder
                 'linkCreation' => $settings->linkCreation,
                 'webhooks' => $settings->webhooks,
                 'mqtt' => $settings->mqtt,
+                'mcp' => $settings->website->mcp->enabled,
                 'expiration' => $settings->links->expiration
             ],
             'limits' => [
@@ -197,11 +198,18 @@ final readonly class InstanceResponder
                 'delayDays' => $settings->trustRequests->delayDays,
                 'retentionDays' => $settings->trustRequests->retentionDays
             ],
+            'mcp' => [
+                'enabled' => $settings->website->mcp->enabled,
+                'readOnly' => $settings->website->mcp->readOnly,
+                'tools' => $settings->website->mcp->tools,
+                'captchaFree' => $settings->website->mcp->captchaFree,
+                'dailyLinks' => $settings->website->mcp->dailyLinks
+            ],
             'smtp' => [
                 'enabled' => $smtp->enabled,
                 'host' => $smtp->host,
                 'port' => $smtp->port,
-                'implicitTls' => $smtp->implicitTls,
+                'tls' => $smtp->tls->value,
                 'username' => $smtp->username,
                 'hasPassword' => $smtp->password !== null
             ],

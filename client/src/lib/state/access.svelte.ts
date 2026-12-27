@@ -8,7 +8,6 @@ import type {
     LegalSettings,
     InstanceLimits,
     PrivacySettings,
-    InstanceFeatures,
     AnalyticsSettings
 } from "#lib/api/types.js";
 
@@ -18,7 +17,7 @@ import type {
  *
  * @author Claude
  */
-const OPEN_FEATURES: InstanceFeatures = { linkCreation: true, webhooks: true, mqtt: true, expiration: true };
+const OPEN_FEATURES: Instance[ "features" ] = { linkCreation: true, webhooks: true, mqtt: true, mcp: true, expiration: true };
 
 /**
  * Rules of an instance that never answered, those of a new one: the API checks them again anyway.
@@ -75,7 +74,7 @@ class Access
     isDown = $derived( server.isOwn && ( this.unavailable || this.retrying ) );
 
     /** Features of the instance, all open until the API says otherwise. */
-    features = $state<InstanceFeatures>( { ...OPEN_FEATURES } );
+    features = $state<Instance[ "features" ]>( { ...OPEN_FEATURES } );
 
     /** Rules the website follows, those of a new instance until the API answers. */
     limits = $state<InstanceLimits>( { ...DEFAULT_LIMITS } );

@@ -7,6 +7,7 @@
             "admin"
         ],
         "allowedOrigins": [],
+        "assistantTools": [],
         "active": true,
         "createdAt": {
             "date": "<date>",
@@ -32,6 +33,7 @@
         "allowedOrigins": [
             "https://full.example.com"
         ],
+        "assistantTools": [],
         "active": true,
         "createdAt": {
             "date": "<date>",
@@ -52,6 +54,7 @@
         "allowedOrigins": [
             "https://trusted.example.com"
         ],
+        "assistantTools": [],
         "active": true,
         "createdAt": {
             "date": "<date>",
@@ -81,6 +84,7 @@
         "allowedOrigins": [
             "https://expired.example.com"
         ],
+        "assistantTools": [],
         "active": false,
         "createdAt": {
             "date": "<date>",
@@ -108,6 +112,7 @@
             "unreachable_urls"
         ],
         "allowedOrigins": [],
+        "assistantTools": [],
         "active": false,
         "createdAt": {
             "date": "<date>",

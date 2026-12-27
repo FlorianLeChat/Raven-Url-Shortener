@@ -1,6 +1,6 @@
 import type { IconName } from "./icons.js";
 import * as m from "#lib/locales/messages.js";
-import type { LinkSort, LinkField, ReviewStatus, LinkStateFilter } from "#lib/api/types.js";
+import type { LinkSort, LinkField, TrustSource, ReviewStatus, LinkStateFilter } from "#lib/api/types.js";
 
 /**
  * Length of the reason of a trust request the API accepts, in characters.
@@ -8,6 +8,17 @@ import type { LinkSort, LinkField, ReviewStatus, LinkStateFilter } from "#lib/ap
  * @author Claude
  */
 export const TRUST_REASON_LENGTH = { min: 10, max: 500 };
+
+/**
+ * Sentence telling the creator why their link is trusted.
+ *
+ * @author Claude
+ */
+export const TRUST_SOURCES: Record<TrustSource, () => string> = {
+    domain: m.manage_trust_by_domain,
+    access_key: m.manage_trust_by_access_key,
+    administrator: m.manage_trust_by_administrator
+};
 
 /**
  * Days before the expiration of an API key from which the management page warns about it and offers to replace it,

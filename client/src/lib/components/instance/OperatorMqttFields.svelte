@@ -84,10 +84,9 @@
     />
 
     <SecretInput
-        label={m.common_password()}
+        label={m.settings_mqtt_password()}
         bind:value={value.password}
         isSet={hasPassword}
-        help={m.settings_mqtt_password_help()}
         error={findFieldError( errors, "operatorMqtt.password" )}
         {disabled}
     />
@@ -149,4 +148,4 @@
     {/if}
 </fieldset>
 
-<EventChoices bind:selected={value.events} events={OPERATOR_EVENTS} {disabled} />
+<EventChoices bind:selected={value.events} events={OPERATOR_EVENTS} channel={m.settings_mqtt()} {disabled} />

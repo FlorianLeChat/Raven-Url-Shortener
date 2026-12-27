@@ -7,6 +7,7 @@
      *
      * @author Claude
      */
+    import type { Snippet } from "svelte";
     import * as m from "#lib/locales/messages.js";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
@@ -51,8 +52,10 @@
 </script>
 
 <SettingsForm bind:this={form} bind:settings secrets={NO_SECRETS} {errors} {error} disabled={saving}>
-    {#snippet footer( problem: string | null )}
+    {#snippet footer( problem: string | null, check: Snippet )}
         <div class="flex flex-wrap justify-between gap-2 px-5 py-4 max-sm:flex-col-reverse">
+            {@render check()}
+
             <div class="w-full not-empty:mb-1 max-sm:order-last" role="status">
                 {#if problem}
                     <SettingsProblem {problem} />

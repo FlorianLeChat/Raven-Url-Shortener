@@ -25,6 +25,8 @@ use Symfony\Component\HttpKernel\Exception\UnsupportedMediaTypeHttpException;
  *  of the request; an HTTP exception keeps its own. Any other exception is a server error: the client gets
  *  a generic message, since the one of the exception can disclose internals (SQL, paths, PHP errors); logging it
  *  is left to ExceptionListener (see isServerError()).
+ * A refused value is repeated in the body even when it is not valid UTF-8, its invalid bytes substituted (see
+ *  createResponse()).
  * A new response is built for each exception, so the headers of one error never leak into the next one
  *  in worker mode.
  */
@@ -45,6 +47,23 @@ final readonly class ErrorResponder
         private TranslatorInterface $translator,
         private DomainExceptionMapper $mapper
     ) {
+    }
+
+    /**
+     * Encodes the error body, each invalid UTF-8 byte written as the replacement character: a form body can hold some,
+     *  and an encoding failure here would leave the exception without a response.
+     *
+     * @param array<string, mixed> $data
+     * @param array<string, mixed> $headers
+     *
+     * @author Claude
+     */
+    private static function createResponse(array $data, int $statusCode, array $headers = []): JsonResponse
+    {
+        $response = new JsonResponse(null, $statusCode, $headers);
+        $response->setEncodingOptions($response->getEncodingOptions() | JSON_INVALID_UTF8_SUBSTITUTE);
+
+        return $response->setData($data);
     }
 
     /**
@@ -103,7 +122,7 @@ final readonly class ErrorResponder
 
         $data['requestId'] = $requestId;
 
-        return new JsonResponse($data, $data['code'], $this->mapper->getHeaders($exception));
+        return self::createResponse($data, $data['code'], $this->mapper->getHeaders($exception));
     }
 
     /**
@@ -128,7 +147,7 @@ final readonly class ErrorResponder
             'requestId' => $requestId
         ];
 
-        $response = new JsonResponse($data, $exception->getStatusCode(), $exception->getHeaders());
+        $response = self::createResponse($data, $exception->getStatusCode(), $exception->getHeaders());
         $response->headers->set('Content-Type', 'application/json');
 
         return $response;
@@ -145,7 +164,7 @@ final readonly class ErrorResponder
             'requestId' => $requestId
         ];
 
-        return new JsonResponse($data, Response::HTTP_INTERNAL_SERVER_ERROR);
+        return self::createResponse($data, Response::HTTP_INTERNAL_SERVER_ERROR);
     }
 
     /**

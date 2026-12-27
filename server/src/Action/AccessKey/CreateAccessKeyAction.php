@@ -33,8 +33,8 @@ final class CreateAccessKeyAction extends AbstractController
     }
 
     /**
-     * Creates a key from the `name`, `capabilities` and optional `allowedOrigins` and `expiresAt`
-     *  of the request body, and answers it with its clear value and a 201 status.
+     * Creates a key from the `name`, `capabilities` and optional `allowedOrigins`, `expiresAt`
+     *  and `assistantTools` of the request body, and answers it with its clear value and a 201 status.
      * @throws RandomException
      */
     public function __invoke(
@@ -45,7 +45,8 @@ final class CreateAccessKeyAction extends AbstractController
             $input->name,
             $input->capabilities,
             $input->allowedOrigins,
-            $input->expiresAt
+            $input->expiresAt,
+            $input->assistantTools
         );
 
         return $this->responder->created($accessKey);

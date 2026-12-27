@@ -10,7 +10,8 @@ use App\Domain\Instance\ValueObject\InstanceSettingsUpdate;
 
 /**
  * Settings of the website, a part of the settings of the instance (see InstanceSettings): its address, its analytics,
- *  the facts of its legal documents and what it declares about the personal data, which also rules the logs. The request sends each of them on its own.
+ *  the facts of its legal documents, what it declares about the personal data, which also rules the logs, and what the AI
+ *  assistants may do. The request sends each of them on its own.
  *
  * @author Claude
  */
@@ -34,6 +35,9 @@ final class WebsiteSettings
     #[ORM\Embedded(class: PrivacySettings::class)]
     public PrivacySettings $privacy;
 
+    #[ORM\Embedded(class: McpSettings::class)]
+    public McpSettings $mcp;
+
     /**
      * Starts every group at its defaults. Doctrine fills the groups of a stored row without calling it.
      *
@@ -44,6 +48,7 @@ final class WebsiteSettings
         $this->analytics = new AnalyticsSettings();
         $this->legal = new LegalSettings();
         $this->privacy = new PrivacySettings();
+        $this->mcp = new McpSettings();
     }
 
     /**
@@ -57,5 +62,10 @@ final class WebsiteSettings
         $this->analytics = $update->analytics ?? $this->analytics;
         $this->legal = $update->legal ?? $this->legal;
         $this->privacy = $update->privacy ?? $this->privacy;
+
+        if ($update->mcp !== null) {
+            $update->mcp->tools = array_values(array_unique($update->mcp->tools));
+            $this->mcp = $update->mcp;
+        }
     }
 }

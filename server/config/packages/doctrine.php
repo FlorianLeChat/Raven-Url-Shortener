@@ -13,6 +13,7 @@ use App\Infrastructure\Persistence\Type\EncryptedStringType;
  * An action receives a link through LinkValueResolver, from the `{identifier}` of its route, and another entity
  *  through its `{id}`, never through guessed criteria.
  * The logging of DoctrineBundle is off: it writes the parameters in clear. QueryLogMiddleware writes the SQL log.
+ * Its profiling is off too: no profiler reads the queries, and their backtraces would fill the memory of the tests.
  * The `encrypted_string` type stores the link secrets encrypted (see EncryptedStringType).
  * The credentials of the URL are encoded, so a username or a password may hold `@`, `:` or `/`.
  *
@@ -31,7 +32,7 @@ return App::config([
                         . '@%env(DATABASE_HOST)%:%env(DATABASE_PORT)%/%env(DATABASE_NAME)%',
                     'server_version' => '%env(DATABASE_VERSION)%',
                     'logging' => false,
-                    'profiling_collect_backtrace' => param('kernel.debug'),
+                    'profiling' => false,
                 ],
             ],
         ],

@@ -1,8 +1,8 @@
 <script lang="ts">
     /**
-     * Fields of the mail server: its host and port, whether it expects implicit TLS rather than STARTTLS, the account
-     * that sends the emails and receives the summaries of the administrator, and its password. A port that
-     * rarely goes with the encryption chosen says so under its field.
+     * Fields of the mail server: its host and port, how the connection is encrypted, the account that sends
+     * the emails and receives the summaries of the administrator, and its password. A port that rarely goes with the
+     * encryption chosen says so under its field.
      *
      * @author Claude
      */
@@ -10,10 +10,10 @@
     import SecretInput from "./SecretInput.svelte";
     import SettingInput from "./SettingInput.svelte";
     import NumberSetting from "./NumberSetting.svelte";
-    import Checkbox from "flowbite-svelte/Checkbox.svelte";
     import { findFieldError } from "#lib/utils/settings.js";
+    import RadioCard from "#lib/components/ui/RadioCard.svelte";
     import type { InstanceSettingsInput } from "#lib/api/types.js";
-    import { TLS_PORTS, SETTING_RANGES } from "#lib/config/settings.js";
+    import { TLS_PORTS, SETTING_RANGES, SMTP_ENCRYPTIONS } from "#lib/config/settings.js";
 
     let {
         value = $bindable(),
@@ -27,11 +27,13 @@
         disabled?: boolean;
     } = $props();
 
+    const encryptionName = $props.id();
+
     const portHint = $derived.by( () =>
     {
         const isTlsPort = Number( value.port ) === TLS_PORTS.smtp;
 
-        if ( value.implicitTls === isTlsPort )
+        if ( ( value.tls === "implicit" ) === isTlsPort )
         {
             return undefined;
         }
@@ -61,9 +63,21 @@
     />
 </div>
 
-<Checkbox class="shrink-0" classes={{ div: "font-normal" }} bind:checked={value.implicitTls} {disabled}>
-    {m.settings_smtp_implicit_tls()}
-</Checkbox>
+<fieldset {disabled}>
+    <legend class="mb-2 text-sm font-medium">{m.settings_smtp_tls()}</legend>
+
+    <div class="grid gap-2">
+        {#each SMTP_ENCRYPTIONS as encryption ( encryption.value )}
+            <RadioCard
+                name={encryptionName}
+                value={encryption.value}
+                title={encryption.title()}
+                help={encryption.help()}
+                bind:group={value.tls}
+            />
+        {/each}
+    </div>
+</fieldset>
 
 <div class="grid gap-4 sm:grid-cols-2">
     <SettingInput

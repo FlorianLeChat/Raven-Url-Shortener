@@ -1,7 +1,7 @@
 <script lang="ts">
     /**
-     * First step of the setup page: the command that prints a setup token on the server, with its copy button, and the
-     * field the operator types the token in. The API checks the token before the next step, and a refusal shows under
+     * First step of the setup page: the command that prints a setup token on the server, then the
+     * same one for an instance in Docker, each with its copy button, and the field the operator types the token in. The API checks the token before the next step, and a refusal shows under
      * the field, which takes the focus. A token that expires meanwhile brings the operator back here the same way. Its
      * frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<form>`.
      *
@@ -27,6 +27,7 @@
     }: { token: string; error: string | null; checking: boolean; oncontinue: () => void } = $props();
 
     const SETUP_COMMAND = "php bin/console app:setup-token";
+    const DOCKER_PREFIX = "docker compose -f compose.production.yml exec server";
 
     const fieldId = $props.id();
     const helpId = `${ fieldId }-help`;
@@ -75,6 +76,10 @@
         <P class="max-w-reading text-sm text-zinc-600 dark:text-zinc-400">{m.setup_token_command()}</P>
 
         <CommandLine command={SETUP_COMMAND} />
+
+        <P class="max-w-reading text-sm text-zinc-600 dark:text-zinc-400">{m.setup_token_docker()}</P>
+
+        <CommandLine command={`${ DOCKER_PREFIX } ${ SETUP_COMMAND }`} label={m.setup_token_docker_copy()} />
     </div>
 
     <div class="grid gap-1.5 px-5 py-4.5">

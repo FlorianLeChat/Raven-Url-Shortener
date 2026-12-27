@@ -28,7 +28,13 @@ use App\Infrastructure\Persistence\Repository\DoctrineAccessKeyRepository;
  */
 final readonly class AccessKeyCache implements AccessKeyCacheInvalidator
 {
-    private const string KEY_PREFIX = 'access_key.';
+    /**
+     * Prefix of the entries, with the version of CachedAccessKey: an entry saved before a change of its properties
+     *  would come back without the new ones.
+     *
+     * @author Claude
+     */
+    private const string KEY_PREFIX = 'access_key.v2.';
 
     private const string ORIGINS_KEY = 'access_key_origins';
 

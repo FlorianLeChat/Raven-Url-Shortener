@@ -15,20 +15,51 @@ final class DnsRecordResolver extends DNSGetRecordWrapper
 {
     public const string NO_RECORD_HOST = 'no-record.com';
 
+    /**
+     * Domain without a mail server nor an IPv4 address, whose IPv6 address may still receive mail.
+     *
+     * @author Claude
+     */
+    public const string IPV6_HOST = 'ipv6-only.com';
+
+    /**
+     * Domain refusing every mail, by a "null MX" record.
+     *
+     * @author Claude
+     */
+    public const string NULL_MX_HOST = 'null-mx.com';
+
+    /**
+     * Domain whose DNS servers do not answer.
+     *
+     * @author Claude
+     */
+    public const string FAILING_HOST = 'failing-dns.com';
+
     public const string PRIVATE_HOST = 'private.example.com';
 
     /**
-     * Answers no record for the host of the scenario, an MX record to the email checks, a private address
+     * Answers the records of the hosts of the scenarios, an MX record to the email checks, a private address
      *  for the private host, and a public address for any other host.
      */
     public function getRecords(string $host, int $type): DNSRecords
     {
-        if ($host === self::NO_RECORD_HOST) {
+        if ($host === self::FAILING_HOST) {
+            return new DNSRecords([], true);
+        }
+
+        if ($host === self::IPV6_HOST && $type === DNS_AAAA) {
+            return new DNSRecords([['host' => $host, 'type' => 'AAAA', 'ipv6' => '2606:2800:220:1::1']]);
+        }
+
+        if (in_array($host, [self::NO_RECORD_HOST, self::IPV6_HOST], true)) {
             return new DNSRecords([]);
         }
 
         if (($type & DNS_MX) !== 0) {
-            return new DNSRecords([['host' => $host, 'type' => 'MX', 'target' => 'mx.' . $host]]);
+            $target = $host === self::NULL_MX_HOST ? '.' : 'mx.' . $host;
+
+            return new DNSRecords([['host' => $host, 'type' => 'MX', 'target' => $target]]);
         }
 
         $address = $host === self::PRIVATE_HOST ? '10.0.0.1' : '93.184.216.34';

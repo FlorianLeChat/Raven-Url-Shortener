@@ -31,12 +31,12 @@
     import type { ManagedLink } from "#lib/api/types.js";
     import { replaceLinkPart } from "#lib/api/manage.js";
     import KeyRotationAlert from "./KeyRotationAlert.svelte";
-    import { askKeyReplacement } from "#lib/utils/manage.js";
     import { API_KEY_WARNING_DAYS } from "#lib/config/manage.js";
     import ChangeMark from "#lib/components/ui/ChangeMark.svelte";
     import { clearManage, leaveLink } from "#lib/utils/history.js";
     import { readApiDate, formatApiDate } from "#lib/utils/format.js";
     import { manager, type LinkTab } from "#lib/state/manager.svelte.js";
+    import { describeLock, isLinkLocked, askKeyReplacement } from "#lib/utils/manage.js";
 
     let { link }: { link: ManagedLink } = $props();
 
@@ -120,6 +120,7 @@
             text={m.manage_key_expiring_text( { grace: keyGrace() } )}
             label={m.manage_key_expiring_run()}
             compact={tab !== "overview"}
+            locked={isLinkLocked( link ) ? describeLock( link ) : null}
             prepare={() => askKeyReplacement( link )}
             run={() => replaceLinkPart( link.id, manager.key, "api-key" )}
             ondone={( data ) => manager.update( data )}

@@ -12,6 +12,7 @@ use App\Domain\Link\Enum\LinkEvent;
 use App\Tests\Mock\DnsRecordResolver;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Tests\Mock\MqttClientSpyFactory;
+use App\Infrastructure\ShortLinkAddress;
 use Symfony\Component\Messenger\Envelope;
 use App\Tests\Mock\HttpClientResponseFactory;
 use App\Infrastructure\Messaging\MqttPublisher;
@@ -81,7 +82,9 @@ final class LinkEventNotifierTest extends KernelTestCase
 
         /** @var TranslatorInterface $translator */
         $translator = self::getContainer()->get(TranslatorInterface::class);
-        $payloadFactory = new WebhookPayloadFactory(new WebhookNoticeWriter($translator, self::getInstanceSettings()));
+        $payloadFactory = new WebhookPayloadFactory(
+            new WebhookNoticeWriter($translator, new ShortLinkAddress(self::getInstanceSettings()))
+        );
 
         /** @var LinkEventFailureCounter $failureCounter */
         $failureCounter = self::getContainer()->get(LinkEventFailureCounter::class);

@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Symfony\Component\Uid\Uuid;
 use Doctrine\ORM\Mapping as ORM;
+use App\Domain\Instance\Enum\AssistantTool;
 use Symfony\Bridge\Doctrine\Types\UuidType;
 use App\Domain\AccessKey\Enum\AccessKeyCapability;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -65,6 +66,19 @@ class AccessKey
     #[Assert\Unique]
     #[Assert\All([new Assert\Regex(pattern: self::ORIGIN_PATTERN)])]
     public array $allowedOrigins = [];
+
+    /**
+     * Tools an AI assistant connected with the key may call, among those the instance opens; empty, all of them. The
+     *  endpoints of the API ignore it: whoever holds the key itself keeps its capabilities there.
+     *
+     * @var list<string>
+     *
+     * @author Claude
+     */
+    #[ORM\Column(type: Types::JSON)]
+    #[Assert\Unique]
+    #[Assert\Choice(callback: [AssistantTool::class, 'values'], multiple: true)]
+    public array $assistantTools = [];
 
     #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE)]
     public private(set) DateTimeImmutable $createdAt;

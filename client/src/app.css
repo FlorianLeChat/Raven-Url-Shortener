@@ -34,9 +34,25 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/**
+ * Arial stretched to the metrics of Geist, shown until the font arrives, so the lines keep their length and their
+ * height when it takes over.
+ *
+ * @author Claude
+ */
+@font-face
+{
+    font-family: "Geist Fallback";
+    src: local("Arial");
+    size-adjust: 104.76%;
+    ascent-override: 95.94%;
+    descent-override: 28.16%;
+    line-gap-override: 0%;
+}
+
 @theme
 {
-    --font-sans: "Geist Variable", system-ui, sans-serif;
+    --font-sans: "Geist Variable", "Geist Fallback", system-ui, sans-serif;
     --font-mono: "Geist Mono Variable", ui-monospace, Consolas, monospace;
 
     --color-gray-50: var(--color-zinc-50);
@@ -182,15 +198,29 @@
     }
 
     /**
-     * A title breaks inside a word that is wider than its column, as happens on a phone whose text size is doubled.
+     * A title breaks inside a word that is wider than its column, as happens on a phone whose text size is doubled, where
+     * the words are hyphenated. Its lines share the width, so none ends on a lone word.
      *
      * @author Claude
      */
     h1,
     h2,
-    h3
+    h3,
+    h4
     {
         overflow-wrap: anywhere;
+        text-wrap: balance;
+    }
+
+    @media (width < 20rem)
+    {
+        h1,
+        h2,
+        h3,
+        h4
+        {
+            hyphens: auto;
+        }
     }
 
     /**
@@ -249,6 +279,17 @@
     :focus-visible
     {
         @apply outline-2 outline-offset-2 outline-primary-500;
+    }
+
+    /**
+     * A title that takes the focus from a script, when a screen replaces another one, is there to be read out: it is no
+     * control and no stop of the keyboard, so it wears no outline.
+     *
+     * @author Claude
+     */
+    :is(h1, h2, h3)[tabindex="-1"]:focus-visible
+    {
+        outline: none;
     }
 }
 
@@ -466,7 +507,8 @@ dialog::backdrop
 /**
  * Row of tabs. Flowbite lets it run past the edge of a phone, where the last tabs could not be reached: the tabs wrap
  * onto a second line instead, each label on one line, so all of them are in view. The focus ring is drawn inside the
- * tab, clear of its neighbours.
+ * tab, clear of its neighbours. In dark mode, the chosen tab takes the blue of the links rather than the darker one of
+ * Flowbite.
  *
  * @author Claude
  */
@@ -491,6 +533,12 @@ dialog::backdrop
 [role="tab"]:focus-visible
 {
     outline-offset: -2px;
+}
+
+.dark [role="tab"][aria-selected="true"]
+{
+    border-color: var(--color-primary-400);
+    color: var(--color-primary-400);
 }
 
 /**

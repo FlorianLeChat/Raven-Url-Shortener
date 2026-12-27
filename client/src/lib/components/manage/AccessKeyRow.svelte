@@ -1,10 +1,10 @@
 <script lang="ts">
     /**
-     * One access key of the Keys tab: its name, its state, its capabilities, its dates and the origins it declares,
-     * with the buttons that change or revoke it. Changing opens its capabilities and expiration day on the row itself;
+     * One access key of the Keys tab: its name, its state, its capabilities, its dates, the origins it declares and
+     * the tools it is limited to, a long list folded behind their number, with the buttons that change or revoke it. Changing opens its fields on the row itself;
      * revoking asks once more on the row, as deleting a link does, and moves the focus to the question. The key the
      * administrator is signed in with is marked "This session" and offers neither: the API refuses to change it, and
-     * another administrator key does. A revoked key offers nothing either. The outcome of an action shows on the row,
+     * another administrator key does. A revoked key offers nothing either, and an expired one can only be revoked. The outcome of an action shows on the row,
      * in a region that stays mounted so screen readers announce it.
      *
      * @author Claude
@@ -16,33 +16,46 @@
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import ConfirmButton from "./ConfirmButton.svelte";
+    import { toolLabel } from "#lib/config/settings.js";
     import Spinner from "flowbite-svelte/Spinner.svelte";
-    import { formatApiDate } from "#lib/utils/format.js";
+    import Heading from "flowbite-svelte/Heading.svelte";
     import { NEUTRAL_BADGE } from "#lib/config/badges.js";
     import KeyEditorFields from "./KeyEditorFields.svelte";
-    import { DANGER_BUTTON } from "#lib/config/buttons.js";
     import { manager } from "#lib/state/manager.svelte.js";
-    import type { AccessKey, ApiError } from "#lib/api/types.js";
+    import type { ApiError, AccessKey, McpSettings } from "#lib/api/types.js";
     import { capabilityLabel } from "#lib/config/capabilities.js";
+    import { formatNumber, formatApiDate } from "#lib/utils/format.js";
     import { onEscape, focusAfterUpdate } from "#lib/utils/browser.js";
+    import { QUIET_BUTTON, DANGER_BUTTON } from "#lib/config/buttons.js";
     import { revokeAccessKey, updateAccessKey, type AccessKeyInput } from "#lib/api/manage.js";
 
-    let { accessKey, onchange }: { accessKey: AccessKey; onchange: ( accessKey: AccessKey ) => void } = $props();
+    let { accessKey, mcp, onchange }: { accessKey: AccessKey; mcp: McpSettings | null; onchange: ( accessKey: AccessKey ) => void } = $props();
 
     const confirmId = $props.id();
     const rowId = `${ confirmId }-row`;
     const editId = `${ confirmId }-edit`;
     const revokeId = `${ confirmId }-revoke`;
+    const toolsId = `${ confirmId }-tools`;
+
+    /**
+     * Most tools the row names at once; a longer list folds behind their number.
+     *
+     * @author Claude
+     */
+    const MAX_TOOLS = 3;
 
     let mode = $state<"view" | "edit" | "confirm">( "view" );
-    let input = $state<AccessKeyInput>( { capabilities: [], expiresAt: "" } );
+    let input = $state<AccessKeyInput>( { capabilities: [], expiresAt: "", assistantTools: null } );
+    let fields = $state<ReturnType<typeof KeyEditorFields>>();
     let running = $state( false );
+    let isListing = $state( false );
     let editor = $state<HTMLElement | null>( null );
     let confirmation = $state<HTMLElement | null>( null );
     let outcome = $state<{ text: string; failed: boolean } | null>( null );
 
+    const toolNames = $derived( accessKey.assistantTools.map( toolLabel ).join( ", " ) );
     const isRevoked = $derived( accessKey.revokedAt !== null );
-    const isEditable = $derived( !accessKey.current && !isRevoked );
+    const isRevocable = $derived( !accessKey.current && !isRevoked );
 
     /**
      * Tells on the row why the API refused an action, in its own words.
@@ -56,14 +69,18 @@
     };
 
     /**
-     * Opens the capabilities and the expiration day of the key on the row, filled with their current values,
+     * Opens the capabilities, the tools and the expiration day of the key on the row, filled with their current values,
      * and moves the focus to the first of them.
      *
      * @author Claude
      */
     const edit = async (): Promise<void> =>
     {
-        input = { capabilities: [ ...accessKey.capabilities ], expiresAt: accessKey.expiresAt?.date.slice( 0, 10 ) ?? "" };
+        input = {
+            capabilities: [ ...accessKey.capabilities ],
+            expiresAt: accessKey.expiresAt?.date.slice( 0, 10 ) ?? "",
+            assistantTools: accessKey.assistantTools.length > 0 ? [ ...accessKey.assistantTools ] : null
+        };
         outcome = null;
         mode = "edit";
         await tick();
@@ -71,7 +88,7 @@
     };
 
     /**
-     * Saves the capabilities and the expiration day of the key.
+     * Saves the capabilities, the tools and the expiration day of the key, or asks for a tool when its limit holds none.
      *
      * @param event Submission of the form.
      * @author Claude
@@ -79,6 +96,12 @@
     const save = async ( event: SubmitEvent ): Promise<void> =>
     {
         event.preventDefault();
+
+        if ( fields?.refusesTools() )
+        {
+            return;
+        }
+
         running = true;
 
         const result = await updateAccessKey( manager.key, accessKey.id, input );
@@ -155,8 +178,14 @@
 <li class="grid grid-cols-[minmax(0,1fr)] gap-3 px-4 py-4" id={rowId} tabindex="-1">
     <div class="grid grid-cols-[minmax(0,1fr)] gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-start md:gap-4">
         <div class="min-w-0">
-            <P class="flex flex-wrap items-center gap-2 font-medium text-zinc-950 dark:text-zinc-50">
-                <span class="max-w-full truncate max-sm:wrap-anywhere max-sm:whitespace-normal" title={accessKey.name}>{accessKey.name}</span>
+            <div class="flex flex-wrap items-center gap-2">
+                <Heading
+                    class="w-auto max-w-full truncate text-base font-medium text-zinc-950 max-sm:wrap-anywhere max-sm:whitespace-normal dark:text-zinc-50"
+                    tag="h3"
+                    title={accessKey.name}
+                >
+                    {accessKey.name}
+                </Heading>
 
                 {#if accessKey.current}
                     <Badge color="primary" rounded>{m.keys_current()}</Badge>
@@ -169,7 +198,7 @@
                 {:else}
                     <Badge class={NEUTRAL_BADGE} color="gray" rounded>{m.keys_state_expired()}</Badge>
                 {/if}
-            </P>
+            </div>
 
             <P class="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-zinc-600 dark:text-zinc-400">
                 <span>{m.keys_created( { date: formatApiDate( accessKey.createdAt ) } )}</span>
@@ -197,6 +226,32 @@
                 <P class="mt-2 text-xs wrap-anywhere text-zinc-600 dark:text-zinc-400">
                     {m.keys_origins()}
                     <span class="font-mono">{accessKey.allowedOrigins.join( ", " )}</span>
+                </P>
+            {/if}
+
+            {#if accessKey.assistantTools.length > MAX_TOOLS}
+                <div class="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-zinc-600 dark:text-zinc-400">
+                    {m.keys_tools_count( { count: formatNumber( accessKey.assistantTools.length ) } )}
+
+                    <Button
+                        class={[ "min-h-11 gap-1 sm:min-h-0 sm:py-0", QUIET_BUTTON ]}
+                        size="xs"
+                        color="alternative"
+                        aria-label={m.common_named_action( { action: isListing ? m.settings_mcp_tools_hide() : m.settings_mcp_tools_show(), name: accessKey.name } )}
+                        aria-expanded={isListing}
+                        aria-controls={toolsId}
+                        onclick={() => ( isListing = !isListing )}
+                    >
+                        {isListing ? m.settings_mcp_tools_hide() : m.settings_mcp_tools_show()}
+                        <Icon name={isListing ? "chevronUp" : "chevronDown"} class="size-3" />
+                    </Button>
+                </div>
+
+                <P class="mt-1 max-w-reading text-xs text-zinc-600 dark:text-zinc-400" id={toolsId} hidden={!isListing}>{toolNames}</P>
+            {:else if accessKey.assistantTools.length > 0}
+                <P class="mt-2 max-w-reading text-xs text-zinc-600 dark:text-zinc-400">
+                    {m.keys_tools()}
+                    {toolNames}
                 </P>
             {/if}
 
@@ -246,18 +301,20 @@
                     onclick={() => void revoke()}
                 />
             </div>
-        {:else if isEditable && mode === "view"}
+        {:else if isRevocable && mode === "view"}
             <div class="flex flex-wrap items-center gap-1.5">
-                <Button
-                    id={editId}
-                    class="min-h-11 sm:min-h-0"
-                    size="xs"
-                    color="alternative"
-                    aria-label={m.keys_edit_label( { name: accessKey.name } )}
-                    onclick={edit}
-                >
-                    {m.keys_edit()}
-                </Button>
+                {#if accessKey.active}
+                    <Button
+                        id={editId}
+                        class="min-h-11 sm:min-h-0"
+                        size="xs"
+                        color="alternative"
+                        aria-label={m.keys_edit_label( { name: accessKey.name } )}
+                        onclick={edit}
+                    >
+                        {m.keys_edit()}
+                    </Button>
+                {/if}
 
                 <Button
                     id={revokeId}
@@ -280,7 +337,7 @@
             bind:this={editor}
             onsubmit={save}
         >
-            <KeyEditorFields bind:input disabled={running} />
+            <KeyEditorFields bind:this={fields} bind:input {mcp} disabled={running} />
 
             <div class="flex flex-wrap justify-end gap-2">
                 <Button

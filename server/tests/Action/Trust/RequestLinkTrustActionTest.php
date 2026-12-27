@@ -48,6 +48,11 @@ final class RequestLinkTrustActionTest extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
         self::assertStringContainsString('"reason":[{"code":"TOO_SHORT_ERROR"', (string) $this->client->getResponse()->getContent());
 
+        $this->client->request('POST', '/v1/link/test1/trust-request', ['reason' => "My own \x00 channel"], server: self::LINK1_HEADERS);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertStringContainsString('"reason":[{"code":"REGEX_FAILED_ERROR"', (string) $this->client->getResponse()->getContent());
+
         $this->client->request('POST', '/v1/link/test4/trust-request', ['reason' => 'My own video channel'], server: [
             'HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY
         ]);
@@ -127,5 +132,18 @@ final class RequestLinkTrustActionTest extends WebTestCase
         $this->client->request('POST', '/v1/link/test1/trust-request', ['reason' => 'My own video channel'], server: self::LINK1_HEADERS);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+    }
+
+    public function testRequestTrustPastTheLimitOfTheDay(): void
+    {
+        self::changeSettings(static function (InstanceSettings $settings): void {
+            $settings->links->quotas->perClient = 1;
+        });
+
+        $this->client->request('POST', '/v1/link/test1/id/regenerate', server: self::LINK1_HEADERS);
+        self::assertResponseIsSuccessful();
+
+        $this->client->request('POST', '/v1/link/test1/trust-request', ['reason' => 'My own video channel'], server: self::LINK1_HEADERS);
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
     }
 }

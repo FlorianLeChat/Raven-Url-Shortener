@@ -1,7 +1,8 @@
 <script lang="ts">
     /**
-     * Trust of a managed link: a trusted link skips the warning page of its visitors. The creator of a link nobody
-     * vouched for asks the administrator to trust it, with a reason of 10 to 500 characters; the panel then shows
+     * Trust of a managed link: a trusted link skips the warning page of its visitors, and the panel says who vouched for
+     * it: its domain, an access key or an administrator, or no one when the API kept no reason. The creator of a link
+     * nobody vouched for asks the administrator to trust it, with a reason of 10 to 500 characters; the panel then shows
      * the request until its review, and lets the creator ask again 30 days after the last request. The API refuses a
      * request before that date, on a disabled link and on a reported one waiting for its review, so the form stays
      * locked meanwhile and says why. Sent with a reason too short, it says so under the field, which takes the focus.
@@ -28,7 +29,7 @@
     import { trustDelay } from "#lib/utils/limits.js";
     import { manager } from "#lib/state/manager.svelte.js";
     import { focusAfterUpdate } from "#lib/utils/browser.js";
-    import { TRUST_REASON_LENGTH } from "#lib/config/manage.js";
+    import { TRUST_SOURCES, TRUST_REASON_LENGTH } from "#lib/config/manage.js";
     import { formatApiDate, formatNumber, formatInstant } from "#lib/utils/format.js";
     import { isLinkLocked, isUnderReview, isAwaitingTrust, getNextTrustRequestDate } from "#lib/utils/manage.js";
 
@@ -118,13 +119,15 @@
             {m.manage_trust_title()}
         </Heading>
 
-        <P class="mt-1 max-w-reading text-sm text-zinc-600 dark:text-zinc-400">{m.manage_trust_lead()}</P>
+        <P class="mt-1 max-w-reading text-sm text-zinc-600 dark:text-zinc-400">
+            {link.trusted ? m.manage_trust_done() : m.manage_trust_lead()}
+        </P>
     </div>
 
     {#if link.trusted}
         <P class="flex items-start gap-2 p-4 text-sm text-zinc-950 dark:text-zinc-100">
             <Icon name="shield" class="mt-0.5 size-4 text-primary-700 dark:text-primary-400" />
-            {m.manage_trust_done()}
+            {link.trustedBy ? TRUST_SOURCES[ link.trustedBy ]() : m.manage_trust_granted()}
         </P>
     {:else if latest && isPending}
         <div class="grid gap-2 p-4 text-sm">

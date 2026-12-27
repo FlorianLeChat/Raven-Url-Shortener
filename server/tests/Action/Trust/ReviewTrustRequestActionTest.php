@@ -124,6 +124,26 @@ final class ReviewTrustRequestActionTest extends WebTestCase
         self::assertResponseIsSuccessful();
     }
 
+    public function testAcceptRequestOfAnotherAddress(): void
+    {
+        $id = $this->requestTrust();
+        $change = ['field' => 'url', 'value' => 'https://www.example.com/'];
+
+        $this->client->request('PATCH', '/v1/link/test1', $change, server: self::ADMIN_HEADERS + self::FORM_HEADERS);
+
+        $body = $this->review($id, 'accepted');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertStringStartsWith('The target address of this short link changed', (string) $body['message']);
+
+        $body = $this->review($id, 'rejected');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame('https://www.example.com/', $body['link']['url']);
+        self::assertStringStartsWith('https://www.youtube.com/', (string) $body['requestedUrl']);
+        self::assertFalse($body['link']['trusted']);
+    }
+
     public function testAcceptTrustRequest(): void
     {
         $id = $this->requestTrust();

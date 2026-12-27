@@ -7,6 +7,7 @@ namespace App\Domain\Link\Service;
 use DateTimeImmutable;
 use App\Domain\Link\Entity\Link;
 use App\Domain\Link\Enum\LinkEvent;
+use App\Domain\Link\Enum\TrustSource;
 use App\Domain\Link\Port\LinkRepository;
 use App\Domain\Link\Port\LinkEventPublisher;
 
@@ -37,18 +38,24 @@ final readonly class LinkModerationService
     }
 
     /**
-     * Enables or disables the link: a disabled link redirects no one, and its owner can no longer manage it.
+     * Enables or disables the link: a disabled link redirects no one, and its owner can neither manage it nor enable it
+     *  again. A link its owner disabled already sends no event.
      *
      * @return bool Whether the link changed: false when it was already in that state.
      */
     public function setEnabled(Link $link, bool $enabled): bool
     {
-        if ($link->enabled === $enabled) {
+        $wasEnabled = $link->enabled;
+
+        if (!$link->setEnabled($enabled, true)) {
             return false;
         }
 
-        $link->enabled = $enabled;
-        $this->saveChange($link, 'enabled');
+        if ($link->enabled === $wasEnabled) {
+            $this->repository->save($link);
+        } else {
+            $this->saveChange($link, 'enabled');
+        }
 
         return true;
     }
@@ -60,11 +67,16 @@ final readonly class LinkModerationService
      */
     public function setTrusted(Link $link, bool $trusted): bool
     {
-        if ($link->trusted === $trusted) {
+        if ($link->trust->granted === $trusted) {
             return false;
         }
 
-        $link->trusted = $trusted;
+        if ($trusted) {
+            $link->trust->grant(TrustSource::Administrator);
+        } else {
+            $link->trust->withdraw();
+        }
+
         $this->saveChange($link, 'trusted');
 
         if ($trusted) {

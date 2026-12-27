@@ -33,8 +33,17 @@ class TrustRequest
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     public Link $link;
 
+    /**
+     * Target URL of the link when its owner asked: the decision holds for this address alone.
+     *
+     * @author Claude
+     */
+    #[ORM\Column(type: Types::STRING, length: 2048)]
+    public private(set) string $requestedUrl;
+
     #[ORM\Column(type: Types::STRING, length: 500)]
     #[Assert\Length(min: 10, max: 500)]
+    #[Assert\Regex(pattern: '/\x00/', match: false)]
     #[Assert\NotBlank(normalizer: 'trim')]
     public string $reason;
 
@@ -53,7 +62,7 @@ class TrustRequest
     public private(set) DateTimeImmutable $createdAt;
 
     /**
-     * Generates the identifier and stamps the creation date of a pending request on the link.
+     * Generates the identifier, stamps the creation date and keeps the target URL of a pending request on the link.
      *
      * @author Claude
      */
@@ -62,6 +71,7 @@ class TrustRequest
         $this->id = Uuid::v7();
         $this->link = $link;
         $this->reason = trim($reason);
+        $this->requestedUrl = $link->url;
         $this->createdAt = new DateTimeImmutable();
     }
 }

@@ -11,13 +11,14 @@ use Doctrine\DBAL\Types\Types;
 use Symfony\Component\Uid\Uuid;
 use App\Domain\Link\Entity\Link;
 use Doctrine\DBAL\Query\QueryBuilder;
+use App\Domain\Link\Entity\LinkApiKey;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bridge\Doctrine\Types\UuidType;
 use App\Domain\Statistics\Entity\VisitCount;
 use App\Domain\Statistics\ValueObject\Period;
+use App\Domain\Statistics\Enum\VisitDimension;
 use App\Domain\Statistics\ValueObject\TopLink;
 use App\Domain\Statistics\ValueObject\Visitor;
-use App\Domain\Statistics\Enum\VisitDimension;
 use App\Domain\Statistics\Port\VisitCountRepository;
 use App\Domain\Instance\Port\InstanceSettingsRepository;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -72,13 +73,63 @@ final class DoctrineVisitCountRepository extends ServiceEntityRepository impleme
     }
 
     /**
-     * Inserts the group with one visit, or adds one to the group already counted (PostgreSQL, SQLite 3.24+). The hosts
-     *  of the day are only counted for a host the link has not met yet. Two new hosts counted at the same instant may
-     *  each pass the limit, which bounds the rows and needs no exact count.
+     * Adds a visit to the group of the visitor when the link already counts it on the day.
+     *
+     * @return bool Whether the group exists.
+     * @throws Exception
+     *
+     * @author Claude
+     */
+    private function incrementGroup(Link $link, Visitor $visitor, DateTimeImmutable $day): bool
+    {
+        return $this->getEntityManager()->getConnection()->executeStatement(
+            'UPDATE visit_count SET visits = visits + 1
+            WHERE link_id = :link AND day = :day AND browser = :browser AND operating_system = :system
+                AND device = :device AND referrer_host = :referrer',
+            [
+                'link' => $link->id,
+                'day' => $day,
+                'browser' => $visitor->browser->value,
+                'system' => $visitor->operatingSystem->value,
+                'device' => $visitor->device->value,
+                'referrer' => $visitor->referrerHost
+            ],
+            ['link' => UuidType::NAME, 'day' => Types::DATE_IMMUTABLE]
+        ) > 0;
+    }
+
+    /**
+     * Tells whether the link counts as many groups as it may on the day.
+     *
+     * @throws Exception
+     *
+     * @author Claude
+     */
+    private function isDayFull(Link $link, DateTimeImmutable $day): bool
+    {
+        $groups = $this->getEntityManager()->getConnection()->fetchOne(
+            'SELECT COUNT(*) FROM visit_count WHERE link_id = :link AND day = :day',
+            ['link' => $link->id, 'day' => $day],
+            ['link' => UuidType::NAME, 'day' => Types::DATE_IMMUTABLE]
+        );
+
+        return is_numeric($groups) && (int) $groups >= VisitCount::MAX_DAILY_GROUPS;
+    }
+
+    /**
+     * Adds one to a group already counted, which most visits belong to. For a new group, the groups and the hosts of
+     *  the day are counted first, then the group is inserted, or incremented when another visit inserted it meanwhile
+     *  (PostgreSQL, SQLite 3.24+). Two new groups counted at the same instant may each pass a limit, which bounds the
+     *  rows and needs no exact count.
      * @throws Exception
      */
     public function record(Link $link, Visitor $visitor, DateTimeImmutable $day): void
     {
+        if ($this->incrementGroup($link, $visitor, $day)) {
+            return;
+        }
+
+        $visitor = $this->isDayFull($link, $day) ? $visitor->withoutDetails() : $visitor;
         $sql = 'INSERT INTO visit_count (link_id, day, browser, operating_system, device, referrer_host, visits)
             VALUES (:link, :day, :browser, :system, :device, CASE
                 WHEN CAST(:referrer AS VARCHAR(253)) = \'\' THEN \'\'
@@ -177,18 +228,22 @@ final class DoctrineVisitCountRepository extends ServiceEntityRepository impleme
      * Equal counts are ordered by slug, so the list never changes between two readings.
      * @throws Exception
      */
-    public function findTopLinks(Period $period, int $limit): array
+    public function findTopLinks(Period $period, int $limit, ?LinkApiKey $apiKey = null): array
     {
         $connection = $this->getEntityManager()->getConnection();
-        $rows = $this->createPeriodQuery($period, null)
+        $query = $this->createPeriodQuery($period, null)
             ->select('link.id', 'link.slug', 'SUM(visit.visits) AS visits')
             ->innerJoin('visit', 'link', 'link', 'link.id = visit.link_id')
             ->groupBy('link.id', 'link.slug')
             ->orderBy('visits', 'DESC')
             ->addOrderBy('link.slug', 'ASC')
-            ->setMaxResults($limit)
-            ->executeQuery()
-            ->fetchAllAssociative();
+            ->setMaxResults($limit);
+
+        if ($apiKey !== null) {
+            $query->andWhere('link.api_key_id = :apiKey')->setParameter('apiKey', $apiKey->id, UuidType::NAME);
+        }
+
+        $rows = $query->executeQuery()->fetchAllAssociative();
         $uuidType = Type::getType(UuidType::NAME);
         $platform = $connection->getDatabasePlatform();
 

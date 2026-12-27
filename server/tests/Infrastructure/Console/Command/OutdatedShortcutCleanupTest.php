@@ -5,15 +5,16 @@ declare(strict_types=1);
 namespace App\Tests\Infrastructure\Console\Command;
 
 use DateTimeImmutable;
-use Doctrine\DBAL\Types\Types;
 use App\Tests\TestHelperTrait;
+use Doctrine\DBAL\Types\Types;
 use App\Domain\Link\Entity\Link;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Domain\Link\Enum\MaxVisitsAction;
+use App\Tests\Mock\MessengerWorkerRunner;
 use App\Domain\Instance\Entity\InstanceSettings;
 use Symfony\Component\Console\Tester\CommandTester;
-use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
  * Tests of the `app:shortcut-cleanup` command on the fixtures.
@@ -85,6 +86,10 @@ final class OutdatedShortcutCleanupTest extends KernelTestCase
         self::assertStringContainsString("Deleting shortcut 'test2' to www.youtube.com", $output);
         self::assertStringNotContainsString('watch?v=', $output);
         self::assertStringContainsString('[OK] Deleted 103 expired shortcut link(s).', $output);
+
+        self::getContainer()->get(MessengerWorkerRunner::class)->consume();
+
+        self::assertCount(103, self::getWebhookEvents(self::OPERATOR_WEBHOOK));
 
         $entityManager->clear();
 

@@ -7,7 +7,7 @@ namespace App\Domain\Link\Port;
 use App\Domain\Link\Exception\TooManyLinks;
 
 /**
- * Limits the links each client may create a day, so nobody fills the instance or takes its slugs in bulk.
+ * Limits the links each client may create or change a day, so nobody fills the instance or takes its slugs in bulk.
  *
  * @author Claude
  */
@@ -23,10 +23,17 @@ interface LinkCreationLimiter
     public function check(): void;
 
     /**
-     * Counts a link against the client of the request, right before it is saved.
+     * Counts a link, or a change of one, against the client of the request, right before it is saved.
      * @throws TooManyLinks When concurrent requests took the last one meanwhile.
      *
      * @author Claude
      */
     public function consume(): void;
+
+    /**
+     * Counts an action against the client of the request without ever refusing it.
+     *
+     * @author Claude
+     */
+    public function record(): void;
 }

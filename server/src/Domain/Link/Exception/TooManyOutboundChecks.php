@@ -7,8 +7,8 @@ namespace App\Domain\Link\Exception;
 use App\Domain\Shared\RateLimited;
 
 /**
- * Refusal of a target URL, a webhook or an MQTT broker sent once the client has used the requests of the day the API
- *  makes to check them.
+ * Refusal of a target URL, a webhook, an MQTT broker or an email address sent once the client has used the requests of
+ *  the day the API makes to check them.
  *
  * @author Claude
  */
@@ -43,5 +43,15 @@ final class TooManyOutboundChecks extends RateLimited
     public static function ofDestinations(int $retryAfter): self
     {
         return new self($retryAfter, 'too_many_destination_checks');
+    }
+
+    /**
+     * Refuses an email address.
+     *
+     * @author Claude
+     */
+    public static function ofEmails(int $retryAfter): self
+    {
+        return new self($retryAfter, 'too_many_email_checks');
     }
 }

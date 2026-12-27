@@ -31,8 +31,9 @@
         result = $bindable(),
         busy,
         sending,
+        isFollowed,
         onretry
-    }: { result: LinkResult; busy: boolean; sending: boolean; onretry: () => void } = $props();
+    }: { result: LinkResult; busy: boolean; sending: boolean; isFollowed: boolean; onretry: () => void } = $props();
 
     let editing = $state( false );
     let refused = { url: "", slug: "" };
@@ -90,7 +91,12 @@
     };
 </script>
 
-<li class="border-b md:col-span-full md:grid md:grid-cols-subgrid border-zinc-200 bg-red-50 px-4 py-3 last:rounded-b-xl last:border-b-0 dark:border-zinc-800 dark:bg-red-950/30">
+<li
+    class={[
+        "border-b border-zinc-200 bg-red-50 px-4 py-3 last:border-b-0 md:col-span-full md:grid md:grid-cols-subgrid dark:border-zinc-800 dark:bg-red-950/30",
+        !isFollowed && "last:rounded-b-xl"
+    ]}
+>
     <form class="grid grid-cols-[minmax(0,1fr)] items-center gap-3 md:col-span-full md:grid-cols-subgrid" onsubmit={send}>
         <div class="min-w-0">
             {#if editing}
@@ -116,7 +122,7 @@
                     />
                 </div>
 
-                <P class="mt-1.5 text-sm text-red-700 empty:hidden dark:text-red-400" id={problemId} role="status">
+                <P class="mt-1.5 text-sm text-red-700 empty:absolute dark:text-red-400" id={problemId} role="status">
                     {problem === null ? "" : ADDRESS_PROBLEMS[ problem ]()}
                 </P>
             {:else}
@@ -150,7 +156,9 @@
             </P>
 
             {#if result.isSuspected}
-                <SafeBrowsingAdvisory contestable />
+                <div class="ps-5">
+                    <SafeBrowsingAdvisory contestable />
+                </div>
             {/if}
         </div>
 

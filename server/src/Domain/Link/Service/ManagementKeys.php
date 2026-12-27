@@ -88,6 +88,20 @@ final readonly class ManagementKeys
     }
 
     /**
+     * Finds the key the caller presents, for a request about the key itself. The administrator API key is no
+     *  management key, so an administrator is asked for one too.
+     * @throws ApiKeyRequired When the caller presents no management key.
+     * @throws InvalidApiKey When the key is malformed or unknown.
+     * @throws ApiKeyExpired When the key has expired.
+     *
+     * @author Claude
+     */
+    public function requirePresented(Caller $caller): LinkApiKey
+    {
+        return $this->findPresented($caller) ?? throw new ApiKeyRequired();
+    }
+
+    /**
      * Creates a key for the link it is then set on, whose clear value stays on it for the response.
      * @throws RandomException
      *
@@ -110,17 +124,14 @@ final readonly class ManagementKeys
     }
 
     /**
-     * Describes the key the caller presents, without naming one of its links. The administrator API key is no
-     *  management key, so an administrator is asked for one too.
-     * @throws ApiKeyRequired When the caller presents no management key.
-     * @throws InvalidApiKey When the key is malformed or unknown.
-     * @throws ApiKeyExpired When the key has expired.
+     * Describes the key the caller presents, who names none of its links.
+     * @throws ApiKeyRequired|InvalidApiKey|ApiKeyExpired When the key is refused (see requirePresented()).
      *
      * @author Claude
      */
     public function describe(Caller $caller): ManagementKeyDetails
     {
-        $apiKey = $this->findPresented($caller) ?? throw new ApiKeyRequired();
+        $apiKey = $this->requirePresented($caller);
         $latestLink = $this->repository->findLinks($apiKey, 0, 1)[0] ?? null;
 
         return new ManagementKeyDetails(

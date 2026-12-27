@@ -37,11 +37,6 @@ final class DoctrineReportRepository extends ServiceEntityRepository implements 
         return $this->count(['link' => $link, 'email' => $email]) > 0;
     }
 
-    public function hasAccepted(Link $link): bool
-    {
-        return $this->count(['link' => $link, 'status' => ReportStatus::Accepted]) > 0;
-    }
-
     /**
      * Loads the link of each report in the same query, since the list describes it, with its API key, webhook and
      *  broker (see LinkKeysJoin) and its visits (see DoctrineLinkSearch::TOTAL_VISITS).

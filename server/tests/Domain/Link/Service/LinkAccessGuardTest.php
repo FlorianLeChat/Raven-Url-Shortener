@@ -10,6 +10,7 @@ use PHPUnit\Framework\TestCase;
 use App\Domain\Link\Entity\Link;
 use App\Domain\Shared\SecretKey;
 use App\Tests\Mock\ApiKeyAuditSpy;
+use App\Domain\Link\Enum\TrustSource;
 use App\Domain\Link\Entity\LinkApiKey;
 use App\Domain\Link\Port\ThreatChecker;
 use App\Domain\Link\Exception\LinkFrozen;
@@ -104,7 +105,7 @@ final class LinkAccessGuardTest extends TestCase
         $caller = new Caller(authorization: 'Bearer ' . self::API_KEY);
 
         $this->guard->checkManagement($caller, $this->link);
-        $this->link->reported = true;
+        $this->link->moderation->reported = true;
 
         try {
             $this->guard->checkManagement($caller, $this->link);
@@ -122,13 +123,13 @@ final class LinkAccessGuardTest extends TestCase
     {
         $caller = new Caller(authorization: 'Bearer ' . self::API_KEY);
 
-        $this->link->reported = true;
-        $this->link->trusted = true;
+        $this->link->moderation->reported = true;
+        $this->link->trust->grant(TrustSource::Administrator);
 
         $this->guard->checkManagement($caller, $this->link);
         $this->guard->checkOwnership($caller, $this->link);
 
-        $this->link->trusted = false;
+        $this->link->trust->withdraw();
 
         $this->expectException(LinkReported::class);
 
@@ -175,7 +176,7 @@ final class LinkAccessGuardTest extends TestCase
         ];
 
         $this->pendingReports = 1;
-        $this->link->trusted = true;
+        $this->link->trust->grant(TrustSource::Administrator);
         $this->guard->checkReading($caller, $this->link);
 
         foreach ($checks as $check) {

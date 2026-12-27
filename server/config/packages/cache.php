@@ -11,6 +11,8 @@ namespace Symfony\Component\DependencyInjection\Loader\Configurator;
  *  database write for each request they count (see `config/packages/rate_limiter.php`). The limiters of the link
  *  passwords keep their state in the database alone.
  *  The database keeps expired items until `cache:pool:prune` deletes them, every day (see RavenScheduleProvider).
+ * The cache gives up on a connection or an answer of Valkey after 3 seconds. By default, a connection alone may take
+ *  30: a Valkey that hangs would block each request, which the database can serve.
  * The credentials of the DSN are encoded, so a username or a password may hold `@`, `:` or `/`.
  *
  * @see https://symfony.com/doc/current/cache.html
@@ -31,7 +33,8 @@ return App::config([
                 'app' => 'cache.valkey_with_database_fallback',
                 'system' => 'cache.adapter.system',
                 'default_redis_provider' => 'redis://'
-                    . '%env(urlencode:CACHE_USERNAME)%:%env(urlencode:CACHE_PASSWORD)%@%env(CACHE_HOST)%/',
+                    . '%env(urlencode:CACHE_USERNAME)%:%env(urlencode:CACHE_PASSWORD)%@%env(CACHE_HOST)%/'
+                    . '?timeout=3&read_timeout=3',
                 'pools' => [
                     'cache.valkey_with_database_fallback' => [
                         'adapters' => [

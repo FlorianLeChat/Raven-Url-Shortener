@@ -7,7 +7,7 @@ namespace App\Domain\Link\Exception;
 use App\Domain\Shared\RateLimited;
 
 /**
- * Refusal of a link sent once the client has created its links of the day.
+ * Refusal of a new link, or of a change of one, once the client has used its links of the day.
  *
  * @author Claude
  */

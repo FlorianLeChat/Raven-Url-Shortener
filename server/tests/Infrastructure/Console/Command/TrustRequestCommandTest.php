@@ -96,7 +96,7 @@ final class TrustRequestCommandTest extends KernelTestCase
 
         $this->tester->assertCommandIsSuccessful();
         self::assertStringContainsString(sprintf('Trust request %s accepted.', $id), $this->tester->getDisplay());
-        self::assertTrue($this->request->link->trusted);
+        self::assertTrue($this->request->link->trust->granted);
 
         $this->tester->execute(['action' => 'review', 'id' => $id, 'decision' => 'rejected']);
 

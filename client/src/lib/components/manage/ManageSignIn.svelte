@@ -39,11 +39,11 @@
     import RememberedLinks from "./RememberedLinks.svelte";
     import { requestKey } from "#lib/utils/key-handover.js";
     import ExpiredKeyNotice from "./ExpiredKeyNotice.svelte";
-    import { focusAfterUpdate } from "#lib/utils/browser.js";
     import PageLead from "#lib/components/ui/PageLead.svelte";
     import SideNote from "#lib/components/ui/SideNote.svelte";
     import RadioCard from "#lib/components/ui/RadioCard.svelte";
     import RememberKey from "#lib/components/ui/RememberKey.svelte";
+    import { restoreFocus, focusAfterUpdate } from "#lib/utils/browser.js";
     import PasswordReveal from "#lib/components/ui/PasswordReveal.svelte";
     import { readIdentifier, readOtherServer } from "#lib/utils/links.js";
     import { manager, type ManagerRole } from "#lib/state/manager.svelte.js";
@@ -55,6 +55,8 @@
         { value: "owner", title: m.manage_role_owner, help: m.manage_role_owner_help },
         { value: "admin", title: m.manage_role_admin, help: m.manage_role_admin_help }
     ];
+
+    const submitId = $props.id();
 
     let role = $state<ManagerRole>( "owner" );
     let link = $state( "" );
@@ -73,8 +75,8 @@
     const keyHelp = $derived( isOwner ? m.manage_key_help() : m.manage_admin_key_help() );
 
     /**
-     * Shows a refusal of the API: a missing link under the link field, any other refusal under the key field, and a
-     * server that did not answer above the button.
+     * Shows a refusal of the API: a missing link under the link field, any other refusal under the key field, which
+     * takes the focus, and a server that did not answer above the button.
      *
      * @param result Failed answer of the API.
      * @author Claude
@@ -84,11 +86,13 @@
         if ( result.error === "network" )
         {
             isUnreachable = true;
+            void restoreFocus( submitId );
 
             return;
         }
 
         errors = result.status === 404 ? { link: result.error.message } : { key: result.error.message };
+        void focusAfterUpdate( isOwner && result.status === 404 ? "manage-link" : "manage-key" );
     };
 
     /**
@@ -391,7 +395,7 @@
                 </P>
             {/if}
 
-            <Button class={`gap-2 justify-self-end max-sm:justify-self-stretch ${ GLOW_BUTTON }`} type="submit" color="primary" shadow disabled={checking}>
+            <Button id={submitId} class={`gap-2 justify-self-end max-sm:justify-self-stretch ${ GLOW_BUTTON }`} type="submit" color="primary" shadow disabled={checking}>
                 {#if checking}
                     <Spinner class="me-1" size="4" color="gray" />
                 {:else}

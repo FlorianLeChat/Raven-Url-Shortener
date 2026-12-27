@@ -257,7 +257,7 @@
                     aria-describedby={helpId}
                 >
                     {#snippet right()}
-                        <PasswordReveal bind:shown />
+                        <PasswordReveal bind:shown field={m.options_key_label()} />
                     {/snippet}
                 </Input>
             </div>
@@ -297,7 +297,7 @@
                     {/each}
                 </div>
 
-                <Helper class="mt-1.5 text-red-700 empty:hidden dark:text-red-400" id={refusalId} role="status">
+                <Helper class="mt-1.5 text-red-700 empty:absolute dark:text-red-400" id={refusalId} role="status">
                     {rememberedError ?? ""}
                 </Helper>
             </div>

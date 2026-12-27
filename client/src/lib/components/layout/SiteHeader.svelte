@@ -107,7 +107,7 @@
                 </Button>
 
                 <Dropdown
-                    class="w-64 border border-zinc-200 dark:divide-zinc-700 dark:border-zinc-700 dark:bg-zinc-800"
+                    class="w-64 max-[22.5rem]:w-56 border border-zinc-200 dark:divide-zinc-700 dark:border-zinc-700 dark:bg-zinc-800"
                     placement="bottom-end"
                     role="dialog"
                     transitionParams={{ duration: 0 }}

@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use App\Tests\TestHelperTrait;
 use App\Domain\Link\Entity\Link;
 use App\Domain\Report\Entity\Report;
+use App\Domain\Link\Enum\TrustSource;
 use App\Domain\Report\Enum\ReportSource;
 use App\Domain\Report\Enum\ReportStatus;
 use Doctrine\ORM\EntityManagerInterface;
@@ -95,7 +96,7 @@ final class LinkThreatScanTest extends KernelTestCase
         $this->addSafeLinks(499);
 
         $this->addSuspectedLink('suspected');
-        $this->addSuspectedLink('trusted')->trusted = true;
+        $this->addSuspectedLink('trusted')->trust->grant(TrustSource::Domain);
         $this->addSuspectedLink('disabled')->enabled = false;
         $this->addClearedLink('cleared', '-29 days');
         $this->addClearedLink('cleared-long-ago', '-31 days');
@@ -121,14 +122,15 @@ final class LinkThreatScanTest extends KernelTestCase
         $report = $this->entityManager->getRepository(Report::class)->findOneBy(['link' => $link]);
 
         self::assertTrue($link->enabled);
-        self::assertTrue($link->reported);
+        self::assertTrue($link->moderation->reported);
         self::assertSame(ReportStatus::Pending, $report->status);
         self::assertSame(ReportSource::SafeBrowsing, $report->source);
         self::assertSame($link->url, $report->suspectedUrl);
 
         $trustedLink = $this->entityManager->getRepository(Link::class)->findOneBy(['slug' => 'trusted']);
 
-        self::assertFalse($trustedLink->trusted);
+        self::assertFalse($trustedLink->trust->granted);
+        self::assertNull($trustedLink->trust->source);
         self::assertTrue($trustedLink->isUnderReview());
         self::assertSame('Google Safe Browsing suspects the target address: phishing.', $report->reason);
 
@@ -214,7 +216,7 @@ final class LinkThreatScanTest extends KernelTestCase
 
         $link = $this->entityManager->getRepository(Link::class)->findOneBy(['slug' => 'suspected']);
 
-        self::assertFalse($link->reported);
+        self::assertFalse($link->moderation->reported);
         self::assertSame(1, $this->entityManager->getRepository(Report::class)->count(['link' => $link]));
     }
 }

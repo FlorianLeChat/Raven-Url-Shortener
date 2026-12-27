@@ -330,7 +330,7 @@
 
         <P
             class={[
-                "text-center text-xs empty:hidden",
+                "text-center text-xs empty:absolute",
                 isMistake ? "text-red-700 dark:text-red-400" : "text-zinc-600 dark:text-zinc-400",
                 isBeforeConsent && "sr-only"
             ]}

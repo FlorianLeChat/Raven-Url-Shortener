@@ -6,6 +6,7 @@ namespace App\Tests\Infrastructure\Mailer;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mime\Email;
+use App\Domain\Instance\Enum\SmtpTls;
 use Symfony\Component\Mailer\Transport\Dsn;
 use App\Infrastructure\Mailer\SettingsTransport;
 use Symfony\Component\Mime\Exception\LogicException;
@@ -66,10 +67,16 @@ final class SettingsTransportTest extends TestCase
         self::assertSame('smtp-password', $dsns[0]->getPassword());
         self::assertSame('smtp', $dsns[0]->getScheme());
 
-        $settings->settings->smtp->implicitTls = true;
+        $settings->settings->smtp->tls = SmtpTls::Implicit;
         $transport->send($email);
 
         self::assertSame('smtps', $dsns[1]->getScheme());
+        self::assertTrue($dsns[0]->getBooleanOption('require_tls'));
+
+        $settings->settings->smtp->tls = SmtpTls::Optional;
+        $transport->send($email);
+
+        self::assertFalse($dsns[2]->getBooleanOption('require_tls'));
 
         $this->expectException(UnsupportedSchemeException::class);
 

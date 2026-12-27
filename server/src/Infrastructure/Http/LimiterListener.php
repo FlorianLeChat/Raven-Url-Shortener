@@ -115,7 +115,8 @@ final readonly class LimiterListener
      * Checks the limit of every request while the administrator keeps the rate limits on (see RateLimitSettings),
      *  except the administrator ones (see AdminApiKeyListener) and those of an access key granting the
      *  `rate_limit_bypass` capability (see AccessKeyListener). The limits themselves are read by the factories
-     *  (see SettingsRateLimiterFactory).
+     *  (see SettingsRateLimiterFactory). The sub-request of a tool is counted with the request calling it (see
+     *  McpToolCaller).
      *
      * @author Florian Trayon
      */
@@ -125,7 +126,7 @@ final readonly class LimiterListener
         $isAdmin = $request->attributes->getBoolean(AdminApiKeyListener::IS_ADMIN);
         $isBypassed = AccessKeyListener::hasCapability($request, AccessKeyCapability::RateLimitBypass);
 
-        if ($isAdmin || $isBypassed || !$this->settings->get()->rateLimits->enabled) {
+        if (!$event->isMainRequest() || $isAdmin || $isBypassed || !$this->settings->get()->rateLimits->enabled) {
             return;
         }
 

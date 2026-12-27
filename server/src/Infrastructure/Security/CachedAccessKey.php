@@ -15,12 +15,14 @@ final readonly class CachedAccessKey
      * @param list<string> $capabilities Values of AccessKeyCapability.
      * @param list<string> $allowedOrigins Browser origins of the key.
      * @param int|null $expiresAt Unix timestamp of the expiration date, null when the key never expires.
+     * @param list<string> $assistantTools Values of AssistantTool the key is limited to, empty for no limit.
      */
     public function __construct(
         public string $id,
         public array $capabilities,
         public array $allowedOrigins,
-        public ?int $expiresAt
+        public ?int $expiresAt,
+        public array $assistantTools = []
     ) {
     }
 
@@ -33,7 +35,8 @@ final readonly class CachedAccessKey
             (string) $accessKey->id,
             $accessKey->capabilities,
             $accessKey->allowedOrigins,
-            $accessKey->expiresAt?->getTimestamp()
+            $accessKey->expiresAt?->getTimestamp(),
+            $accessKey->assistantTools
         );
     }
 

@@ -57,6 +57,7 @@ export const linkBody = ( overrides: Record<string, unknown> & { options?: Recor
     slug: "docs",
     enabled: true,
     trusted: false,
+    trustedBy: null,
     reported: false,
     createdAt: { date: "2026-12-06 10:00:00.000000", timezone: "UTC", timezone_type: 3 },
     updatedAt: null,
@@ -148,11 +149,11 @@ const ADMIN_SETTINGS = {
     reservedSlugs: [ "login", "paypal" ],
     trustedDomains: [ "wikipedia.org" ],
     linkQuotas: {
-        perClient: 10,
+        perClient: 30,
         perBlock: 100,
-        perSite: 10,
-        perClientSite: 5,
-        checksPerClient: 30,
+        perSite: 20,
+        perClientSite: 10,
+        checksPerClient: 60,
         checksPerBlock: 300,
         batchSize: 10
     },
@@ -175,7 +176,7 @@ const ADMIN_SETTINGS = {
     safeBrowsing: { enabled: false, hasApiKey: false, blockWhenUnavailable: true, checksPerClient: 200 },
     rateLimits: {
         enabled: false,
-        readApi: 60,
+        readApi: 120,
         writeApi: 30,
         webhook: 60,
         passwordChecks: 20,
@@ -183,7 +184,37 @@ const ADMIN_SETTINGS = {
         linkPasswordFailures: 100
     },
     trustRequests: { delayDays: 30, retentionDays: 365 },
-    smtp: { enabled: false, host: "", port: 587, implicitTls: false, username: "", hasPassword: false },
+    mcp: {
+        enabled: true,
+        tools: [
+            "create_link",
+            "check_slug",
+            "report_link",
+            "get_link",
+            "list_links",
+            "get_link_statistics",
+            "update_link",
+            "set_link_state",
+            "rotate_key",
+            "delete_link",
+            "create_links",
+            "inspect_link",
+            "get_qr_code",
+            "get_management_key",
+            "compare_statistics",
+            "attach_link",
+            "detach_link",
+            "regenerate_slug",
+            "regenerate_id",
+            "request_trust",
+            "test_webhook",
+            "test_mqtt"
+        ],
+        readOnly: false,
+        captchaFree: false,
+        dailyLinks: 3
+    },
+    smtp: { enabled: false, host: "", port: 587, tls: "explicit", username: "", hasPassword: false },
     operatorWebhook: { enabled: false, url: "", format: "generic", events: [], hasSecret: false },
     operatorMqtt: {
         enabled: false,
@@ -212,12 +243,12 @@ const ADMIN_SETTINGS = {
  * @author Claude
  */
 export const instanceBody = (
-    features: Partial<Record<"linkCreation" | "webhooks" | "mqtt" | "expiration", boolean>> = {},
+    features: Partial<Record<"linkCreation" | "webhooks" | "mqtt" | "mcp" | "expiration", boolean>> = {},
     caller: { admin?: boolean; capabilities?: string[] } = {}
 ) => ( {
     initialized: true,
     version: "1.2.3",
-    features: { linkCreation: true, webhooks: true, mqtt: true, expiration: true, ...features },
+    features: { linkCreation: true, webhooks: true, mqtt: true, mcp: true, expiration: true, ...features },
     limits: {
         batchSize: 10,
         slugMinLength: 1,

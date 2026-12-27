@@ -113,11 +113,15 @@ test( "Lets the administrator review the reports and the trust requests, each de
         suspectedUrl: null,
         source: "safe_browsing"
     };
-    const request = waiting( "0003", "handbook", "My own documentation, linked from my website." );
+    const request = {
+        ...waiting( "0003", "handbook", "My own documentation, linked from my website." ),
+        requestedUrl: "https://docs.example.net/former"
+    };
+    const otherRequest = waiting( "0004", "wiki", "The wiki of my club." );
     const review = async ( route: Route ) =>
     {
         const body = route.request().postDataJSON() as { status: string };
-        const reviewed = [ report, otherReport, request ].find( ( { id } ) => route.request().url().endsWith( id ) );
+        const reviewed = [ report, otherReport, request, otherRequest ].find( ( { id } ) => route.request().url().endsWith( id ) );
 
         decisions.push( body );
 
@@ -145,7 +149,7 @@ test( "Lets the administrator review the reports and the trust requests, each de
 
         await route.fulfill( { json: pageBody( [ report, otherReport ] ) } );
     } );
-    await page.route( `${ api( "/v1/trust-request" ) }?*`, ( route ) => route.fulfill( { json: pageBody( [ request ] ) } ) );
+    await page.route( `${ api( "/v1/trust-request" ) }?*`, ( route ) => route.fulfill( { json: pageBody( [ request, otherRequest ] ) } ) );
     await page.route( api( "/v1/report/*" ), review );
     await page.route( api( "/v1/trust-request/*" ), review );
 
@@ -154,7 +158,7 @@ test( "Lets the administrator review the reports and the trust requests, each de
     await expect( page.getByRole( "alert" ).filter( { hasText: "The server failed." } ) ).toBeVisible();
     isListDown = false;
     await page.getByRole( "button", { name: "Try again" } ).click();
-    await expect( page.getByRole( "tab", { name: "To review (3)" } ) ).toHaveAttribute( "aria-selected", "true" );
+    await expect( page.getByRole( "tab", { name: "To review (4)" } ) ).toHaveAttribute( "aria-selected", "true" );
 
     await page.getByRole( "tab", { name: "Statistics" } ).click();
     await page.getByRole( "button", { name: "Open the reviews" } ).click();
@@ -162,6 +166,7 @@ test( "Lets the administrator review the reports and the trust requests, each de
     const reports = page.getByRole( "region", { name: "Reports" } );
     const requests = page.getByRole( "region", { name: "Trust requests" } );
     const row = reports.getByRole( "listitem" ).filter( { hasText: "phishing" } );
+    const requestRow = requests.getByRole( "listitem" ).filter( { hasText: "handbook" } );
     const question = row.getByRole( "group", { name: "Accept this report and disable phishing for its visitors?" } );
     const disable = row.getByRole( "button", { name: "Disable the link" } );
 
@@ -169,6 +174,9 @@ test( "Lets the administrator review the reports and the trust requests, each de
     await expect( row.getByText( "The outcome will be sent to jane@example.org." ) ).toBeVisible();
     await expect( row.getByRole( "link", { name: "Open the target address (opens in a new tab)" } ) ).toHaveAttribute( "target", "_blank" );
 
+    await expect( requestRow.getByText( "https://docs.example.net/former" ) ).toBeVisible();
+    await expect( requestRow.getByRole( "link", { name: "Open the address of the request (opens in a new tab)" } ) ).toBeVisible();
+    await expect( requestRow.getByText( "Current address", { exact: true } ) ).toBeVisible();
     await expect( row.getByText( "https://phishing.example.net/login" ) ).toBeVisible();
     await expect( row.getByRole( "link", { name: "Open it anyway" } ) ).toHaveCount( 0 );
     await row.getByRole( "button", { name: "Open the reported address..." } ).click();
@@ -210,7 +218,7 @@ test( "Lets the administrator review the reports and the trust requests, each de
     await question.getByRole( "button", { name: "Disable the link" } ).click();
     await expect( reports.getByText( "Report accepted: phishing is disabled." ) ).toBeVisible();
     await expect( row ).toHaveCount( 0 );
-    await expect( page.getByRole( "tab", { name: "To review (2)" } ) ).toBeVisible();
+    await expect( page.getByRole( "tab", { name: "To review (3)" } ) ).toBeVisible();
 
     await expect( reports.getByRole( "link", { name: "Advisory provided by Google (opens in a new tab)" } ) ).toBeVisible();
     await expect( reports.getByRole( "button", { name: "Keep and trust it" } ) ).toHaveCount( 0 );
@@ -219,15 +227,22 @@ test( "Lets the administrator review the reports and the trust requests, each de
     await reports.getByRole( "group" ).getByRole( "button", { name: "Keep the link" } ).click();
     await expect( reports.getByText( "No report is waiting. The nest is quiet." ) ).toBeVisible();
 
+    await expect( requestRow.getByText( "The address changed since the request: you can only reject it." ) ).toBeVisible();
+    await expect( requestRow.getByRole( "button", { name: "Trust the link" } ) ).toHaveCount( 0 );
+    await requestRow.getByRole( "button", { name: "Reject the request" } ).click();
+    await requestRow.getByRole( "group" ).getByRole( "button", { name: "Reject the request" } ).click();
+    await expect( requestRow ).toHaveCount( 0 );
+
     await requests.getByRole( "button", { name: "Trust the link" } ).click();
     await requests.getByRole( "group" ).getByRole( "button", { name: "Trust the link" } ).click();
-    await expect( requests.getByText( "Request accepted: handbook is now trusted." ) ).toBeVisible();
+    await expect( requests.getByText( "Request accepted: wiki is now trusted." ) ).toBeVisible();
     await expect( page.getByRole( "tab", { name: "To review", exact: true } ) ).toBeVisible();
 
     expect( decisions ).toEqual( [
         { status: "accepted", trusted: false },
         { status: "accepted", trusted: false },
         { status: "rejected", trusted: false },
+        { status: "rejected" },
         { status: "accepted" }
     ] );
 } );
@@ -416,7 +431,7 @@ test( "Leads to each group of settings, takes back what is not saved and tests t
     const recipients: unknown[] = [];
     let isMailServerDown = true;
     let isInstanceDown = false;
-    const smtp = { enabled: true, host: "smtp.example.com", port: 465, implicitTls: true, username: "raven@example.com", hasPassword: true };
+    const smtp = { enabled: true, host: "smtp.example.com", port: 465, tls: "implicit", username: "raven@example.com", hasPassword: true };
     const instance = instanceBody( {}, { admin: true } );
 
     await serveSearch( page );
@@ -573,7 +588,7 @@ test( "Restores the defaults of a row, of a section and of the whole instance, e
 {
     const bodies: Record<string, unknown>[] = [];
     const instance = instanceBody( { webhooks: false }, { admin: true } );
-    const smtp = { enabled: true, host: "smtp.example.com", port: 465, implicitTls: true, username: "raven@example.com", hasPassword: true };
+    const smtp = { enabled: true, host: "smtp.example.com", port: 465, tls: "implicit", username: "raven@example.com", hasPassword: true };
     const trustRequests = { delayDays: 7, retentionDays: 365 };
     let areFeaturesDown = true;
 
@@ -641,7 +656,7 @@ test( "Restores the defaults of a row, of a section and of the whole instance, e
     await delay.fill( "7" );
     await openSettings( page, "Mail and notifications" );
     await expect( page.getByRole( "button", { name: "Restore the defaults: Mail server" } ) ).toBeVisible();
-    await page.getByRole( "button", { name: "Restore the defaults: Mail and notifications" } ).click();
+    await page.getByRole( "button", { name: "Restore this section: Mail and notifications" } ).click();
     await expect( page.getByText( "Defaults restored. Saving will also delete saved keys or passwords." ) ).toBeVisible();
     await expect( page.getByRole( "checkbox", { name: "Mail server" } ) ).not.toBeChecked();
     await openSettings( page, "Site" );
@@ -659,12 +674,105 @@ test( "Restores the defaults of a row, of a section and of the whole instance, e
     await page.getByRole( "button", { name: "Save and delete" } ).click();
     await expect( page.getByText( "Settings saved." ) ).toBeVisible();
     expect( bodies[ 1 ] ).toMatchObject( {
-        smtp: { enabled: false, host: "", port: 587, implicitTls: false, username: "", password: "" },
+        smtp: { enabled: false, host: "", port: 587, tls: "explicit", username: "", password: "" },
         legal: { publisher: "", country: "" },
         frontendUrl: "",
         rateLimits: { enabled: true },
         operatorMqtt: { password: null },
         trustRequests: { delayDays: 30, retentionDays: 365 }
+    } );
+} );
+
+test( "Picks the tools of the AI assistants, those of the administrator closed at first, and the links they create without a check", async ( { page } ) =>
+{
+    const bodies: Record<string, unknown>[] = [];
+
+    await serveSearch( page );
+    await page.route( api( "/v1/instance" ), async ( route ) =>
+    {
+        if ( route.request().method() === "PATCH" )
+        {
+            bodies.push( route.request().postDataJSON() as Record<string, unknown> );
+        }
+
+        await route.fulfill( { json: instanceBody( {}, { admin: true } ) } );
+    } );
+
+    await signIn( page );
+    await page.getByRole( "tab", { name: "Settings" } ).click();
+    await openSettings( page, "Protection" );
+
+    const links = page.getByRole( "group", { name: "Link tools", exact: true } );
+    const administration = page.getByRole( "group", { name: "Administration tools", exact: true } );
+    const save = page.getByRole( "button", { name: "Save the settings" } );
+    const captchaFree = page.getByRole( "checkbox", { name: "Create links without the anti-robot check" } );
+    const dailyLinks = page.getByRole( "spinbutton", { name: "Links per day without the check" } );
+
+    await expect( page.getByText( "Open tools: 22 of 36" ) ).toBeVisible();
+    await expect( links ).toBeHidden();
+    await page.getByRole( "button", { name: "Show the tools: AI assistants" } ).click();
+    await expect( links.getByRole( "checkbox", { checked: true } ) ).toHaveCount( 22 );
+    await expect( administration.getByRole( "checkbox" ) ).toHaveCount( 14 );
+    await expect( administration.getByRole( "checkbox", { checked: true } ) ).toHaveCount( 0 );
+    await expect( administration ).toHaveAccessibleDescription( /can hold a trap/ );
+
+    await links.getByRole( "button", { name: "Untick all: Link tools, Create and change" } ).click();
+    await expect( links.getByRole( "checkbox", { checked: true } ) ).toHaveCount( 13 );
+    await links.getByRole( "button", { name: "Tick all: Link tools, Create and change" } ).click();
+    await expect( links.getByRole( "checkbox", { checked: true } ) ).toHaveCount( 22 );
+    await links.getByRole( "checkbox", { name: "Delete a link" } ).uncheck();
+    await administration.getByRole( "checkbox", { name: "List the reports" } ).check();
+    await expect( dailyLinks ).toHaveCount( 0 );
+    await captchaFree.check();
+    await dailyLinks.fill( "0" );
+    await save.click();
+    await expect( dailyLinks ).toBeFocused();
+    expect( bodies ).toEqual( [] );
+
+    await dailyLinks.fill( "50" );
+    await expect( page.getByText( "Limits to check: 1." ) ).toBeVisible();
+    await page.getByRole( "button", { name: "Show the first one" } ).click();
+    await expect( dailyLinks ).toBeFocused();
+    await dailyLinks.fill( "5" );
+    await expect( page.getByText( "Limits to check: 1." ) ).toHaveCount( 0 );
+    await page.getByRole( "checkbox", { name: "Read only" } ).check();
+    await expect( page.getByText( "Open tools: 9 of 36" ) ).toBeVisible();
+    await expect( dailyLinks ).toHaveCount( 0 );
+    await expect( captchaFree ).toBeDisabled();
+    await expect( captchaFree ).not.toBeChecked();
+    await expect( links.getByRole( "checkbox", { name: "Create a link" } ) ).toBeDisabled();
+    await expect( links.getByRole( "checkbox", { name: "Create a link" } ) ).toBeChecked();
+    await save.click();
+    await expect( page.getByText( "Settings saved." ) ).toBeVisible();
+    expect( bodies[ 0 ].mcp ).toEqual( {
+        enabled: true,
+        tools: [
+            "get_link",
+            "inspect_link",
+            "list_links",
+            "get_link_statistics",
+            "compare_statistics",
+            "get_management_key",
+            "get_qr_code",
+            "check_slug",
+            "create_link",
+            "create_links",
+            "update_link",
+            "set_link_state",
+            "request_trust",
+            "report_link",
+            "test_webhook",
+            "test_mqtt",
+            "rotate_key",
+            "attach_link",
+            "detach_link",
+            "regenerate_slug",
+            "regenerate_id",
+            "list_reports"
+        ],
+        readOnly: true,
+        captchaFree: false,
+        dailyLinks: 5
     } );
 } );
 
@@ -692,7 +800,7 @@ test( "Sets the sensitive settings to a security level, one group or all at once
     const tries = page.getByRole( "spinbutton", { name: "Wrong tries per visitor" } );
 
     await expect( overall.getByRole( "radio", { checked: true } ) ).toHaveCount( 0 );
-    await expect( page.getByText( "Not at Normal: Rate limits (off)." ) ).toBeVisible();
+    await expect( page.getByText( "Differs from Normal: Rate limits (off)." ) ).toBeVisible();
     await expect( page.getByText( "Custom values" ) ).toHaveCount( 0 );
     await expect( passwords.getByRole( "radio", { name: "Normal" } ) ).toBeChecked();
     await expect( tries ).toBeHidden();
@@ -728,16 +836,65 @@ test( "Sets the sensitive settings to a security level, one group or all at once
         safeBrowsing: { enabled: false, apiKey: null, checksPerClient: 100 },
         targetCheck: { enabled: true, acceptedStatuses: [ "200-299" ], maxRedirects: 0 },
         rateLimits: { enabled: true, readApi: 30, writeApi: 20, webhook: 30, passwordFailures: 5, linkPasswordFailures: 50 },
-        linkQuotas: { perClient: 5, batchSize: 5 },
+        linkQuotas: { perClient: 15, batchSize: 5 },
         randomSlugLength: 12,
         managementKeys: { validityMonths: 1, graceDays: 30 },
         reports: { lockingReports: 2, emailDays: 30, retentionDays: 365 }
     } );
 } );
 
+test( "Warns about a limit another one defeats, until they agree again, without preventing the save", async ( { page } ) =>
+{
+    const bodies: unknown[] = [];
+
+    await serveSearch( page );
+    await page.route( api( "/v1/instance" ), async ( route ) =>
+    {
+        if ( route.request().method() === "PATCH" )
+        {
+            bodies.push( route.request().postDataJSON() );
+        }
+
+        await route.fulfill( { json: instanceBody( {}, { admin: true } ) } );
+    } );
+
+    await signIn( page );
+    await page.getByRole( "tab", { name: "Settings" } ).click();
+    await openSettings( page, "Protection" );
+    await page.getByRole( "button", { name: "Show the values: Link limits" } ).click();
+
+    const warnings = page.getByText( /(Lower|Higher) than "/ );
+    const links = page.getByRole( "spinbutton", { name: "Links per visitor", exact: true } );
+    const checks = page.getByRole( "spinbutton", { name: "Checks per visitor", exact: true } ).first();
+    const text = "Lower than \"Links per visitor\" (80): the checks will run out before the links.";
+
+    await expect( warnings ).toHaveCount( 0 );
+    await links.fill( "80" );
+    await expect( warnings ).toHaveText( [ text ] );
+    await expect( checks ).toHaveAccessibleDescription( new RegExp( text.replace( /[()]/g, "\\$&" ) ) );
+    await links.fill( "" );
+    await expect( warnings ).toHaveCount( 0 );
+    await links.fill( "5" );
+    await expect( warnings ).toHaveCount( 2 );
+    await links.fill( "80" );
+    await page.getByRole( "button", { name: "Save the settings" } ).click();
+    await expect( page.getByText( "Settings saved." ) ).toBeVisible();
+    expect( bodies ).toHaveLength( 1 );
+    expect( bodies[ 0 ] ).toMatchObject( { linkQuotas: { perClient: 80, checksPerClient: 60 } } );
+
+    const overall = page.getByRole( "group", { name: "Security level", exact: true } );
+
+    for ( const level of [ "Relaxed", "Normal", "Hardened" ] )
+    {
+        await overall.getByText( level ).click();
+        await expect( warnings ).toHaveCount( 0 );
+    }
+} );
+
 test( "Keeps the name of the link above its tabs, fills its dates with the presets and tries its statistics again", async ( { page } ) =>
 {
     const patches: { field: string; value: string }[] = [];
+    const slowAnswer = Promise.withResolvers<null>();
     let areStatisticsDown = true;
 
     await serveSearch( page );
@@ -750,6 +907,7 @@ test( "Keeps the name of the link above its tabs, fills its dates with the prese
         const patch = route.request().postDataJSON() as { field: string; value: string };
 
         patches.push( patch );
+        await slowAnswer.promise;
         await route.fulfill( { json: linkBody( { trustRequest: null } ) } );
     } );
     await page.route( `${ api( `/v1/link/${ LINK_ID }/api-key/links` ) }?*`, ( route ) => route.fulfill( { json: pageBody( [ linkBody() ] ) } ) );
@@ -798,7 +956,13 @@ test( "Keeps the name of the link above its tabs, fills its dates with the prese
     expect( patches[ 0 ]?.field ).toBe( "expiresAt" );
     expect( Date.parse( patches[ 0 ]?.value ?? "" ) - Date.now() ).toBeGreaterThan( 6 * 86_400_000 );
 
-    await page.getByRole( "spinbutton", { name: "Visit limit" } ).fill( "0" );
+    const visitLimit = page.getByRole( "spinbutton", { name: "Visit limit" } );
+
+    await visitLimit.fill( "0" );
+    slowAnswer.resolve( null );
+    await expect( page.getByText( "Saved.", { exact: true } ) ).toBeVisible();
+    await expect( visitLimit ).toBeFocused();
+    await expect( visitLimit ).toHaveValue( "0" );
     await page.getByRole( "button", { name: "Save: Visit limit" } ).click();
     await expect( page.getByText( "Enter a whole number from 1 to 1,000,000." ) ).toBeVisible();
 } );
@@ -1072,4 +1236,14 @@ test( "Offers every link again after a search that found nothing", async ( { pag
     await expect( page.getByRole( "button", { name: "Manage docs" } ) ).toBeVisible();
     await expect( page.getByRole( "searchbox" ) ).toHaveValue( "" );
     await expect( page.getByRole( "heading", { name: "Links found" } ) ).toBeFocused();
+} );
+
+test( "Says that an instance without any link is empty and leads to the shortener", async ( { page } ) =>
+{
+    await serveSearch( page, [], [] );
+    await signIn( page );
+    await expect( page.getByRole( "status" ).filter( { hasText: "The nest is empty: this instance holds no link." } ) ).toBeVisible();
+    await expect( page.getByRole( "button", { name: "Show every link" } ) ).toHaveCount( 0 );
+    await page.getByRole( "main" ).getByRole( "link", { name: "Shorten links" } ).click();
+    await expect( page ).toHaveURL( /\/shorten$/ );
 } );

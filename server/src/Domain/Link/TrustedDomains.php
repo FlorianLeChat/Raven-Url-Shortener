@@ -88,6 +88,18 @@ final class TrustedDomains
     private const string EMBEDDED_URL_PATTERN = '{https?:|//}i';
 
     /**
+     * Tells whether the path of the URL is a redirector of a trusted domain.
+     *
+     * @author Claude
+     */
+    private static function isRedirector(string $url): bool
+    {
+        $path = strtolower(rtrim((string) parse_url($url, PHP_URL_PATH), '/'));
+
+        return in_array($path, self::REDIRECTOR_PATHS, true);
+    }
+
+    /**
      * Tells whether the URL may lead somewhere else than its host: its path is a redirector of a trusted domain, or
      *  its path, query or fragment carries another URL, encoded once or twice.
      *
@@ -95,15 +107,44 @@ final class TrustedDomains
      */
     private static function isRedirection(string $url): bool
     {
-        $path = strtolower(rtrim((string) parse_url($url, PHP_URL_PATH), '/'));
-        $rest = $path . '?' . parse_url($url, PHP_URL_QUERY) . '#' . parse_url($url, PHP_URL_FRAGMENT);
+        $rest = parse_url($url, PHP_URL_PATH) . '?' . parse_url($url, PHP_URL_QUERY) . '#' . parse_url($url, PHP_URL_FRAGMENT);
         $decoded = rawurldecode(rawurldecode($rest));
 
-        return in_array($path, self::REDIRECTOR_PATHS, true) || preg_match(self::EMBEDDED_URL_PATTERN, $decoded) === 1;
+        return self::isRedirector($url) || preg_match(self::EMBEDDED_URL_PATTERN, $decoded) === 1;
     }
 
     /**
-     * Tells whether the host of the URL is a trusted domain or one of its subdomains, ignoring `www.`. A URL that may
+     * Tells whether the host of the URL is a trusted domain or one of its subdomains, ignoring `www.`.
+     *
+     * @param string[] $domains Trusted domains, in lowercase and without `www.`.
+     *
+     * @author Florian Trayon
+     */
+    private static function isOnDomain(string $url, array $domains): bool
+    {
+        $host = preg_replace('/^www\./i', '', (string) parse_url($url, PHP_URL_HOST));
+
+        return array_any(
+            $domains,
+            static fn (string $domain): bool => $host === $domain || str_ends_with((string) $host, '.' . $domain)
+        );
+    }
+
+    /**
+     * Tells whether the redirections of a URL ended on a trusted domain. A page asking for the consent or the sign-in
+     *  of the visitor often carries the address it goes back to, which refuses nothing here.
+     *
+     * @param string[] $domains Trusted domains, in lowercase and without `www.`.
+     *
+     * @author Claude
+     */
+    public static function isTrustedDestination(string $finalUrl, array $domains): bool
+    {
+        return !self::isRedirector($finalUrl) && self::isOnDomain($finalUrl, $domains);
+    }
+
+    /**
+     * Tells whether the URL is on a trusted domain or one of its subdomains. A URL that may
      *  redirect elsewhere is never trusted, whatever its host: a trusted domain sending its visitors to any site
      *  would let a link skip the warning page on the way to that site.
      *
@@ -113,18 +154,6 @@ final class TrustedDomains
      */
     public static function isTrusted(string $url, array $domains): bool
     {
-        $host = parse_url($url, PHP_URL_HOST);
-
-        if (empty($host) || self::isRedirection($url)) {
-            return false;
-        }
-
-        /** @var string $host */
-        $host = preg_replace('/^www\./i', '', $host);
-
-        return array_any(
-            $domains,
-            static fn (string $domain): bool => $host === $domain || str_ends_with($host, '.' . $domain)
-        );
+        return !self::isRedirection($url) && self::isOnDomain($url, $domains);
     }
 }

@@ -40,8 +40,23 @@ Before `phpunit`, rebuild the test database from `server/`: delete `var/data.db`
 - `Action/<Resource>/`: one invokable `<Verb><Resource>Action` per endpoint, with its `#[Route]` on the class. It receives the request DTO (`Action/Request/`) and the `Caller`, calls one domain service and hands the result to a responder. It holds no business rule and builds no body.
 - `Domain/<Module>/` (`Shared`, `Link`, `Report`, `AccessKey`): entities, factories, services, value objects and exceptions. The domain knows nothing of HTTP. It throws a subclass of `Domain/Shared/DomainException`, which carries a translation key and its parameters, and never translates the message itself. It reaches anything outside, such as storage, network, hashing, caches or mail, through an interface in its `Port/` folder. The only libraries it may use are the validator, the Doctrine mapping and Symfony Uid.
 - `Responder/`: turns a domain result into a response (status, headers, body) and a domain exception into an error response. `DomainExceptionMapper` holds the table from exception to status, `ErrorResponder` builds the error body, `MessageTranslator` translates the messages of the domain (for the console too) and `LinkNormalizer` builds the shape of a link.
-- `Infrastructure/<Use>/` (`Http`, `Security`, `Persistence`, `Messaging`, `Mailer`, `Console`, `Logging`, `Validator`): the adapters of the ports and everything bound to a technology. Autowiring binds each port to its single adapter. The Doctrine adapters live in `Persistence/Repository/`. An `#[ORM\Entity]` attribute never names its repository.
+- `Infrastructure/<Use>/` (`Http`, `Security`, `Persistence`, `Messaging`, `Mailer`, `Console`, `Logging`, `Validator`, `Mcp`): the adapters of the ports and everything bound to a technology. Autowiring binds each port to its single adapter. The Doctrine adapters live in `Persistence/Repository/`. An `#[ORM\Entity]` attribute never names its repository.
+- The MCP server (`POST /v1/mcp`, `Infrastructure/Mcp/`) runs each tool through the action of the API it names, in a
+  sub-request. The listeners that check the credentials skip a sub-request, except `AdminRouteListener`, which reads the
+  secret the tool declares (`AssistantTool::isAdministrator()`). An argument added to `POST` or `PUT /v1/link` is added to
+  its tool in the same commit.
+- A new tool of an administrator stays out of `McpSettings::DEFAULT_TOOLS`, and no tool changes the `mcp` settings, grants
+  `admin` to an access key, or changes a setting that protects the instance or sends its data elsewhere (see
+  `McpInstanceTools::SETTINGS`): a text written by a stranger may trick the assistant that reads it. The name of
+  any new tool goes in `AssistantTool` (`isReadOnly()` included) and in `LINK_TOOLS` or `ADMIN_TOOLS` of the client
+  (`src/lib/config/settings.ts`), and its body in `McpOutputSchema`, which also follows any change to the responders.
 - Responders, value resolvers and adapters keep no per-request state, since FrankenPHP workers reuse them across requests.
+
+## Migrations
+
+- **One migration per branch**: a schema change goes into the migration the branch already added (its `up()`, its `down()`,
+  its description and its doc block), never into a new file. Create one only when the branch has none yet, and never edit
+  a migration that is already on `master`.
 
 ## Server tests
 
@@ -58,7 +73,7 @@ Before `phpunit`, rebuild the test database from `server/`: delete `var/data.db`
 
 ## Logging
 
-- The server writes one daily file in `server/logs/` (31 days), on the `app` channel, at the level of `LOG_LEVEL`: `info` in production, `debug` to diagnose. `RequestLogSubscriber` writes one summary line per request (`info` below 400, `warning` for 4xx, `error` for 5xx) and, at `debug`, the sanitized request and response bodies; `QueryLogMiddleware` writes the SQL log. Do not add per-method trace lines.
+- The server writes one daily file in `server/logs/` (31 days), on the `app` channel, at the level of `LOG_LEVEL`: `info` in production, `debug` to diagnose. `RequestLogSubscriber` writes one summary line per request (`info` below 400, `warning` for 4xx, `error` for 5xx; a call to an MCP tool adds the tool and the status of its action, which sets the level) and, at `debug`, the sanitized request and response bodies; `QueryLogMiddleware` writes the SQL log. Do not add per-method trace lines.
 - Levels: `debug` for detail, `info` for a normal event, `warning` for a refused or failed input or an unreachable third party, `error` for a failure of the API, `critical` for what must wake the administrator (no email is sent: the operator sets the alert up in Grafana).
 - `ContextSanitizerProcessor` passes every context value of every record through `LogSanitizer::value()`, so a value is handed to the logger as it is: no `LogSanitizer::value()` or `text()` call at the call site. It masks secrets by key, partially masks email addresses and reduces URLs to their host. A request or response body still goes through `LogSanitizer::body()`, and a log message built from a runtime value through `LogSanitizer::text()`.
 - Every record of a request carries `extra.request_id`, the identifier returned in `X-RVN-Request-Id` and in the `requestId` of the error bodies; a console command carries `extra.run_id`. The credential of the request (`extra.credential`, `extra.credential_status`) comes from `Credential::record()`.

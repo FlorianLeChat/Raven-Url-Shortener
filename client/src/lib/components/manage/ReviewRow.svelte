@@ -1,12 +1,14 @@
 <script lang="ts">
     /**
      * One report or trust request: the link, its age, the visits of a reported link, its target address with a way to
-     * look at it in a new tab and a button copying it, to check it elsewhere without opening it, after the address it had when it was reported if its
-     * creator changed it since, the reason typed, a badge and the credit Google asks for when the daily Safe Browsing
-     * check opened the report rather than a visitor, the address that receives the outcome of a report, and the
-     * decisions. A reported address may be harmful, so it opens in two steps: the first press says so and shows the
-     * link. A badge says whether the reported link still opens for its visitors, since too few reports leave it online.
-     * A link Google suspects cannot be trusted from its row. A decision is final, so each asks once more in place: its
+     * look at it in a new tab and a button copying it, to check it elsewhere without opening it, after the address it
+     * had when it was reported or when its creator asked for trust, if it changed since, the reason typed, a badge and
+     * the credit Google asks for when the daily Safe Browsing check opened the report rather than a visitor, the
+     * address that receives the outcome of a report, and the decisions. A reported address may be harmful, so it opens
+     * in two steps: the first press says so and shows the link. A badge says whether the reported link still opens for
+     * its visitors, since too few reports leave it online.
+     * A link Google suspects cannot be trusted from its row, nor can one whose address changed since its creator asked: a
+     * line says why. A decision is final, so each asks once more in place: its
      * buttons give way to the question, which takes the focus, and to the decision itself. A refusal of the API shows on
      * the row, unless the item is gone or was reviewed elsewhere: the queue is then read again. A box selects the row
      * for a decision on several at once.
@@ -24,6 +26,7 @@
     import Button from "flowbite-svelte/Button.svelte";
     import ConfirmButton from "./ConfirmButton.svelte";
     import type { SvelteSet } from "svelte/reactivity";
+    import type { ReviewItem } from "#lib/api/types.js";
     import Heading from "flowbite-svelte/Heading.svelte";
     import { formatApiDate } from "#lib/utils/format.js";
     import { NEUTRAL_BADGE } from "#lib/config/badges.js";
@@ -34,10 +37,9 @@
     import type { ReviewDecision } from "#lib/config/manage.js";
     import CopyButton from "#lib/components/ui/CopyButton.svelte";
     import NewTabMark from "#lib/components/ui/NewTabMark.svelte";
-    import type { LinkReport, TrustRequest } from "#lib/api/types.js";
-    import { openAsAdmin, isUnderReview } from "#lib/utils/manage.js";
     import { onEscape, focusAfterUpdate } from "#lib/utils/browser.js";
     import SafeBrowsingAdvisory from "#lib/components/ui/SafeBrowsingAdvisory.svelte";
+    import { openAsAdmin, isUnderReview, offerDecisions, isOutdatedRequest } from "#lib/utils/manage.js";
 
     let {
         item,
@@ -47,11 +49,11 @@
         ondone,
         onstale
     }: {
-        item: TrustRequest | LinkReport;
+        item: ReviewItem;
         decisions: ReviewDecision[];
         selected: SvelteSet<string> | null;
-        review: ( decision: ReviewDecision ) => Promise<ManageResult<TrustRequest>>;
-        ondone: ( answer: TrustRequest, decision: ReviewDecision ) => void;
+        review: ( decision: ReviewDecision ) => Promise<ManageResult<ReviewItem>>;
+        ondone: ( answer: ReviewItem, decision: ReviewDecision ) => void;
         onstale: ( reason: string ) => void;
     } = $props();
 
@@ -62,7 +64,12 @@
 
     const email = $derived( "email" in item ? item.email : null );
 
-    const reportedUrl = $derived( "suspectedUrl" in item && item.suspectedUrl !== item.link.url ? item.suspectedUrl : null );
+    const formerUrl = $derived.by( () =>
+    {
+        const url = "suspectedUrl" in item ? item.suspectedUrl : item.requestedUrl;
+
+        return url === item.link.url ? null : url;
+    } );
 
     const facts = $derived.by( () =>
     {
@@ -76,7 +83,8 @@
     const isAutomatic = $derived( "source" in item && item.source === "safe_browsing" );
 
     const isReport = $derived( "source" in item );
-    const offered = $derived( decisions.filter( ( { isUnsafe } ) => !isAutomatic || !isUnsafe ) );
+    const isOutdated = $derived( isOutdatedRequest( item ) );
+    const offered = $derived( offerDecisions( decisions, [ item ] ) );
 
     let revealed = $state<string | null>( null );
     let asked = $state.raw<ReviewDecision | null>( null );
@@ -204,17 +212,17 @@
         {/if}
 
         <div class="flex items-center gap-2">
-            <P class="min-w-0 text-sm font-medium break-all text-zinc-950 dark:text-zinc-50">{url}</P>
+            <P class="min-w-0 text-sm font-medium wrap-anywhere text-zinc-950 dark:text-zinc-50">{url}</P>
 
             <CopyButton
                 text={url}
-                label={m.common_named_action( { action: m.manage_reviews_copy(), name: item.link.slug } )}
+                label={m.common_named_action( { action: m.common_copy_address(), name: label === null ? item.link.slug : `${ item.link.slug }, ${ label }` } )}
                 iconOnly
             />
         </div>
 
         {#if isHttpUrl( url ) && isSuspect && revealed !== url}
-            <Button class="mt-1.5 min-h-11 sm:min-h-0" size="xs" color="alternative" onclick={() => reveal( url )}>{open}</Button>
+            <Button class="mt-1.5 min-h-11 sm:min-h-0" size="xs" color="alternative" aria-describedby={titleId} onclick={() => reveal( url )}>{open}</Button>
         {:else if isHttpUrl( url )}
             {#if isSuspect}
                 <P class="mt-1.5 max-w-reading text-sm text-zinc-600 dark:text-zinc-400" id={openHelpId}>{m.manage_reviews_open_warning()}</P>
@@ -222,7 +230,7 @@
 
             <A
                 id={isSuspect ? `${ titleId }-open` : undefined}
-                class="gap-1 py-0.5 text-sm max-sm:min-h-11"
+                class="gap-1 py-0.5 text-sm text-primary-700 dark:text-primary-400 max-sm:min-h-11"
                 href={url}
                 target="_blank"
                 rel="external noopener noreferrer"
@@ -247,7 +255,7 @@
         </Checkbox>
     {/if}
 
-    <div class="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-2 md:grid-cols-[minmax(0,1fr)_auto]">
+    <div class="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-2 lg:grid-cols-[minmax(0,1fr)_auto]">
         <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <Heading class="w-auto font-mono text-base font-medium wrap-anywhere text-zinc-950 dark:text-zinc-50" tag="h3" id={titleId}>
@@ -268,8 +276,11 @@
 
             <P class="mb-2 text-sm text-zinc-600 dark:text-zinc-400">{facts}</P>
 
-            {#if reportedUrl}
-                {@render address( reportedUrl, m.manage_reviews_reported(), m.manage_reviews_open_reported() )}
+            {#if formerUrl && !isReport}
+                {@render address( formerUrl, m.manage_reviews_requested(), m.manage_reviews_open_requested() )}
+                {@render address( item.link.url, m.manage_reviews_current_plain(), m.manage_row_open_target() )}
+            {:else if formerUrl}
+                {@render address( formerUrl, m.manage_reviews_reported(), m.manage_reviews_open_reported() )}
                 {@render address( item.link.url, m.manage_reviews_current(), m.manage_row_open_target(), false )}
             {:else}
                 {@render address( item.link.url, null, isReport ? m.manage_reviews_open_reported() : m.manage_row_open_target() )}
@@ -351,6 +362,13 @@
             />
         </div>
     {:else}
+        {#if isOutdated}
+            <P class="flex max-w-reading items-start gap-1.5 text-sm text-zinc-950 dark:text-zinc-50">
+                <Icon name="alert" class="mt-0.5 size-3.5 shrink-0" />
+                {m.manage_reviews_outdated()}
+            </P>
+        {/if}
+
         <div class="flex flex-wrap gap-2 max-sm:flex-col" role="group" aria-labelledby={titleId}>
             {#each offered as decision ( decision.label )}
                 <Button
@@ -358,6 +376,7 @@
                     class={[ "gap-2", decision.destructive && DANGER_BUTTON ]}
                     size="sm"
                     color="alternative"
+                    aria-describedby={titleId}
                     onclick={() => void ask( decision )}
                 >
                     <Icon name={decision.icon} class="size-3.5" />

@@ -590,7 +590,9 @@ the outcome (success, danger, pending), never for decoration.
 
 ### Web front-end
 
-**Body Font:** Geist Variable (with system-ui, sans-serif), self-hosted through `@fontsource-variable/geist`
+**Body Font:** Geist Variable (with "Geist Fallback", system-ui, sans-serif), self-hosted through `@fontsource-variable/geist`.
+The Latin file is preloaded, and "Geist Fallback" is Arial set to the metrics of Geist, so the text does not move when the font arrives.
+
 **Mono Font:** Geist Mono Variable (with ui-monospace, Consolas, monospace), through
 `@fontsource-variable/geist-mono`
 
@@ -774,7 +776,8 @@ without the API, or a reader who asked to reduce motion, gets every change at on
 The caret is primary-500, the scrollbar zinc-300 on a transparent track (zinc-700 in dark mode), whose place is kept on
 short pages so the column never shifts from one page to the next, and underlines sit
 0.2em below the letters. Paragraphs, list items and description values wrap with `text-wrap: pretty`, so no
-paragraph ends on a lone word.
+paragraph ends on a lone word, and headings with `text-wrap: balance`. Below 20 times the text size of the reader, a phone at 200%, headings
+are hyphenated.
 
 ## Elevation & Depth
 
@@ -872,6 +875,8 @@ Controls are `flowbite-svelte` components imported by subpath, restyled through 
   refused field keeps its red border inside it.
 - **Error:** `color="red"`: red-50 fill, red-600 border (red-400 in dark mode), red-900 text, plus `aria-invalid`; the helper or row
   message turns red-700 (red-400 in dark mode).
+- **Warning:** a setting the API accepts but another one defeats keeps its border and its helper, and gets a second 12px
+  line in amber-700 (amber-400 in dark mode) after an alert icon. It names the other setting and stops no save.
 - **Slug group:** a `ButtonGroup` joins a zinc-100 mono addon holding the short link prefix (up to 65% of the group,
   truncated beyond it, never shrunk below its text otherwise) and a mono input. A slug another link holds turns
   the input red, on the red row tint with the row message, whether or not the address is filled in yet; the prefix
@@ -879,7 +884,8 @@ Controls are `flowbite-svelte` components imported by subpath, restyled through 
 - **Switch:** Flowbite `Toggle`, 44 by 24px, a `field-border` track (3:1 on the card in both themes), primary-600 when checked.
 - **Empty form:** a form of one field (link password, setup token, address of a server, first address) keeps its button
   enabled: sent empty, it turns the field red, says what to type and focuses it. A form of several fields does the same:
-  every missing field turns red with what to type under it, and the first one takes the focus. Only a save button with
+  every missing field turns red with what to type under it, and the first one takes the focus. A refusal of the server gives the focus to
+  the field it names, or back to the button when it names none. Only a save button with
   nothing to save, or a request under way, is disabled.
 - **Forced colours:** under a palette the reader imposes, such as the high contrast themes of Windows, `app.css` borders
   the switches and the buttons, fills the checked switches and the bars marked `data-bar` with `Highlight`, borders the chosen
@@ -927,17 +933,20 @@ Controls are `flowbite-svelte` components imported by subpath, restyled through 
   Under 1024px the menu, language (globe alone) and theme buttons are 44px touch targets, 4px apart (6px from 640px), and the bar
   gap drops to 12px, so the bar holds on one row from 320px; under 368px the name is hidden visually and the raven mark
   alone leads home.
-- **New tab:** a link that opens in a new tab ends with a 14px external arrow and, for screen readers,
-  "(opens in a new tab)" (`NewTabMark.svelte`). The share menu goes without it: every entry names another site.
+- **New tab:** a link that opens in a new tab ends with a 14px external arrow centred on the capitals and, for
+  screen readers, "(opens in a new tab)" (`NewTabMark.svelte`). The share menu goes without it: every entry names another site.
 - **Theme:** `app.html` sets the `dark` class on `<html>` before the first paint, from `localStorage.theme` or
   else `prefers-color-scheme`; the toggle flips and stores it. `color-scheme` follows the class.
 
 - **Footer:** a Flowbite `Footer` with a top hairline, content in the page column, 24px vertical padding, 14px muted
-  text. On the left a `<nav>` of "Help", "Report a link", "Your own server" and the three legal documents
-  under short names ("Legal notice", "Terms", "Privacy"), the current page in medium weight and ink; "Links you trust"
-  joins them once the visitor trusts a link. On the right, "Made with ❤️ by", the developer's name as a primary link to their
-  website, "© 2026" (the current year) and the version of the API once it answered (tabular numerals). Both share one row from
-  1024px and stack under it. Under 640px the links take two columns of 44px targets; from 640px they are 24px tall.
+  text. On the left a `<nav>` of "Help", "Report a link" ("Signaler" in French), "Your own server" ("Votre serveur") and
+  the three legal documents under short names ("Legal notice", "Terms", "Privacy"), the current page in medium weight and ink; "Links you trust"
+  joins them once the visitor trusts a link. "Source code" closes the list and opens the GitHub repository in a new
+  tab, with the new tab mark. On the right, "Made with ❤️ by", the developer's name as a primary link to their
+  website with the new tab mark, "© 2026" (the current year) and the version of the API once it answered (tabular
+  numerals). The links sit 16px apart. Both share one row from 1024px in English and from 1280px in French, and stack
+  under it; "Links you trust" may stack them again. Under 640px the links take two columns of 44px targets; from 640px
+  they are 24px tall.
 - **Legal document list:** from 1024px, the three documents as 14px links (6px 10px, 6px corners), the current one on a
   zinc-100 fill (zinc-800 dark) in medium weight and ink, with `aria-current="page"`.
 
@@ -954,14 +963,17 @@ muted line in regular weight takes its place ("Loading...", "Not provided yet").
 #### Help Page
 `/help` (`HelpAnswers.svelte`), a reading surface as the legal pages, without their list of documents nor a date: the title
 opened by an iris keyword ("Ask the raven."), the lead, then a "Find a question" search field over the questions, those of
-the visitors first. The questions are a flush Flowbite `Accordion` (`HelpQuestion.svelte`), closed by default: a 16px
-medium ink heading with a 16px chevron, at least 44px tall, over a hairline. Several can be open at once, and an address
-naming a question (`/help#lost-key`) opens it. An answer is one 16px paragraph, followed by a primary link in medium weight
-to the page where the reader acts, 44px tall on a phone. The search keeps the questions that hold every word typed, whatever
-the accents, or a common word for them ("scam", "forgot"), and opens them once three or fewer are left. When none does, a
-muted line says so over an alternative "Show every question" button. A side note (beside the questions from 1024px, under
-them otherwise) gives the contact address of the legal notice. "For administrators", a 20px semibold `<h2>`, holds its
-questions as `<h3>`s and ends on the link to the installation guide; "Administrator help", beside the "Sign out" button of
+the visitors first. They come in three sections, each under a 20px semibold `<h2>`: "You opened a short link", "You created a
+link" and "For administrators". The questions of each are a flush Flowbite `Accordion` (`HelpQuestion.svelte`), closed by default: a 16px
+medium ink `<h3>` with a 16px chevron, at least 44px tall, over a hairline. Several can be open at once, and an address
+naming a question (`/help#lost-key`) opens it. An answer is one 16px paragraph up to `max-w-reading`, followed by a primary link in medium weight
+to the page where the reader acts, 44px tall on a phone, or, for the AI assistants, by three
+command lines (the MCP address, the Claude Code command, a JSON configuration on several lines), each under a 14px medium line saying which
+application it is for, then by two paragraphs, on the key to give the assistant and on the anti-robot check.
+The search keeps the questions that hold every word typed, whatever the accents, or a common word for them ("scam",
+"forgot"), the titles of the command lines and the last paragraphs included, and opens them once three or fewer are left. When none does, a muted line says so over an alternative "Show every question" button, and the status region that gives the number found says it too. A side note (beside the questions from 1024px, under
+them otherwise) gives the contact address of the legal notice. "For administrators"
+ends on the link to the installation guide; "Administrator help", beside the "Sign out" button of
 the administrator, opens it in a new tab.
 
 #### Home Page
@@ -983,7 +995,8 @@ the administrator, opens it in a new tab.
   zinc-900 at 80-85%) so the glow shines through as a selection, and its icon tile grows 10% with a primary glow.
   The tile is 36px and sits beside the title, inside the `<h3>`, rather than above it: a tile stacked over a heading
   is the generic feature-card template.
-  The cells rise one after the other, 70ms apart, as the page opens.
+  The cells rise one after the other, 70ms apart, as the page opens. While the instance is open to the AI assistants, the cell of
+  the API ends on a 14px medium primary link, "Connect an assistant", to their question on the help page.
 - **Hero:** the title, the lead and the form rise 90ms apart as the page opens. The form is the "One or more
   addresses" field of the shortener beside the glowing primary "Shorten links" (under it, full width, on a phone), held
   to `max-w-reading`; it opens the first step on a new list of what is typed, or on the list the tab kept when it is empty. The arrow of the button leans
@@ -1038,7 +1051,7 @@ no view transition.
   the page reads "Thank you. Report sent" and an alternative "Report another link" button empties the form. A link of another server opens its warning, with the panel, instead of being sent.
 - **Password:** an iris keyword title, its lead, then from 1024px the grid of the options step: a card holding the
   password field with its reveal button and the primary glowing "Unlock the link" button, right-aligned (full width
-  under 640px), beside a side note "You do not have the password?". An empty field or a refusal turns the field red
+  under 640px), beside a side note "Don't have the password?". An empty field or a refusal turns the field red
   with the reason under it.
 - **Leaving:** the spinner and "Taking you to <host>...", with a primary "Open the address" link in case the
   browser does not follow.
@@ -1048,7 +1061,7 @@ no view transition.
   a closed link of this site adds, 16px under the buttons, a 14px primary link "Is this your link? Manage it". A missing, disabled or closed link also leads to the answer "A short link does not open" of the help
   page, on the same line. No toast is used anywhere on the site.
 - **Focus:** a screen that replaces another one after an action of the visitor (a password, a new attempt) takes the
-  focus on its title. The tab of the browser is named after the screen.
+  focus on its title. A title focused by a script wears no outline, here as on every page: it is no control. The tab of the browser is named after the screen.
 
 #### Management Page
 `ManagePage.svelte` renders one screen at a time, each opened by an iris keyword title, rising in as it
@@ -1073,7 +1086,7 @@ asked the question, the next row or the title of the card.
   the key the browser will keep.
 - **Administrator:** the title "Manage the instance" with the alternative "Sign out" button on its right, as on
   the screen of a link, so it stays in place whatever the tab, the deletion notice, then five Flowbite underline tabs (they wrap onto a second line on a phone, so all of them stay in view),
-  "Links", "To review" (with the number waiting), "Statistics", "Settings" and "Keys" (primary text and 2px underline on the chosen one, muted zinc on the other), the chosen one
+  "Links", "To review" (with the number waiting), "Statistics", "Settings" and "Keys" (primary text and 2px underline on the chosen one, primary-400 in dark mode, muted zinc on the other), the chosen one
   kept while a link is open.
 - **Search:** the "Links" tab: one top-level card: a search bar (label, search field, a "State" Flowbite `Select` that
   applies at once, a "Sort by" one that does too: "Newest first", "Oldest first" or "Most visited", alternative "Search" button) closed by a hairline, a selection bar (a "Select the whole page" checkbox
@@ -1081,9 +1094,10 @@ asked the question, the next row or the title of the card.
   asking once more in their place, a gray spinner with "Disabling link 2 of 5..." instead of them while the action runs,
   then the outcome in a status line, with one red line a reason of refusal and, after links were disabled, an xs
   alternative "Enable them again", which leaves out the links closed before), a hairline, a list of links divided by hairlines (a checkbox, the slug in mono medium ink, the target
-  in 14px muted, both truncated, a 14px muted line with the creation date and the visits, then the state badges and an xs alternative "Manage" button; two columns from 768px),
+  in 14px muted on two lines at most, a 14px muted line with the creation date and the visits, then the state badges and an xs alternative "Manage" button; two columns from 768px),
   and a footer bar with the count, "Page n of m" and the Flowbite `PaginationNav` (previous, the numbered pages around
-  the current one, next; zinc-300 borders, zinc-700 in dark mode; the whole width and 44px high on a phone). A refused
+  the current one, next; zinc-300 borders, zinc-700 in dark mode; the whole width and 44px high on a phone; a gray spinner beside "Page n of m" while another page is read, then
+  the focus goes to the top of the list, and the words typed but not sent stay out of the search). A refused
   link says why on its own row, in red with an error icon. Beside "Manage", an xs alternative icon button ("Actions for {slug}", `aria-expanded`) opens a Flowbite `Dropdown` of quick actions, 14px
   items with their icon: copy the short link, open the target address (a link to a new tab, only for an `http:` or
   `https:` target), disable or enable, delete (in red text). Deleting swaps the badges and buttons of the row for its question in
@@ -1096,17 +1110,17 @@ asked the question, the next row or the title of the card.
   muted label, when the creator changed it since. A reported address opens in two steps: an xs alternative "Open the reported address..." gives way to a
   14px muted warning and the "Open it anyway" link, which takes the focus. The checkbox of a row stands in a column of its own, 32px wide. On the right, a report says whether its link still opens, since too few reports leave it online: a red "Still online" badge or a neutral "Closed until the review" one. Then the other state badges, a neutral "Google Safe Browsing" badge when the daily check opened the report, and the date on
   the right, the reason on a zinc-100 panel (zinc-800 dark, 6px corners), on a report of the daily check the "Advisory
-  provided by Google" link, the address awaiting the outcome, then sm alternative buttons, one a decision, the one that disables the link in red text, so it never reads as the ones that keep it, without "Keep and trust it" on a report of the daily check. A decision
+  provided by Google" link, the address awaiting the outcome, then, on a trust request whose address changed since, a 14px ink line with an alert icon saying it can only be rejected, then sm alternative buttons, one a decision, the one that disables the link in red text, so it never reads as the ones that keep it, without "Keep and trust it" on a report of the daily check nor "Trust the link" on such a request. A decision
   swaps them for its question, which Escape cancels as every question asked in place, on a report of the daily check a 14px muted line on what keeping the link changes for that
   check, "Cancel" and a button named after the decision. The row then goes, the title of the card takes the
   focus and a status line under it tells the outcome. Past twenty items the card ends with the footer bar of the search,
   without its count, which the badge already gives. An empty card says so in one muted line; a
-  search or a state that finds nothing adds an xs alternative "Show every link" that clears both.
+  search or a state that finds nothing adds an xs alternative "Show every link" that clears both, and an instance without any link reads "The nest is empty: this instance holds no link." over an xs alternative "Shorten links".
   From two rows, a bar under the title of a card holds "Select the whole page" and, once rows are ticked, their count and one xs
-  alternative button a decision ("Keep them", "Keep and trust them", left out once a report of the daily check is ticked, "Disable them" in red text), in the menu of the selection bar on a phone; the decision asks once more in place, the bar counts
+  alternative button a decision ("Keep them", "Keep and trust them", left out once a report of the daily check is ticked, "Disable them" in red text; "Trust them" is left out, with a line saying why, once a request whose address changed is ticked), in the menu of the selection bar on a phone; the decision asks once more in place, the bar counts
   the items as they go, then the line under the title gives the number done and names the refused links in red.
 - **Tabs under 640px:** the five tabs share one row from 375px, 4px of padding on each side, spread over the width; they wrap below that.
-- **Long names:** under 640px a slug, the holder of a key and a site wrap instead of being cut, and the target of a link takes two lines at most, since no tooltip shows the rest there.
+- **Long names:** a slug wraps at every width instead of being cut, as do the holder of a key and a site under 640px, and the target of a link takes two lines at most, since a touch screen shows no tooltip.
 - **Statistics of the instance:** the "Statistics" tab: one statistics card for the whole instance (see Statistics).
 - **Instance settings:** the "Settings" tab: a 20px semibold "Settings of the instance", then the settings card (see Settings Card). Its first section, "Features", opens on
   a muted line saying each change applies at once, and has a row
@@ -1133,11 +1147,12 @@ asked the question, the next row or the title of the card.
   "Create the key" with a key icon, right-aligned. The created key shows once above the tabs, in the amber of the
   secrets alert, with the other keys issued during the visit (see Link), so it stays whatever the tab until "I saved
   it" dismisses it, and takes the focus: a secret row labelled by its holder.
-  One row a key, divided by hairlines, the keys in use before the revoked and expired ones: the holder in medium ink, a primary "This session" badge on the key the
+  One row a key, divided by hairlines, the keys in use before the revoked and expired ones: the holder in medium ink, an `<h3>`, a primary "This session" badge on the key the
   administrator is signed in with, a state badge (green "Active", gray "Expired" or "Revoked"), a 12px muted line of
   dates, a 12px muted line of the origins the key declares, in mono, when it has some, then the
-  capabilities as a list of square gray badges, or a 12px muted line without any; on the right, xs
-  alternative "Change" and "Revoke" buttons, the second in red text. The key in use and a revoked key offer no button: the key in use says
+  capabilities as a list of square gray badges, or a 12px muted line without any, and a 12px muted line naming the tools
+  an AI assistant is limited to, when it is, or, past three, their number and a quiet "Show the tools" text button with a chevron; on the right, xs
+  alternative "Change" and "Revoke" buttons, the second in red text. The key in use and a revoked key offer no button, an expired one only "Revoke": the key in use says
   why in a 12px muted line. "Change" opens the key fields on the row, in the same zinc-50 panel (8px corners, 14px
   padding, 1px border), with "Cancel" and a primary "Save". "Revoke" swaps the buttons for the question in 14px
   medium ink, its consequence in muted text, "Cancel" and the alternative "Revoke the key" in red text with a trash
@@ -1146,7 +1161,10 @@ asked the question, the next row or the title of the card.
 - **Key fields:** a fieldset of Flowbite `Checkbox`es, one a permission, each a 14px
   medium label over a 12px muted line saying what it allows. "Administrator" comes first, over a hairline: once ticked,
   the others show ticked and disabled, since it covers them. Then a native date field up to 320px for the
-  expiration day, the chosen day, or "Never expires", spelled out under it in the language of the site.
+  expiration day, the chosen day, or "Never expires", spelled out under it in the language of the site. Last, below a hairline, under a 14px medium "AI assistant", comes the checkbox "Limit an AI assistant to some tools", which opens the tool checkboxes of the
+  "AI assistants" settings (`ToolChoices.svelte`), those of the links ticked and those of the administrator only for an
+  administrator key, indented behind a hairline; when the form is sent with none ticked, a red 12px line under the checkbox asks for a tool and the checkbox takes the focus. A tool the settings close
+  carries a 12px muted "(closed in the settings)" beside its label, said once beside the title of a group that is closed as a whole, and an amber 12px line counts the closed ones that are ticked.
 - **Link:** the title with the alternative "Back to the search" (administrator) or "Sign out" (creator)
   button on its right (12px label and 44px tall under 640px, so it stays beside the title), the title naming the slug ("Manage docs"); the name of the link, in view whatever the tab (`LinkIdentity.svelte`): the short link in 16px
   mono medium primary with its prefix in muted zinc, and the name of its server when the reader hosts it, wrapping between
@@ -1180,7 +1198,7 @@ asked the question, the next row or the title of the card.
   amber alert icon, the warning, "Cancel" and the alternative "Attach and delete its key" in red text.
 - **Overview:** a top-level card titled "Details": a `<dl>` of facts (the visits under a limit and what happens once it is reached, or no limit and "Visits over 12 months", the longest period the instance keeps, "..." while they load and "Not available" after a failure, the password, the expiration of the link
   and of its management key, the dates, then the UUID in mono small with an icon copy button), and the QR code of the results with its download
-  button, under a hairline. Only the UUID may break anywhere; a date wraps between words,
+  button, under a hairline. The UUID breaks after its hyphens; a date wraps between words,
   never at the colon of its time.
 - **State badges:** green "Active" or gray "Disabled", gray "Under review" for a reported link, primary "Trusted". A
   reported link never shows "Active", since its visitors cannot open it until the review, unless it is trusted and so
@@ -1202,8 +1220,9 @@ asked the question, the next row or the title of the card.
   deleted. Deleting stays an alternative button: red marks what the reader must fix, not a destructive action.
   Under the description, a status line that stays mounted says the outcome: the refusal of the API in red with an
   error icon, or a success ("The new slug of the link is k3x9qa.") in ink with a primary check icon.
-- **Trust:** a top-level card: a shield line once the link is trusted, a gray "Pending" badge with the date and the
-  reason quoted under a 1px start border while a request waits, otherwise the reason textarea with its counter and an
+- **Trust:** a top-level card: once the link is trusted, a shield line saying who vouched for it (its domain, an access key
+  or an administrator) under a description that states the effect for the visitors, a gray "Pending" badge with the
+  date and the reason quoted under a 1px start border while a request waits, otherwise the reason textarea with its counter and an
   alternative "Ask for trust" button with a shield icon. A locked form says why in its helper, with the
   date of the next request when the last one is more recent than the delay of the instance. The administrator, who would
   be asking themselves, reads one line on the state of the link instead of the form.
@@ -1303,9 +1322,9 @@ leave dialog. It is walked through as the shortener is, under the same step head
 "A new nest.", an ink title, its lead and the step indicator, here "1. Token", "2. Features", "3. Settings",
 "4. Key"), one top-level
 card a step.
-- **Token:** a card whose first band, closed by a hairline, holds a 14px muted line and the setup command in a
-  command line (`CommandLine.svelte`, also under the lost administrator key in the help): a zinc-50 mono 14px box (6px
-  corners, 1px border) as tall as its icon copy button beside it, taller when the command wraps; then the "Setup token" field in mono, its helper
+- **Token:** a card whose first band, closed by a hairline, holds a 14px muted line and the setup command, then the same command for a server in Docker, each in a
+  command line (`CommandLine.svelte`, also under the lost administrator key and the MCP address in the help): a zinc-50 mono 14px
+  box (6px corners, 1px border) as tall as its icon copy button beside it, taller when the command wraps or keeps its own line breaks, as a JSON configuration does; then the "Setup token" field in mono, its helper
   turning red with the refusal of the API; then a footer band with the glowing primary "Continue" and a forward
   arrow, its arrow turning into a spinner while the API checks the token; pressed on an empty field, it turns the field red.
 - **Features:** the rows of the "Features" section of the settings card, with every switch on by default, then a footer
@@ -1333,7 +1352,7 @@ zinc-500. The shortener gives its three steps, the setup page its four.
 A row of the options card (18px 20px, hairline between rows): the option title (16px medium, optional
 badge: primary "Recommended" on link management) and a one-line 14px muted
 description up to `max-w-reading` on the left, the switch on the right, labelled by the title. When on,
-its rules open 16px below as a 14px muted paragraph, then its fields, in a 16px-gap grid, so the reader weighs
+its rules follow the description, 6px below, as a 14px muted paragraph, and its fields open 16px lower, in a 16px-gap grid, so the reader weighs
 each option by its line before the fine print. "Link management" comes first and is on from the start, since it is the only option that cannot be
 added once the links exist. A dependent option (webhook, MQTT) is disabled and says why until the
 API option is on, and while the links join a key the reader already has.
@@ -1359,7 +1378,7 @@ are being created.
 The settings of the instance, shared by the setup page and the Settings tab: one top-level card (12px corners, zinc-200
 border, white, zinc-900 dark) of rows under hairlines, in five sections, each opened by a band (`<h3>`, 14px semibold
 ink on zinc-50, zinc-950 at 60% dark, 52px high at least, 20px on the sides): "Site" ("Website", "Legal notice", "Personal data", "Analytics"), "Protection"
-("Security level", "Anti-robot check", "Google Safe Browsing", "Address check", "Trusted domains", "Private API", "Rate limits",
+("Security level", "Anti-robot check", "Google Safe Browsing", "Address check", "Trusted domains", "Private API", "AI assistants", "Rate limits",
 "Link passwords", "Link limits"), "Links and keys" ("Link endings", "Reserved words", "Expiry limit", "Link webhooks and
 brokers", "Management keys", "Unvisited links", "Link visits"), "Reports" ("Report thresholds", "Trust requests") and "Mail
 and notifications" ("Mail server", "Operator webhook", "Operator MQTT broker"). The "Website", "Legal notice", "Personal data", "Security level", "Trusted
@@ -1376,13 +1395,17 @@ on the management page. The allowed origins, the
 reserved words, the trusted domains and the accepted HTTP codes are mono textareas, one item a line. A number is a mono
 number field, in pairs from 640px, whose helper says what it does then its range ("From 1 to 50."). A number out of it turns
 its field red once left ("Enter a whole number from 1 to 50."), and a save leads to the first one without asking the API. An option that is on
-or off within a row is a checkbox with its 12px helper under it. The MQTT quality of service and the masking of the logs are three radio cards each;
+or off within a row is a checkbox with its 12px helper under it, the box level with the first line of a label that wraps. The MQTT quality of service and the masking of the logs are three radio cards each;
 "Personal data" holds two declarations (Europe, GDPR), then the whole IP addresses and the masking, disabled under the GDPR with
 a 12px line saying why, as is the Do Not Track box of the analytics. Ticking the GDPR names under its box, in 14px ink, the other settings it
 has just changed, and unticking it before a save gives them back;
 "Google Safe Browsing" holds the API key, a 14px link to the guide of Google under its helper, a number field, then a
 checkbox with its helper; the signing secret shows only while the operator webhook goes to "My own endpoint"; the events
-of the operator are the event checkboxes plus "Link reported" and "Trust requested". The card shows one section at a time;
+of the operator are the event checkboxes plus "Link reported" and "Trust requested". "AI assistants" holds a "Read only" checkbox, another for the links
+created without the anti-robot check, its number a day once ticked, then a 14px medium line counting the open tools ("Open tools: 22 of 36"), amber 12px
+under it when none is, over an xs alternative "Show the tools". It unfolds two lists, "Link tools" and "Administration tools", each with a 12px helper under its legend, the second one a warning,
+each split into "Read", "Create and change" and "Keys and security" (`ToolChoices.svelte`): a 12px medium muted title over a hairline, a quiet "Tick all" or "Untick all" text button at
+its end, then the checkboxes in two columns from 640px. "Read only" disables the groups that write, which keep their ticks and lose their button, and unticks and disables the links created without the check. The card shows one section at a time;
 on the Settings tab the address names it (`?tab=settings&section=reports`), the first one aside.
 On the Settings tab a sixth section comes first, "Features": a 14px muted line, then one switch a row, each applied at
 once with "Saved." or the refusal under its line. The footer says "No changes to save." while "Save the settings" is
@@ -1392,9 +1415,10 @@ segmented control of the statistics period (`SegmentedChoice.svelte`), full widt
 below; once one differs from every level, none is chosen and a 14px muted "Custom values" sits beside the control. Those fields stay folded
 under the control (`FoldedValues.svelte`), except the two of "Link webhooks and brokers" and the ones of Google Safe Browsing: an xs alternative "Show the values" with a chevron opens them. In "Protection", "Restore the
 defaults" sits at the end of the folded values, and a row that is only a switch has none. They start
-open on custom values, and show without the button during a search or once the API refused one of them. The
+open on custom values, open by themselves when one of them gets an amber warning, and show without the button during a search or once the API refused one of them. While
+limits are to be checked, the footer of the card starts with their number in amber ("Limits to check: 1.") and an xs alternative "Show the first one", which leads to its field; it never blocks the save. The
 "Security level" row, first under "Protection", sets them all at once, over a 14px muted line on
-the chosen level. With no level chosen, a muted line names the rows away from "Normal" with their level ("Not at Normal: Report thresholds (Hardened), Rate limits (off).").
+the chosen level. With no level chosen, a muted line names the rows away from "Normal" with their level ("Differs from Normal: Report thresholds (Hardened), Rate limits (off).").
 Under 640px its index comes above it: the "Find a setting" search, then a select with its "Section" label on its left, that sticks under the header while the
 rows scroll. Its entries say "(to fix)" for a section holding a refused field and "(changed)" for one holding a change. Otherwise it sits beside it (13rem, sticky, once the form is 48rem wide) or above it: a "Find a setting" search, then the
 sections as 14px links with 8px corners, on several lines when the row is too narrow, the open one in medium ink on zinc-100 (zinc-800 in dark mode), one
@@ -1406,7 +1430,7 @@ that rarely goes with the encryption chosen says so in its helper. On the Settin
 address and an alternative "Send the test" button with a mail icon, disabled until the settings are saved, its helper
 telling the outcome, and "Link endings" with a mono "Ending to release" field and an alternative "Release" button, which asks once more in place, then applies
 at once as its helper says. There too, a row away from the defaults of a new instance ends with a quiet xs button without a border (`QUIET_BUTTON`),
-"Restore the defaults" with a refresh icon ("Clear these fields" with a close icon for the legal notice, whose defaults are empty), and the band of its section holds an xs alternative "Restore the defaults" ("Defaults" under 640px) on the right, left
+"Restore the defaults" with a refresh icon ("Clear these fields" with a close icon for the legal notice, whose defaults are empty), and the band of its section holds an xs alternative "Restore this section" on the right, left
 out during a search; both go once nothing is left to restore. A refusal without a field shows in the footer, in red with an error icon.
 
 #### Advanced Disclosure
@@ -1542,7 +1566,8 @@ outside stays. Closing or reloading the tab opens the dialog of the browser, onl
 `KeyRotationAlert.svelte`, a Flowbite `Alert` in the colours of the secrets alert: a warning icon, a bold title
 giving the date, one line saying what happens to an expired key, then an alternative button with a key icon
 (full width under 640px). The button gives way to a question naming the number of links of the key, which takes the
-focus, "Cancel" and "Replace the key". A key already expired is replaced at once, since nothing works with it. A link shows it on two tabs only: whole on "Overview", compact on "Key", with the title and a small
+focus, "Cancel" and "Replace the key". On a link that accepts no change, disabled or reported, a medium line says why and the button
+is disabled. A key already expired is replaced at once, since nothing works with it. A link shows it on two tabs only: whole on "Overview", compact on "Key", with the title and a small
 button on one row and no text. On every tab, the "Key" one carries a 14px amber warning icon meanwhile. A refusal of the API shows under the text in red with an error icon.
 
 #### Icons

@@ -93,8 +93,8 @@ final readonly class ReviewReportService
     }
 
     /**
-     * Accepts or rejects a pending report. An accepted report disables its link; a rejected one releases it
-     *  once the reports still pending no longer lock it (see Link::$reported), and `trusted` then makes it skip the
+     * Accepts or rejects a pending report. An accepted report disables its link; a rejected one releases it once the
+     *  reports still pending no longer lock it (see LinkModeration::$reported), and `trusted` then makes it skip the
      *  warning page. Visitors can still report a trusted link, since its page may change after the review.
      * The reporter who left an email address receives the outcome from the worker, queued once the response is sent
      *  or once the console command ends (see ReportOutcomeNotifier). The link sends `link.report_reviewed`
@@ -108,7 +108,7 @@ final readonly class ReviewReportService
         $this->checkPending($report);
 
         $link = $report->link;
-        $wasTrusted = $link->trusted;
+        $wasTrusted = $link->trust->granted;
 
         ReportFactory::review($report, $this->getReviewStatus($status), $trusted);
 
@@ -120,7 +120,7 @@ final readonly class ReviewReportService
             'status' => $report->status->value
         ]);
 
-        if (!$wasTrusted && $link->trusted) {
+        if (!$wasTrusted && $link->trust->granted) {
             $this->publisher->notify(LinkEvent::Trusted, $link);
         }
 

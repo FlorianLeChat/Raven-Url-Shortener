@@ -7,6 +7,7 @@ namespace App\Infrastructure\Persistence\Fixture;
 use DateTimeImmutable;
 use Symfony\Component\Uid\Uuid;
 use App\Domain\Link\Entity\Link;
+use App\Domain\Link\Enum\TrustSource;
 use Doctrine\Persistence\ObjectManager;
 use Doctrine\Bundle\FixturesBundle\Fixture;
 
@@ -63,7 +64,7 @@ final class LinkFixture extends Fixture
         $link->url = 'https://www.youtube.com/watch?v=VQRLujxTm3c';
         $link->slug = 'test3';
         $link->visitedAt = new DateTimeImmutable();
-        $link->reported = true;
+        $link->moderation->reported = true;
 
         $this->addReference("link3", $link);
 
@@ -80,7 +81,7 @@ final class LinkFixture extends Fixture
         $link = new Link(new Uuid('0196cb17-b0f8-7e9c-b381-ef17aa05f3d6'));
         $link->url = 'https://www.youtube.com/watch?v=HkJNRcQDE08';
         $link->slug = 'test4';
-        $link->trusted = true;
+        $link->trust->grant(TrustSource::Domain);
         $link->visitedAt = new DateTimeImmutable();
 
         return $link;

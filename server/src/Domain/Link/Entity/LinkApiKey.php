@@ -118,8 +118,16 @@ class LinkApiKey
     #[Assert\Length(max: 100)]
     #[Assert\NotBlank(allowNull: true, normalizer: 'trim')]
     #[Assert\NoSuspiciousCharacters]
-    #[DeliverableEmail]
+    #[DeliverableEmail(changeFlag: 'isReminderChanged')]
     public ?string $reminderEmail = null;
+
+    /**
+     * Set, never persisted, when this request changed the reminder address: its domain is then looked up before the
+     *  link is saved.
+     *
+     * @author Claude
+     */
+    public bool $isReminderChanged = false;
 
     /**
      * Language of the request that set the address, the language of its emails.

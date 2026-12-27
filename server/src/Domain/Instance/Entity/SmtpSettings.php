@@ -6,6 +6,7 @@ namespace App\Domain\Instance\Entity;
 
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use App\Domain\Instance\Enum\SmtpTls;
 use Symfony\Component\Validator\Constraints as Assert;
 use App\Infrastructure\Persistence\Type\EncryptedStringType;
 
@@ -32,13 +33,12 @@ final class SmtpSettings
     public int $port = 587;
 
     /**
-     * Whether the connection is encrypted from its first byte (implicit TLS, usually on port 465) rather than upgraded
-     *  with STARTTLS when the server offers it. Symfony Mailer opens port 465 in TLS either way.
+     * How the connection is encrypted. Symfony Mailer opens port 465 in TLS whatever the choice.
      *
      * @author Claude
      */
-    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
-    public bool $implicitTls = false;
+    #[ORM\Column(type: Types::STRING, length: 10, enumType: SmtpTls::class, options: ['default' => 'explicit'])]
+    public SmtpTls $tls = SmtpTls::Explicit;
 
     #[ORM\Column(type: Types::STRING, length: 255, options: ['default' => ''])]
     #[Assert\Length(max: 255)]

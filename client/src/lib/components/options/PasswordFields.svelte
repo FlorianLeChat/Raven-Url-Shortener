@@ -37,7 +37,7 @@
             aria-describedby="password-help"
         >
             {#snippet right()}
-                <PasswordReveal bind:shown={showPassword} />
+                <PasswordReveal bind:shown={showPassword} field={m.common_password()} />
             {/snippet}
         </Input>
 
@@ -60,7 +60,7 @@
             aria-describedby={isMismatch ? "password-mismatch" : undefined}
         >
             {#snippet right()}
-                <PasswordReveal bind:shown={showPassword} />
+                <PasswordReveal bind:shown={showPassword} field={m.options_password_confirmation()} />
             {/snippet}
         </Input>
 

@@ -24,11 +24,11 @@
     } );
 </script>
 
-<div class="grid gap-1">
+<div class="grid gap-1 max-sm:gap-0">
     <Checkbox
         id={CONSENT_ID}
         class="mt-0.5 shrink-0"
-        classes={{ div: "min-h-6 items-start font-normal text-zinc-950 dark:text-zinc-50" }}
+        classes={{ div: "min-h-6 items-start max-sm:min-h-11 max-sm:py-2.5 font-normal text-zinc-950 dark:text-zinc-50" }}
         aria-describedby={documentsId}
         bind:checked={() => consent.accepted, ( accepted ) => consent.set( accepted )}
     >
@@ -44,7 +44,7 @@
         {/if}
     </Checkbox>
 
-    <ul id={documentsId} class="flex flex-wrap gap-x-3 ps-6 text-xs max-sm:-mt-3 max-sm:gap-x-0 max-sm:ps-4">
+    <ul id={documentsId} class="flex flex-wrap gap-x-3 ps-6 text-xs max-sm:gap-x-0 max-sm:ps-4">
         {#each LEGAL_DOCUMENTS as document ( document.path )}
             <li>
                 <A class="inline-flex min-h-11 items-center text-primary-700 max-sm:px-2 sm:min-h-6 dark:text-primary-400" href={document.path}>

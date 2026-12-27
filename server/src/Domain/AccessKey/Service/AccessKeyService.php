@@ -9,9 +9,10 @@ use App\Domain\Shared\SecretKey;
 use App\Domain\Shared\ExpirationDate;
 use App\Domain\Shared\ValidationFailed;
 use App\Domain\AccessKey\Entity\AccessKey;
-use App\Domain\AccessKey\Port\AccessKeyRepository;
-use App\Domain\AccessKey\Factory\AccessKeyFactory;
 use App\Domain\AccessKey\Exception\AccessKeyInUse;
+use App\Domain\AccessKey\Factory\AccessKeyFactory;
+use App\Domain\AccessKey\Port\AccessKeyRepository;
+use App\Domain\AccessKey\Exception\AccessKeyExpired;
 use App\Domain\AccessKey\Exception\AccessKeyCacheStale;
 use App\Domain\AccessKey\Port\AccessKeyCacheInvalidator;
 use App\Domain\AccessKey\Exception\AccessKeyAlreadyRevoked;
@@ -38,6 +39,7 @@ final readonly class AccessKeyService
      * @param list<string> $capabilities
      * @param list<string> $allowedOrigins
      * @param string $expiration Any date understood by PHP, empty when the key never expires.
+     * @param list<string> $assistantTools Tools the key is limited to on the MCP server, empty for no limit.
      * @throws ValidationFailed When a value breaks a constraint of AccessKey, or the date cannot be parsed.
      * @throws AccessKeyCacheStale When the key is saved but the cache could not drop the origins it held.
      * @throws RandomException
@@ -46,11 +48,12 @@ final readonly class AccessKeyService
         string $name,
         array $capabilities,
         array $allowedOrigins,
-        string $expiration
+        string $expiration,
+        array $assistantTools = []
     ): AccessKey {
         $expiresAt = ExpirationDate::parse($expiration);
 
-        $accessKey = AccessKeyFactory::create($name, $capabilities, $allowedOrigins, $expiresAt);
+        $accessKey = AccessKeyFactory::create($name, $capabilities, $allowedOrigins, $expiresAt, $assistantTools);
 
         ValidationFailed::throwOnViolations($this->validator->validate($accessKey));
 
@@ -98,6 +101,8 @@ final readonly class AccessKeyService
     /**
      * Revokes the key: the requests sending it are refused from then on, its cached entry included,
      *  and it stays listed.
+     * A key already revoked is refused once its cached entry is dropped again, so a revocation whose cache could not
+     *  be cleared is completed by a second call.
      * @param string $presentedKey Clear key the request sends, empty for the console.
      * @throws AccessKeyAlreadyRevoked When the key has already been revoked.
      * @throws AccessKeyInUse When the key is the one the request sends.
@@ -105,7 +110,12 @@ final readonly class AccessKeyService
      */
     public function revokeAccessKey(AccessKey $accessKey, string $presentedKey = ''): AccessKey
     {
-        self::checkNotRevoked($accessKey);
+        if ($accessKey->revokedAt !== null) {
+            $this->cacheInvalidator->forget($accessKey);
+
+            throw new AccessKeyAlreadyRevoked();
+        }
+
         self::checkNotInUse($accessKey, $presentedKey);
 
         AccessKeyFactory::revoke($accessKey);
@@ -117,7 +127,7 @@ final readonly class AccessKeyService
     }
 
     /**
-     * Replaces a key whose value leaked: a new key gets its name, capabilities and origins, and the key is revoked.
+     * Replaces a key whose value leaked: a new key gets its name, capabilities, origins and tools, and the key is revoked.
      *  Called by the console (see AccessKeyCommand). The returned key holds its clear value, never disclosed again.
      *
      * @param string|null $expiration Any date understood by PHP, empty when the new key never expires,
@@ -136,7 +146,8 @@ final readonly class AccessKeyService
             $accessKey->name,
             $accessKey->capabilities,
             $accessKey->allowedOrigins,
-            $expiresAt
+            $expiresAt,
+            $accessKey->assistantTools
         );
 
         ValidationFailed::throwOnViolations($this->validator->validate($newKey));
@@ -148,15 +159,17 @@ final readonly class AccessKeyService
     }
 
     /**
-     * Changes the capabilities, the origins or the expiration date of a key, keeping its value.
+     * Changes the capabilities, the origins, the expiration date or the tools of a key, keeping its value.
      *  Called by the console (see AccessKeyCommand) and the API (see UpdateAccessKeyAction). A null value leaves its
-     *  field as it is.
+     *  field as it is. An expired key is left as it is: a new one replaces it.
      *
      * @param list<string>|null $capabilities
      * @param list<string>|null $allowedOrigins
      * @param string|null $expiration Any date understood by PHP, empty when the key never expires.
      * @param string $presentedKey Clear key the request sends, empty for the console.
+     * @param list<string>|null $assistantTools Tools the key is limited to on the MCP server, empty for no limit.
      * @throws AccessKeyAlreadyRevoked When the key has already been revoked.
+     * @throws AccessKeyExpired When the key has expired.
      * @throws AccessKeyInUse When the key is the one the request sends.
      * @throws ValidationFailed When a value breaks a constraint of AccessKey, or the date cannot be parsed.
      * @throws AccessKeyCacheStale When the change is saved but the cache may still hold the former state of the key.
@@ -166,12 +179,19 @@ final readonly class AccessKeyService
         ?array $capabilities,
         ?array $allowedOrigins,
         ?string $expiration,
-        string $presentedKey = ''
+        string $presentedKey = '',
+        ?array $assistantTools = null
     ): AccessKey {
         self::checkNotRevoked($accessKey);
+
+        if (!$accessKey->isActive()) {
+            throw new AccessKeyExpired();
+        }
+
         self::checkNotInUse($accessKey, $presentedKey);
 
         $accessKey->capabilities = $capabilities ?? $accessKey->capabilities;
+        $accessKey->assistantTools = $assistantTools ?? $accessKey->assistantTools;
         $accessKey->allowedOrigins = AccessKeyFactory::normalizeOrigins($allowedOrigins ?? $accessKey->allowedOrigins);
         $accessKey->expiresAt = $expiration !== null ? ExpirationDate::parse($expiration) : $accessKey->expiresAt;
 

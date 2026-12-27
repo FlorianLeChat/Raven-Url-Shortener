@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Mock;
 
 use PhpMqtt\Client\MqttClient;
+use PhpMqtt\Client\Contracts\Repository;
 use App\Infrastructure\Messaging\MqttClientFactory;
 
 /**
@@ -18,10 +19,18 @@ final class MqttClientSpyFactory extends MqttClientFactory
      */
     public array $clients = [];
 
-    public function create(string $host, int $port): MqttClient
+    /**
+     * @var array<int, string|null> Address each client was told to connect to, in the order of the clients.
+     *
+     * @author Claude
+     */
+    public array $addresses = [];
+
+    public function create(string $host, int $port, Repository $repository, ?string $address = null): MqttClient
     {
-        $client = new MqttClientSpy($host, $port);
+        $client = new MqttClientSpy($host, $port, $repository);
         $this->clients[] = $client;
+        $this->addresses[] = $address;
 
         return $client;
     }

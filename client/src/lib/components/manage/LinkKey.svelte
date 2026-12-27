@@ -133,13 +133,15 @@
     };
 
     /**
-     * Reads the page again after a failure, and moves the focus to the title of the card, since the button is gone.
+     * Reads a page the reader asked for, by its number or again after a failure, then moves the focus to the title of the
+     * card, above its first link.
      *
+     * @param pageNumber Page to read, from 1.
      * @author Claude
      */
-    const retry = async (): Promise<void> =>
+    const turn = async ( pageNumber: number ): Promise<void> =>
     {
-        await load( results?.page ?? 1 );
+        await load( pageNumber );
         title?.focus();
     };
 
@@ -155,7 +157,7 @@
         aria-labelledby={titleId}
         aria-busy={loading}
     >
-        <div class="border-b border-zinc-200 px-4 py-3 dark:border-zinc-800" tabindex="-1" bind:this={title}>
+        <div class="scroll-mt-24 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800" tabindex="-1" bind:this={title}>
             <Heading class="text-base font-semibold text-zinc-950 dark:text-zinc-50" tag="h2" id={titleId}>
                 {m.manage_key_links_title()}
             </Heading>
@@ -178,7 +180,7 @@
                     class="min-h-11 sm:min-h-0"
                     size="xs"
                     color="alternative"
-                    onclick={retry}
+                    onclick={() => void turn( results?.page ?? 1 )}
                 >
                     {m.common_retry()}
                 </Button>
@@ -199,7 +201,7 @@
                 {/each}
             </ul>
 
-            <PageFooter {results} disabled={loading} onturn={( pageNumber ) => void load( pageNumber )} />
+            <PageFooter {results} disabled={loading} onturn={turn} />
         {:else}
             <P class="flex items-center gap-2 px-4 py-6 text-sm text-zinc-600 dark:text-zinc-400" role="status">
                 <Spinner size="4" color="gray" />

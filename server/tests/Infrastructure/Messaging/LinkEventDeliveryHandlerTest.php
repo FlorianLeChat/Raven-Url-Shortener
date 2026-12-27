@@ -283,4 +283,43 @@ final class LinkEventDeliveryHandlerTest extends KernelTestCase
         self::assertSame([], self::getWebhookRequests(self::LINK_WEBHOOK));
         self::assertSame([], self::getMqttTopics(self::LINK_BROKER));
     }
+
+    public function testOperatorDeliveryTimeBudget(): void
+    {
+        $kernel = self::bootKernel();
+
+        self::loadFixtures($kernel->getProjectDir());
+
+        $link = self::getContainer()->get(EntityManagerInterface::class)
+            ->getRepository(Link::class)
+            ->findOneBy(['slug' => 'test1']);
+        $message = LinkEventMessage::create(LinkEvent::Visited, $link, 'test', '1.4.0');
+
+        /** @var LinkDestinationGuard $guard */
+        $guard = self::getContainer()->get(LinkDestinationGuard::class);
+        $guard->spendDeliveryTime(LinkEventDeliveryHandler::OPERATOR_WEBHOOK, 9_999);
+
+        /** @var MessageBusInterface $bus */
+        $bus = self::getContainer()->get(MessageBusInterface::class);
+        $runner = self::getContainer()->get(MessengerWorkerRunner::class);
+        $bus->dispatch(new DeliverLinkEvent(null, $message));
+        $runner->consume();
+
+        self::assertCount(1, self::getWebhookRequests(self::OPERATOR_WEBHOOK));
+        self::assertTrue($guard->hasDeliveryTime(LinkEventDeliveryHandler::OPERATOR_WEBHOOK));
+
+        $failingUrl = 'https://' . HttpClientResponseFactory::NOT_FOUND_HOST . '/operator';
+
+        self::changeSettings(static function (InstanceSettings $settings) use ($failingUrl): void {
+            $settings->operatorWebhook->url = $failingUrl;
+        });
+
+        $bus->dispatch(new DeliverLinkEvent(null, $message));
+        $bus->dispatch(new PublishLinkEvents(null, [$message]));
+        $runner->consume();
+
+        self::assertCount(1, self::getWebhookRequests($failingUrl));
+        self::assertFalse($guard->hasDeliveryTime(LinkEventDeliveryHandler::OPERATOR_WEBHOOK));
+        self::assertCount(1, self::getMqttTopics());
+    }
 }

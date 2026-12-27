@@ -29,4 +29,13 @@ interface OutboundCheckLimiter
      * @author Claude
      */
     public function consumeDestination(): void;
+
+    /**
+     * Counts the DNS lookup of the domain of an email address against the client of the request, before it is sent,
+     *  with the webhooks and the MQTT brokers. The administrator and the console are not counted.
+     * @throws TooManyOutboundChecks When the client has none left, with the seconds until the next one.
+     *
+     * @author Claude
+     */
+    public function consumeEmailDomain(): void;
 }

@@ -74,7 +74,7 @@
         <Input id={searchId} type="search" bind:value={query} placeholder={m.settings_search_placeholder()} autocomplete="off" />
     </div>
 
-    <div class="sticky top-14 z-10 -mx-4 -my-2 flex items-center gap-3 bg-white px-4 py-2 *:last:min-w-0 *:last:flex-1 sm:hidden dark:bg-zinc-950">
+    <div class="sticky top-14 z-10 -mx-4 -my-2 flex flex-wrap items-center gap-x-3 gap-y-1 bg-white px-4 py-2 *:last:min-w-0 *:last:flex-1 *:last:basis-40 sm:hidden dark:bg-zinc-950">
         <Label class="shrink-0" for={sectionId}>{m.settings_section()}</Label>
 
         <Select

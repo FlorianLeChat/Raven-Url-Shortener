@@ -97,7 +97,7 @@
             aria-describedby={keepsCredentials ? "mqtt-credentials-help" : undefined}
         >
             {#snippet right()}
-                <PasswordReveal bind:shown />
+                <PasswordReveal bind:shown field={m.options_mqtt_password()} />
             {/snippet}
         </Input>
     </div>
@@ -107,4 +107,4 @@
     {/if}
 </div>
 
-<EventChoices bind:selected={events} />
+<EventChoices bind:selected={events} channel={m.options_mqtt_title()} />

@@ -66,8 +66,8 @@ final readonly class LinkCheck
      * @return string URL the target URL redirects to, the target URL itself without a redirection or without a request.
      * @throws ValidationFailed When at least one constraint fails, with every violation by field.
      * @throws SelfReferencingUrl When the target URL leads to the website or the API of the shortener.
-     * @throws RateLimited When the client has used its requests of the day to target URLs, or its checks of the day with
-     *  Google Safe Browsing.
+     * @throws RateLimited When the client has used its requests of the day to target URLs, its lookups of the day for a
+     *  reminder address, or its checks of the day with Google Safe Browsing.
      * @throws UnreachableUrl When the target URL does not answer.
      * @throws UnsafeUrl When Google Safe Browsing suspects the target URL.
      * @throws ThreatCheckUnavailable When the target URL could not be checked and the instance refuses it then.
@@ -115,19 +115,33 @@ final readonly class LinkCheck
     }
 
     /**
-     * Checks a changed link (see check()), and counts a new target URL as a new link (see NewLinkCount): a single
-     *  link changed at will could otherwise use up the links of a site, or serve one page after another.
-     * @param string $previousUrl URL of the link before the change.
-     * @throws DomainException When the link is refused.
+     * Refuses a change before any work on the link once the client has used its links of the day, such as the hash of a
+     *  password or a request to the target URL.
+     * @throws DomainException When the client has none left.
      *
      * @author Claude
      */
-    public function checkChange(Caller $caller, Link $link, string $previousUrl): void
+    public function ensureChangeLeft(Caller $caller): void
     {
-        $finalUrl = $this->check($caller, $link, $previousUrl);
+        $this->newLinkCount->checkChange($caller);
+    }
 
+    /**
+     * Counts a change against the client (see NewLinkCount), right before the link is saved so a refused one costs
+     *  nothing, and a new target URL as a new link: a single link changed at will could otherwise use up the links of a
+     *  site, serve one page after another, or use up every name, since a former slug is retired for good.
+     * @param string $previousUrl URL of the link before the change.
+     * @param string $finalUrl URL the target URL leads to (see check()).
+     * @throws DomainException When the client or the site has none left.
+     *
+     * @author Claude
+     */
+    public function countChange(Caller $caller, Link $link, string $previousUrl, string $finalUrl): void
+    {
         if ($link->url !== $previousUrl) {
             $this->newLinkCount->consume($caller, $link, $finalUrl);
+        } else {
+            $this->newLinkCount->consumeChange($caller);
         }
     }
 

@@ -68,6 +68,12 @@ final class AccessKeyCommand extends Command
                 'Browser origin allowed with the private_api capability'
             )
             ->addOption(
+                'tool',
+                null,
+                InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY,
+                'Tool of the MCP server the key is limited to, such as get_link; empty, the limit is lifted'
+            )
+            ->addOption(
                 'expiration',
                 null,
                 InputOption::VALUE_REQUIRED,
@@ -93,6 +99,20 @@ final class AccessKeyCommand extends Command
         $values = is_array($values) ? array_values(array_filter($values, 'is_string')) : [];
 
         return $values !== [] ? $values : null;
+    }
+
+    /**
+     * Reads the tools the key is limited to, null when the option is not given. An empty value lifts the limit.
+     *
+     * @return list<string>|null
+     *
+     * @author Claude
+     */
+    private function getTools(InputInterface $input): ?array
+    {
+        $tools = $this->getListOption($input, 'tool');
+
+        return $tools === [''] ? [] : $tools;
     }
 
     /**
@@ -163,7 +183,8 @@ final class AccessKeyCommand extends Command
                 $this->getString($input->getArgument('target')) ?? '',
                 $this->getListOption($input, 'capability') ?? [],
                 $this->getListOption($input, 'origin') ?? [],
-                $this->getString($input->getOption('expiration')) ?? ''
+                $this->getString($input->getOption('expiration')) ?? '',
+                $this->getTools($input) ?? []
             );
 
             $this->printNewKey($io, $accessKey, 'created');
@@ -193,12 +214,13 @@ final class AccessKeyCommand extends Command
             $accessKey->name,
             implode(', ', $accessKey->capabilities),
             implode(', ', $accessKey->allowedOrigins),
+            $accessKey->assistantTools !== [] ? implode(', ', $accessKey->assistantTools) : 'all',
             $accessKey->isActive() ? 'yes' : 'no',
             $accessKey->expiresAt?->format(self::DATE_FORMAT) ?? 'never',
             $accessKey->revokedAt?->format(self::DATE_FORMAT) ?? '-'
         ], $accessKeys);
 
-        $io->table(['Id', 'Name', 'Capabilities', 'Origins', 'Active', 'Expires', 'Revoked'], $rows);
+        $io->table(['Id', 'Name', 'Capabilities', 'Origins', 'Tools', 'Active', 'Expires', 'Revoked'], $rows);
 
         return Command::SUCCESS;
     }
@@ -230,7 +252,15 @@ final class AccessKeyCommand extends Command
                 $capabilities = $this->getListOption($input, 'capability');
                 $origins = $this->getListOption($input, 'origin');
 
-                $this->service->updateAccessKey($accessKey, $capabilities, $origins, $expiration);
+                $tools = $this->getTools($input);
+
+                $this->service->updateAccessKey(
+                    $accessKey,
+                    $capabilities,
+                    $origins,
+                    $expiration,
+                    assistantTools: $tools
+                );
                 $io->success(sprintf('Access key "%s" updated.', $accessKey->name));
             },
             default => function () use ($io, $accessKey): void {

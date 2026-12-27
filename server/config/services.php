@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
 use App\Infrastructure\Deployment;
+use App\Infrastructure\Mcp\McpServer;
 use App\Responder\InstanceResponder;
-use Monolog\Formatter\LineFormatter;
 use App\Tests\Mock\DnsRecordResolver;
 use App\Responder\ServerIndexResponder;
 use App\Tests\Mock\MqttClientSpyFactory;
@@ -15,6 +15,7 @@ use App\Infrastructure\Security\RateLimit;
 use App\Infrastructure\Http\OriginListener;
 use App\Infrastructure\Mailer\EmailRenderer;
 use App\Infrastructure\Http\LimiterListener;
+use App\Infrastructure\Logging\LoggedRequest;
 use App\Tests\Mock\HttpClientResponseFactory;
 use App\Infrastructure\Http\AccessKeyListener;
 use App\Infrastructure\Http\ExceptionListener;
@@ -22,6 +23,7 @@ use App\Infrastructure\Messaging\WebhookSender;
 use App\Infrastructure\Http\AdminRouteListener;
 use App\Infrastructure\Security\CaptchaVerifier;
 use App\Infrastructure\Http\AdminApiKeyListener;
+use App\Infrastructure\Logging\LogLineFormatter;
 use App\Infrastructure\Mailer\ReportReviewMailer;
 use App\Infrastructure\Mailer\ReminderEmailMailer;
 use App\Infrastructure\Security\LinkPasswordGuard;
@@ -38,6 +40,7 @@ use App\Infrastructure\Http\CachedThreatCheckCircuit;
 use App\Infrastructure\Console\Command\LinkThreatScan;
 use App\Infrastructure\Messaging\LinkDestinationGuard;
 use App\Infrastructure\Mailer\SettingsTransportFactory;
+use App\Infrastructure\Security\RateLimiterLockFactory;
 use Symfony\Component\RateLimiter\Storage\CacheStorage;
 use App\Infrastructure\Mailer\ReminderConfirmationBatch;
 use App\Infrastructure\Console\Command\UserReportSummary;
@@ -46,7 +49,6 @@ use App\Infrastructure\Security\ClientLinkCreationLimiter;
 use Egulias\EmailValidator\Validation\DNSGetRecordWrapper;
 use App\Infrastructure\Security\SettingsRateLimiterFactory;
 use App\Infrastructure\Console\Command\TrustRequestSummary;
-use App\Infrastructure\Console\Command\FailedMessageCleanup;
 use App\Infrastructure\Messaging\EncryptedMessageSerializer;
 use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 use Doctrine\DBAL\Driver\AbstractSQLiteDriver\Middleware\EnableForeignKeys;
@@ -71,9 +73,6 @@ return static function (ContainerConfigurator $container): void {
 
     $services->load('App\\', '../src/')
         ->exclude($excludes);
-
-    $services->set(FailedMessageCleanup::class)
-        ->arg('$failedTransport', service('messenger.transport.failed'));
 
     $services->set(StatusCommand::class)
         ->arg('$failedTransport', service('messenger.transport.failed'));
@@ -127,7 +126,7 @@ return static function (ContainerConfigurator $container): void {
         $services->set('limiter.' . $rateLimit->value, SettingsRateLimiterFactory::class)
             ->arg('$rateLimit', $rateLimit)
             ->arg('$storage', service($storage))
-            ->arg('$lockFactory', service('lock.rate_limiter.factory'));
+            ->arg('$lockFactory', service(RateLimiterLockFactory::class));
     }
 
     $services->set(LinkDestinationGuard::class)
@@ -143,7 +142,8 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set(ClientLinkCreationLimiter::class)
         ->arg('$linkCreationLimiter', service('limiter.' . RateLimit::LinkCreation->value))
-        ->arg('$linkBlockLimiter', service('limiter.' . RateLimit::LinkCreationBlock->value));
+        ->arg('$linkBlockLimiter', service('limiter.' . RateLimit::LinkCreationBlock->value))
+        ->arg('$assistantLinkLimiter', service('limiter.' . RateLimit::AssistantLink->value));
 
     $services->set(ClientReportLimiter::class)
         ->arg('$linkReportLimiter', service('limiter.' . RateLimit::LinkReport->value));
@@ -179,18 +179,20 @@ return static function (ContainerConfigurator $container): void {
     $services->set(CaptchaVerifier::class)
         ->arg('$lockFactory', service('lock.captcha.factory'));
 
-    $services->set('monolog.formatter.raven_line', LineFormatter::class)
+    $services->set('monolog.formatter.raven_line', LogLineFormatter::class)
         ->args([
+            service(LoggedRequest::class),
             "[%%datetime%%][%%channel%%][%%level_name%%] - %%message%% - %%context%% - %%extra%%\n",
-            'Y-m-d H:i:s.v P',
-            true,
-            true
+            'Y-m-d H:i:s.v P'
         ]);
 
     $services->set(Deployment::class)
         ->args(['%env(string:ENVIRONMENT)%', '%env(string:VERSION)%']);
 
     $services->set(ServerIndexResponder::class)
+        ->bind('string $version', '%env(string:VERSION)%');
+
+    $services->set(McpServer::class)
         ->bind('string $version', '%env(string:VERSION)%');
 
     $services->set(InstanceResponder::class)
@@ -217,7 +219,8 @@ return static function (ContainerConfigurator $container): void {
         $services->set(MqttClientFactory::class, MqttClientSpyFactory::class)->public();
         $services->set(MessengerWorkerRunner::class)
             ->public()
-            ->arg('$transport', service('messenger.transport.async'));
+            ->arg('$emails', service('messenger.transport.emails'))
+            ->arg('$deliveries', service('messenger.transport.async'));
 
         // SQLite leaves the foreign keys unchecked unless asked: without this
         //  middleware, the `ON DELETE CASCADE` of PostgreSQL goes untested.

@@ -79,7 +79,7 @@
     </div>
 
     <div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 max-sm:w-full max-sm:justify-between">
-        <A class="gap-1 py-0.5 text-sm max-sm:min-h-11" href={resolve( `/help#${ ADMIN_HELP_ID }` )} target="_blank">
+        <A class="gap-1 py-0.5 text-sm text-primary-700 dark:text-primary-400 max-sm:min-h-11" href={resolve( `/help#${ ADMIN_HELP_ID }` )} target="_blank">
             {m.manage_admin_help()}
             <NewTabMark />
         </A>
@@ -97,7 +97,7 @@
 <IssuedKeys />
 
 <Tabs
-    class="mt-6 max-sm:mt-2 max-sm:justify-between max-sm:space-x-0 max-sm:[&_button]:px-1!"
+    class="mt-6 max-sm:mt-2 max-sm:justify-between max-sm:space-x-0 max-sm:[&_button]:min-w-11 max-sm:[&_button]:px-1!"
     tabStyle="underline"
     selected={manager.adminTab}
     classes={{ active: "dark:bg-transparent", content: "mt-6 min-h-dvh bg-transparent p-0 dark:bg-transparent" }}

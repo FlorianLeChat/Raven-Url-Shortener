@@ -50,7 +50,7 @@
         </P>
     </div>
 
-    <div class="flex flex-wrap gap-2 max-sm:flex-col-reverse sm:justify-end">
+    <div class="flex flex-wrap gap-2 max-sm:flex-col sm:justify-end">
         <Button color="alternative" disabled={sending} onclick={oncancel}>{m.common_cancel()}</Button>
 
         <Button class={`gap-2 ${ DANGER_BUTTON }`} color="alternative" disabled={sending} onclick={onconfirm}>

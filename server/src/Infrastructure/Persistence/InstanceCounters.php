@@ -65,8 +65,8 @@ final readonly class InstanceCounters implements InstanceCensus
         return [
             'total' => $this->count(Link::class, Criteria::create(true)),
             'disabled' => $this->countLinks('enabled', false),
-            'reported' => $this->countLinks('reported', true),
-            'trusted' => $this->countLinks('trusted', true)
+            'reported' => $this->countLinks('moderation.reported', true),
+            'trusted' => $this->countLinks('trust.granted', true)
         ];
     }
 

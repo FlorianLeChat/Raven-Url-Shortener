@@ -7,6 +7,7 @@ namespace App\Responder;
 use App\Domain\Statistics\ValueObject\Period;
 use App\Domain\Statistics\ValueObject\TopLink;
 use Symfony\Component\HttpFoundation\Response;
+use App\Domain\Statistics\ValueObject\LinkRanking;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use App\Domain\Statistics\ValueObject\VisitSummary;
 use App\Domain\Statistics\ValueObject\InstanceSummary;
@@ -83,16 +84,35 @@ final readonly class StatisticsResponder
     }
 
     /**
+     * Describes a link of a ranking, with its visits.
+     *
+     * @return array{id: string, slug: string, visits: int}
+     *
+     * @author Claude
+     */
+    private static function normalizeTopLink(TopLink $link): array
+    {
+        return ['id' => $link->id->toRfc4122(), 'slug' => $link->slug, 'visits' => $link->visits];
+    }
+
+    /**
+     * Answers the most visited links of a management key.
+     *
+     * @author Claude
+     */
+    public function ranking(LinkRanking $ranking): JsonResponse
+    {
+        return new JsonResponse([
+            'period' => self::normalizePeriod($ranking->period),
+            'items' => array_map(self::normalizeTopLink(...), $ranking->links)
+        ], Response::HTTP_OK);
+    }
+
+    /**
      * Answers the statistics of the instance.
      */
     public function instance(InstanceSummary $summary): JsonResponse
     {
-        $topLink = static fn (TopLink $link): array => [
-            'id' => $link->id->toRfc4122(),
-            'slug' => $link->slug,
-            'visits' => $link->visits
-        ];
-
         return new JsonResponse([
             'period' => self::normalizePeriod($summary->visits->period),
             'links' => $summary->links + [
@@ -104,7 +124,7 @@ final readonly class StatisticsResponder
                 'trustRequests' => $summary->pendingTrustRequests
             ],
             'visits' => self::normalizeVisits($summary->visits),
-            'topLinks' => array_map($topLink, $summary->topLinks)
+            'topLinks' => array_map(self::normalizeTopLink(...), $summary->topLinks)
         ], Response::HTTP_OK);
     }
 }
