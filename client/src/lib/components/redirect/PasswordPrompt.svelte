@@ -1,7 +1,8 @@
 <script lang="ts">
     /**
      * Password of a protected link, asked before the API tells where it leads. The message of a refused password
-     * comes from the API, already translated: a wrong password and the lock after too many of them read differently.
+     * comes from the API, already translated: a wrong password and the lock after too many of them read differently. A
+     * refusal gives the focus back to the field.
      * A link kept on another server says so first, since the password goes there. A note beside the form, under it on a
      * narrow screen, tells a visitor without the password whom to ask.
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<form>`.
@@ -17,6 +18,7 @@
     import Helper from "flowbite-svelte/Helper.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
+    import { focusAfterUpdate } from "#lib/utils/browser.js";
     import SideNote from "#lib/components/ui/SideNote.svelte";
     import PageTitle from "#lib/components/ui/PageTitle.svelte";
     import PasswordReveal from "#lib/components/ui/PasswordReveal.svelte";
@@ -56,6 +58,14 @@
             onunlock( password );
         }
     };
+
+    $effect( () =>
+    {
+        if ( error !== null && !checking )
+        {
+            void focusAfterUpdate( "link-password" );
+        }
+    } );
 </script>
 
 <PageTitle keyword={m.redirect_password_keyword()} tone="iris" title={m.redirect_password_title()} focusable />

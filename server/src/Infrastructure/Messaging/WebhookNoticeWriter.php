@@ -8,8 +8,8 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use IntlDateFormatter;
 use App\Domain\Link\Enum\LinkEvent;
+use App\Infrastructure\ShortLinkAddress;
 use Symfony\Contracts\Translation\TranslatorInterface;
-use App\Domain\Instance\Port\InstanceSettingsRepository;
 
 /**
  * Writes the text of an event for the services (see WebhookFormat), from the `webhook` translation domain: what
@@ -44,20 +44,8 @@ final readonly class WebhookNoticeWriter
 
     public function __construct(
         private TranslatorInterface $translator,
-        private InstanceSettingsRepository $settings
+        private ShortLinkAddress $address
     ) {
-    }
-
-    /**
-     * Address of the short link on the website, empty when the administrator has not set the address of the website.
-     *
-     * @author Claude
-     */
-    private function getShortUrl(string $slug): string
-    {
-        $siteUrl = rtrim($this->settings->get()->website->frontendUrl, '/');
-
-        return $siteUrl === '' ? '' : $siteUrl . '/redirect/' . rawurlencode($slug);
     }
 
     /**
@@ -140,7 +128,7 @@ final readonly class WebhookNoticeWriter
 
         /** @var array{slug: string, url: string, options: array{visits: int, maxVisits: int|null}} $link */
         $link = $message->link;
-        $shortUrl = $this->getShortUrl($link['slug']);
+        $shortUrl = $this->address->build($link['slug']);
         $maxVisits = $link['options']['maxVisits'];
         $visits = (string) $link['options']['visits'];
         $details = [

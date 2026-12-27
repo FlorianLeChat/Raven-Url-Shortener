@@ -39,6 +39,10 @@ final readonly class AdminApiKeyListener
         $accessKey = $headerApiKey !== '' ? $this->accessKeyCache->findActive($headerApiKey) : null;
         $capabilities = $accessKey->capabilities ?? [];
 
+        if ($accessKey !== null) {
+            AssistantToolScope::restrict($request, $accessKey);
+        }
+
         $request->attributes->set(self::IS_ADMIN, in_array(AccessKeyCapability::Admin->value, $capabilities, true));
     }
 }

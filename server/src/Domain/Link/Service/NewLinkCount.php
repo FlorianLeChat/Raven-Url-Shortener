@@ -39,4 +39,26 @@ final readonly class NewLinkCount
         $this->siteCap->consume($caller, $link, $finalUrl);
         $this->pace->record($caller);
     }
+
+    /**
+     * Refuses a change of a link once the client has none left, without counting it.
+     * @throws TooManyLinks When the client has used its links of the day.
+     *
+     * @author Claude
+     */
+    public function checkChange(Caller $caller): void
+    {
+        $this->creationAccess->checkChange($caller);
+    }
+
+    /**
+     * Counts a change that keeps the target URL against the client alone: the site receives nothing new.
+     * @throws TooManyLinks When the client has used its links of the day.
+     *
+     * @author Claude
+     */
+    public function consumeChange(Caller $caller): void
+    {
+        $this->creationAccess->consume($caller);
+    }
 }

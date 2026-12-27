@@ -15,6 +15,7 @@ final readonly class CreateAccessKeyRequest
     /**
      * @param list<string> $capabilities
      * @param list<string> $allowedOrigins
+     * @param list<string> $assistantTools
      */
     public function __construct(
         public string $name = '',
@@ -22,7 +23,9 @@ final readonly class CreateAccessKeyRequest
         public array $capabilities = [],
         #[Assert\Type('list'), Assert\All([new Assert\Type('string')])]
         public array $allowedOrigins = [],
-        public string $expiresAt = ''
+        public string $expiresAt = '',
+        #[Assert\Type('list'), Assert\All([new Assert\Type('string')])]
+        public array $assistantTools = []
     ) {
     }
 }

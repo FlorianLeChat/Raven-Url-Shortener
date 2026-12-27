@@ -1,12 +1,13 @@
 <script lang="ts">
     /**
-     * Questions a visitor or a link creator asks, folded, those of the visitors first and those of the administrators
-     * last, in a section of their own that the management page links to. An address naming a question unfolds it. An
-     * answer links to the page where the reader acts. The durations and the contact address, beside the questions on a
-     * wide screen, are those of the instance, read once the page is mounted. A search above the questions keeps those
-     * that hold every word typed, and unfolds them when they are few; the search of a browser would miss a folded
-     * answer or a word typed without its accents. A search without result leads back to every question. Each answer
-     * follows the rules of the API: change it when they change.
+     * Questions a visitor, a link creator or an administrator asks, folded, in a titled section for each. The management
+     * page links to the last one. An address naming a question unfolds it. An
+     * answer links to the page where the reader acts, or gives the address to paste in an AI assistant, on the server
+     * the reader chose, then what the assistant needs besides. The durations and the contact address, beside the questions on a wide screen, are those of the
+     * instance, read once the page is mounted. A search above the questions keeps those that hold every word typed, and
+     * unfolds them when they are few; the search of a browser would miss a folded answer or a word typed without its
+     * accents. A search without result leads back to every question. Each answer follows the rules of the API: change
+     * it when they change.
      *
      * @author Claude
      */
@@ -17,14 +18,16 @@
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import { normalize } from "#lib/utils/text.js";
+    import { afterNavigate } from "$app/navigation";
     import Input from "flowbite-svelte/Input.svelte";
     import Label from "flowbite-svelte/Label.svelte";
-    import { afterNavigate } from "$app/navigation";
     import HelpQuestion from "./HelpQuestion.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import { formatNumber } from "#lib/utils/format.js";
     import Heading from "flowbite-svelte/Heading.svelte";
+    import { access } from "#lib/state/access.svelte.js";
     import Accordion from "flowbite-svelte/Accordion.svelte";
+    import { server } from "#lib/state/api-server.svelte.js";
     import SideNote from "#lib/components/ui/SideNote.svelte";
     import PageTitle from "#lib/components/ui/PageTitle.svelte";
     import { siteLegal } from "#lib/state/site-legal.svelte.js";
@@ -33,7 +36,7 @@
     import CommandLine from "#lib/components/ui/CommandLine.svelte";
     import { ADMIN_HELP_ID, TRUSTED_LINKS_ID } from "#lib/config/legal.js";
     import LegalUnavailable from "#lib/components/legal/LegalUnavailable.svelte";
-    import { ACCESS_KEY_COMMAND, SETUP_GUIDE_URL } from "#lib/config/settings.js";
+    import { ADMIN_KEY_COMMAND, SETUP_GUIDE_URL } from "#lib/config/settings.js";
     import { keyGrace, keyValidity, trustDelay, unvisitedRetention } from "#lib/utils/limits.js";
 
     /**
@@ -43,9 +46,51 @@
      */
     const MAX_UNFOLDED = 3;
 
+    /**
+     * Path of the MCP server on the API.
+     *
+     * @author Claude
+     */
+    const MCP_PATH = "/v1/mcp";
+
+    /**
+     * Question of any group: its answer, then what may follow it, commands to copy, notes and a link.
+     *
+     * @author Claude
+     */
+    type Question = {
+        id: string;
+        title: () => string;
+        answer: string;
+        command?: string;
+        commands?: { title: string; command: string; label: string }[];
+        notes?: string[];
+        link?: { path: string; label: string } | null;
+    };
+
+    /**
+     * Address of the MCP server, and the same one as the clients that take no address alone expect it.
+     *
+     * @author Claude
+     */
+    const assistantCommands = $derived.by( () =>
+    {
+        const url = `${ server.url }${ MCP_PATH }`;
+
+        return [
+            { title: m.help_assistant_address(), command: url, label: m.common_copy_address() },
+            { title: m.help_assistant_claude_code(), command: `claude mcp add --transport http raven ${ url }`, label: m.common_copy_command() },
+            {
+                title: m.help_assistant_json(),
+                command: JSON.stringify( { mcpServers: { raven: { type: "http", url } } }, null, 2 ),
+                label: m.help_assistant_copy_json()
+            }
+        ];
+    } );
+
     const unvisited = $derived( unvisitedRetention() );
 
-    const questions = $derived( [
+    const visitorQuestions = $derived( [
         {
             id: "warning",
             title: m.help_warning_title,
@@ -61,7 +106,11 @@
             words: m.help_report_words(),
             answer: m.help_report_text(),
             link: { path: resolve( "/report" ), label: m.report_page_title() }
-        },
+        }
+    ] );
+
+    const creatorQuestions = $derived( [
+        { id: "refused", title: m.help_refused_title, words: m.help_refused_words(), answer: m.help_refused_text(), link: null },
         {
             id: "manage",
             title: m.help_manage_title,
@@ -81,10 +130,25 @@
             title: m.help_expired_key_title,
             words: m.help_expired_key_words(),
             answer: m.help_expired_key_text( { validity: keyValidity(), grace: keyGrace() } ),
+            link: { path: resolve( "/manage" ), label: m.manage_title() }
+        },
+        {
+            id: "assistant",
+            title: m.help_assistant_title,
+            words: m.help_assistant_words(),
+            answer: m.help_assistant_text(),
+            commands: assistantCommands,
+            notes: [ m.help_assistant_key(), m.help_assistant_captcha() ],
             link: null
         },
         { id: "review", title: m.help_review_title, words: m.help_review_words(), answer: m.help_review_text(), link: null },
-        { id: "trust", title: m.help_trust_title, words: m.help_trust_words(), answer: m.help_trust_text( { period: trustDelay() } ), link: null },
+        {
+            id: "trust",
+            title: m.help_trust_title,
+            words: m.help_trust_words(),
+            answer: m.help_trust_text( { period: trustDelay() } ),
+            link: { path: resolve( "/manage" ), label: m.manage_title() }
+        },
         {
             id: "lifetime",
             title: m.terms_lifetime_title,
@@ -98,18 +162,18 @@
         { id: "admin-reviews", title: m.help_admin_reviews_title, words: m.help_admin_reviews_words(), answer: m.help_admin_reviews_text() },
         { id: "admin-level", title: m.help_admin_level_title, words: m.help_admin_level_words(), answer: m.help_admin_level_text() },
         { id: "admin-access", title: m.help_admin_access_title, words: m.help_admin_access_words(), answer: m.help_admin_access_text() },
+        { id: "admin-assistant", title: m.help_admin_assistant_title, words: m.help_admin_assistant_words(), answer: m.help_admin_assistant_text() },
         { id: "admin-mail", title: m.help_admin_mail_title, words: m.help_admin_mail_words(), answer: m.help_admin_mail_text() },
         {
             id: "admin-key",
             title: m.help_admin_key_title,
             words: m.help_admin_key_words(),
             answer: m.help_admin_key_text(),
-            command: `${ ACCESS_KEY_COMMAND } create Alice --capability=admin`
+            command: ADMIN_KEY_COMMAND
         }
     ] );
 
     const searchId = $props.id();
-    const adminTitleId = `${ searchId }-admin`;
 
     let query = $state( "" );
     let opened = $state.raw<string[]>( [] );
@@ -129,12 +193,21 @@
         return search.split( /\s+/ ).every( ( word ) => text.includes( word ) );
     };
 
-    const shownQuestions = $derived( questions.filter( ( { title, words, answer } ) => matches( title(), words, answer ) ) );
+    const shownVisitorQuestions = $derived( visitorQuestions.filter( ( { title, words, answer } ) => matches( title(), words, answer ) ) );
+    const answeredQuestions = $derived( creatorQuestions.filter( ( { id } ) => id !== "assistant" || access.features.mcp ) );
+    const shownCreatorQuestions = $derived( answeredQuestions.filter( ( { title, words, answer, commands = [], notes = [] } ) =>
+        matches( title(), words, answer, ...commands.map( ( command ) => command.title ), ...notes ) ) );
     const shownAdminQuestions = $derived( matches( m.help_admin_title() )
         ? adminQuestions
         : adminQuestions.filter( ( { title, words, answer } ) => matches( title(), words, answer ) ) );
 
-    const shownIds = $derived( [ ...shownQuestions, ...shownAdminQuestions ].map( ( { id } ) => id ) );
+    const groups = $derived( [
+        { id: "visitors", title: m.help_visitors_title(), questions: shownVisitorQuestions as Question[] },
+        { id: "creators", title: m.help_creators_title(), questions: shownCreatorQuestions as Question[] },
+        { id: ADMIN_HELP_ID, title: m.help_admin_title(), questions: shownAdminQuestions as Question[] }
+    ].filter( ( group ) => group.questions.length > 0 ) );
+
+    const shownIds = $derived( groups.flatMap( ( group ) => group.questions.map( ( { id } ) => id ) ) );
     const count = $derived( shownIds.length );
 
     /**
@@ -204,51 +277,30 @@
             </div>
 
             <span class="sr-only" role="status">
-                {search !== "" && count > 0 ? m.help_search_found( { count: formatNumber( count ) } ) : ""}
+                {#if search !== ""}
+                    {count > 0 ? m.help_search_found( { count: formatNumber( count ) } ) : m.help_search_empty( { query: query.trim() } )}
+                {/if}
             </span>
 
-            <div class={[ "mt-6 grid justify-items-start gap-3", count > 0 && "hidden" ]}>
-                <P class="wrap-anywhere text-zinc-600 dark:text-zinc-400" role="status">
-                    {count === 0 ? m.help_search_empty( { query: query.trim() } ) : ""}
-                </P>
+            {#if count === 0}
+                <div class="mt-6 grid justify-items-start gap-3">
+                    <P class="wrap-anywhere text-zinc-600 dark:text-zinc-400">{m.help_search_empty( { query: query.trim() } )}</P>
 
-                {#if count === 0}
                     <Button color="alternative" onclick={clear}>{m.help_search_clear()}</Button>
-                {/if}
-            </div>
+                </div>
+            {/if}
 
-            <Accordion class="mt-4" flush multiple>
-                {#each shownQuestions as question ( question.id )}
-                    <HelpQuestion
-                        id={question.id}
-                        title={question.title()}
-                        bind:open={() => opened.includes( question.id ), ( isOpen ) => toggle( question.id, isOpen )}
-                    >
-                        <P class="leading-7">{question.answer}</P>
-
-                        {#if question.link}
-                            <P>
-                                <A class="py-0.5 font-medium text-primary-700 max-sm:min-h-11 dark:text-primary-400" href={question.link.path}>
-                                    {question.link.label}
-                                </A>
-                            </P>
-                        {/if}
-                    </HelpQuestion>
-                {/each}
-            </Accordion>
-
-            {#if shownAdminQuestions.length > 0}
-                <section class="mt-10" id={ADMIN_HELP_ID} aria-labelledby={adminTitleId}>
-                    <Heading class="text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50" tag="h2" id={adminTitleId}>
-                        {m.help_admin_title()}
+            {#each groups as group ( group.id )}
+                <section class="mt-8 not-first-of-type:mt-10" id={group.id} aria-labelledby={`${ searchId }-${ group.id }`}>
+                    <Heading class="text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50" tag="h2" id={`${ searchId }-${ group.id }`}>
+                        {group.title}
                     </Heading>
 
                     <Accordion class="mt-2" flush multiple>
-                        {#each shownAdminQuestions as question ( question.id )}
+                        {#each group.questions as question ( question.id )}
                             <HelpQuestion
                                 id={question.id}
                                 title={question.title()}
-                                level="h3"
                                 bind:open={() => opened.includes( question.id ), ( isOpen ) => toggle( question.id, isOpen )}
                             >
                                 <P class="leading-7">{question.answer}</P>
@@ -256,23 +308,45 @@
                                 {#if question.command}
                                     <CommandLine command={question.command} />
                                 {/if}
+
+                                {#each question.commands ?? [] as { title, command, label } ( title )}
+                                    <div class="grid gap-1.5">
+                                        <P class="text-sm font-medium">{title}</P>
+
+                                        <CommandLine {command} {label} />
+                                    </div>
+                                {/each}
+
+                                {#each question.notes ?? [] as note ( note )}
+                                    <P class="leading-7">{note}</P>
+                                {/each}
+
+                                {#if question.link}
+                                    <P>
+                                        <A class="py-0.5 font-medium text-primary-700 max-sm:min-h-11 dark:text-primary-400" href={question.link.path}>
+                                            {question.link.label}
+                                        </A>
+                                    </P>
+                                {/if}
                             </HelpQuestion>
                         {/each}
                     </Accordion>
 
-                    <P class="mt-4">
-                        <A
-                            class="gap-1 py-0.5 font-medium text-primary-700 max-sm:min-h-11 dark:text-primary-400"
-                            href={SETUP_GUIDE_URL}
-                            target="_blank"
-                            rel="external noopener noreferrer"
-                        >
-                            {m.help_admin_guide()}
-                            <NewTabMark />
-                        </A>
-                    </P>
+                    {#if group.id === ADMIN_HELP_ID}
+                        <P class="mt-4">
+                            <A
+                                class="gap-1 py-0.5 font-medium text-primary-700 max-sm:min-h-11 dark:text-primary-400"
+                                href={SETUP_GUIDE_URL}
+                                target="_blank"
+                                rel="external noopener noreferrer"
+                            >
+                                {m.help_admin_guide()}
+                                <NewTabMark />
+                            </A>
+                        </P>
+                    {/if}
                 </section>
-            {/if}
+            {/each}
         </div>
 
         <SideNote title={m.help_contact_title()}>

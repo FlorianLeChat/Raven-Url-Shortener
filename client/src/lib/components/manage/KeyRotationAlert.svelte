@@ -4,7 +4,8 @@
      * replaces it. A `compact` alert keeps the title and the button on one row, for a reader who has already seen the
      * text. With `prepare`, which words the question, the
      * button asks once more in place: every link of the key loses the old one at once. A key already expired is replaced
-     * without a question, since it opens nothing any more. A refusal of the API shows under the text in its own words. It wears the amber of the alert showing a new
+     * without a question, since it opens nothing any more. A refusal of the API shows under the text in its own words.
+     * While the API refuses every change of the link, `locked` tells why under the text and the button is disabled. It wears the amber of the alert showing a new
      * key, which follows it once the key is replaced.
      *
      * @author Claude
@@ -25,6 +26,7 @@
         text,
         label,
         compact = false,
+        locked = null,
         prepare,
         run,
         ondone
@@ -33,12 +35,14 @@
         text: string;
         label: string;
         compact?: boolean;
+        locked?: string | null;
         prepare?: () => Promise<string>;
         run: () => Promise<ManageResult<T>>;
         ondone: ( data: T ) => void | Promise<void>;
     } = $props();
 
     const runId = $props.id();
+    const lockId = `${ runId }-lock`;
     const questionId = `${ runId }-question`;
 
     let running = $state( false );
@@ -122,6 +126,10 @@
             {compact ? "" : text}
         </p>
 
+        {#if locked !== null}
+            <p class="max-w-reading font-medium" id={lockId}>{locked}</p>
+        {/if}
+
         {#if error}
             <P class={[ "flex items-start gap-1.5 text-sm text-red-700 dark:text-red-400", compact && "sm:order-last sm:col-span-2" ]} role="alert">
                 <Icon name="error" class="mt-0.5 size-3.5" />
@@ -135,7 +143,8 @@
                 class="gap-2 max-sm:w-full"
                 size={compact ? "sm" : "md"}
                 color="alternative"
-                disabled={running}
+                disabled={running || locked !== null}
+                aria-describedby={locked === null ? undefined : lockId}
                 onclick={start}
             >
                 {#if running}

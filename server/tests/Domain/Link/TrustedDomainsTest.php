@@ -113,6 +113,16 @@ final class TrustedDomainsTest extends TestCase
         }
     }
 
+    public function testDestinations(): void
+    {
+        $consentUrl = 'https://consent.youtube.com/m?continue=https%3A%2F%2Fwww.youtube.com%2F';
+        $redirectorUrl = 'https://www.youtube.com/redirect?q=evil.example';
+
+        self::assertTrue(TrustedDomains::isTrustedDestination($consentUrl, TrustedDomains::DEFAULT_DOMAINS));
+        self::assertFalse(TrustedDomains::isTrustedDestination($redirectorUrl, TrustedDomains::DEFAULT_DOMAINS));
+        self::assertFalse(TrustedDomains::isTrustedDestination('https://evil.example/', TrustedDomains::DEFAULT_DOMAINS));
+    }
+
     public function testDomainsOfTheAdministrator(): void
     {
         $domains = ['example.org'];

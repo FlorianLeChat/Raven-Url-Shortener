@@ -21,8 +21,10 @@ use App\Infrastructure\Persistence\Repository\LinkMqttBrokerRepository;
  *  so the retry strategy of the `async` transport tries it again up to `MAX_RETRIES` times; after the last attempt,
  *  Messenger moves the message to the `failed` queue and the failure counts against the destination of the link,
  *  which a success clears (see LinkDestinationGuard). The number of the attempt comes from
- *  DeliveryAttemptMiddleware. A destination of a link that used its delivery time of the minute gets no attempt:
- *  its events are dropped. The destinations of the operator are tried as often, never timed and never counted.
+ *  DeliveryAttemptMiddleware. A destination that used its delivery time of the minute gets no attempt: its events are
+ *  dropped. The destinations of the operator are tried as often and never counted. Only their failures spend their
+ *  time, since they may receive every event of the instance: one that works loses none, and one that is down does not
+ *  hold the workers, whose queue also carries the webhooks of the links and the emails.
  * Each attempt reads the destination again: the one of the operator from the settings of the instance, skipped once
  *  the administrator turned it off, and the one of the link, going to its current URL, secret or broker settings,
  *  skips the events the destination was disabled or unsubscribed from meanwhile, and counts its current failures.
@@ -34,6 +36,20 @@ final readonly class LinkEventDeliveryHandler
      * Retries of a failed delivery by the `async` transport, after about 1, 4 and 16 seconds.
      */
     public const int MAX_RETRIES = 3;
+
+    /**
+     * Name of the webhook of the operator in the delivery times.
+     *
+     * @author Claude
+     */
+    public const string OPERATOR_WEBHOOK = 'operator_webhook';
+
+    /**
+     * Name of the MQTT broker of the operator in the delivery times.
+     *
+     * @author Claude
+     */
+    public const string OPERATOR_BROKER = 'operator_broker';
 
     public function __construct(
         private LoggerInterface $logger,
@@ -108,12 +124,11 @@ final readonly class LinkEventDeliveryHandler
     }
 
     /**
-     * Tells whether a destination of a link has delivery time left, and logs the events it drops when it has none.
-     *  The operator destinations are never timed.
+     * Tells whether a destination has delivery time left, and logs the events it drops when it has none.
      */
-    private function hasDeliveryTime(?Uuid $destinationId, string $host, int $count): bool
+    private function hasDeliveryTime(Uuid|string $destination, string $host, int $count): bool
     {
-        if ($destinationId === null || $this->guard->hasDeliveryTime($destinationId)) {
+        if ($this->guard->hasDeliveryTime($destination)) {
             return true;
         }
 
@@ -126,12 +141,13 @@ final readonly class LinkEventDeliveryHandler
     }
 
     /**
-     * Spends the time of a delivery from the budget of a destination of a link.
+     * Spends the time of a delivery from the budget of the destination. A successful delivery to a destination of the
+     *  operator spends none.
      */
-    private function spendDeliveryTime(?Uuid $destinationId, float $milliseconds): void
+    private function spendDeliveryTime(Uuid|string $destination, float $milliseconds, bool $isSuccessful): void
     {
-        if ($destinationId !== null) {
-            $this->guard->spendDeliveryTime($destinationId, $milliseconds);
+        if ($destination instanceof Uuid || !$isSuccessful) {
+            $this->guard->spendDeliveryTime($destination, $milliseconds);
         }
     }
 
@@ -144,8 +160,9 @@ final readonly class LinkEventDeliveryHandler
     public function deliverToWebhook(DeliverLinkEvent $delivery, int $attempt = 1): void
     {
         $target = $this->findWebhookTarget($delivery);
+        $destination = $target->webhookId ?? self::OPERATOR_WEBHOOK;
 
-        if ($target === null || !$this->hasDeliveryTime($target->webhookId, $target->getHost(), 1)) {
+        if ($target === null || !$this->hasDeliveryTime($destination, $target->getHost(), 1)) {
             return;
         }
 
@@ -154,7 +171,7 @@ final readonly class LinkEventDeliveryHandler
         $isSuccessful = WebhookPing::isSuccessful($statusCode);
         $isLastAttempt = $attempt > self::MAX_RETRIES;
 
-        $this->spendDeliveryTime($target->webhookId, $timer->getDuration());
+        $this->spendDeliveryTime($destination, $timer->getDuration(), $isSuccessful);
 
         if ($target->webhookId !== null && ($isSuccessful || $isLastAttempt)) {
             $this->guard->recordOutcome(LinkWebhook::class, $target->webhookId, $target->failures, $isSuccessful);
@@ -174,8 +191,9 @@ final readonly class LinkEventDeliveryHandler
     public function publishOnBroker(PublishLinkEvents $publication, int $attempt = 1): void
     {
         [$target, $messages] = $this->findMqttTarget($publication);
+        $destination = $target->brokerId ?? self::OPERATOR_BROKER;
 
-        if ($messages === [] || !$this->hasDeliveryTime($target->brokerId, $target->host, count($messages))) {
+        if ($messages === [] || !$this->hasDeliveryTime($destination, $target->host, count($messages))) {
             return;
         }
 
@@ -183,7 +201,7 @@ final readonly class LinkEventDeliveryHandler
         $isPublished = $this->mqttPublisher->publish($target, $messages);
         $isLastAttempt = $attempt > self::MAX_RETRIES;
 
-        $this->spendDeliveryTime($target->brokerId, $timer->getDuration());
+        $this->spendDeliveryTime($destination, $timer->getDuration(), $isPublished);
 
         if ($target->brokerId !== null && ($isPublished || $isLastAttempt)) {
             $this->guard->recordOutcome(LinkMqttBroker::class, $target->brokerId, $target->failures, $isPublished);

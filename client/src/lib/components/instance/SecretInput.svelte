@@ -68,7 +68,7 @@
             aria-describedby={error || status ? helpId : undefined}
         >
             {#snippet right()}
-                <PasswordReveal bind:shown />
+                <PasswordReveal bind:shown field={label} />
             {/snippet}
         </Input>
 

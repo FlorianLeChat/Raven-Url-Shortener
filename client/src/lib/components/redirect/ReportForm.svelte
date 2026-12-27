@@ -43,9 +43,9 @@
     import { access } from "#lib/state/access.svelte.js";
     import Checkbox from "flowbite-svelte/Checkbox.svelte";
     import Textarea from "flowbite-svelte/Textarea.svelte";
-    import { focusAfterUpdate } from "#lib/utils/browser.js";
     import { reportEmailRetention } from "#lib/utils/limits.js";
     import type { ApiError, ReportInput } from "#lib/api/types.js";
+    import { restoreFocus, focusAfterUpdate } from "#lib/utils/browser.js";
     import { serverName as nameOf } from "#lib/utils/api-server.js";
     import { REPORT_REASON_LENGTH, REPORT_EMAIL_MAX_LENGTH } from "#lib/config/report.js";
     import { reportPageUrl, readOtherServer, readReportedLink } from "#lib/utils/links.js";
@@ -59,6 +59,7 @@
     }: { linkId?: string; serverName?: string | null; sent?: boolean; onclose?: () => void; onsent?: () => void } = $props();
 
     const titleId = $props.id();
+    const submitId = `${ titleId }-submit`;
     const consentHelpId = `${ titleId }-consent-help`;
 
     let link = $state( "" );
@@ -128,7 +129,11 @@
 
         errors = { link, reason, email, general: field === undefined ? error.message : undefined };
 
-        if ( field !== undefined )
+        if ( field === undefined )
+        {
+            void restoreFocus( submitId );
+        }
+        else
         {
             void focusAfterUpdate( `report-${ field }` );
         }
@@ -174,6 +179,7 @@
         {
             errors = { general: m.common_error_captcha() };
             sending = false;
+            void restoreFocus( submitId );
 
             return;
         }
@@ -196,6 +202,7 @@
         else if ( result.error === "network" )
         {
             errors = { general: m.common_error_network() };
+            void restoreFocus( submitId );
         }
         else
         {
@@ -378,17 +385,18 @@
 
             <div class="flex flex-wrap items-center justify-end gap-3 max-sm:flex-col max-sm:flex-nowrap max-sm:items-stretch">
                 {#if access.captchaEnabled}
-                    <P class="me-auto flex items-center gap-1.5 text-xs max-sm:order-4 max-sm:mx-auto text-zinc-600 dark:text-zinc-400">
+                    <P class="me-auto flex items-center gap-1.5 text-xs max-sm:order-last max-sm:mx-auto text-zinc-600 dark:text-zinc-400">
                         <Icon name="shield" class="size-3.5" />
                         {m.common_captcha()}
                     </P>
                 {/if}
 
                 {#if onclose}
-                    <Button class="max-sm:order-3" color="alternative" disabled={sending} onclick={onclose}>{m.common_cancel()}</Button>
+                    <Button color="alternative" disabled={sending} onclick={onclose}>{m.common_cancel()}</Button>
                 {/if}
 
                 <Button
+                    id={submitId}
                     class={[ "gap-2", asksLink && GLOW_BUTTON ]}
                     type="submit"
                     color={asksLink ? "primary" : "alternative"}

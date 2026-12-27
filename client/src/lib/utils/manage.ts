@@ -1,9 +1,10 @@
-import { isSingular, readApiDate, formatNumber } from "./format.js";
 import { recordManage } from "./history.js";
 import * as m from "#lib/locales/messages.js";
 import { access } from "#lib/state/access.svelte.js";
+import type { ReviewDecision } from "#lib/config/manage.js";
+import { isSingular, readApiDate, formatNumber } from "./format.js";
 import { manager, type ReviewPages } from "#lib/state/manager.svelte.js";
-import type { Link, Page, ApiError, ManagedLink } from "#lib/api/types.js";
+import type { Link, Page, ApiError, ReviewItem, ManagedLink } from "#lib/api/types.js";
 import {
     listReports,
     listKeyLinks,
@@ -115,6 +116,31 @@ export const loadReviews = async (
     manager.reviews = { reports: reports.data, trustRequests: trustRequests.data };
 
     return null;
+};
+
+/**
+ * Tells whether the address of a link changed since its creator asked for trust. The API then refuses to accept the
+ * request, whose reason was given for another address.
+ *
+ * @param item Report or trust request.
+ * @author Claude
+ */
+export const isOutdatedRequest = ( item: ReviewItem ): boolean => "requestedUrl" in item && item.requestedUrl !== item.link.url;
+
+/**
+ * Keeps the decisions the API accepts on every given item: a link Google suspects cannot be trusted, and an outdated
+ * trust request can only be rejected.
+ *
+ * @param decisions Decisions of the list.
+ * @param items Reports or trust requests to review.
+ * @author Claude
+ */
+export const offerDecisions = ( decisions: ReviewDecision[], items: ReviewItem[] ): ReviewDecision[] =>
+{
+    const holdsScan = items.some( ( item ) => "source" in item && item.source === "safe_browsing" );
+    const holdsOutdated = items.some( isOutdatedRequest );
+
+    return decisions.filter( ( { isUnsafe, status } ) => ( !holdsScan || !isUnsafe ) && ( !holdsOutdated || status === "rejected" ) );
 };
 
 /**

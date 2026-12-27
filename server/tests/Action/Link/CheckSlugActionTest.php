@@ -67,4 +67,15 @@ final class CheckSlugActionTest extends WebTestCase
             (string) $this->client->getResponse()->getContent()
         );
     }
+
+    /**
+     * Only a form body can hold invalid UTF-8: the decoder refuses it in JSON.
+     */
+    public function testSlugIsNotUtf8(): void
+    {
+        $this->client->request('POST', '/v1/slug', ['slug' => "\xFF\xFE"]);
+
+        self::assertResponseStatusCodeSame(400);
+        self::assertJson((string) $this->client->getResponse()->getContent());
+    }
 }

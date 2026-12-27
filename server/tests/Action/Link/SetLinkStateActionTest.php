@@ -104,7 +104,7 @@ final class SetLinkStateActionTest extends WebTestCase
         $body = $this->setState('test3', 'enable', self::LINK3_AUTHORIZATION);
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
-        self::assertSame('An administrator disabled this short link after reviewing a report. Only an administrator can enable or delete it.', $body['message']);
+        self::assertSame('An administrator disabled this short link. Only an administrator can enable or delete it.', $body['message']);
 
         $this->client->request('DELETE', '/v1/link/test3', server: ['HTTP_Authorization' => self::LINK3_AUTHORIZATION]);
 
@@ -115,5 +115,38 @@ final class SetLinkStateActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
         self::assertTrue($body['enabled']);
+    }
+
+    public function testEnableOrDeleteLinkDisabledByAdmin(): void
+    {
+        $events = [];
+
+        foreach ([self::LINK1_AUTHORIZATION, self::ADMIN_AUTHORIZATION, self::LINK1_AUTHORIZATION] as $authorization) {
+            $this->setState('test1', 'disable', $authorization);
+
+            self::assertResponseStatusCodeSame(Response::HTTP_OK);
+
+            $events[] = self::getWebhookEvents(self::LINK_WEBHOOK);
+        }
+
+        self::assertSame([['link.updated'], [], []], $events);
+
+        $this->setState('test1', 'enable', self::LINK1_AUTHORIZATION);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+
+        $this->client->request('DELETE', '/v1/link/test1', server: ['HTTP_Authorization' => self::LINK1_AUTHORIZATION]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+
+        $this->setState('test1', 'enable', self::ADMIN_AUTHORIZATION);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+
+        foreach (['disable', 'enable'] as $state) {
+            $this->setState('test1', $state, self::LINK1_AUTHORIZATION);
+
+            self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        }
     }
 }

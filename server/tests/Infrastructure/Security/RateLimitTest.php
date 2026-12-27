@@ -29,6 +29,7 @@ final class RateLimitTest extends TestCase
             'webhook' => [RateLimit::LinkWebhook, 13, '1 minute'],
             'links of a client' => [RateLimit::LinkCreation, 14, '1 day'],
             'links of a block' => [RateLimit::LinkCreationBlock, 15, '1 day'],
+            'links of an assistant' => [RateLimit::AssistantLink, 25, '1 day'],
             'links to a site' => [RateLimit::SiteLink, 16, '1 day'],
             'links of a client to a site' => [RateLimit::ClientSiteLink, 17, '1 day'],
             'URL checks' => [RateLimit::UrlCheck, 18, '1 day'],
@@ -63,6 +64,7 @@ final class RateLimitTest extends TestCase
         $settings->rateLimits->passwordChecks = 22;
         $settings->rateLimits->passwordFailures = 23;
         $settings->rateLimits->linkPasswordFailures = 24;
+        $settings->website->mcp->dailyLinks = 25;
 
         self::assertSame($limit, $rateLimit->limitIn($settings));
         self::assertSame($interval, $rateLimit->getInterval($settings));

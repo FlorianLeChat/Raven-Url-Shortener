@@ -15,7 +15,7 @@
 </script>
 
 <P class="mt-1 text-sm">
-    <A class="gap-1 py-0.5 max-sm:min-h-11" href={SAFE_BROWSING_ADVISORY_URL} target="_blank" rel="external noopener noreferrer">
+    <A class="gap-1 py-0.5 text-primary-700 dark:text-primary-400 max-sm:min-h-11" href={SAFE_BROWSING_ADVISORY_URL} target="_blank" rel="external noopener noreferrer">
         {m.common_safe_browsing_advisory()}
         <NewTabMark />
     </A>
@@ -25,7 +25,7 @@
     <P class="mt-1 max-w-reading text-sm text-zinc-700 dark:text-zinc-300">
         {m.common_safe_browsing_mistake()}
 
-        <A class="gap-1 py-0.5 max-sm:min-h-11" href={SAFE_BROWSING_MISTAKE_URL} target="_blank" rel="external noopener noreferrer">
+        <A class="gap-1 py-0.5 text-primary-700 dark:text-primary-400 max-sm:min-h-11" href={SAFE_BROWSING_MISTAKE_URL} target="_blank" rel="external noopener noreferrer">
             {m.common_safe_browsing_contest()}
             <NewTabMark />
         </A>

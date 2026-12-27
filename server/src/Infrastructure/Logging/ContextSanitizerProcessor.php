@@ -10,10 +10,10 @@ use Monolog\Processor\ProcessorInterface;
 use Monolog\Attribute\AsMonologProcessor;
 
 /**
- * Passes every entry of the context of a record through LogSanitizer::value(), with its key, on every channel:
- *  a caller can hand a raw value to the logger and it still reaches the file masked. It runs before the handlers,
- *  so the placeholders of the message are replaced with sanitized values. A Throwable is left as it is, for the
- *  formatter to describe it. The administrator chooses how much personal data it masks (see LogPrivacy).
+ * Passes every entry of the context of a record through LogSanitizer::value(), with its key, on every channel: a caller
+ *  can hand a raw value to the logger and it still reaches the file masked. It runs before the handlers, so the
+ *  placeholders of the message are replaced with sanitized values. A Throwable is left as it is, for LogLineFormatter
+ *  to describe it, its message masked. The administrator chooses how much personal data it masks (see LogPrivacy).
  * A request or response body still goes through LogSanitizer::body(), which decodes JSON before sanitizing it.
  *
  * @author Claude

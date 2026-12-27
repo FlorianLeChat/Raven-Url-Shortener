@@ -8,6 +8,7 @@ use Exception;
 use DateTimeImmutable;
 use App\Domain\Link\Entity\Link;
 use App\Domain\Link\TrustedDomains;
+use App\Domain\Link\Enum\TrustSource;
 use App\Domain\Link\Port\PasswordHasher;
 use App\Domain\Link\ValueObject\LinkOptions;
 use App\Domain\Link\Exception\UnknownPatchField;
@@ -15,7 +16,9 @@ use App\Domain\Instance\Service\InstanceSettingsService;
 
 /**
  * Creates and updates links from the values received by the API.
- * Passwords are hashed by the PasswordHasher, and the trust flag is recomputed from the URL each time it changes.
+ * Passwords are hashed by the PasswordHasher, and the trust flag is recomputed from the URL each time it changes. The
+ *  password of a creation or of a full update is left to applyPassword(): its hash is slow on purpose, so the services
+ *  ask for it once the link has passed their checks.
  * API keys are left to the services: deleting one needs the repository.
  *
  * @author Florian Trayon
@@ -29,13 +32,35 @@ final readonly class LinkFactory
     }
 
     /**
-     * Tells whether the URL is on a domain the administrator trusts.
+     * Trusts the link when its URL is on a domain the administrator trusts, and withdraws its trust otherwise.
      *
      * @author Claude
      */
-    private function isTrusted(string $url): bool
+    private function applyDomainTrust(Link $link): void
     {
-        return TrustedDomains::isTrusted($url, $this->instanceSettings->getSettings()->links->trustedDomains);
+        $domains = $this->instanceSettings->getSettings()->links->trustedDomains;
+
+        if (TrustedDomains::isTrusted($link->url, $domains)) {
+            $link->trust->grant(TrustSource::Domain);
+        } else {
+            $link->trust->withdraw();
+        }
+    }
+
+    /**
+     * Withdraws the trust a link owes to its domain when the redirections of its URL end on a domain the administrator
+     *  does not trust: the visitors would reach that site without the warning page.
+     * @param string $finalUrl URL the target URL leads to (see LinkCheck).
+     *
+     * @author Claude
+     */
+    public function confirmDomainTrust(Link $link, string $finalUrl): void
+    {
+        $domains = $this->instanceSettings->getSettings()->links->trustedDomains;
+
+        if ($link->trust->source === TrustSource::Domain && !TrustedDomains::isTrustedDestination($finalUrl, $domains)) {
+            $link->trust->withdraw();
+        }
     }
 
     /**
@@ -50,24 +75,30 @@ final readonly class LinkFactory
     }
 
     /**
-     * Writes the options on the link. A password left out keeps the current hash: hashing it again would lock
-     *  the link. An empty password removes it.
+     * Writes the options on the link, except its password (see applyPassword()).
      */
-    private function applyOptions(Link $link, LinkOptions $options): void
+    private static function applyOptions(Link $link, LinkOptions $options): void
     {
-        $password = $options->password;
-
-        if ($password !== null) {
-            $link->password = $password !== '' ? $this->hasher->hash($password) : null;
-        }
-
         $link->expiresAt = $options->expiresAt;
         $link->maxVisits = $options->maxVisits;
         $link->maxVisitsAction = $options->maxVisitsAction;
     }
 
     /**
-     * Creates a link with its options.
+     * Hashes the password on the link. A password left out (null) keeps the current hash: hashing it again would lock
+     *  the link. An empty password removes it.
+     *
+     * @author Claude
+     */
+    public function applyPassword(Link $link, ?string $password): void
+    {
+        if ($password !== null) {
+            $link->password = $password !== '' ? $this->hasher->hash($password) : null;
+        }
+    }
+
+    /**
+     * Creates a link with its options, except its password (see applyPassword()).
      *
      * @author Florian Trayon
      */
@@ -76,26 +107,32 @@ final readonly class LinkFactory
         $link = new Link();
         $link->url = $url;
         $link->slug = $slug;
-        $link->trusted = $this->isTrusted($url);
 
-        $this->applyOptions($link, $options);
+        $this->applyDomainTrust($link);
+        self::applyOptions($link, $options);
 
         return $link;
     }
 
     /**
-     * Replaces every value of the link with the given ones.
+     * Replaces every value of the link with the given ones, except its password (see applyPassword()). The link keeps
+     *  its trust, whoever granted it, as long as its URL stays the same.
      *
      * @author Florian Trayon
      */
     public function update(Link $link, string $url, string $slug, LinkOptions $options): Link
     {
+        $isUrlChanged = $link->url !== $url;
+
         $link->url = $url;
         $link->slug = $slug;
-        $link->trusted = $this->isTrusted($url);
         $link->updatedAt = new DateTimeImmutable();
 
-        $this->applyOptions($link, $options);
+        if ($isUrlChanged) {
+            $this->applyDomainTrust($link);
+        }
+
+        self::applyOptions($link, $options);
 
         return $link;
     }
@@ -116,7 +153,7 @@ final readonly class LinkFactory
         switch ($field) {
             case 'url':
                 $link->url = $value;
-                $link->trusted = $this->isTrusted($value);
+                $this->applyDomainTrust($link);
                 break;
 
             case 'slug':
@@ -124,7 +161,7 @@ final readonly class LinkFactory
                 break;
 
             case 'password':
-                $link->password = $value !== '' ? $this->hasher->hash($value) : null;
+                $this->applyPassword($link, $value);
                 break;
 
             case 'expiresAt':

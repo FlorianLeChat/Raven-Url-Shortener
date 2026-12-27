@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Messaging;
 
+use Closure;
 use Symfony\Component\Uid\Uuid;
 use App\Domain\Link\Enum\WebhookFormat;
+use Symfony\Component\Stopwatch\Stopwatch;
 use App\Domain\Instance\Entity\InstanceSettings;
 use App\Domain\Link\Exception\DestinationRateLimited;
 use App\Domain\Instance\Port\InstanceSettingsRepository;
@@ -25,7 +27,9 @@ use Symfony\Component\RateLimiter\Exception\RateLimitExceededException;
  * Each destination also gets 10 seconds of delivery a minute, retries included: an endpoint that answers slowly
  *  without failing would otherwise hold a worker for up to 3 seconds on each of its events, and a few of them
  *  would delay the deliveries of every link. The last delivery of the minute may overrun the budget by its timeout.
- * A destination only receives events while the administrator keeps its kind open for the instance (see InstanceSettings).
+ *  The destinations of the operator have the same budget, spent by their failures only (see LinkEventDeliveryHandler).
+ * A destination only receives events while the administrator keeps its kind open for the instance (see
+ *  InstanceSettings).
  * The limit fails open like the API limits (see LimiterListener).
  */
 final readonly class LinkDestinationGuard
@@ -113,25 +117,56 @@ final readonly class LinkDestinationGuard
 
     /**
      * Tells whether the destination has delivery time left in the current minute.
+     *
+     * @param Uuid|string $destination Identifier of the destination of a link, or name of the operator one.
      */
-    public function hasDeliveryTime(Uuid $destinationId): bool
+    public function hasDeliveryTime(Uuid|string $destination): bool
     {
-        $limiter = $this->deliveryTimeLimiter->create($destinationId->toRfc4122());
+        $limiter = $this->deliveryTimeLimiter->create((string) $destination);
 
         return $limiter->consume(0)->getRemainingTokens() > 0;
     }
 
     /**
      * Spends the time of a delivery from the budget of the destination, down to zero at most.
+     *
+     * @param Uuid|string $destination Identifier of the destination of a link, or name of the operator one.
      */
-    public function spendDeliveryTime(Uuid $destinationId, float $milliseconds): void
+    public function spendDeliveryTime(Uuid|string $destination, float $milliseconds): void
     {
-        $limiter = $this->deliveryTimeLimiter->create($destinationId->toRfc4122());
+        $limiter = $this->deliveryTimeLimiter->create((string) $destination);
         $spentTime = min((int) ceil($milliseconds), $limiter->consume(0)->getRemainingTokens());
 
         if ($spentTime > 0) {
             $limiter->consume($spentTime);
         }
+    }
+
+    /**
+     * Runs a test of the destination and spends its duration from the delivery time of the minute.
+     *
+     * @template T
+     * @param Closure(): T $test
+     * @return T
+     * @throws DestinationRateLimited When the destination has no delivery time left, with the seconds until the next
+     *  minute.
+     *
+     * @author Claude
+     */
+    public function runTest(Uuid $destinationId, Closure $test): mixed
+    {
+        $limit = $this->deliveryTimeLimiter->create((string) $destinationId)->consume(0);
+
+        if ($limit->getRemainingTokens() <= 0) {
+            throw new DestinationRateLimited(max(1, $limit->getRetryAfter()->getTimestamp() - time()));
+        }
+
+        $timer = new Stopwatch(true)->start('test');
+        $outcome = $test();
+
+        $this->spendDeliveryTime($destinationId, $timer->getDuration());
+
+        return $outcome;
     }
 
     /**

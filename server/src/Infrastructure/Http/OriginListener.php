@@ -51,6 +51,13 @@ final readonly class OriginListener
      */
     private const int PREFLIGHT_MAX_AGE = 3600;
 
+    /**
+     * Headers an MCP client sends from a browser, added to the allowed ones (see McpMessage).
+     *
+     * @author Claude
+     */
+    private const string MCP_HEADERS = ', MCP-Protocol-Version, Mcp-Method, Mcp-Name';
+
     public function __construct(
         private LoggerInterface $logger,
         private TranslatorInterface $translator,
@@ -180,7 +187,7 @@ final readonly class OriginListener
             $response->setVary('Origin', false);
         }
 
-        $allowedHeaders = 'Content-Type, Authorization, ' . AccessKeyListener::API_KEY_HEADER;
+        $allowedHeaders = 'Content-Type, Authorization, ' . AccessKeyListener::API_KEY_HEADER . self::MCP_HEADERS;
 
         $response->headers->set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
         $response->headers->set('Access-Control-Allow-Headers', $allowedHeaders);

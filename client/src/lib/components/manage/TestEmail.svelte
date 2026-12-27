@@ -93,7 +93,7 @@
         {m.settings_test_send()}
     </Button>
 
-    <Helper class={[ "max-w-reading sm:col-span-2", shown?.failed ? HELPER_TONE.error : HELPER_TONE.help, "empty:hidden" ]} id={helpId} role="status">
+    <Helper class={[ "max-w-reading sm:col-span-2", shown?.failed ? HELPER_TONE.error : HELPER_TONE.help, "empty:absolute" ]} id={helpId} role="status">
         {#if shown && !shown.failed}
             <span class="inline-flex items-center gap-1.5 text-zinc-950 dark:text-zinc-100">
                 <Icon name="check" class="size-3.5 text-primary-700 dark:text-primary-400" />

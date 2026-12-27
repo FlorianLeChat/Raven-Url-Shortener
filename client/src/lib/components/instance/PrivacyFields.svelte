@@ -11,10 +11,10 @@
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import Helper from "flowbite-svelte/Helper.svelte";
-    import { declareGdpr, withdrawGdpr } from "#lib/utils/settings.js";
     import SettingCheckbox from "./SettingCheckbox.svelte";
     import RadioCard from "#lib/components/ui/RadioCard.svelte";
     import type { InstanceSettingsInput } from "#lib/api/types.js";
+    import { declareGdpr, withdrawGdpr } from "#lib/utils/settings.js";
     import { LOG_MASKINGS, HELPER_TONE } from "#lib/config/settings.js";
 
     let {
@@ -102,7 +102,7 @@
     {disabled}
 />
 
-<div class="empty:hidden" role="status">
+<div class="empty:absolute" role="status">
     {#if changed.length > 0}
         <P class="max-w-reading ps-6 text-sm text-zinc-950 dark:text-zinc-50">{m.settings_privacy_gdpr_changed( { settings: changed.join( ", " ) } )}</P>
     {/if}

@@ -54,10 +54,10 @@ final readonly class DoctrineLinkSearch implements LinkSearch
     private static function filterByState(QueryBuilder $builder, LinkState $state): void
     {
         $builder->andWhere(match ($state) {
-            LinkState::Reported => 'link.reported = true',
+            LinkState::Reported => 'link.moderation.reported = true',
             LinkState::Disabled => 'link.enabled = false',
             LinkState::Expired => 'link.expiresAt <= :now OR link.visits >= link.maxVisits',
-            LinkState::Trusted => 'link.trusted = true',
+            LinkState::Trusted => 'link.trust.granted = true',
             LinkState::PasswordProtected => 'link.password IS NOT NULL'
         });
 

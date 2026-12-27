@@ -9,6 +9,7 @@ use App\Domain\Shared\Page;
 use App\Domain\Shared\ValidationFailed;
 use App\Domain\Trust\Entity\TrustRequest;
 use App\Domain\Trust\Enum\TrustRequestStatus;
+use App\Domain\Trust\Exception\TrustedUrlChanged;
 use App\Domain\Trust\Port\TrustRequestRepository;
 use App\Domain\Link\Service\LinkModerationService;
 use App\Domain\Trust\Exception\TrustRequestAlreadyReviewed;
@@ -68,6 +69,8 @@ final readonly class ReviewTrustRequestService
      *  `link.updated` and `link.trusted` (see LinkModerationService); a rejected one changes nothing on the link.
      * @throws ValidationFailed When `status` is neither `accepted` nor `rejected`.
      * @throws TrustRequestAlreadyReviewed When the request has already been reviewed.
+     * @throws TrustedUrlChanged When the request is accepted while the target URL of the link changed since: the
+     *  administrator reads the reason given for another address.
      *
      * @author Claude
      */
@@ -81,6 +84,10 @@ final readonly class ReviewTrustRequestService
 
         if (!in_array($decision, self::REVIEW_STATUSES, true)) {
             throw ValidationFailed::invalidChoice('status', $status);
+        }
+
+        if ($decision === TrustRequestStatus::Accepted && $request->link->url !== $request->requestedUrl) {
+            throw new TrustedUrlChanged();
         }
 
         $request->status = $decision;

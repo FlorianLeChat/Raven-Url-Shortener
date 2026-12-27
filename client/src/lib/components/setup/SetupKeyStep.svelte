@@ -16,7 +16,7 @@
     import Button from "flowbite-svelte/Button.svelte";
     import Heading from "flowbite-svelte/Heading.svelte";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
-    import { ACCESS_KEY_COMMAND } from "#lib/config/settings.js";
+    import { ADMIN_KEY_COMMAND } from "#lib/config/settings.js";
     import SecretActions from "#lib/components/ui/SecretActions.svelte";
     import { downloadFile, focusAfterUpdate } from "#lib/utils/browser.js";
 
@@ -64,7 +64,7 @@
     <P class="max-w-reading text-sm text-inherit dark:text-inherit">
         <strong class="block font-semibold">{m.setup_key_title()}</strong>
         {m.setup_key_text_before()}
-        <code class="inline-block max-w-full font-mono wrap-anywhere">{ACCESS_KEY_COMMAND}</code>{m.setup_key_text_after()}
+        <code class="mt-1 block font-mono wrap-anywhere">{ADMIN_KEY_COMMAND}</code>
     </P>
 </Alert>
 

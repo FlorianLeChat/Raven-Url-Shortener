@@ -37,12 +37,14 @@ test( "Presents the home page, its header and its footer, then leads to the shor
     await expect( page.locator( "meta[property=\"og:title\"]" ) ).toHaveAttribute( "content", "Raven Url Shortener" );
     await expect( page.locator( "meta[name=\"description\"]" ) ).toHaveAttribute( "content", /^A self-hosted URL shortener/ );
     await expect( page.getByRole( "link", { name: "Skip to content" } ) ).toHaveAttribute( "href", "#content" );
+    await expect( page.getByText( "No ads.", { exact: true } ) ).toBeVisible();
     await expect( page.getByRole( "heading", { level: 1, name: "Short links watched by a raven, without a single cookie" } ) )
         .toBeVisible();
-    await expect( page.getByRole( "heading", { name: "What the raven can do" } ) ).toBeVisible();
+    await expect( page.getByRole( "heading", { name: "The raven's talents" } ) ).toBeVisible();
 
     const footer = page.getByRole( "contentinfo" );
-    const authorLink = footer.getByRole( "link", { name: "Florian Trayon" } );
+    const sourceLink = footer.getByRole( "link", { name: "Source code (opens in a new tab)" } );
+    const authorLink = footer.getByRole( "link", { name: "Florian Trayon (opens in a new tab)" } );
 
     await expect( footer.getByText( "Made with ❤️ by Florian Trayon" ) ).toContainText( `© ${ new Date().getFullYear() }` );
     await expect( footer.getByText( "1.2.3", { exact: true } ) ).toBeVisible();
@@ -59,6 +61,7 @@ test( "Presents the home page, its header and its footer, then leads to the shor
     } );
 
     expect( masked ).toEqual( { url: `${ new URL( page.url() ).origin }/redirect/[identifier]`, referrer: "https://www.linkedin.com/" } );
+    await expect( sourceLink ).toHaveAttribute( "href", "https://github.com/FlorianLeChat/Raven-Url-Shortener" );
     await expect( authorLink ).toHaveAttribute( "href", "https://www.florian-trayon.fr/" );
     await expect( authorLink ).toHaveAttribute( "rel", "external noopener noreferrer author" );
 
@@ -121,7 +124,7 @@ test( "Opens each legal document from the footer, under a header that stays in v
 {
     await page.goto( "/", { waitUntil: "networkidle" } );
 
-    const legalLinks = page.getByRole( "navigation", { name: "Help, reports and legal links" } );
+    const legalLinks = page.getByRole( "navigation", { name: "Footer links" } );
 
     for ( const [ name, title ] of LEGAL_PAGES )
     {
@@ -187,7 +190,19 @@ test( "Answers the questions of the visitors and the creators, with the duration
     await expect( page.getByText( "A link without one stays until its creator or the administrator deletes it." ) ).toBeVisible();
     await expect( page.getByRole( "main" ).getByRole( "link", { name: "contact@raven.test" } ) ).toBeVisible();
 
-    await expect( page.getByRole( "region", { name: "For administrators" } ).getByRole( "heading", { level: 3 } ) ).toHaveCount( 5 );
+    await expect( page.getByRole( "region", { name: "You opened a short link" } ).getByRole( "heading", { level: 3 } ) ).toHaveCount( 4 );
+    await expect( page.getByRole( "region", { name: "You created a link" } ).getByRole( "heading", { level: 3 } ) ).toHaveCount( 8 );
+    await expect( page.getByRole( "region", { name: "For administrators" } ).getByRole( "heading", { level: 3 } ) ).toHaveCount( 6 );
+
+    await page.getByRole( "button", { name: "Manage my links with an AI assistant" } ).click();
+    await expect( page.getByRole( "code" ).getByText( `${ API_URL }/v1/mcp`, { exact: true } ).first() ).toBeVisible();
+    await expect( page.getByText( `claude mcp add --transport http raven ${ API_URL }/v1/mcp` ) ).toBeVisible();
+    await expect( page.getByRole( "code" ).filter( { hasText: "mcpServers" } ) ).toHaveText( `{ "mcpServers": { "raven": { "type": "http", "url": "${ API_URL }/v1/mcp" } } }` );
+
+    for ( const name of [ "Copy the address", "Copy the command", "Copy the configuration" ] )
+    {
+        await expect( page.getByRole( "button", { name } ) ).toBeVisible();
+    }
 
     await page.getByRole( "button", { name: "Report a dangerous link" } ).click();
     await page.getByRole( "main" ).getByRole( "link", { name: "Report a link" } ).click();
@@ -207,19 +222,19 @@ test( "Finds a question of the help by its words, without their accents or their
     const total = await questions.count();
 
     await search.fill( "KÉY  lost" );
-    await expect( page.getByRole( "heading", { level: 2, name: "I lost my management key" } ) ).toBeVisible();
+    await expect( page.getByRole( "heading", { level: 3, name: "I lost my management key" } ) ).toBeVisible();
     expect( await questions.count() ).toBeLessThan( total );
     await expect( page.getByText( "Nobody can show it again. If this device remembers the link" ) ).toBeVisible();
     await expect( page.getByText( /^Questions found: \d+\.$/ ) ).toBeAttached();
 
-    for ( const [ words, title ] of [ [ "scam", "Report a dangerous link" ], [ "edit", "Change or delete my link" ], [ "forgot key", "I lost my management key" ] ] )
+    for ( const [ words, title ] of [ [ "scam", "Report a dangerous link" ], [ "edit", "Change or delete my link" ], [ "forgot key", "I lost my management key" ], [ "cursor", "Manage my links with an AI assistant" ] ] )
     {
         await search.fill( words );
-        await expect( page.getByRole( "heading", { level: 2, name: title } ) ).toBeVisible();
+        await expect( page.getByRole( "heading", { level: 3, name: title } ) ).toBeVisible();
     }
 
     await search.fill( "submarine" );
-    await expect( page.getByText( "No question matches \"submarine\"." ) ).toBeVisible();
+    await expect( page.getByRole( "paragraph" ).filter( { hasText: "No question matches \"submarine\"." } ) ).toBeVisible();
     await expect( questions ).toHaveCount( 0 );
     await page.getByRole( "button", { name: "Show every question" } ).click();
     await expect( search ).toBeFocused();
@@ -324,4 +339,47 @@ test( "Shows the error page on an unknown address, then leads back to the home p
     await page.getByRole( "link", { name: "Back to the home page" } ).click();
     await expect( page.getByRole( "heading", { level: 1, name: "Short links watched by a raven, without a single cookie" } ) )
         .toBeVisible();
+} );
+
+test( "Leaves the AI assistants out of the help while the instance is closed to them", async ( { page } ) =>
+{
+    await page.route( api( "/v1/instance" ), ( route ) => route.fulfill( { json: instanceBody( { mcp: false } ) } ) );
+    await page.goto( "/help", { waitUntil: "networkidle" } );
+
+    await expect( page.getByRole( "button", { name: "My management key has expired" } ) ).toBeVisible();
+    await expect( page.getByRole( "button", { name: "Manage my links with an AI assistant" } ) ).toHaveCount( 0 );
+} );
+
+test( "Names the AI assistants on the home page only while the instance is open to them", async ( { page } ) =>
+{
+    await page.goto( "/", { waitUntil: "networkidle" } );
+    await expect( page.getByRole( "heading", { name: "API and AI assistants" } ) ).toBeVisible();
+    await page.getByRole( "link", { name: "Connect an assistant" } ).click();
+    await expect( page ).toHaveURL( /\/help#assistant$/ );
+    await expect( page.getByRole( "button", { name: "Copy the address" } ) ).toBeInViewport();
+
+    await page.route( api( "/v1/instance" ), ( route ) => route.fulfill( { json: instanceBody( { mcp: false } ) } ) );
+    await page.goto( "/", { waitUntil: "networkidle" } );
+    await expect( page.getByRole( "heading", { name: "API, webhooks and MQTT" } ) ).toBeVisible();
+    await expect( page.getByRole( "heading", { name: "API and AI assistants" } ) ).toHaveCount( 0 );
+} );
+
+test( "Describes the site to the language models in llms.txt, with links that open", async ( { request } ) =>
+{
+    const response = await request.get( "/llms.txt" );
+    const summary = await response.text();
+
+    expect( response.ok() ).toBe( true );
+    expect( response.headers()[ "content-type" ] ).toContain( "text/plain" );
+    expect( summary ).toContain( `(${ API_URL }/v1/mcp)` );
+    expect( summary ).toContain( `(${ API_URL }/docs)` );
+
+    const pages = [ ...summary.matchAll( /\]\(([a-z]+)\)/g ) ].map( ( [ , path ] ) => path );
+
+    expect( pages ).toHaveLength( 6 );
+
+    for ( const path of pages )
+    {
+        expect( ( await request.get( `/${ path }` ) ).ok() ).toBe( true );
+    }
 } );

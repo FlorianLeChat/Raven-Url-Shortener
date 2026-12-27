@@ -82,6 +82,10 @@ final class LogSanitizerTest extends TestCase
             '{"field":"slug","value":"my-link"}',
             LogSanitizer::body('{"field": "slug", "value": "my-link"}')
         );
+        self::assertSame(
+            '{"text":"{\\"apiKey\\":\\"***\\",\\"slug\\":\\"my-link\\"}","note":"{broken"}',
+            LogSanitizer::body('{"text": "{\\"apiKey\\": \\"secret\\", \\"slug\\": \\"my-link\\"}", "note": "{broken"}')
+        );
         self::assertSame('', LogSanitizer::body(''));
         self::assertSame('[unreadable body, 27 bytes]', LogSanitizer::body('{"password":"MySecretPass99'));
         self::assertSame('[unreadable body, 23 bytes]', LogSanitizer::body('password=MySecretPass99'));
@@ -102,7 +106,7 @@ final class LogSanitizerTest extends TestCase
             'message' => 'Failed for jane@domain.com on https://hooks.example.com/T0/secret',
             'options' => ['webhookUrl' => 'https://hooks.example.com/T0/secret'],
             'operatorWebhook' => ['url' => 'https://hooks.example.com/T0/secret'],
-            'params' => ['url' => 'https://hooks.example.com/T0/secret']
+            'params' => ['url' => 'https://hooks.example.com/T0/secret', 'json' => '["https://example.com/T0/secret"]']
         ];
         $shown = [
             'email' => 'jane@domain.com',
@@ -112,7 +116,7 @@ final class LogSanitizerTest extends TestCase
             'message' => 'Failed for jane@domain.com on https://hooks.example.com/***',
             'options' => ['webhookUrl' => 'https://hooks.example.com/***'],
             'operatorWebhook' => ['url' => 'https://hooks.example.com/***'],
-            'params' => ['url' => 'https://hooks.example.com/***']
+            'params' => ['url' => 'https://hooks.example.com/***', 'json' => '["https://example.com/***"]']
         ];
 
         self::assertSame($shown, LogSanitizer::value($values, masking: LogMasking::Partial));

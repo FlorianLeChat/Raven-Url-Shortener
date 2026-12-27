@@ -7,6 +7,7 @@ namespace App\Tests\Action\Link;
 use App\Tests\TestHelperTrait;
 use App\Tests\Mock\HttpClientResponseFactory;
 use Symfony\Component\HttpFoundation\Response;
+use App\Domain\Instance\Entity\InstanceSettings;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
@@ -29,6 +30,17 @@ final class PatchLinkActionTest extends WebTestCase
         $this->client = self::createClient();
 
         self::loadFixtures($this->client->getKernel()->getProjectDir());
+    }
+
+    public function testTrustOfRedirectedLink(): void
+    {
+        self::changeSettings(static function (InstanceSettings $settings): void {
+            $settings->links->trustedDomains = [HttpClientResponseFactory::REDIRECTING_HOST];
+        });
+
+        $this->patchField('url', sprintf('https://%s/', HttpClientResponseFactory::REDIRECTING_HOST));
+
+        self::assertStringContainsString('"trusted":false', (string) $this->client->getResponse()->getContent());
     }
 
     public function testPatchLinkWithMissingApiKey(): void
@@ -165,6 +177,10 @@ final class PatchLinkActionTest extends WebTestCase
 
     public function testPatchUrlPastTheLimitOfTheDay(): void
     {
+        self::changeSettings(static function (InstanceSettings $settings): void {
+            $settings->links->quotas->perClient = 10;
+        });
+
         for ($change = 1; $change <= 10; $change++) {
             $this->patchField('url', sprintf('https://www.site-%d.com/', $change));
         }
@@ -175,7 +191,7 @@ final class PatchLinkActionTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
         self::assertStringContainsString(
-            'Your network has already created 10 short links, or changed their address',
+            'Your network has already created or changed short links 10 times',
             (string) $this->client->getResponse()->getContent()
         );
     }
@@ -191,7 +207,7 @@ final class PatchLinkActionTest extends WebTestCase
         ], JSON_THROW_ON_ERROR));
 
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
-        self::assertStringContainsString('"trusted":true', $this->client->getResponse()->getContent());
+        self::assertStringContainsString('"trusted":true,"trustedBy":"access_key"', $this->client->getResponse()->getContent());
         self::assertSame(['link.updated', 'link.trusted'], self::getWebhookEvents(self::LINK_WEBHOOK));
         self::assertSame(['fields' => ['url']], self::getWebhookRequests(self::LINK_WEBHOOK)[0]['body']['data']);
         self::assertCount(1, self::getUrlChecks('https://raven.example.com/'));

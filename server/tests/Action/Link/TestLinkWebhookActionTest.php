@@ -9,8 +9,10 @@ use App\Domain\Link\Entity\Link;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Tests\Mock\HttpClientResponseFactory;
 use Symfony\Component\HttpFoundation\Response;
+use App\Domain\Instance\Entity\InstanceSettings;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use App\Infrastructure\Messaging\LinkDestinationGuard;
 use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
 
 /**
@@ -100,6 +102,54 @@ final class TestLinkWebhookActionTest extends WebTestCase
         self::assertFalse($content['webhook']['enabled']);
     }
 
+    public function testTooManyTestsPerClient(): void
+    {
+        self::changeSettings(static function (InstanceSettings $settings): void {
+            $settings->links->quotas->checksPerClient = 1;
+        });
+
+        $adminServer = ['HTTP_Authorization' => 'Bearer ' . AccessKeyFixture::ADMIN_KEY];
+
+        foreach (['webhook' => self::OWNER_SERVER, 'mqtt' => $adminServer] as $destination => $server) {
+            $this->client->request('POST', sprintf('/v1/link/test1/%s/test', $destination), server: $server);
+
+            self::assertResponseIsSuccessful();
+        }
+
+        foreach (['webhook', 'mqtt'] as $destination) {
+            $this->client->request('POST', sprintf('/v1/link/test1/%s/test', $destination), server: self::OWNER_SERVER);
+
+            self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+            self::assertStringContainsString(
+                'Your network has sent too many webhooks or MQTT brokers to check today.',
+                (string) $this->client->getResponse()->getContent()
+            );
+        }
+    }
+
+    public function testDeliveryTimeSpent(): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $apiKey = $entityManager->getRepository(Link::class)->findOneBy(['slug' => 'test1'])->apiKey;
+
+        /** @var LinkDestinationGuard $guard */
+        $guard = self::getContainer()->get(LinkDestinationGuard::class);
+
+        foreach ([$apiKey->webhook->id, $apiKey->mqttBroker->id] as $destinationId) {
+            $guard->spendDeliveryTime($destinationId, 9999);
+            $guard->spendDeliveryTime($destinationId, 1);
+        }
+
+        foreach (['webhook', 'mqtt'] as $destination) {
+            $this->client->request('POST', sprintf('/v1/link/test1/%s/test', $destination), server: self::OWNER_SERVER);
+
+            self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+            self::assertResponseHasHeader('Retry-After');
+        }
+
+        self::assertSame([], self::getWebhookEvents(self::LINK_WEBHOOK));
+    }
+
     public function testWebhookRateLimited(): void
     {
         for ($ping = 0; $ping < 5; $ping++) {
@@ -114,7 +164,7 @@ final class TestLinkWebhookActionTest extends WebTestCase
         self::assertResponseHasHeader('Retry-After');
         self::assertResponseNotHasHeader('X-RVN-RateLimit-Limit');
         self::assertStringContainsString(
-            'has received its maximum number of events for this minute.',
+            'has used its events or its delivery time for this minute.',
             (string) $this->client->getResponse()->getContent()
         );
     }

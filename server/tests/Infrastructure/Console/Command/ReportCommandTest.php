@@ -68,7 +68,7 @@ final class ReportCommandTest extends KernelTestCase
         $this->tester->execute(['action' => 'review', 'id' => $id, 'decision' => 'rejected', '--trusted' => true]);
 
         $this->tester->assertCommandIsSuccessful();
-        self::assertTrue($report?->link->trusted);
+        self::assertTrue($report?->link->trust->granted);
 
         $this->tester->execute(['action' => 'review', 'id' => $id, 'decision' => 'accepted']);
 

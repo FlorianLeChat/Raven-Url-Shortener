@@ -33,7 +33,7 @@ final readonly class SiteLinkCap
      */
     private static function listSites(Caller $caller, Link $link, string $finalUrl): array
     {
-        if ($caller->isAdmin || $caller->capabilities !== [] || $link->trusted) {
+        if ($caller->isAdmin || $caller->capabilities !== [] || $link->trust->granted) {
             return [];
         }
 

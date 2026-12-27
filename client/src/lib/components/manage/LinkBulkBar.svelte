@@ -253,7 +253,7 @@
         </div>
     {/if}
 
-    <div class="w-full empty:hidden" role="status">
+    <div class="w-full empty:absolute" role="status">
         {#if running}
             <span class="flex min-h-11 items-center gap-2 text-sm text-zinc-600 tabular-nums sm:min-h-8.5 dark:text-zinc-400">
                 <Spinner size="4" color="gray" />

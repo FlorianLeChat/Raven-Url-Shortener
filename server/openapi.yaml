@@ -108,6 +108,30 @@ info:
         when the request sends the administrator API key or an access key that grants `captcha_bypass`, or when
         the CAPTCHA is disabled: the field is then ignored.
 
+        # AI assistants
+
+        An assistant that speaks the [Model Context Protocol](https://modelcontextprotocol.io/) (MCP), such as Claude or
+        ChatGPT, creates and manages short links through `POST /v1/mcp`. Give it the address
+        `https://api.url.florian-dev.fr/v1/mcp`, with the Streamable HTTP transport.
+
+        The administrator picks the tools an assistant may call and may close the server, in the `mcp` group of
+        `PATCH /v1/instance`. A new instance opens the tools of the links and keeps those of the administrator closed. With
+        `mcp.readOnly`, only the tools that change nothing stay open.
+
+        The rules of the API stay the same:
+
+        - `Authorization: Bearer <key>` on the connection gives the assistant the links of a management key, and the links
+          it creates join that key. Each tool also accepts a key in its `apiKey` argument;
+        - an assistant cannot solve the CAPTCHA. While it is on, the connection needs an access key that grants
+          `captcha_bypass`, in the `X-RVN-Api-Key` header, to create or report a link. The other tools work without it. The
+          administrator may also let any assistant create a few links a day without a CAPTCHA (`mcp.captchaFree`);
+        - the tools of the administrator need their key on the connection: the `apiKey` argument never opens them;
+        - an access key may limit the assistant to some tools (`assistantTools`), sent in `X-RVN-Api-Key` or, for an
+          administrator one, in `Authorization`. With both headers, a tool must be open to the two keys;
+        - each call counts as one write request toward the rate limit.
+
+        Whoever can read the conversation can read a key given as an argument, or the key of a link the assistant creates.
+
         # Errors
 
         Every response has an `X-RVN-Request-Id` header: a random identifier for the request,
@@ -141,15 +165,19 @@ info:
         The quotas below are the defaults: the administrator changes them with `linkQuotas` in `PATCH /v1/instance`, and
         they hold whether the rate limits are on or not.
 
-        Each address may also create 10 links over 24 hours, and each IPv6 /48 block 100. Beyond that, creating
-        a link returns `429` with `Retry-After` alone. A refused link does not count, while giving a link another custom slug
-        or another target URL counts as one. The administrator and the access keys
-        that grant `rate_limit_bypass` are not counted: ask an administrator for one to create more links.
+        Each address may also create or change 30 links over 24 hours, and each IPv6 /48 block 100. Beyond that,
+        creating a link returns `429` with `Retry-After` alone. A refused request does not count, while each request that
+        changes a link counts as one: its fields and options, its slug, its UUID or a trust request. Replacing its API
+        key counts too, but is never refused for it. Disabling, enabling and deleting a link do not count. The
+        administrator and the access keys that grant `rate_limit_bypass` are not counted: ask an administrator for one
+        to create more links.
 
-        One site may receive 10 new links over 24 hours from all clients together, and 5 from an IPv4 address or IPv6 /48
-        block.
-        Beyond that, creating a link to it, or changing the target URL of a link to it, returns `429` with `Retry-After`
-        alone. A site is a domain with its subdomains, or the part one person holds under a shared host: a subdomain of
+        When the administrator lets the AI assistants create links without a CAPTCHA, an IPv4 address or IPv6 /48 block
+        creates 3 of them that way over 24 hours, a number the administrator can change.
+
+        One site may receive 20 new links over 24 hours from all clients together, and 10 from an IPv4 address or IPv6
+        /48 block. Beyond that, creating a link to it, or changing the target URL of a link to it, returns `429` with
+        `Retry-After` alone. A site is a domain with its subdomains, or the part one person holds under a shared host: a subdomain of
         `github.io`, a page of `docs.google.com`. When the target URL redirects, the site it leads to is counted too. A
         trusted link is not counted, nor is a request sent with any access key or by the administrator.
 
@@ -157,7 +185,7 @@ info:
         a number the administrator can change, whether the rate limits are on or not. Beyond that, creating a link or
         changing its target URL returns `429` with `Retry-After` alone. The same keys are not counted.
 
-        Each address may also make the API request 30 target URLs and verify 30 webhooks or MQTT brokers over 24 hours,
+        Each address may also make the API request 60 target URLs and verify 60 webhooks or MQTT brokers over 24 hours,
         and each IPv6 /48 block 300. Refused links count here. Beyond that, the request gets
         `429` with `Retry-After` alone. The same keys are not counted, nor is a target URL sent with an access key that
         grants `unreachable_urls`.
@@ -281,6 +309,10 @@ info:
 
         On the operator's MQTT broker, each event is published on `<prefix>/link/<id>/<event>`, such as
         `raven/link/0196cb17-.../visited`.
+
+        The operator's webhook and MQTT broker have no limit while they work. Once the failed deliveries of one of them
+        have taken 10 seconds in a minute, its events are dropped until the next minute, so an endpoint that is down does
+        not delay the other deliveries.
 
         # Dates
 
@@ -439,6 +471,8 @@ tags:
         description: >-
             Visit statistics of a link, for its owner and administrators, and statistics of the instance,
             for administrators. They store no IP address and no user agent.
+    -   name: AI assistants
+        description: 'Model Context Protocol (MCP) server, through which an AI assistant creates and manages short links.'
     -   name: Access key
         description: >-
             Keys that an administrator gives to trusted people, sent in the `X-RVN-Api-Key` header, each with its own
@@ -799,6 +833,7 @@ paths:
                                         slug: test1
                                         enabled: true
                                         trusted: false
+                                        trustedBy: null
                                         reported: false
                                         options:
                                             passwordProtected: false
@@ -879,7 +914,7 @@ paths:
                 such as `support`. A shorter one is also refused when it is glued to a word phishing often adds, as in
                 `applelogin` or `appleid`. From four characters, digits and letters that look like those of the word do not
                 hide it: `paypa1` and `rnicrosoft` are refused. An access key that grants `reserved_slugs` lifts this
-                restriction. By default, an address can create 10 links over 24 hours, unless it sends an
+                restriction. By default, an address can create or change 30 links over 24 hours, unless it sends an
                 access key that grants `rate_limit_bypass`.
 
                 Before saving the link, the API requests the target URL. By default, it must answer with a `2xx` status,
@@ -1024,6 +1059,7 @@ paths:
                                         slug: FMQKolPR
                                         enabled: true
                                         trusted: false
+                                        trustedBy: null
                                         reported: false
                                         options:
                                             passwordProtected: false
@@ -1050,6 +1086,7 @@ paths:
                                         slug: my-link
                                         enabled: true
                                         trusted: false
+                                        trustedBy: null
                                         reported: false
                                         options:
                                             passwordProtected: false
@@ -1180,6 +1217,7 @@ paths:
                                 slug: my-link
                                 enabled: true
                                 trusted: false
+                                trustedBy: null
                                 reported: false
                                 options:
                                     passwordProtected: true
@@ -1380,6 +1418,9 @@ paths:
                 only in this response. An empty `options.webhookUrl` deletes the webhook, and an empty
                 `options.mqttUrl` deletes the broker. Updating a destination enables it again.
 
+                The update counts as a link in the daily quota of the client: beyond that, the request gets `429`
+                with `Retry-After` alone.
+
                 The update sends `link.updated` with the fields that changed, and `link.trusted` when the link
                 becomes trusted.
             security:
@@ -1473,6 +1514,9 @@ paths:
                 pending report, or one waiting for the review of its trust request, cannot be updated.
                 Any other `field` returns `400` without `errors`, with a message listing the fields it accepts.
                 The update sends `link.updated`, and `link.trusted` when the link becomes trusted.
+
+                The update counts as a link in the daily quota of the client: beyond that, the request gets `429`
+                with `Retry-After` alone.
             security:
                 -   ApiKeyAuth: []
                 -   AdminApiKeyAuth: []
@@ -1575,8 +1619,8 @@ paths:
                 Delete a short link by its UUID or custom slug, along with its reports. Its API key, webhook and MQTT
                 broker go with it when the key manages no other link. The webhook and broker receive
                 `link.deleted` first. A disabled link can be deleted. Its owner cannot delete a link, even a trusted one,
-                while a report of it waits for its review, nor a link an administrator disabled by accepting a report. Once its reports lock the link, the
-                administrator deletes it after the review too.
+                while a report of it waits for its review, nor a link an administrator disabled. Once its reports lock
+                the link, the administrator deletes it after the review too.
             security:
                 -   ApiKeyAuth: []
                 -   AdminApiKeyAuth: []
@@ -1689,6 +1733,274 @@ paths:
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
                     $ref: '#/components/responses/InternalServerError'
+    /v1/api-key/links:
+        get:
+            tags:
+                - Link
+            operationId: listManagementKeyLinks
+            summary: 'List your links with a management key'
+            description: |
+                List the links of the management key sent in the `Authorization` header, 20 per page, newest first, without
+                naming one of them. The answer is the one of `GET /v1/link/{identifier}/api-key/links`.
+
+                The administrator API key is refused with `401`: use `GET /v1/link` instead.
+            security:
+                -   ApiKeyAuth: []
+            parameters:
+                -   in: query
+                    name: page
+                    required: false
+                    description: 'Page number, starting at 1.'
+                    schema:
+                        type: integer
+                        minimum: 1
+                        maximum: 1000000
+                        default: 1
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl "https://api.url.florian-dev.fr/v1/api-key/links?page=1" \
+                            -H "Authorization: Bearer kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s="
+            responses:
+                '200':
+                    description: 'Page of links'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                required:
+                                    - items
+                                    - total
+                                    - page
+                                    - pageSize
+                                properties:
+                                    items:
+                                        type: array
+                                        items:
+                                            $ref: '#/components/schemas/Link'
+                                    total:
+                                        type: integer
+                                        description: 'Number of links the key manages, across all pages.'
+                                    page:
+                                        type: integer
+                                        description: 'Number of the returned page.'
+                                    pageSize:
+                                        type: integer
+                                        description: 'Maximum number of links per page.'
+                            example:
+                                items:
+                                    -   id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d6
+                                        url: 'https://www.youtube.com/watch?v=HkJNRcQDE08'
+                                        slug: test4
+                                        enabled: true
+                                        trusted: false
+                                        trustedBy: null
+                                        reported: false
+                                        options:
+                                            passwordProtected: false
+                                            expiresAt: null
+                                            visits: 0
+                                            maxVisits: null
+                                            maxVisitsAction: expire
+                                            apiKey: null
+                                            apiKeyExpiresAt:
+                                                date: '2027-03-22 08:16:23.000000'
+                                                timezone_type: 3
+                                                timezone: Europe/Paris
+                                            webhook: null
+                                            mqtt: null
+                                            reminder: null
+                                        createdAt:
+                                            date: '2026-12-22 08:14:02.000000'
+                                            timezone_type: 3
+                                            timezone: Europe/Paris
+                                        updatedAt: null
+                                        visitedAt: null
+                                    -   id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d9
+                                        url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+                                        slug: test1
+                                        enabled: true
+                                        trusted: false
+                                        trustedBy: null
+                                        reported: false
+                                        options:
+                                            passwordProtected: false
+                                            expiresAt: null
+                                            visits: 0
+                                            maxVisits: null
+                                            maxVisitsAction: expire
+                                            apiKey: null
+                                            apiKeyExpiresAt:
+                                                date: '2027-03-22 08:16:23.000000'
+                                                timezone_type: 3
+                                                timezone: Europe/Paris
+                                            webhook: null
+                                            mqtt: null
+                                            reminder: null
+                                        createdAt:
+                                            date: '2026-12-22 08:12:40.000000'
+                                            timezone_type: 3
+                                            timezone: Europe/Paris
+                                        updatedAt: null
+                                        visitedAt: null
+                                total: 2
+                                page: 1
+                                pageSize: 20
+                '400':
+                    description: 'Page below 1 or above 1,000,000, or link without API key read by the administrator'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                anyOf:
+                                    -   $ref: '#/components/schemas/ValidationError'
+                                    -   $ref: '#/components/schemas/Error'
+                            examples:
+                                page:
+                                    summary: 'Page below 1'
+                                    value:
+                                        code: 400
+                                        message: 'An error occurred during data validation.'
+                                        errors:
+                                            page:
+                                                -   code: TOO_LOW_ERROR
+                                                    value: 0
+                                                    message: 'This value should be greater than or equal to 1.'
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                                noApiKey:
+                                    summary: 'Link without API key'
+                                    value:
+                                        code: 400
+                                        message: 'This short link has no management key.'
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    description: 'Invalid or expired management key, or private API key or origin rejected'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        X-RVN-Api-Key-Rotation-Deadline:
+                            $ref: '#/components/headers/X-RVN-Api-Key-Rotation-Deadline'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                code: 403
+                                message: 'This key is not valid. Check it and try again.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+    /v1/api-key/statistics:
+        get:
+            tags:
+                - Statistics
+            operationId: rankKeyLinks
+            summary: 'Compare the visits of the links of a management key'
+            description: |
+                Rank the links of the management key sent in the `Authorization` header by their visits over the last `days`
+                days, today (UTC) included, the most visited first. The list holds 100 links at most, and leaves out those
+                without a visit. Disabled and reported links are listed too.
+
+                The administrator API key is refused with `401`: use `GET /v1/statistics` instead.
+            security:
+                -   ApiKeyAuth: []
+            parameters:
+                -   $ref: '#/components/parameters/StatisticsDays'
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl "https://api.url.florian-dev.fr/v1/api-key/statistics?days=30" \
+                            -H "Authorization: Bearer kY3n0QwV8pZ2rT5uX7aB9cD1eF4gH6jL0mN2oP8qR3s="
+            responses:
+                '200':
+                    description: 'Links of the key, by visits'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                required:
+                                    - period
+                                    - items
+                                properties:
+                                    period:
+                                        $ref: '#/components/schemas/StatisticsPeriod'
+                                    items:
+                                        type: array
+                                        maxItems: 100
+                                        items:
+                                            type: object
+                                            required:
+                                                - id
+                                                - slug
+                                                - visits
+                                            properties:
+                                                id:
+                                                    type: string
+                                                    format: uuid
+                                                slug:
+                                                    type: string
+                                                visits:
+                                                    type: integer
+                                                    minimum: 1
+                            example:
+                                period:
+                                    days: 30
+                                    from: '2026-11-28'
+                                    to: '2026-12-27'
+                                items:
+                                    -   id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d9
+                                        slug: test1
+                                        visits: 12
+                                    -   id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d0
+                                        slug: test2
+                                        visits: 3
+                '400':
+                    $ref: '#/components/responses/InvalidStatisticsPeriod'
+                '401':
+                    $ref: '#/components/responses/ApiKeyMissing'
+                '403':
+                    description: 'Invalid or expired management key, or private API key or origin rejected'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        X-RVN-Api-Key-Rotation-Deadline:
+                            $ref: '#/components/headers/X-RVN-Api-Key-Rotation-Deadline'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                code: 403
+                                message: 'This key is not valid. Check it and try again.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
     /v1/link/{identifier}/webhook/test:
         parameters:
             -   $ref: '#/components/parameters/Link'
@@ -1703,9 +2015,11 @@ paths:
                 The response says whether the endpoint answered with a 2xx status. Such an answer enables
                 a disabled webhook again. A failed test does not count as a failure.
 
-                The test counts toward the webhook's limit of requests per minute (see the Webhooks and MQTT section).
-                Beyond that limit, the test gets `429` with a `Retry-After` header, without the API rate limit
-                headers, and a message saying the destination has received its events for this minute.
+                The test counts toward the webhook's limit of requests per minute and its 10 seconds of delivery per
+                minute (see the Webhooks and MQTT section), and in the checks of webhooks and MQTT brokers a client gets
+                over 24 hours (`checksPerClient` of the quotas); the administrator's tests are left out of the latter.
+                Beyond a limit, the test gets `429` with a `Retry-After` header, without the API rate limit
+                headers, and a message naming the limit.
                 A disabled link, or a link with a pending report, cannot be tested.
             security:
                 -   ApiKeyAuth: []
@@ -1792,7 +2106,7 @@ paths:
                 '404':
                     $ref: '#/components/responses/LinkNotFound'
                 '429':
-                    $ref: '#/components/responses/TooManyRequests'
+                    $ref: '#/components/responses/TooManyTests'
                 '500':
                     $ref: '#/components/responses/InternalServerError'
     /v1/link/{identifier}/mqtt/test:
@@ -1809,9 +2123,11 @@ paths:
                 the broker acknowledged it. An acknowledgment enables a disabled broker again. A failed test does
                 not count as a failure.
 
-                The test counts toward the broker's limit of events per minute (see the Webhooks and MQTT section).
-                Beyond that limit, the test gets `429` with a `Retry-After` header, without the API rate limit
-                headers, and a message saying the destination has received its events for this minute.
+                The test counts toward the broker's limit of events per minute and its 10 seconds of delivery per
+                minute (see the Webhooks and MQTT section), and in the checks of webhooks and MQTT brokers a client gets
+                over 24 hours (`checksPerClient` of the quotas); the administrator's tests are left out of the latter.
+                Beyond a limit, the test gets `429` with a `Retry-After` header, without the API rate limit
+                headers, and a message naming the limit.
                 A disabled link, or a link with a pending report, cannot be tested.
             security:
                 -   ApiKeyAuth: []
@@ -1875,7 +2191,7 @@ paths:
                 '404':
                     $ref: '#/components/responses/LinkNotFound'
                 '429':
-                    $ref: '#/components/responses/TooManyRequests'
+                    $ref: '#/components/responses/TooManyTests'
                 '500':
                     $ref: '#/components/responses/InternalServerError'
     /v1/link/{identifier}/slug/regenerate:
@@ -1890,6 +2206,9 @@ paths:
                 Replace a short link's slug with random letters and digits, 8 by default, as when a link is created
                 without a slug. The old short URL stops working at once, and no link can take it again
                 (`app:link release <slug>` on the server lifts this).
+
+                A new slug counts as a new link in the daily quota of the client: beyond that, the request gets `429`
+                with `Retry-After` alone.
 
                 A disabled link, a link with a pending report, or one waiting for the review of its trust request,
                 cannot be regenerated.
@@ -1923,6 +2242,7 @@ paths:
                                 slug: qd3woJh6
                                 enabled: true
                                 trusted: false
+                                trustedBy: null
                                 reported: false
                                 options:
                                     passwordProtected: false
@@ -1992,6 +2312,9 @@ paths:
                 stops working at once. The slug, options, API key, webhook, MQTT broker and reports stay
                 on the link. The operator's MQTT broker publishes later events under the new UUID.
 
+                A new UUID counts as a new link in the daily quota of the client: beyond that, the request gets `429`
+                with `Retry-After` alone.
+
                 A disabled link, a link with a pending report, or one waiting for the review of its trust request,
                 cannot be regenerated.
                 The request sends `link.updated` with
@@ -2023,6 +2346,7 @@ paths:
                                 slug: test1
                                 enabled: true
                                 trusted: false
+                                trustedBy: null
                                 reported: false
                                 options:
                                     passwordProtected: false
@@ -2103,6 +2427,7 @@ paths:
                                 slug: test2
                                 enabled: false
                                 trusted: false
+                                trustedBy: null
                                 reported: false
                                 options:
                                     passwordProtected: false
@@ -2145,6 +2470,189 @@ paths:
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
                     $ref: '#/components/responses/InternalServerError'
+    /v1/link/{identifier}/preview:
+        parameters:
+            -   $ref: '#/components/parameters/Link'
+        get:
+            tags:
+                - Link
+            operationId: previewLink
+            summary: 'See where a short link leads'
+            description: |
+                Read the target URL of a short link without opening it: the request counts no visit and sends no event.
+
+                A link with a password or a visit limit does not tell its target URL this way (`403`): only
+                `GET /v1/link/{identifier}`, which checks the password and counts the visit, gives it. A disabled link, or
+                a reported link waiting for its review, returns `403` too.
+
+                `trusted` tells whether the administrator vouches for the link. `false` does not mean that the page is
+                dangerous, and `true` does not prove that it is safe.
+            security:
+                -   {}
+                -   PrivateApiKeyAuth: []
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl https://api.url.florian-dev.fr/v1/link/my-link/preview
+            responses:
+                '200':
+                    description: 'Target of the link'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                required:
+                                    - slug
+                                    - url
+                                    - trusted
+                                    - expiresAt
+                                    - createdAt
+                                properties:
+                                    slug:
+                                        type: string
+                                    url:
+                                        type: string
+                                        format: uri
+                                    trusted:
+                                        type: boolean
+                                    expiresAt:
+                                        $ref: '#/components/schemas/NullableDateTime'
+                                    createdAt:
+                                        $ref: '#/components/schemas/DateTime'
+                            example:
+                                slug: my-link
+                                url: 'https://www.example.org/a/very/long/path'
+                                trusted: false
+                                expiresAt: null
+                                createdAt:
+                                    date: '2026-11-28 09:06:10.154645'
+                                    timezone_type: 3
+                                    timezone: Europe/Paris
+                '400':
+                    $ref: '#/components/responses/UnexpectedAuthorization'
+                '403':
+                    description: 'Address kept by a password or a visit limit, link disabled or under review, or private API key or origin rejected'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            examples:
+                                guardedLink:
+                                    summary: 'Link with a password or a visit limit'
+                                    value:
+                                        code: 403
+                                        message: >-
+                                            This short link has a password or a visit limit: open it to see where it leads.
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                                disabledLink:
+                                    summary: 'Link disabled'
+                                    value:
+                                        code: 403
+                                        message: >-
+                                            This short link was disabled by its owner or by an administrator.
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '404':
+                    $ref: '#/components/responses/LinkNotFound'
+                '410':
+                    description: 'Link expired'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                code: 410
+                                message: 'This short link has expired.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+    /v1/link/{identifier}/qr-code:
+        parameters:
+            -   $ref: '#/components/parameters/Link'
+        get:
+            tags:
+                - Link
+            operationId: getLinkQrCode
+            summary: 'Get the QR code of a short link'
+            description: |
+                Get a PNG image that opens the short link once scanned. It holds the address of the short link on the
+                website, with the slug or the UUID of the request, and not the target URL: a link whose target changes
+                keeps its QR code. The request counts no visit.
+
+                A disabled link, or a reported link waiting for its review, returns `403`, and so does every link while the
+                administrator has not set the address of the website.
+            security:
+                -   {}
+                -   PrivateApiKeyAuth: []
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl https://api.url.florian-dev.fr/v1/link/my-link/qr-code --output my-link.png
+            responses:
+                '200':
+                    description: 'QR code'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        image/png:
+                            schema:
+                                type: string
+                                format: binary
+                '400':
+                    $ref: '#/components/responses/UnexpectedAuthorization'
+                '403':
+                    description: 'Link disabled or under review, website without an address, or private API key or origin rejected'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            examples:
+                                missingAddress:
+                                    summary: 'Website without an address'
+                                    value:
+                                        code: 403
+                                        message: >-
+                                            The administrator has not set the address of the website, so this short link has no address to draw.
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                                disabledLink:
+                                    summary: 'Link disabled'
+                                    value:
+                                        code: 403
+                                        message: >-
+                                            This short link was disabled by its owner or by an administrator.
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '404':
+                    $ref: '#/components/responses/LinkNotFound'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
     /v1/link/{identifier}/statistics:
         parameters:
             -   $ref: '#/components/parameters/Link'
@@ -2158,7 +2666,10 @@ paths:
                 for each day (days without visits included, oldest first), and the breakdown by browser,
                 operating system, device and referrer, each sorted from most visits to fewest. The referrers
                 count direct and external visits, and list the ten hosts that sent the most visitors. A link counts
-                100 hosts apart each day by default: the visits of any further host are counted together, as the host `other`.
+                100 hosts apart each day by default: the visits of any further host are counted together, as the host
+                `other`. It also counts 1,000 combinations of browser, operating system, device and host apart each day.
+                Past them, the visits of a new combination keep their device and whether they are direct, and count
+                under `other` for the rest: none is lost.
 
                 The statistics count the `GET /v1/link/{identifier}` visits that pass the password check, except
                 an administrator's. They store no IP address and no user agent: only the browser, operating system
@@ -2274,8 +2785,8 @@ paths:
                 state changes nothing and sends no event. Otherwise the request sends `link.updated` with
                 the `enabled` field.
 
-                A link with a pending report waits for its review. If an administrator disabled the link by
-                accepting a report, its owner cannot enable it again: the request gets `403`.
+                A link with a pending report waits for its review. If an administrator disabled the link,
+                directly or by accepting a report, its owner cannot enable it again: the request gets `403`.
             security:
                 -   ApiKeyAuth: []
                 -   AdminApiKeyAuth: []
@@ -2303,6 +2814,7 @@ paths:
                                 slug: test1
                                 enabled: false
                                 trusted: false
+                                trustedBy: null
                                 reported: false
                                 options:
                                     passwordProtected: false
@@ -2351,6 +2863,8 @@ paths:
                 from then on. The webhook and MQTT broker of the key stay as they are, and the new key manages every
                 link the old one did.
 
+                The rotation counts in the daily quota of the client, but is never refused for it.
+
                 Rotate the key before it expires to keep managing the link. For 30 days by default, an expired key is
                 rejected everywhere except here, with its rotation deadline in the `X-RVN-Api-Key-Rotation-Deadline`
                 header. After that, the key is replaced by one that is never disclosed, and its links can no longer
@@ -2385,6 +2899,7 @@ paths:
                                 slug: test1
                                 enabled: true
                                 trusted: false
+                                trustedBy: null
                                 reported: false
                                 options:
                                     passwordProtected: false
@@ -2499,6 +3014,7 @@ paths:
                                         slug: test4
                                         enabled: true
                                         trusted: false
+                                        trustedBy: null
                                         reported: false
                                         options:
                                             passwordProtected: false
@@ -2525,6 +3041,7 @@ paths:
                                         slug: test1
                                         enabled: true
                                         trusted: false
+                                        trustedBy: null
                                         reported: false
                                         options:
                                             passwordProtected: false
@@ -2653,6 +3170,7 @@ paths:
                                 slug: test1
                                 enabled: true
                                 trusted: false
+                                trustedBy: null
                                 reported: false
                                 options:
                                     passwordProtected: false
@@ -2796,6 +3314,7 @@ paths:
                                 slug: test4
                                 enabled: true
                                 trusted: false
+                                trustedBy: null
                                 reported: false
                                 options:
                                     passwordProtected: false
@@ -2884,10 +3403,14 @@ paths:
                   counted.
                 - An email address can report the same link only once, even after the review: a second report
                   from it gets the same `201` but is neither saved nor sent, so the answer never tells whether an
-                  address already reported the link. Its domain must be able to receive mail.
+                  address already reported the link. That second report counts in the limits above, as any other. Its
+                  domain must be able to receive mail; looking it up counts in the checks of webhooks and MQTT brokers a
+                  client gets over 24 hours (`checksPerClient`), and past them the request gets `429`.
                 - A reporter who leaves an email address receives the outcome of the review, in the language
                   of this request's `Accept-Language` header (`en` or `fr`).
                 - When the CAPTCHA is enabled, the `captcha` field must also hold a solved challenge.
+                - The answer holds the report alone, never the link nor its target URL, which a password or a visit
+                  limit may protect.
                 - The report sends `link.reported` to the operator only, never to the link's destinations,
                   and never with the reporter's email address.
             security:
@@ -2936,44 +3459,15 @@ paths:
                     content:
                         application/json:
                             schema:
-                                $ref: '#/components/schemas/Report'
+                                $ref: '#/components/schemas/SentReport'
                             example:
                                 id: 0196cb20-1c4a-7d3e-9f21-5a8b7c6d4e3f
-                                link:
-                                    id: 0196cb17-b0f8-7e9c-b381-ef17aa05f3d9
-                                    url: 'https://www.example.org/a/very/long/path'
-                                    slug: my-link
-                                    enabled: true
-                                    trusted: false
-                                    reported: false
-                                    options:
-                                        passwordProtected: false
-                                        expiresAt: null
-                                        visits: 0
-                                        maxVisits: null
-                                        maxVisitsAction: expire
-                                        apiKey: null
-                                        apiKeyExpiresAt: null
-                                        webhook: null
-                                        mqtt: null
-                                        reminder: null
-                                    createdAt:
-                                        date: '2026-11-28 09:06:10.154645'
-                                        timezone_type: 3
-                                        timezone: Europe/Paris
-                                    updatedAt: null
-                                    visitedAt: null
-                                source: visitor
-                                suspectedUrl: 'https://www.example.org/a/very/long/path'
                                 reason: 'This link leads to a phishing page.'
-                                email: jane.doe@example.org
                                 status: pending
-                                reviewedAt: null
                                 createdAt:
                                     date: '2026-11-30 14:21:37.004512'
                                     timezone_type: 3
                                     timezone: Europe/Paris
-                                updatedAt: null
                 '400':
                     $ref: '#/components/responses/ValidationFailed'
                 '403':
@@ -2985,7 +3479,9 @@ paths:
                 '415':
                     $ref: '#/components/responses/UnsupportedMediaType'
                 '429':
-                    description: 'Rate limit exceeded, link already reported, too many reports sent, or maximum number of reports reached'
+                    description: >-
+                        Rate limit exceeded, link already reported, too many reports sent, too many email addresses
+                        checked, or maximum number of reports reached
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
@@ -3009,6 +3505,12 @@ paths:
                                     value:
                                         code: 429
                                         message: 'Too many requests from your network. Try again in 42 seconds.'
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                                emailChecks:
+                                    summary: 'Too many email addresses checked'
+                                    value:
+                                        code: 429
+                                        message: 'Your network has sent too many email addresses to check today. Try again later.'
                                         requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                                 alreadyReported:
                                     summary: 'Link already reported'
@@ -3303,6 +3805,7 @@ paths:
                                     slug: my-link
                                     enabled: false
                                     trusted: false
+                                    trustedBy: null
                                     reported: false
                                     options:
                                         passwordProtected: false
@@ -3421,6 +3924,9 @@ paths:
                 pending report. Until the review, only an administrator can change the fields of the link: its
                 owner gets `409`, but can still disable or delete it. The request sends `link.trust_requested` with its
                 reason to the operator only.
+
+                The request counts as a link in the daily quota of the client: beyond that, the request gets `429`
+                with `Retry-After` alone.
             security:
                 -   ApiKeyAuth: []
                 -   AdminApiKeyAuth: []
@@ -3462,6 +3968,7 @@ paths:
                                     slug: test1
                                     enabled: true
                                     trusted: false
+                                    trustedBy: null
                                     reported: false
                                     options:
                                         passwordProtected: false
@@ -3480,6 +3987,7 @@ paths:
                                         timezone: Europe/Paris
                                     updatedAt: null
                                     visitedAt: null
+                                requestedUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
                                 id: 019b0e31-7a2c-7f40-8d1e-6c5b4a3f2e10
                                 reason: 'My own video channel, linked from my website.'
                                 status: pending
@@ -3706,7 +4214,8 @@ paths:
                   `link.updated` with the `trusted` field and `link.trusted`.
                 - `rejected`: the link stays as it is, and its owner can send a new request.
 
-                Each request is reviewed once: a request already accepted or rejected returns `409`.
+                Each request is reviewed once: a request already accepted or rejected returns `409`. So does accepting
+                a request once the target URL of the link has changed since it was sent.
             security:
                 -   AdminApiKeyAuth: []
             x-codeSamples:
@@ -3785,7 +4294,7 @@ paths:
                                 message: 'The requested resource was not found.'
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '409':
-                    description: 'Trust request already reviewed'
+                    description: 'Trust request already reviewed, or made for another target URL'
                     headers:
                         X-RVN-Request-Id:
                             $ref: '#/components/headers/X-RVN-Request-Id'
@@ -3795,10 +4304,21 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                            example:
-                                code: 409
-                                message: 'An administrator has already reviewed this trust request.'
-                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                            examples:
+                                reviewed:
+                                    summary: 'Trust request already reviewed'
+                                    value:
+                                        code: 409
+                                        message: 'An administrator has already reviewed this trust request.'
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                                urlChanged:
+                                    summary: 'Target URL changed since the request'
+                                    value:
+                                        code: 409
+                                        message: >-
+                                            The target address of this short link changed after this trust request.
+                                            Reject the request: it was made for another address.
+                                        requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                 '413':
                     $ref: '#/components/responses/PayloadTooLarge'
                 '415':
@@ -3845,6 +4365,8 @@ paths:
                                     $ref: '#/components/schemas/AccessKeyCapabilities'
                                 allowedOrigins:
                                     $ref: '#/components/schemas/AccessKeyAllowedOrigins'
+                                assistantTools:
+                                    $ref: '#/components/schemas/AccessKeyAssistantTools'
                                 expiresAt:
                                     type: string
                                     description: >-
@@ -3881,6 +4403,7 @@ paths:
                                     - trusted_links
                                 allowedOrigins:
                                     - 'https://partner.example.org'
+                                assistantTools: []
                                 active: true
                                 createdAt:
                                     date: '2026-11-28 14:24:56.100471'
@@ -3973,6 +4496,7 @@ paths:
                                         - trusted_links
                                     allowedOrigins:
                                         - 'https://partner.example.org'
+                                    assistantTools: []
                                     active: true
                                     createdAt:
                                         date: '2026-11-28 14:24:56.000000'
@@ -3995,6 +4519,7 @@ paths:
                                         - reserved_slugs
                                         - unreachable_urls
                                     allowedOrigins: []
+                                    assistantTools: []
                                     active: false
                                     createdAt:
                                         date: '2026-11-28 14:24:24.000000'
@@ -4032,6 +4557,7 @@ paths:
             description: >-
                 Change the capabilities, the browser origins or the expiration date of an access key, keeping its
                 value. Each field left out keeps its value, and an empty `expiresAt` makes the key never expire.
+                A revoked or expired key can no longer be changed: create a new one.
                 Granting `admin` makes the key an administrator API key. Administrators only. The request cannot
                 change the key it is sent with: another administrator key does, so no administrator locks
                 themselves out.
@@ -4057,6 +4583,8 @@ paths:
                                     $ref: '#/components/schemas/AccessKeyCapabilities'
                                 allowedOrigins:
                                     $ref: '#/components/schemas/AccessKeyAllowedOrigins'
+                                assistantTools:
+                                    $ref: '#/components/schemas/AccessKeyAssistantTools'
                                 expiresAt:
                                     type: string
                                     description: >-
@@ -4086,6 +4614,7 @@ paths:
                                     - unreachable_urls
                                 allowedOrigins:
                                     - 'https://partner.example.org'
+                                assistantTools: []
                                 active: true
                                 createdAt:
                                     date: '2026-11-28 14:24:56.000000'
@@ -4123,7 +4652,8 @@ paths:
             description: >-
                 Revoke an access key: requests that send it are rejected from then on. The key stays listed
                 with its revocation date and cannot be enabled again. Administrators only. The request cannot
-                revoke the key it is sent with.
+                revoke the key it is sent with. After a `503`, the key is revoked but may still work for up to an
+                hour: send the request again until it answers `409`, which confirms the key is rejected.
             security:
                 -   AdminApiKeyAuth: []
             x-codeSamples:
@@ -4154,6 +4684,7 @@ paths:
                                     - trusted_links
                                 allowedOrigins:
                                     - 'https://partner.example.org'
+                                assistantTools: []
                                 active: false
                                 createdAt:
                                     date: '2026-11-28 14:24:56.000000'
@@ -4228,6 +4759,7 @@ paths:
                                     linkCreation: true
                                     webhooks: true
                                     mqtt: true
+                                    mcp: true
                                     expiration: true
                                 limits:
                                     batchSize: 10
@@ -4307,7 +4839,8 @@ paths:
                   list replaces the current one, and links that already use a word keep their slug.
                 - `trustedDomains`: domains whose links skip the warning page of the website, their subdomains
                   included. The list replaces the current one and applies when a link is created or gets another target
-                  URL. An address that may redirect elsewhere is never trusted on its domain alone.
+                  URL. An address that may redirect elsewhere, or that redirected outside these domains when the API
+                  requested it, is never trusted on its domain alone.
                 - `linkQuotas`: the links and the checks each address, each IPv6 /48 block and each site gets over
                   24 hours (see Rate limiting), and the addresses the website shortens at once. A lowered quota also
                   applies to what the last 24 hours already counted.
@@ -4357,14 +4890,19 @@ paths:
                   checked over 24 hours.
                 - `privateApi`: makes the API private, with the browser origins allowed to call it (`*` for any) and
                   the private API key the requests send in `X-RVN-Api-Key`.
+                - `mcp`: the AI assistants. `enabled: false` closes `POST /v1/mcp` to everyone, the administrator included.
+                  `tools` lists the tools an assistant may call, and `readOnly` closes those that write.
+                  `captchaFree` lets it create a link without a CAPTCHA, up to `dailyLinks` (1 to 100000, 3 by
+                  default) over 24 hours for each IPv4 address or IPv6 /48 block.
                 - `rateLimits`: the requests per minute of each address (limited by default), and the events per minute
                   of the webhook and the MQTT broker of each link (`0` for no limit). It also limits the link passwords,
                   even with `enabled` off: those checked in a minute for an address (`passwordChecks`), and the wrong
                   ones in 15 minutes from an address on a link (`passwordFailures`) and on the link in all
                   (`linkPasswordFailures`, which must be higher).
                 - `smtp`: the mail server. The account in `username` sends the emails and receives the summaries of
-                  the administrator. `implicitTls` opens the connection in TLS (usually port 465);
-                  otherwise the API upgrades it with STARTTLS when the server offers it.
+                  the administrator. `tls` says how the connection is encrypted: `implicit` from the start
+                  (usually port 465), `explicit` with STARTTLS (usually port 587), refusing a server that does not
+                  offer it, or `optional`, with STARTTLS only when the server offers it.
                 - `operatorWebhook` and `operatorMqtt`: the destinations of the operator, which receive the events
                   of every link (all of them when `events` is empty), whatever `webhooks` and `mqtt` say. The `format`
                   of the webhook goes back to `generic` when `operatorWebhook` leaves it out.
@@ -4426,6 +4964,7 @@ paths:
                                     linkCreation: true
                                     webhooks: false
                                     mqtt: true
+                                    mcp: true
                                     expiration: true
                                 limits:
                                     batchSize: 10
@@ -4480,11 +5019,11 @@ paths:
                                         - wikipedia.org
                                         - youtube.com
                                     linkQuotas:
-                                        perClient: 10
+                                        perClient: 30
                                         perBlock: 100
-                                        perSite: 10
-                                        perClientSite: 5
-                                        checksPerClient: 30
+                                        perSite: 20
+                                        perClientSite: 10
+                                        checksPerClient: 60
                                         checksPerBlock: 300
                                         batchSize: 10
                                     targetCheck:
@@ -4525,7 +5064,7 @@ paths:
                                         hasKey: false
                                     rateLimits:
                                         enabled: true
-                                        readApi: 60
+                                        readApi: 120
                                         writeApi: 30
                                         webhook: 60
                                         passwordChecks: 20
@@ -4534,11 +5073,39 @@ paths:
                                     trustRequests:
                                         delayDays: 30
                                         retentionDays: 365
+                                    mcp:
+                                        enabled: true
+                                        tools:
+                                            - create_link
+                                            - check_slug
+                                            - report_link
+                                            - get_link
+                                            - list_links
+                                            - get_link_statistics
+                                            - update_link
+                                            - set_link_state
+                                            - rotate_key
+                                            - delete_link
+                                            - create_links
+                                            - inspect_link
+                                            - get_qr_code
+                                            - get_management_key
+                                            - compare_statistics
+                                            - attach_link
+                                            - detach_link
+                                            - regenerate_slug
+                                            - regenerate_id
+                                            - request_trust
+                                            - test_webhook
+                                            - test_mqtt
+                                        readOnly: false
+                                        captchaFree: false
+                                        dailyLinks: 3
                                     smtp:
                                         enabled: true
                                         host: 'smtp.example.com'
                                         port: 465
-                                        implicitTls: true
+                                        tls: implicit
                                         username: 'raven@example.com'
                                         hasPassword: true
                                     operatorWebhook:
@@ -4679,6 +5246,7 @@ paths:
                                     linkCreation: true
                                     webhooks: true
                                     mqtt: true
+                                    mcp: true
                                     expiration: true
                                 limits:
                                     batchSize: 10
@@ -4730,11 +5298,11 @@ paths:
                                         - wikipedia.org
                                         - youtube.com
                                     linkQuotas:
-                                        perClient: 10
+                                        perClient: 30
                                         perBlock: 100
-                                        perSite: 10
-                                        perClientSite: 5
-                                        checksPerClient: 30
+                                        perSite: 20
+                                        perClientSite: 10
+                                        checksPerClient: 60
                                         checksPerBlock: 300
                                         batchSize: 10
                                     targetCheck:
@@ -4775,7 +5343,7 @@ paths:
                                         hasKey: false
                                     rateLimits:
                                         enabled: false
-                                        readApi: 60
+                                        readApi: 120
                                         writeApi: 30
                                         webhook: 60
                                         passwordChecks: 20
@@ -4784,11 +5352,39 @@ paths:
                                     trustRequests:
                                         delayDays: 30
                                         retentionDays: 365
+                                    mcp:
+                                        enabled: true
+                                        tools:
+                                            - create_link
+                                            - check_slug
+                                            - report_link
+                                            - get_link
+                                            - list_links
+                                            - get_link_statistics
+                                            - update_link
+                                            - set_link_state
+                                            - rotate_key
+                                            - delete_link
+                                            - create_links
+                                            - inspect_link
+                                            - get_qr_code
+                                            - get_management_key
+                                            - compare_statistics
+                                            - attach_link
+                                            - detach_link
+                                            - regenerate_slug
+                                            - regenerate_id
+                                            - request_trust
+                                            - test_webhook
+                                            - test_mqtt
+                                        readOnly: false
+                                        captchaFree: false
+                                        dailyLinks: 3
                                     smtp:
                                         enabled: false
                                         host: ''
                                         port: 587
-                                        implicitTls: false
+                                        tls: explicit
                                         username: ''
                                         hasPassword: false
                                     operatorWebhook:
@@ -5159,6 +5755,275 @@ paths:
                     $ref: '#/components/responses/TooManyRequests'
                 '500':
                     $ref: '#/components/responses/InternalServerError'
+    /v1/mcp:
+        post:
+            tags:
+                - AI assistants
+            operationId: handleMcpMessage
+            summary: 'Send an MCP message'
+            description: |
+                Send one JSON-RPC 2.0 message of the [Model Context Protocol](https://modelcontextprotocol.io/).
+                The server speaks the versions `2026-07-28`, `2025-11-25` and `2025-06-18`, over the Streamable HTTP
+                transport. It keeps no session, opens no event stream and accepts no batch.
+
+                | Tool | Same as |
+                | --- | --- |
+                | `create_link` | `POST /v1/link` |
+                | `check_slug` | `POST /v1/slug` |
+                | `report_link` | `POST /v1/link/{identifier}/report` |
+                | `get_link` | `GET /v1/link/{identifier}/manage` |
+                | `list_links` | `GET /v1/link/{identifier}/api-key/links`, or `GET /v1/api-key/links` without `identifier` |
+                | `get_link_statistics` | `GET /v1/link/{identifier}/statistics` |
+                | `update_link` | `PUT /v1/link/{identifier}` |
+                | `set_link_state` | `POST /v1/link/{identifier}/{state}` |
+                | `rotate_key` | `POST /v1/link/{identifier}/api-key/rotate` |
+                | `delete_link` | `DELETE /v1/link/{identifier}` |
+                | `create_links` | `POST /v1/link`, once for each address |
+                | `inspect_link` | `GET /v1/link/{identifier}/preview` |
+                | `get_qr_code` | `GET /v1/link/{identifier}/qr-code` |
+                | `get_management_key` | `GET /v1/api-key` |
+                | `compare_statistics` | `GET /v1/api-key/statistics` |
+                | `attach_link` | `POST /v1/link/{identifier}/api-key/attach` |
+                | `detach_link` | `POST /v1/link/{identifier}/api-key/detach` |
+                | `regenerate_slug` | `POST /v1/link/{identifier}/slug/regenerate` |
+                | `regenerate_id` | `POST /v1/link/{identifier}/id/regenerate` |
+                | `request_trust` | `POST /v1/link/{identifier}/trust-request` |
+                | `test_webhook` | `POST /v1/link/{identifier}/webhook/test` |
+                | `test_mqtt` | `POST /v1/link/{identifier}/mqtt/test` |
+
+                `create_links` takes 1 to 10 addresses, or fewer when `linkQuotas.batchSize` is lower, and applies the same
+                options to all of them. Each one counts toward the quotas. The result gives the number of links `created` and
+                `failed`, and one item for each address: its `url`, then its `link` or its `error`. One refused address does
+                not stop the others. With `apiManagement`, the links share one management key, given with the first link
+                created. With the administrator API key on the connection, each link gets its own. The call starts no other
+                link after 10 seconds: each address left gets an `error` with the code 503, to send again in another call.
+
+                The tools below need the administrator API key, or an access key that grants `admin`, on the connection. They are
+                closed on a new instance, and `tools/list` shows them to such a connection only.
+
+                | Administrator tool | Same as |
+                | --- | --- |
+                | `search_links` | `GET /v1/link` |
+                | `get_statistics` | `GET /v1/statistics` |
+                | `release_slug` | `POST /v1/slug/release` |
+                | `list_reports` | `GET /v1/report` |
+                | `review_report` | `PATCH /v1/report/{id}` |
+                | `list_trust_requests` | `GET /v1/trust-request` |
+                | `review_trust_request` | `PATCH /v1/trust-request/{id}` |
+                | `list_access_keys` | `GET /v1/access-key` |
+                | `create_access_key` | `POST /v1/access-key` |
+                | `update_access_key` | `PATCH /v1/access-key/{id}` |
+                | `revoke_access_key` | `DELETE /v1/access-key/{id}` |
+                | `get_settings` | `GET /v1/instance` |
+                | `update_settings` | `PATCH /v1/instance` |
+                | `send_test_email` | `POST /v1/instance/test-email` |
+
+                Two limits protect the instance from an assistant tricked by a text it reads. `update_settings` only takes
+                `linkCreation`, `webhooks`, `mqtt`, `expiration`, `expirationDays`, `maxLinksPerKey`, `randomSlugLength`,
+                `managementKeys`, `statistics` and `trustRequests`. `create_access_key` and `update_access_key` refuse the
+                `admin` capability, and neither `update_access_key` nor `revoke_access_key` touches a key that grants it.
+                The website and the API still change them.
+
+                The `apiKey` argument of a tool takes a management key. An access key is only read from the connection, so
+                that the list of tools it is limited to applies.
+
+                `tools/list` gives the arguments of each open tool. The user name and the password of an MQTT broker have none,
+                so they never appear in a conversation. A tool answers the body of its endpoint in `structuredContent`, and as
+                text in `content`. A body that is a list goes under `items`, and a QR code is an `image` in `content`.
+                Each link also gets its `shortUrl`, when the administrator has set the address of the website. The
+                `outputSchema` of a tool describes the main fields of its `structuredContent`; `get_qr_code`, `delete_link`, `release_slug` and
+                `send_test_email` have none.
+
+                `prompts/list` gives requests written in advance, which many assistants show as commands. `prompts/get` fills one
+                with the arguments of the user. A prompt is listed while the connection may call all its tools.
+
+                | Prompt | Arguments | Tools |
+                | --- | --- | --- |
+                | `shorten_addresses` | `addresses` | `create_links` |
+                | `check_link` | `link` | `inspect_link` |
+                | `review_my_links` | none | `list_links`, `compare_statistics` |
+                | `replace_leaked_link` | `link` | `get_link`, `regenerate_slug`, `regenerate_id` |
+                | `review_reports` | none | `list_reports`, `review_report` (administrator) |
+
+                When the API refuses a call, the answer is still `200`: `isError` is `true` and `content` holds the error body
+                of the endpoint. A message the server cannot handle gets a JSON-RPC `error` instead.
+
+                In version `2026-07-28`, a request repeats its version, its method and its tool or prompt in the
+                `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers.
+            security:
+                -   {}
+                -   PrivateApiKeyAuth: []
+                -   ApiKeyAuth: []
+                -   AdminApiKeyAuth: []
+            parameters:
+                -   name: MCP-Protocol-Version
+                    in: header
+                    description: 'Version of the protocol. Required in version `2026-07-28`.'
+                    schema:
+                        type: string
+                        enum:
+                            - '2026-07-28'
+                            - '2025-11-25'
+                            - '2025-06-18'
+                -   name: Mcp-Method
+                    in: header
+                    description: 'Method of the message. Required in version `2026-07-28`.'
+                    schema:
+                        type: string
+                    example: tools/call
+                -   name: Mcp-Name
+                    in: header
+                    description: 'Tool or prompt named. Required by `tools/call` and `prompts/get` in version `2026-07-28`.'
+                    schema:
+                        type: string
+                    example: check_slug
+            x-codeSamples:
+                -   lang: Shell
+                    label: cURL
+                    source: |
+                        curl -X POST https://api.url.florian-dev.fr/v1/mcp \
+                            -H "Content-Type: application/json" \
+                            -H "Accept: application/json, text/event-stream" \
+                            -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "check_slug", "arguments": {"slug": "my-link"}}}'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/McpMessage'
+                        examples:
+                            list:
+                                summary: 'List the tools'
+                                value:
+                                    jsonrpc: '2.0'
+                                    id: 1
+                                    method: tools/list
+                            call:
+                                summary: 'Call a tool'
+                                value:
+                                    jsonrpc: '2.0'
+                                    id: 2
+                                    method: tools/call
+                                    params:
+                                        name: check_slug
+                                        arguments:
+                                            slug: my-link
+            responses:
+                '200':
+                    description: 'Result of the request, or its JSON-RPC error'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/McpAnswer'
+                            examples:
+                                result:
+                                    summary: 'Result of a tool'
+                                    value:
+                                        jsonrpc: '2.0'
+                                        id: 2
+                                        result:
+                                            content:
+                                                -   type: text
+                                                    text: '{"available":true}'
+                                            isError: false
+                                            structuredContent:
+                                                available: true
+                                refusal:
+                                    summary: 'Call refused by the API'
+                                    value:
+                                        jsonrpc: '2.0'
+                                        id: 3
+                                        result:
+                                            content:
+                                                -   type: text
+                                                    text: '{"code":404,"message":"The requested resource was not found.","requestId":"5f3a9c0e1b2d4f6a8c7e9b01"}'
+                                            isError: true
+                                unknownTool:
+                                    summary: 'Unknown tool'
+                                    value:
+                                        jsonrpc: '2.0'
+                                        id: 4
+                                        error:
+                                            code: -32602
+                                            message: 'Unknown tool.'
+                                closedTool:
+                                    summary: 'Tool closed by the administrator'
+                                    value:
+                                        jsonrpc: '2.0'
+                                        id: 5
+                                        error:
+                                            code: -32602
+                                            message: 'The administrator has closed this tool.'
+                '202':
+                    description: 'Notification accepted, with an empty body'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                '400':
+                    description: 'Message the server cannot read, or whose version or headers it refuses'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/McpAnswer'
+                            examples:
+                                invalid:
+                                    summary: 'Not a JSON-RPC request'
+                                    value:
+                                        jsonrpc: '2.0'
+                                        error:
+                                            code: -32600
+                                            message: 'The body is not a single JSON-RPC 2.0 request.'
+                                version:
+                                    summary: 'Unsupported version'
+                                    value:
+                                        jsonrpc: '2.0'
+                                        id: 1
+                                        error:
+                                            code: -32022
+                                            message: 'Unsupported protocol version'
+                                            data:
+                                                supported:
+                                                    - '2026-07-28'
+                                                    - '2025-11-25'
+                                                    - '2025-06-18'
+                                                requested: '1900-01-01'
+                '403':
+                    $ref: '#/components/responses/McpForbidden'
+                '404':
+                    description: 'Unknown method, in version `2026-07-28`. An earlier version answers `200` with the same error.'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/McpAnswer'
+                            example:
+                                jsonrpc: '2.0'
+                                id: 1
+                                error:
+                                    code: -32601
+                                    message: 'Method not found'
+                '413':
+                    $ref: '#/components/responses/PayloadTooLarge'
+                '415':
+                    $ref: '#/components/responses/UnsupportedMediaType'
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
 components:
     securitySchemes:
         PrivateApiKeyAuth:
@@ -5281,6 +6146,7 @@ components:
                         slug: my-new-link
                         enabled: true
                         trusted: false
+                        trustedBy: null
                         reported: false
                         options:
                             passwordProtected: false
@@ -5558,7 +6424,7 @@ components:
                         message: 'The requested resource was not found.'
                         requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         AccessKeyConflict:
-            description: 'Access key already revoked, or sent by the request itself'
+            description: 'Access key already revoked, expired, or sent by the request itself'
             headers:
                 X-RVN-Request-Id:
                     $ref: '#/components/headers/X-RVN-Request-Id'
@@ -5574,6 +6440,12 @@ components:
                             value:
                                 code: 409
                                 message: 'This access key has already been revoked.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        expired:
+                            summary: 'Change of an expired access key'
+                            value:
+                                code: 409
+                                message: 'This access key has expired and can no longer be changed: create a new one.'
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         inUse:
                             summary: 'Access key sent by the request'
@@ -5671,6 +6543,31 @@ components:
                                 code: 403
                                 message: 'Access denied: requests from this origin are not allowed.'
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+        McpForbidden:
+            description: 'MCP server closed, or private API key, access key or browser origin rejected'
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Error'
+                    examples:
+                        mcpDisabled:
+                            summary: 'MCP server closed by the administrator'
+                            value:
+                                code: 403
+                                message: 'The administrator has closed this instance to AI assistants.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        invalidPrivateApiKey:
+                            summary: 'Private API key or access key rejected'
+                            value:
+                                code: 403
+                                message: >-
+                                    Access denied: the "X-RVN-Api-Key" HTTP header is missing or holds no valid key.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         CreationForbidden:
             description: >-
                 Feature closed for the instance, management key of the "Authorization" header invalid or expired, or
@@ -5765,13 +6662,11 @@ components:
                                 code: 403
                                 message: 'This short link was disabled by its owner or by an administrator.'
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
-                        disabledAfterReview:
-                            summary: 'Owner enabling or deleting a link disabled after a review'
+                        disabledByAdmin:
+                            summary: 'Owner enabling or deleting a link an administrator disabled'
                             value:
                                 code: 403
-                                message: >-
-                                    An administrator disabled this short link after reviewing a report. Only an
-                                    administrator can enable or delete it.
+                                message: 'An administrator disabled this short link. Only an administrator can enable or delete it.'
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         reported:
                             summary: 'Link reported'
@@ -5879,8 +6774,9 @@ components:
                         requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         TooManyLinkRequests:
             description: >-
-                Rate limit exceeded, too many target URLs requested or checked with Google Safe Browsing, too many webhooks or
-                MQTT brokers verified, too many links created or changed, too many links to one site, or too many events sent to the webhook. The
+                Rate limit exceeded, too many target URLs requested or checked with Google Safe Browsing, too many
+                webhooks, MQTT brokers or email addresses verified, too many links created or changed, too many links to
+                one site, or too many events sent to the webhook. The
                 `X-RVN-RateLimit-*` headers are only sent for the rate limit.
             headers:
                 X-RVN-Request-Id:
@@ -5911,7 +6807,7 @@ components:
                             value:
                                 code: 429
                                 message: >-
-                                    Your network has already created 10 short links, or changed their address, in the last
+                                    Your network has already created or changed short links 30 times in the last
                                     24 hours. Try again later, or ask an administrator for an access key that lifts this limit.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         siteLinks:
@@ -5927,7 +6823,7 @@ components:
                             value:
                                 code: 429
                                 message: >-
-                                    Your network has already created 5 short links to this site in the last 24 hours. Try
+                                    Your network has already created 10 short links to this site in the last 24 hours. Try
                                     again later, or ask an administrator for an access key that lifts this limit.
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         destinationChecks:
@@ -5937,6 +6833,12 @@ components:
                                 message: >-
                                     Your network has sent too many webhooks or MQTT brokers to check today. Try again
                                     later.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        emailChecks:
+                            summary: 'Too many email addresses verified'
+                            value:
+                                code: 429
+                                message: 'Your network has sent too many email addresses to check today. Try again later.'
                                 requestId: 5f3a9c0e1b2d4f6a8c7e9b01
                         threatChecks:
                             summary: 'Too many target URLs checked'
@@ -5967,6 +6869,50 @@ components:
                         code: 429
                         message: 'Too many requests from your network. Try again in 42 seconds.'
                         requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+        TooManyTests:
+            description: >-
+                Rate limit exceeded, too many webhooks or MQTT brokers checked, or destination past its events or its
+                delivery time of the minute. The `X-RVN-RateLimit-*` headers are only sent for the rate limit.
+            headers:
+                X-RVN-Request-Id:
+                    $ref: '#/components/headers/X-RVN-Request-Id'
+                Content-Language:
+                    $ref: '#/components/headers/Content-Language'
+                Retry-After:
+                    $ref: '#/components/headers/Retry-After'
+                X-RVN-RateLimit-Limit:
+                    $ref: '#/components/headers/X-RVN-RateLimit-Limit'
+                X-RVN-RateLimit-Remaining:
+                    $ref: '#/components/headers/X-RVN-RateLimit-Remaining'
+                X-RVN-RateLimit-Reset:
+                    $ref: '#/components/headers/X-RVN-RateLimit-Reset'
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Error'
+                    examples:
+                        rateLimit:
+                            summary: 'Rate limit exceeded'
+                            value:
+                                code: 429
+                                message: 'Too many requests from your network. Try again in 42 seconds.'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        destinationChecks:
+                            summary: 'Too many webhooks or MQTT brokers checked'
+                            value:
+                                code: 429
+                                message: >-
+                                    Your network has sent too many webhooks or MQTT brokers to check today. Try again
+                                    later.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                        destination:
+                            summary: 'Destination past its limit of the minute'
+                            value:
+                                code: 429
+                                message: >-
+                                    The webhook or MQTT broker of this short link has used its events or its delivery
+                                    time for this minute. Try again later.
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
         UnexpectedAuthorization:
             description: '"Authorization" header sent to an endpoint that does not read it'
             headers:
@@ -6090,6 +7036,62 @@ components:
                         message: 'The CAPTCHA check is unavailable for now. Try again later.'
                         requestId: 5f3a9c0e1b2d4f6a8c7e9b01
     schemas:
+        McpMessage:
+            type: object
+            description: 'JSON-RPC 2.0 message sent by an MCP client.'
+            required:
+                - jsonrpc
+                - method
+            properties:
+                jsonrpc:
+                    type: string
+                    enum:
+                        - '2.0'
+                id:
+                    description: 'Identifier of the request, a string or an integer. A notification has none.'
+                    oneOf:
+                        -   type: string
+                        -   type: integer
+                method:
+                    type: string
+                    description: >-
+                        `tools/list`, `tools/call`, `prompts/list`, `prompts/get`, `server/discover` (version
+                        `2026-07-28`), `initialize` or `ping` (earlier versions).
+                params:
+                    type: object
+                    description: 'Parameters of the method.'
+        McpAnswer:
+            type: object
+            description: 'JSON-RPC 2.0 answer, with either a `result` or an `error`.'
+            required:
+                - jsonrpc
+            properties:
+                jsonrpc:
+                    type: string
+                    enum:
+                        - '2.0'
+                id:
+                    description: 'Identifier of the request, absent when the server could not read it.'
+                    oneOf:
+                        -   type: string
+                        -   type: integer
+                result:
+                    type: object
+                    description: 'Result of the method.'
+                error:
+                    type: object
+                    required:
+                        - code
+                        - message
+                    properties:
+                        code:
+                            type: integer
+                            description: 'Code of the JSON-RPC error.'
+                        message:
+                            type: string
+                        data:
+                            type: object
+                            description: 'Details of the error.'
         DateTime:
             type: object
             description: 'A date serialized as a PHP date object.'
@@ -6150,6 +7152,7 @@ components:
                 - slug
                 - enabled
                 - trusted
+                - trustedBy
                 - reported
                 - options
                 - createdAt
@@ -6173,10 +7176,25 @@ components:
                     type: boolean
                     title: 'Whether the link is trusted'
                     description: >-
-                        True when the target URL belongs to a trusted domain, when an administrator trusted the link
+                        True when the target URL belongs to a trusted domain and did not redirect outside these
+                        domains when the API requested it, when an administrator trusted the link
                         while rejecting a report, or when the request that created or updated the link sent an access
                         key that grants `trusted_links`. The sites where anybody publishes a page, a form or a file,
                         such as Google or GitHub, are not trusted domains.
+                trustedBy:
+                    type: string
+                    nullable: true
+                    enum:
+                        - domain
+                        - access_key
+                        - administrator
+                        - null
+                    title: 'Why the link is trusted'
+                    description: >-
+                        `domain` when the target URL belongs to a trusted domain, `access_key` when the request sent an
+                        access key that grants `trusted_links`, `administrator` when an administrator trusted the link.
+                        Null for a link that is not trusted, for one trusted before the API kept the reason, and in the
+                        responses to anyone but the owner of the link and the administrator.
                 reported:
                     type: boolean
                     title: 'Whether the link is reported'
@@ -6620,6 +7638,30 @@ components:
                     allOf:
                         -   $ref: '#/components/schemas/NullableDateTime'
                     title: 'Date of the report''s last update'
+        SentReport:
+            type: object
+            description: 'Report as its author gets it back, without the link.'
+            required:
+                - id
+                - reason
+                - status
+                - createdAt
+            properties:
+                id:
+                    type: string
+                    format: uuid
+                    title: 'Unique identifier of the report'
+                reason:
+                    $ref: '#/components/schemas/ReportReason'
+                status:
+                    type: string
+                    enum:
+                        - pending
+                    title: 'Review status of the report'
+                createdAt:
+                    allOf:
+                        -   $ref: '#/components/schemas/DateTime'
+                    title: 'Creation date of the report'
         ListedReport:
             description: 'Report in the list of the administrators, with the visits of its link.'
             allOf:
@@ -6893,9 +7935,18 @@ components:
                 -   type: object
                     required:
                         - link
+                        - requestedUrl
                     properties:
                         link:
                             $ref: '#/components/schemas/Link'
+                        requestedUrl:
+                            type: string
+                            format: uri
+                            title: 'Target URL of the link when its owner asked'
+                            description: >-
+                                A request can only be accepted while this is still the target URL of the link: compare
+                                it with `link.url`.
+                            example: 'https://www.example.org/a/very/long/path'
         TrustRequestReason:
             type: string
             minLength: 10
@@ -6964,6 +8015,82 @@ components:
                                     - unreachable_urls
                 settings:
                     $ref: '#/components/schemas/InstanceAdminSettings'
+        InstanceMcp:
+            type: object
+            title: 'What the AI assistants may do through the MCP server'
+            required:
+                - enabled
+                - readOnly
+                - tools
+                - captchaFree
+                - dailyLinks
+            properties:
+                enabled:
+                    type: boolean
+                    default: true
+                    description: 'Off, `POST /v1/mcp` answers `403` to everyone, the administrator included.'
+                readOnly:
+                    type: boolean
+                    default: false
+                    description: >-
+                        Whether an assistant only reads. On, the tools that write are closed, whatever `tools` holds.
+                tools:
+                    type: array
+                    description: >-
+                        Tools an assistant may call. The tools of the links by default: an assistant holding the
+                        administrator API key may be tricked by a text it reads, such as the reason of a report.
+                    items:
+                        type: string
+                        enum:
+                            - create_link
+                            - check_slug
+                            - report_link
+                            - get_link
+                            - list_links
+                            - get_link_statistics
+                            - update_link
+                            - set_link_state
+                            - rotate_key
+                            - delete_link
+                            - create_links
+                            - inspect_link
+                            - get_qr_code
+                            - get_management_key
+                            - compare_statistics
+                            - attach_link
+                            - detach_link
+                            - regenerate_slug
+                            - regenerate_id
+                            - request_trust
+                            - test_webhook
+                            - test_mqtt
+                            - search_links
+                            - get_statistics
+                            - release_slug
+                            - list_reports
+                            - review_report
+                            - list_trust_requests
+                            - review_trust_request
+                            - list_access_keys
+                            - create_access_key
+                            - update_access_key
+                            - revoke_access_key
+                            - get_settings
+                            - update_settings
+                            - send_test_email
+                captchaFree:
+                    type: boolean
+                    default: false
+                    description: 'Whether an assistant creates links without the CAPTCHA, up to `dailyLinks`.'
+                dailyLinks:
+                    type: integer
+                    minimum: 1
+                    maximum: 100000
+                    default: 3
+                    description: >-
+                        Links an IPv4 address or IPv6 /48 block creates over 24 hours without the CAPTCHA. They count
+                        toward the other quotas too. A hosted assistant sends the requests of all its users from the same
+                        addresses, so they share this number.
         InstanceFeatures:
             type: object
             title: 'Features the instance offers'
@@ -6971,6 +8098,7 @@ components:
                 - linkCreation
                 - webhooks
                 - mqtt
+                - mcp
                 - expiration
             properties:
                 linkCreation:
@@ -6982,6 +8110,9 @@ components:
                 mqtt:
                     type: boolean
                     title: 'Whether links can have an MQTT broker, and their brokers receive events'
+                mcp:
+                    type: boolean
+                    title: 'Whether the MCP server answers the AI assistants'
                 expiration:
                     type: boolean
                     title: 'Whether links can be given an expiration date'
@@ -7005,7 +8136,7 @@ components:
             properties:
                 batchSize:
                     type: integer
-                    title: 'Addresses the website shortens at once'
+                    title: 'Addresses the website or an AI assistant (10 at most) shortens at once'
                 slugMinLength:
                     type: integer
                     title: 'Shortest custom slug'
@@ -7169,6 +8300,7 @@ components:
                 - privateApi
                 - rateLimits
                 - trustRequests
+                - mcp
                 - smtp
                 - operatorWebhook
                 - operatorMqtt
@@ -7260,13 +8392,15 @@ components:
                     $ref: '#/components/schemas/InstanceRateLimits'
                 trustRequests:
                     $ref: '#/components/schemas/InstanceTrustRequests'
+                mcp:
+                    $ref: '#/components/schemas/InstanceMcp'
                 smtp:
                     type: object
                     required:
                         - enabled
                         - host
                         - port
-                        - implicitTls
+                        - tls
                         - username
                         - hasPassword
                     properties:
@@ -7276,9 +8410,13 @@ components:
                             type: string
                         port:
                             type: integer
-                        implicitTls:
-                            type: boolean
-                            title: 'Whether the connection uses implicit TLS rather than STARTTLS'
+                        tls:
+                            type: string
+                            enum:
+                                - optional
+                                - explicit
+                                - implicit
+                            title: 'How the connection is encrypted'
                         username:
                             type: string
                         hasPassword:
@@ -7358,8 +8496,8 @@ components:
                     type: integer
                     minimum: 1
                     maximum: 100000
-                    default: 10
-                    title: 'Links each address creates'
+                    default: 30
+                    title: 'Links each address creates or changes'
                 perBlock:
                     type: integer
                     minimum: 1
@@ -7370,20 +8508,20 @@ components:
                     type: integer
                     minimum: 1
                     maximum: 100000
-                    default: 10
+                    default: 20
                     title: 'New links one site receives from all clients together'
                 perClientSite:
                     type: integer
                     minimum: 1
                     maximum: 100000
-                    default: 5
+                    default: 10
                     title: 'New links one site receives from the same IPv4 address or IPv6 /48 block'
                 checksPerClient:
                     type: integer
                     minimum: 1
                     maximum: 100000
-                    default: 30
-                    title: 'Target URLs the API requests for each address, and as many webhooks or MQTT brokers'
+                    default: 60
+                    title: 'Target URLs the API requests for each address, and as many webhooks, MQTT brokers and email domains'
                 checksPerBlock:
                     type: integer
                     minimum: 1
@@ -7395,7 +8533,7 @@ components:
                     minimum: 1
                     maximum: 50
                     default: 10
-                    title: 'Addresses the website shortens at once'
+                    title: 'Addresses the website or an AI assistant (10 at most) shortens at once'
         InstanceTargetCheck:
             type: object
             title: 'Request the API sends to a target URL before it saves the link'
@@ -7598,7 +8736,7 @@ components:
                     type: integer
                     minimum: 1
                     maximum: 100000
-                    default: 60
+                    default: 120
                     title: 'Read requests per minute of each address'
                 writeApi:
                     type: integer
@@ -7825,6 +8963,11 @@ components:
                     allOf:
                         -   $ref: '#/components/schemas/InstanceRateLimits'
                     nullable: true
+                mcp:
+                    type: object
+                    allOf:
+                        -   $ref: '#/components/schemas/InstanceMcp'
+                    nullable: true
                 trustRequests:
                     type: object
                     allOf:
@@ -7846,12 +8989,17 @@ components:
                             minimum: 1
                             maximum: 65535
                             default: 587
-                        implicitTls:
-                            type: boolean
-                            default: false
+                        tls:
+                            type: string
+                            enum:
+                                - optional
+                                - explicit
+                                - implicit
+                            default: explicit
                             description: >-
-                                Opens the connection in TLS from the start, as port 465 expects. Off, the API upgrades
-                                the connection with STARTTLS when the server offers it.
+                                `implicit` opens the connection in TLS, as port 465 expects. `explicit` upgrades it with
+                                STARTTLS and refuses a server that does not offer it. `optional` uses STARTTLS only when
+                                the server offers it: otherwise the password and the emails travel in clear.
                         username:
                             type: string
                             format: email
@@ -7957,6 +9105,7 @@ components:
                 - key
                 - capabilities
                 - allowedOrigins
+                - assistantTools
                 - active
                 - createdAt
                 - expiresAt
@@ -7980,6 +9129,8 @@ components:
                     $ref: '#/components/schemas/AccessKeyCapabilities'
                 allowedOrigins:
                     $ref: '#/components/schemas/AccessKeyAllowedOrigins'
+                assistantTools:
+                    $ref: '#/components/schemas/AccessKeyAssistantTools'
                 active:
                     type: boolean
                     title: 'Whether the access key is active'
@@ -8040,6 +9191,54 @@ components:
                 pattern: '^https?://[a-z0-9.-]+(:\d{1,5})?$'
             example:
                 - 'https://partner.example.org'
+        AccessKeyAssistantTools:
+            type: array
+            uniqueItems: true
+            default: []
+            description: >-
+                Tools an AI assistant connected with the access key may call (see `POST /v1/mcp`), among those the instance
+                opens. Empty, all of them. The other endpoints ignore this limit: a script that sends the key keeps every
+                capability.
+            items:
+                type: string
+                enum:
+                    - create_link
+                    - check_slug
+                    - report_link
+                    - get_link
+                    - list_links
+                    - get_link_statistics
+                    - update_link
+                    - set_link_state
+                    - rotate_key
+                    - delete_link
+                    - create_links
+                    - inspect_link
+                    - get_qr_code
+                    - get_management_key
+                    - compare_statistics
+                    - attach_link
+                    - detach_link
+                    - regenerate_slug
+                    - regenerate_id
+                    - request_trust
+                    - test_webhook
+                    - test_mqtt
+                    - search_links
+                    - get_statistics
+                    - release_slug
+                    - list_reports
+                    - review_report
+                    - list_trust_requests
+                    - review_trust_request
+                    - list_access_keys
+                    - create_access_key
+                    - update_access_key
+                    - revoke_access_key
+                    - get_settings
+                    - update_settings
+                    - send_test_email
+            example: []
         ReportReason:
             type: string
             minLength: 10

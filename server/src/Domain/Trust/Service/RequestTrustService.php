@@ -9,14 +9,16 @@ use App\Domain\Link\Entity\Link;
 use App\Domain\Link\Enum\LinkEvent;
 use App\Domain\Shared\ValidationFailed;
 use App\Domain\Trust\Entity\TrustRequest;
+use App\Domain\Link\Exception\TooManyLinks;
 use App\Domain\Link\Port\LinkEventPublisher;
 use App\Domain\Link\Service\LinkAccessGuard;
+use App\Domain\Trust\Enum\TrustRequestStatus;
+use App\Domain\Link\Service\LinkCreationAccess;
 use App\Domain\Trust\Port\TrustRequestRepository;
 use App\Domain\Trust\Exception\LinkAlreadyTrusted;
-use App\Domain\Trust\Enum\TrustRequestStatus;
 use App\Domain\Trust\Exception\TrustRequestPending;
-use App\Domain\Instance\Service\InstanceSettingsService;
 use App\Domain\Trust\Exception\TrustRequestTooSoon;
+use App\Domain\Instance\Service\InstanceSettingsService;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
@@ -31,6 +33,7 @@ final readonly class RequestTrustService
         private ValidatorInterface $validator,
         private TrustRequestRepository $repository,
         private LinkEventPublisher $publisher,
+        private LinkCreationAccess $creationAccess,
         private InstanceSettingsService $instanceSettings
     ) {
     }
@@ -44,6 +47,7 @@ final readonly class RequestTrustService
      * @throws TrustRequestTooSoon When the previous request of the link was sent more recently than the delay the
      *  administrator sets (see TrustRequestSettings).
      * @throws ValidationFailed When the reason holds fewer than 10 or more than 500 characters.
+     * @throws TooManyLinks When the client has used its actions of the day.
      *
      * @author Claude
      */
@@ -51,7 +55,7 @@ final readonly class RequestTrustService
     {
         $this->accessGuard->checkManagement($caller, $link);
 
-        if ($link->trusted) {
+        if ($link->trust->granted) {
             throw new LinkAlreadyTrusted();
         }
 
@@ -60,6 +64,8 @@ final readonly class RequestTrustService
         $request = new TrustRequest($link, $reason);
 
         ValidationFailed::throwOnViolations($this->validator->validate($request));
+
+        $this->creationAccess->consume($caller);
 
         $this->repository->save($request);
         $this->publisher->notify(LinkEvent::TrustRequested, $link, [

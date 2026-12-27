@@ -8,6 +8,7 @@
     "allowedOrigins": [
         "https://example.com"
     ],
+    "assistantTools": [],
     "active": true,
     "createdAt": {
         "date": "<date>",

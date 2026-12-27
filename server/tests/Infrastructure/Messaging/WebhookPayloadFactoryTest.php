@@ -9,6 +9,7 @@ use App\Tests\TestHelperTrait;
 use Symfony\Component\Uid\Uuid;
 use App\Domain\Link\Enum\LinkEvent;
 use App\Domain\Link\Enum\WebhookFormat;
+use App\Infrastructure\ShortLinkAddress;
 use App\Infrastructure\Messaging\WebhookTarget;
 use App\Domain\Instance\Entity\InstanceSettings;
 use App\Infrastructure\Messaging\WebhookPayload;
@@ -88,7 +89,7 @@ final class WebhookPayloadFactoryTest extends KernelTestCase
 
         /** @var InstanceSettingsRepository $settings */
         $settings = self::getContainer()->get(InstanceSettingsRepository::class);
-        $factory = new WebhookPayloadFactory(new WebhookNoticeWriter($translator, $settings));
+        $factory = new WebhookPayloadFactory(new WebhookNoticeWriter($translator, new ShortLinkAddress($settings)));
 
         return $factory->create(new WebhookTarget('https://example.com', '', null, 0, $format, $locale), $message);
     }
@@ -209,7 +210,7 @@ final class WebhookPayloadFactoryTest extends KernelTestCase
         $expected = [
             'Changes: target address, visit limit' => [LinkEvent::Updated, ['fields' => ['url', 'options.maxVisits']]],
             'Reason: Deleted by its owner' => [LinkEvent::Deleted, ['reason' => 'owner']],
-            'What happens to the link: It expires' => [LinkEvent::MaxVisitsReached, ['action' => 'expire']],
+            'Effect on the link: It expires' => [LinkEvent::MaxVisitsReached, ['action' => 'expire']],
             'Decision: Report rejected, link kept' => [LinkEvent::ReportReviewed, ['status' => 'rejected']],
             'Links of the key: one, two' => [LinkEvent::ApiKeyExpiring, ['slugs' => ['one', 'two']]],
             '(UTC+01:00)' => [LinkEvent::ApiKeyExpired, ['rotationDeadline' => '2026-12-25T09:00:00+01:00']],

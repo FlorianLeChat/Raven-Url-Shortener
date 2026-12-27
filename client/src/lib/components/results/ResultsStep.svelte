@@ -309,6 +309,7 @@
                     bind:result={shortener.results[ index ]}
                     busy={shortener.submitting}
                     sending={shortener.retrying === index}
+                    isFollowed={retryable.length > 0}
                     onretry={() => void retry( index )}
                 />
             {/if}
@@ -329,7 +330,7 @@
 
 {#if keyed.length > 1}
     <div class="mt-5">
-        <RememberKey bind:checked={() => remembersAll, rememberAll} label={m.results_remember_all()} />
+        <RememberKey bind:checked={() => remembersAll, rememberAll} label={m.results_remember_all()} warning={m.results_remember_all_warning()} />
     </div>
 {/if}
 

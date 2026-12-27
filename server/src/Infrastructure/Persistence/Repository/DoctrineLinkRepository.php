@@ -338,7 +338,7 @@ final class DoctrineLinkRepository extends ServiceEntityRepository implements Li
         $parameters = [...$this->getReportedParameters(), 'id' => $link->id];
         $connection = $this->getEntityManager()->getConnection();
 
-        $link->reported = $connection->transactional(function () use ($connection, $link, $sql, $parameters): bool {
+        $link->moderation->reported = $connection->transactional(function () use ($connection, $link, $sql, $parameters): bool {
             $this->getEntityManager()->lock($link, LockMode::PESSIMISTIC_WRITE);
 
             return (bool) $connection

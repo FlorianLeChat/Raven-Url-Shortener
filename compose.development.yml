@@ -91,6 +91,9 @@ services:
     scheduler:
         image: raven-url-shortener-backend
         command: /usr/local/bin/php bin/console messenger:consume scheduler_raven --time-limit=3600 --memory-limit=96M
+        dns_opt:
+            - timeout:2
+            - attempts:2
         volumes: *server_volumes
         environment:
             TZ: ${TZ}
@@ -107,7 +110,10 @@ services:
 
     worker:
         image: raven-url-shortener-backend
-        command: /usr/local/bin/php bin/console messenger:consume async --sleep=0 --time-limit=3600 --memory-limit=96M
+        command: /usr/local/bin/php bin/console messenger:consume emails async --sleep=0 --time-limit=3600 --memory-limit=96M
+        dns_opt:
+            - timeout:2
+            - attempts:2
         volumes: *server_volumes
         environment:
             TZ: ${TZ}
@@ -127,6 +133,9 @@ services:
     server:
         image: raven-url-shortener-backend
         command: symfony server:start --allow-all-ip
+        dns_opt:
+            - timeout:2
+            - attempts:2
         volumes: *server_volumes
         environment:
             TZ: ${TZ}

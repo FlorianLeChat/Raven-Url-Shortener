@@ -7,6 +7,7 @@ namespace App\Domain\Report\Factory;
 use DateTimeImmutable;
 use App\Domain\Link\Entity\Link;
 use App\Domain\Report\Entity\Report;
+use App\Domain\Link\Enum\TrustSource;
 use App\Domain\Report\Enum\ReportStatus;
 
 /**
@@ -47,11 +48,11 @@ final class ReportFactory
         $report->updatedAt = $now;
 
         if ($status === ReportStatus::Accepted) {
-            $link->enabled = false;
+            $link->setEnabled(false, true);
         }
 
         if ($status === ReportStatus::Rejected && $trusted) {
-            $link->trusted = true;
+            $link->trust->grant(TrustSource::Administrator);
         }
 
         return $report;

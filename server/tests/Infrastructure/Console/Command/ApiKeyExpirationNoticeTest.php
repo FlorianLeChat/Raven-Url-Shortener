@@ -7,9 +7,9 @@ namespace App\Tests\Infrastructure\Console\Command;
 use DateTimeImmutable;
 use App\Tests\TestHelperTrait;
 use App\Domain\Link\Entity\Link;
+use App\Domain\Link\Entity\LinkApiKey;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Tests\Mock\MessengerWorkerRunner;
-use App\Infrastructure\Messaging\LinkEventNotifier;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -47,7 +47,6 @@ final class ApiKeyExpirationNoticeTest extends KernelTestCase
 
         self::assertStringContainsString('[OK] Sent 2 expiring and 1 expired API key event(s).', $tester->getDisplay());
 
-        self::getContainer()->get(LinkEventNotifier::class)->dispatchQueuedEvents();
         self::getContainer()->get(MessengerWorkerRunner::class)->consume();
 
         $request = self::getWebhookRequests(self::LINK_WEBHOOK)[0]['body'];
@@ -68,5 +67,39 @@ final class ApiKeyExpirationNoticeTest extends KernelTestCase
         $tester->execute([]);
 
         self::assertStringContainsString('[OK] Sent 0 expiring and 0 expired API key event(s).', $tester->getDisplay());
+    }
+
+    /**
+     * Each key manages two links: the batches count the keys, not the rows of the join.
+     */
+    public function testExecuteByBatches(): void
+    {
+        $kernel = self::bootKernel();
+
+        self::loadFixtures($kernel->getProjectDir());
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+
+        for ($index = 0; $index < 101; $index++) {
+            $apiKey = new LinkApiKey();
+            $apiKey->key = hash('sha256', 'batch-' . $index);
+            $apiKey->expiresAt = new DateTimeImmutable('-1 hour');
+            $entityManager->persist($apiKey);
+
+            foreach (['a', 'b'] as $suffix) {
+                $link = new Link();
+                $link->url = 'https://example.com';
+                $link->slug = 'batch-' . $index . $suffix;
+                $link->apiKey = $apiKey;
+                $entityManager->persist($link);
+            }
+        }
+
+        $entityManager->flush();
+
+        $tester = new CommandTester(new Application($kernel)->find('app:api-key-expiration-notice'));
+        $tester->execute([]);
+
+        self::assertStringContainsString('and 101 expired API key event(s).', $tester->getDisplay());
     }
 }

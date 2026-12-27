@@ -16,14 +16,14 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * Shortened link: the target URL, the slug it is reached by and the options chosen at its creation.
- * Its dates are indexed for the scheduled tasks: the cleanup of the expired and forgotten links
- *  and the expiration notice.
+ * Its expiration date is indexed for the scheduled tasks (the cleanup of the expired links and the expiration notice),
+ *  and its creation date for the search of the administrator. The date of the last visit has no index: no query could
+ *  use it, and each visit would update it.
  *
  * @author Florian Trayon
  */
 #[ORM\Entity]
 #[ORM\Index(name: 'link_expires_at_idx', fields: ['expiresAt'])]
-#[ORM\Index(name: 'link_visited_at_idx', fields: ['visitedAt'])]
 #[ORM\Index(name: 'link_created_at_idx', fields: ['createdAt'])]
 class Link
 {
@@ -57,8 +57,8 @@ class Link
     #[ORM\Column(type: Types::BOOLEAN, options: ['default' => true])]
     public bool $enabled = true;
 
-    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
-    public bool $trusted = false;
+    #[ORM\Embedded(class: LinkTrust::class, columnPrefix: false)]
+    public private(set) LinkTrust $trust;
 
     #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE)]
     public private(set) DateTimeImmutable $createdAt;
@@ -92,14 +92,8 @@ class Link
     #[ORM\Column(type: Types::STRING, length: 10, enumType: MaxVisitsAction::class, options: ['default' => 'expire'])]
     public MaxVisitsAction $maxVisitsAction = MaxVisitsAction::Expire;
 
-    /**
-     * Whether the pending reports are enough to lock the link, unless it is trusted (see isUnderReview()):
-     *  as many as the administrator set, or a single one of the daily check of the target URLs (see ReportSettings).
-     *  Kept on the link, so reading or visiting it never queries the reports: computed again from them each time one is
-     *  filed or reviewed, and when these settings change (see LinkRepository::updateReported()).
-     */
-    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
-    public bool $reported = false;
+    #[ORM\Embedded(class: LinkModeration::class, columnPrefix: false)]
+    public private(set) LinkModeration $moderation;
 
     /**
      * Key managing the link, which other links may share: deleting the link leaves the key to them, and
@@ -120,7 +114,28 @@ class Link
     public function __construct(?Uuid $id = null)
     {
         $this->id = $id ?? Uuid::v7();
+        $this->trust = new LinkTrust();
+        $this->moderation = new LinkModeration();
         $this->createdAt = new DateTimeImmutable();
+    }
+
+    /**
+     * Enables or disables the link. An administrator who disables a link its owner already disabled takes it over: the
+     *  owner can no longer enable it.
+     *
+     * @return bool Whether anything changed.
+     *
+     * @author Claude
+     */
+    public function setEnabled(bool $enabled, bool $isAdmin): bool
+    {
+        $isLocked = !$enabled && ($isAdmin || $this->moderation->disabledByAdmin);
+        $isChanged = $this->enabled !== $enabled || $this->moderation->disabledByAdmin !== $isLocked;
+
+        $this->enabled = $enabled;
+        $this->moderation->disabledByAdmin = $isLocked;
+
+        return $isChanged;
     }
 
     /**
@@ -140,6 +155,6 @@ class Link
      */
     public function isUnderReview(): bool
     {
-        return $this->reported && !$this->trusted;
+        return $this->moderation->reported && !$this->trust->granted;
     }
 }

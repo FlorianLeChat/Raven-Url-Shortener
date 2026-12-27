@@ -169,6 +169,33 @@ final class RequestLogSubscriberTest extends WebTestCase
         self::assertStringContainsString((string) $exception->extra['request_id'], (string) $body);
     }
 
+    /**
+     * The MCP server answers 200 to a refused tool: the summary line gives its name and its status, and the exception its
+     *  reason.
+     */
+    public function testLogToolCall(): void
+    {
+        $this->client->disableReboot();
+
+        foreach (['get_link' => 404, 'search_links' => 403, 'check_slug' => 400] as $tool => $status) {
+            $this->handler->clear();
+            $this->client->request('POST', '/v1/mcp', server: self::JSON_HEADERS, content: (string) json_encode([
+                'jsonrpc' => '2.0',
+                'id' => 1,
+                'method' => 'tools/call',
+                'params' => ['name' => $tool, 'arguments' => ['identifier' => 'missing-link']]
+            ]));
+
+            $summary = $this->findRecords('{method} {path} {status}, {tool} {tool_status}')[0];
+
+            self::assertSame(Level::Warning, $summary->level);
+            self::assertSame(200, $summary->context['status']);
+            self::assertSame($tool, $summary->context['tool']);
+            self::assertSame($status, $summary->context['tool_status']);
+            self::assertCount($tool === 'get_link' ? 1 : 0, $this->findRecords('✗'));
+        }
+    }
+
     public function testSkipHealthCheck(): void
     {
         $this->client->request('GET', '/');
@@ -176,6 +203,26 @@ final class RequestLogSubscriberTest extends WebTestCase
         self::assertTrue($this->client->getResponse()->headers->has('X-RVN-Request-Id'));
         self::assertSame([], $this->findRecords('{method} {path} {status}'));
         self::assertSame([], $this->findRecords('→'));
+    }
+
+    /**
+     * An exception raised by a CORS preflight request, left out of the logs, writes no line either.
+     *
+     * @author Claude
+     */
+    public function testSkipExceptionOfPreflight(): void
+    {
+        $handler = new TestHandler();
+        $privacy = new LogPrivacy(new InMemoryInstanceSettingsRepository());
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $request = Request::create('/v1/link/test1', 'OPTIONS');
+        $exception = new RuntimeException('Failed');
+
+        new RequestLogSubscriber(new Logger('app', [$handler]), $privacy)->onException(
+            new ExceptionEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, $exception)
+        );
+
+        self::assertSame([], $handler->getRecords());
     }
 
     public function testEventsOutsideRequestLog(): void
@@ -197,7 +244,7 @@ final class RequestLogSubscriberTest extends WebTestCase
         $record = $this->handler->getRecords()[0];
 
         self::assertFalse($subRequest->getRequest()->attributes->has('_request_id'));
-        self::assertCount(1, $this->handler->getRecords());
+        self::assertCount(2, $this->handler->getRecords());
         self::assertSame(Level::Error, $record->level);
         self::assertSame('Failed for j***@domain.com', $record->context['message']);
         self::assertNull($record->context['duration_ms']);

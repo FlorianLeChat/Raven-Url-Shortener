@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
+use App\Infrastructure\Security\RateLimiterLockFactory;
+
 /**
  * The limiters whose limit is a setting of the instance are not declared here: the cases of the RateLimit enum are
  *  SettingsRateLimiterFactory services (see `config/services.php`), which read their limit at each request. They store
@@ -20,7 +22,8 @@ namespace Symfony\Component\DependencyInjection\Loader\Configurator;
  *  These limiters always run too, those of the RateLimit enum included:
  *  - the checks with Google Safe Browsing made for a client, which share the quota Google gives the instance (see
  *    ClientThreatCheckLimiter);
- *  - the links a client and its IPv6 block create (see ClientLinkCreationLimiter);
+ *  - the links a client and its IPv6 block create, and those an AI assistant creates without a CAPTCHA (see
+ *    ClientLinkCreationLimiter);
  *  - the links created on the instance in an hour, counted and never refused (see CaptchaDifficulty);
  *  - the new links to one site, from one client and from all of them (see DailySiteLinkLimiter);
  *  - the target URLs, webhooks and MQTT brokers the API checks for a client and its IPv6 block (see
@@ -33,7 +36,10 @@ namespace Symfony\Component\DependencyInjection\Loader\Configurator;
  *  stores are (see LimiterListener).
  * The limiters of the link passwords use `cache.link_password_limiter` instead, the database alone in production, so no
  *  password passes unlimited to bcrypt.
- * Every limiter locks its window with the `rate_limiter` lock (see `config/packages/lock.php`).
+ * Every limiter locks its window with a file, one of a fixed number (see RateLimiterLockFactory). A file lock costs no
+ *  network round trip and never fails while Valkey or the database is down, so the limits keep failing open. It
+ *  serializes the workers of one container only, so two containers may each let one request past a full window at the
+ *  same instant.
  *
  * @see https://symfony.com/doc/current/rate_limiter.html
  */
@@ -44,32 +50,32 @@ return App::config([
                 'policy' => 'fixed_window',
                 'limit' => 10_000,
                 'interval' => '1 minute',
-                'lock_factory' => 'lock.rate_limiter.factory',
+                'lock_factory' => RateLimiterLockFactory::class,
             ],
             'discord_webhook' => [
                 'policy' => 'sliding_window',
                 'limit' => 30,
                 'interval' => '1 minute',
-                'lock_factory' => 'lock.rate_limiter.factory',
+                'lock_factory' => RateLimiterLockFactory::class,
             ],
             'creation_pace' => [
                 'policy' => 'sliding_window',
                 'limit' => 1_000,
                 'interval' => '1 hour',
-                'lock_factory' => 'lock.rate_limiter.factory',
+                'lock_factory' => RateLimiterLockFactory::class,
             ],
 
             'link_visit' => [
                 'policy' => 'fixed_window',
                 'limit' => 1,
                 'interval' => '30 days',
-                'lock_factory' => 'lock.rate_limiter.factory',
+                'lock_factory' => RateLimiterLockFactory::class,
             ],
             'reminder_confirmation' => [
                 'policy' => 'fixed_window',
                 'limit' => 1,
                 'interval' => '1 day',
-                'lock_factory' => 'lock.rate_limiter.factory',
+                'lock_factory' => RateLimiterLockFactory::class,
             ],
 
         ],

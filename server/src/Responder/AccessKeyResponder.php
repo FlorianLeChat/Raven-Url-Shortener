@@ -31,6 +31,7 @@ final readonly class AccessKeyResponder
             'key' => $accessKey->plainKey,
             'capabilities' => $accessKey->capabilities,
             'allowedOrigins' => $accessKey->allowedOrigins,
+            'assistantTools' => $accessKey->assistantTools,
             'active' => $accessKey->isActive(),
             'createdAt' => $accessKey->createdAt,
             'expiresAt' => $accessKey->expiresAt,

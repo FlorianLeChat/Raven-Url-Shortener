@@ -102,6 +102,7 @@ final readonly class AccessKeyListener
         }
 
         $request->attributes->set(self::CAPABILITIES, $accessKey->capabilities);
+        AssistantToolScope::restrict($request, $accessKey);
 
         if (in_array(AccessKeyCapability::PrivateApi->value, $accessKey->capabilities, true)) {
             $request->attributes->set(self::ALLOWED_ORIGINS, $accessKey->allowedOrigins);

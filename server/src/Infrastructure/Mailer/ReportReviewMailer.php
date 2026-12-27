@@ -110,7 +110,7 @@ final class ReportReviewMailer implements ReportOutcomeNotifier
 
     /**
      * Sends the outcome of the report, read again from the database: a report deleted with its link meanwhile
-     *  is not emailed. A transport failure leaves the handler, so the retry strategy of the `async` transport
+     *  is not emailed. A transport failure leaves the handler, so the retry strategy of the `emails` transport
      *  tries the email again; after the last attempt, Messenger moves the message to the `failed` queue, without
      *  failing the review, which is already saved.
      * @throws TransportExceptionInterface When the SMTP server refuses or cannot be reached.

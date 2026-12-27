@@ -11,7 +11,7 @@
     import * as m from "#lib/locales/messages.js";
     import Button from "flowbite-svelte/Button.svelte";
     import { GLOW_BUTTON } from "#lib/config/buttons.js";
-    import { ACCESS_KEY_COMMAND } from "#lib/config/settings.js";
+    import { ADMIN_KEY_COMMAND } from "#lib/config/settings.js";
     import RavenNotice from "#lib/components/ui/RavenNotice.svelte";
 
     let { kind, onretry }: { kind: "unavailable" | "done"; onretry?: () => void } = $props();
@@ -44,7 +44,7 @@
 {:else}
     <RavenNotice keyword={m.setup_done_keyword()} title={m.setup_done_title()} actions={manage}>
         {m.setup_done_message_before()}
-        <code class="inline-block max-w-full font-mono text-base wrap-anywhere text-zinc-950 dark:text-zinc-50">{ACCESS_KEY_COMMAND}</code>
+        <code class="inline-block max-w-full font-mono text-base wrap-anywhere text-zinc-950 dark:text-zinc-50">{ADMIN_KEY_COMMAND}</code>
         {m.setup_done_message_after()}
     </RavenNotice>
 {/if}

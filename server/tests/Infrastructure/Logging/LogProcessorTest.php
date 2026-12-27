@@ -5,18 +5,23 @@ declare(strict_types=1);
 namespace App\Tests\Infrastructure\Logging;
 
 use Monolog\Level;
+use LogicException;
 use RuntimeException;
 use DateTimeImmutable;
 use Monolog\LogRecord;
 use PHPUnit\Framework\TestCase;
+use App\Domain\Instance\Enum\LogMasking;
 use App\Infrastructure\Logging\Credential;
-use Symfony\Component\HttpFoundation\Request;
+use App\Infrastructure\Logging\LogPrivacy;
 use App\Infrastructure\Logging\LoggedRequest;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\KernelEvents;
+use App\Infrastructure\Logging\LogLineFormatter;
 use App\Infrastructure\Logging\RequestIdProcessor;
 use App\Infrastructure\Logging\CredentialProcessor;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use App\Tests\Mock\InMemoryInstanceSettingsRepository;
 use App\Infrastructure\Logging\ContextSanitizerProcessor;
 
 /**
@@ -74,6 +79,36 @@ final class LogProcessorTest extends TestCase
             [KernelEvents::REQUEST => ['start', 8192], KernelEvents::TERMINATE => ['reset', -8192]],
             LoggedRequest::getSubscribedEvents()
         );
+    }
+
+    public function testExceptionOnALine(): void
+    {
+        $loggedRequest = new LoggedRequest();
+        $formatter = new LogLineFormatter($loggedRequest, '%message% - %context%', 'Y-m-d');
+        $refusal = new RuntimeException('550 <jane@domain.com> unknown', 550);
+        $exception = new LogicException('Not sent to jane@domain.com', previous: $refusal);
+        $format = static fn (): string => $formatter->format(self::createRecord()->with(context: [
+            'exception' => $exception
+        ]));
+
+        $line = $format();
+
+        self::assertStringNotContainsString('jane', $line);
+        self::assertStringContainsString('[object] (LogicException(code: 0): Not sent to j***@domain.com at ', $line);
+        self::assertStringContainsString('LogProcessorTest.php:' . $exception->getLine() . ')', $line);
+        self::assertStringContainsString("\n[previous exception] [object] (RuntimeException(code: 550): 550 <j***@", $line);
+
+        $settings = new InMemoryInstanceSettingsRepository();
+        $settings->settings->website->privacy->logMasking = LogMasking::None;
+        $request = Request::create('/');
+        new LogPrivacy($settings)->read($request);
+        $loggedRequest->start(new RequestEvent(
+            $this->createStub(HttpKernelInterface::class),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST
+        ));
+
+        self::assertStringContainsString('Not sent to jane@domain.com at ', $format());
     }
 
     public function testContextSanitizer(): void

@@ -1,8 +1,9 @@
 import { formatNumber } from "./format.js";
 import * as m from "#lib/locales/messages.js";
-import { SECURITY_LEVELS, SETTING_PRESETS, type PresetRow, type SecurityLevel } from "#lib/config/presets.js";
 import type { Instance, ApiError, InstanceAdminSettings, InstanceSettingsInput } from "#lib/api/types.js";
+import { SECURITY_LEVELS, SETTING_PRESETS, type PresetRow, type SecurityLevel } from "#lib/config/presets.js";
 import {
+    sortTools,
     SETTING_ROWS,
     GDPR_RETENTION,
     DATA_RETENTIONS,
@@ -62,11 +63,12 @@ export const toSettingsInput = ( instance: Instance, settings: InstanceAdminSett
         privateApi: { enabled: privateApi.enabled, allowedOrigins: [ ...privateApi.allowedOrigins ], key: null },
         rateLimits: { ...settings.rateLimits },
         trustRequests: { ...settings.trustRequests },
+        mcp: { ...settings.mcp, tools: sortTools( settings.mcp.tools ) },
         smtp: {
             enabled: smtp.enabled,
             host: smtp.host,
             port: smtp.port,
-            implicitTls: smtp.implicitTls,
+            tls: smtp.tls,
             username: smtp.username,
             password: null
         },

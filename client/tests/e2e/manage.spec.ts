@@ -157,6 +157,7 @@ test( "Lets the creator sign in with the management key, change and rotate the l
     await page.getByLabel( "Management key of the link" ).fill( "wrong-key" );
     await page.getByRole( "button", { name: "Open the link" } ).click();
     await expect( page.getByText( "This key is not valid. Check it and try again." ) ).toBeVisible();
+    await expect( page.getByLabel( "Management key of the link" ) ).toBeFocused();
 
     await page.getByLabel( "Management key of the link" ).fill( OWNER_KEY );
     await page.getByText( "Remember this link and its key on this device" ).click();
@@ -349,6 +350,20 @@ test( "Lets the creator sign in with the management key, change and rotate the l
     ] );
 } );
 
+test( "Says why an expiring key cannot be replaced while its link is disabled", async ( { page } ) =>
+{
+    await page.route( api( "/v1/link/docs/manage" ), ( route ) => route.fulfill( { json: linkBody( { enabled: false, trustRequest: null, options: { apiKeyExpiresAt: apiDate( 3 ) } } ) } ) );
+    await page.goto( "/manage", { waitUntil: "networkidle" } );
+    await page.getByRole( "textbox", { name: "Short link" } ).fill( "docs" );
+    await page.getByLabel( "Management key of the link" ).fill( OWNER_KEY );
+    await page.getByRole( "button", { name: "Open the link" } ).click();
+
+    const replace = page.getByRole( "button", { name: "Replace it now" } );
+
+    await expect( replace ).toBeDisabled();
+    await expect( replace ).toHaveAccessibleDescription( "The link is disabled: enable it to change its settings." );
+} );
+
 test( "Asks before a key is replaced from its alert, takes back an emptied field and warns of a limit already reached", async ( { page } ) =>
 {
     const patches: unknown[] = [];
@@ -489,16 +504,31 @@ test( "Locks the trust request of a link rejected less than 30 days ago, then of
     }
 } );
 
-test( "Leaves the actions of a trusted link in place while its report waits for a review", async ( { page } ) =>
+test( "Says why a link is trusted and leaves its actions in place while its report waits for a review", async ( { page } ) =>
 {
-    await page.route( api( "/v1/link/docs/manage" ), ( route ) => route.fulfill( {
-        json: linkBody( { trustRequest: null, trusted: true, reported: true, options: { apiKeyExpiresAt: apiDate( 90 ) } } )
-    } ) );
+    const reasons = [
+        { trustedBy: null, reason: "This link is trusted." },
+        { trustedBy: "access_key", reason: /created or changed with an access key that grants trust\.$/ },
+        { trustedBy: "administrator", reason: "An administrator approved this link." },
+        { trustedBy: "domain", reason: "This link was approved automatically because its domain is trusted." }
+    ];
 
-    await page.goto( "/manage", { waitUntil: "networkidle" } );
-    await page.getByLabel( "Short link" ).fill( "docs" );
-    await page.getByLabel( "Management key of the link" ).fill( OWNER_KEY );
-    await page.getByRole( "button", { name: "Open the link" } ).click();
+    for ( const { trustedBy, reason } of reasons )
+    {
+        await page.route( api( "/v1/link/docs/manage" ), ( route ) => route.fulfill( {
+            json: linkBody( { trustRequest: null, trusted: true, trustedBy, reported: true, options: { apiKeyExpiresAt: apiDate( 90 ) } } )
+        } ) );
+
+        await page.goto( "/manage", { waitUntil: "networkidle" } );
+        await page.getByLabel( "Short link" ).fill( "docs" );
+        await page.getByLabel( "Management key of the link" ).fill( OWNER_KEY );
+        await page.getByRole( "button", { name: "Open the link" } ).click();
+
+        const trust = page.getByRole( "region", { name: "Trust" } );
+
+        await expect( trust.getByText( reason ) ).toBeVisible();
+        await expect( trust.getByText( "Visitors go straight to the address, without the warning page." ) ).toBeVisible();
+    }
 
     await expect( page.getByText( "Active", { exact: true } ) ).toBeVisible();
     await expect( page.getByText( "Under review", { exact: true } ) ).toBeVisible();
@@ -552,10 +582,15 @@ test( "Lets the administrator search every link, open one and come back to the r
 
     await page.getByRole( "button", { name: "Next" } ).click();
     await expect( page.getByText( "Page 2 of 2" ) ).toBeVisible();
+    await expect( page.getByRole( "heading", { name: "Links found" } ) ).toBeFocused();
     await page.getByRole( "searchbox", { name: "Search the links" } ).fill( "docs" );
+    await page.getByRole( "button", { name: "Previous" } ).click();
+    await expect( page.getByText( "Page 1 of 2" ) ).toBeVisible();
+    await page.getByRole( "button", { name: "Next" } ).click();
+    await expect( page.getByText( "Page 2 of 2" ) ).toBeVisible();
     await page.getByRole( "button", { name: "Search", exact: true } ).click();
     await expect( page.getByText( "Page 1 of 2" ) ).toBeVisible();
-    expect( searches ).toEqual( [ `:1:${ ADMIN_KEY }`, `:2:${ ADMIN_KEY }`, `docs:1:${ ADMIN_KEY }` ] );
+    expect( searches ).toEqual( [ `:1:${ ADMIN_KEY }`, `:2:${ ADMIN_KEY }`, `:1:${ ADMIN_KEY }`, `:2:${ ADMIN_KEY }`, `docs:1:${ ADMIN_KEY }` ] );
 
     await page.getByRole( "button", { name: "Manage flagged" } ).click();
     await expect( page.getByText( "The specified shortcut link has been reported by one or more users." ) ).toBeVisible();
@@ -597,7 +632,7 @@ test( "Lets the administrator search every link, open one and come back to the r
     await page.goBack();
     await expect( searchbox ).toHaveValue( "" );
     await expect( page.getByText( "Page 2 of 2" ) ).toBeVisible();
-    expect( searches ).toEqual( [ `:1:${ ADMIN_KEY }`, `:2:${ ADMIN_KEY }`, `docs:1:${ ADMIN_KEY }`, `:2:${ ADMIN_KEY }` ] );
+    expect( searches ).toEqual( [ `:1:${ ADMIN_KEY }`, `:2:${ ADMIN_KEY }`, `:1:${ ADMIN_KEY }`, `:2:${ ADMIN_KEY }`, `docs:1:${ ADMIN_KEY }`, `:2:${ ADMIN_KEY }` ] );
 
     const instanceTab = page.getByRole( "tab", { name: "Statistics" } );
     const instance = page.getByRole( "region", { name: "Instance statistics" } );
@@ -612,7 +647,7 @@ test( "Lets the administrator search every link, open one and come back to the r
     await expect( instanceTab ).toHaveAttribute( "aria-selected", "true" );
     await page.getByRole( "tab", { name: "Links" } ).click();
     await expect( page.getByText( "Page 2 of 2" ) ).toBeVisible();
-    expect( searches ).toHaveLength( 4 );
+    expect( searches ).toHaveLength( 6 );
     expect( statisticsRequests ).toContain( `/v1/statistics?days=30 ${ ADMIN_KEY }` );
 
     await page.getByRole( "button", { name: "Sign out" } ).click();
@@ -922,14 +957,14 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
     await openSettings( page, "Mail and notifications" );
     await mailServer.press( "Space" );
     await page.getByRole( "textbox", { name: "SMTP host" } ).fill( "smtp.example.com" );
-    await page.getByRole( "checkbox", { name: "Use implicit TLS (usually on port 465) instead of STARTTLS" } ).check();
+    await page.getByRole( "radio", { name: "Implicit TLS" } ).check();
     await page.getByRole( "textbox", { name: "Username" } ).fill( "raven@example.com" );
     await page.getByLabel( "Password", { exact: true } ).fill( "smtp-password" );
 
     await page.getByRole( "checkbox", { name: "Administrator webhook" } ).press( "Space" );
-    await expect( page.getByLabel( "Signing secret" ) ).toBeVisible();
+    await expect( page.getByRole( "textbox", { name: "Signing secret" } ) ).toBeVisible();
     await page.getByRole( "combobox", { name: "Service" } ).selectOption( "Slack" );
-    await expect( page.getByLabel( "Signing secret" ) ).toHaveCount( 0 );
+    await expect( page.getByRole( "textbox", { name: "Signing secret" } ) ).toHaveCount( 0 );
     await page.getByRole( "textbox", { name: "Address of the webhook" } ).fill( "https://hooks.slack.com/services/T0/B0/abc" );
 
     await openSettings( page, "Links and keys" );
@@ -960,6 +995,7 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
         key: null,
         capabilities: [ "admin" ],
         allowedOrigins: [],
+        assistantTools: [],
         active: true,
         createdAt: apiDate( -30 ),
         expiresAt: null,
@@ -968,13 +1004,20 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
         ...overrides
     } );
     const monitoring = keyBody( { id: "0193b6a0-0000-7000-8000-00000000a002", name: "Monitoring", capabilities: [ "captcha_bypass" ] } );
+    const assistant = keyBody( {
+        id: "0193b6a0-0000-7000-8000-00000000a005",
+        name: "Claude Desktop",
+        capabilities: [],
+        assistantTools: [ "get_link", "list_links", "create_link", "update_link" ]
+    } );
+    const expired = keyBody( { id: "0193b6a0-0000-7000-8000-00000000a004", name: "Archive", active: false, expiresAt: apiDate( -1 ) } );
 
     await page.route( api( "/v1/access-key" ), async ( route ) =>
     {
         if ( route.request().method() === "GET" )
         {
             calls.push( `list keys ${ keyOf( route ) }` );
-            await route.fulfill( { json: [ keyBody( { current: true } ), monitoring ] } );
+            await route.fulfill( { json: [ keyBody( { current: true } ), monitoring, assistant, expired ] } );
 
             return;
         }
@@ -984,7 +1027,7 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
         calls.push( `create key ${ JSON.stringify( body ) }` );
         await route.fulfill( {
             status: 201,
-            json: keyBody( { id: "0193b6a0-0000-7000-8000-00000000a003", name: body.name, capabilities: body.capabilities, key: "partner-secret-key" } )
+            json: keyBody( { id: "0193b6a0-0000-7000-8000-00000000a003", name: body.name, capabilities: body.capabilities, assistantTools: body.assistantTools, key: "partner-secret-key" } )
         } );
     } );
     await page.route( api( `/v1/access-key/${ monitoring.id }` ), async ( route ) =>
@@ -1004,6 +1047,15 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
     await expect( page.getByText( "This session", { exact: true } ) ).toBeVisible();
     await expect( page.getByRole( "button", { name: "Change the key of Administrator" } ) ).toHaveCount( 0 );
     await expect( page.getByRole( "button", { name: "Revoke the key of Administrator" } ) ).toHaveCount( 0 );
+    await expect( page.getByRole( "button", { name: "Change the key of Archive" } ) ).toHaveCount( 0 );
+    await expect( page.getByRole( "button", { name: "Revoke the key of Archive" } ) ).toBeVisible();
+
+    const assistantRow = page.getByRole( "listitem" ).filter( { hasText: "Claude Desktop" } );
+
+    await expect( assistantRow ).toContainText( "AI assistant limited to 4 tools." );
+    await expect( assistantRow.getByText( "Read a link" ) ).toBeHidden();
+    await assistantRow.getByRole( "button", { name: /^Show the tools/ } ).click();
+    await expect( assistantRow.getByText( "Read a link" ) ).toBeVisible();
 
     await page.getByRole( "button", { name: "New key" } ).click();
 
@@ -1018,12 +1070,44 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
     await page.getByRole( "checkbox", { name: /^Administrator/ } ).check();
     await expect( trustedLinks ).toBeChecked();
     await expect( trustedLinks ).toBeDisabled();
+
+    const toolLimit = page.getByRole( "checkbox", { name: "Limit an AI assistant to some tools" } );
+    const closedTool = page.getByRole( "checkbox", { name: "List the reports", exact: true } );
+    const closedNote = page.getByText( "Ticked but closed in the settings: 1." );
+
+    await toolLimit.check();
+    await expect( page.getByRole( "group", { name: "Read (all closed in the settings)" } ) ).toBeVisible();
+    await expect( closedNote ).toHaveCount( 0 );
+    await closedTool.check();
+    await expect( closedNote ).toBeVisible();
+    await closedTool.uncheck();
+    await expect( closedNote ).toHaveCount( 0 );
+    await toolLimit.uncheck();
     await page.getByRole( "checkbox", { name: /^Administrator/ } ).uncheck();
     await expect( trustedLinks ).not.toBeChecked();
     await trustedLinks.check();
+
+    const linkTools = page.getByRole( "group", { name: "Link tools", exact: true } ).getByRole( "checkbox" );
+
+    const missingTool = page.getByText( "Tick at least one tool, or remove the limit." );
+
+    await toolLimit.check();
+    await expect( page.getByRole( "group", { name: "Administration tools", exact: true } ) ).toHaveCount( 0 );
+    await expect( linkTools ).toHaveCount( 22 );
+
+    for ( const group of [ "Read", "Create and change", "Keys and security" ] )
+    {
+        await page.getByRole( "button", { name: `Untick all: Link tools, ${ group }` } ).click();
+    }
+
+    await expect( missingTool ).toHaveCount( 0 );
+    await page.getByRole( "button", { name: "Create the key" } ).click();
+    await expect( missingTool ).toBeVisible();
+    await expect( toolLimit ).toBeFocused();
+    await page.getByRole( "checkbox", { name: "Read a link" } ).check();
     await page.getByRole( "button", { name: "Create the key" } ).click();
     await expect( page.getByRole( "group", { name: "New keys" } ) ).toBeFocused();
-    await expect( page.getByRole( "listitem" ).filter( { hasText: "Partner" } ) ).toBeVisible();
+    await expect( page.getByRole( "listitem" ).filter( { hasText: "Partner" } ) ).toContainText( "AI assistant limited to: Read a link" );
     await page.getByRole( "tab", { name: "Links", exact: true } ).click();
     await expect( page.getByText( "partner-secret-key" ) ).toBeVisible();
     await page.getByRole( "tab", { name: "Keys" } ).click();
@@ -1053,11 +1137,13 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
         "PATCH instance {\"webhooks\":false}",
         "PATCH instance {\"mqtt\":false}",
         "GET instance null",
-        "PATCH settings {\"enabled\":true,\"host\":\"smtp.example.com\",\"port\":587,\"implicitTls\":true,\"username\":\"raven@example.com\",\"password\":\"smtp-password\"} false 250 [\"login\",\"bank\"] {\"enabled\":true,\"url\":\"https://hooks.slack.com/services/T0/B0/abc\",\"format\":\"slack\",\"events\":[],\"secret\":null}",
+        "PATCH settings {\"enabled\":true,\"host\":\"smtp.example.com\",\"port\":587,\"tls\":\"implicit\",\"username\":\"raven@example.com\",\"password\":\"smtp-password\"} false 250 [\"login\",\"bank\"] {\"enabled\":true,\"url\":\"https://hooks.slack.com/services/T0/B0/abc\",\"format\":\"slack\",\"events\":[],\"secret\":null}",
         `list keys ${ ADMIN_KEY }`,
-        "create key {\"name\":\"Partner\",\"capabilities\":[\"trusted_links\"],\"expiresAt\":\"\"}",
+        "GET instance null",
+        "create key {\"name\":\"Partner\",\"capabilities\":[\"trusted_links\"],\"expiresAt\":\"\",\"assistantTools\":[\"get_link\"]}",
         `list keys ${ ADMIN_KEY }`,
-        "PATCH key {\"capabilities\":[\"captcha_bypass\",\"rate_limit_bypass\"],\"expiresAt\":\"\"}",
+        "GET instance null",
+        "PATCH key {\"capabilities\":[\"captcha_bypass\",\"rate_limit_bypass\"],\"expiresAt\":\"\",\"assistantTools\":[]}",
         "DELETE key null"
     ] );
 } );

@@ -49,6 +49,35 @@ final class LinkPasswordGuardTest extends TestCase
     }
 
     /**
+     * The failure after the wait opens a second window, where those of the first one still count above the lowered
+     *  limit.
+     */
+    public function testLoweredLimit(): void
+    {
+        $policy = ['policy' => 'sliding_window', 'interval' => '1 second'];
+        $storage = new InMemoryStorage();
+        $createGuard = static fn (int $limit): LinkPasswordGuard => new LinkPasswordGuard(
+            new RateLimiterFactory(['id' => 'check', 'limit' => 10] + $policy, new InMemoryStorage()),
+            new RateLimiterFactory(['id' => 'client', 'limit' => $limit] + $policy, $storage),
+            new RateLimiterFactory(['id' => 'link', 'limit' => 10] + $policy, $storage),
+            new RequestStack()
+        );
+        $link = new Link();
+
+        for ($failure = 0; $failure < 8; $failure++) {
+            $createGuard(10)->recordFailure($link);
+        }
+
+        usleep(1_050_000);
+        $createGuard(10)->recordFailure($link);
+        $createGuard(10)->check($link);
+
+        $this->expectException(TooManyPasswordAttempts::class);
+
+        $createGuard(2)->check($link);
+    }
+
+    /**
      * Counts the passwords accepted among 4 sent by the request, each to another link and none of them wrong, with a
      *  limit of 3 per client.
      *

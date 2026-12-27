@@ -71,13 +71,20 @@ final readonly class LinkOptions
     }
 
     /**
-     * Makes sure a new password holds 8 to 72 bytes: bcrypt ignores every byte after the 72nd.
+     * Makes sure a new password holds 8 to 72 bytes, since bcrypt ignores every byte after the 72nd, and no NUL
+     *  character, which it refuses.
      *  Passwords set before this rule keep working. The violation leaves the password out of its `value`,
      *  so the error body does not repeat it.
-     * @throws ValidationFailed When the password is too short or too long.
+     * @throws ValidationFailed When the password is too short, too long or holds a NUL character.
      */
     public static function checkPassword(string $password): void
     {
+        if (str_contains($password, "\0")) {
+            $message = new Message('This value is not valid.', domain: 'validators');
+
+            throw ValidationFailed::single('password', 'REGEX_FAILED_ERROR', '', $message);
+        }
+
         $length = strlen($password);
         $isTooShort = $length < self::PASSWORD_MIN_LENGTH;
         $isTooLong = $length > self::PASSWORD_MAX_LENGTH;

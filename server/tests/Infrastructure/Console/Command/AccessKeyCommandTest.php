@@ -133,6 +133,28 @@ final class AccessKeyCommandTest extends KernelTestCase
         self::assertNull($accessKey?->expiresAt);
     }
 
+    /**
+     * A rotated key keeps its tools, and an empty option lifts the limit.
+     */
+    public function testLimitTools(): void
+    {
+        $id = $this->getAccessKeyId('trusted');
+
+        $this->tester->execute(['action' => 'update', 'target' => $id, '--tool' => ['get_link', 'list_links']]);
+        $this->tester->assertCommandIsSuccessful();
+        $this->tester->execute(['action' => 'rotate', 'target' => $id]);
+        $this->tester->execute(['action' => 'list', '--expiring' => '200']);
+        self::assertStringContainsString('get_link, list_links', $this->tester->getDisplay());
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $keys = $entityManager->getRepository(AccessKey::class)->findBy(['name' => 'trusted'], ['createdAt' => 'ASC']);
+
+        $this->tester->execute(['action' => 'update', 'target' => (string) $keys[1]->id, '--tool' => ['']]);
+        $this->tester->execute(['action' => 'list', '--expiring' => '200']);
+        self::assertStringNotContainsString('get_link', $this->tester->getDisplay());
+        self::assertStringContainsString('all', $this->tester->getDisplay());
+    }
+
     public function testRevokeAccessKey(): void
     {
         $id = $this->getAccessKeyId('full');

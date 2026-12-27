@@ -4,6 +4,7 @@
     "slug": "snapshot",
     "enabled": true,
     "trusted": false,
+    "trustedBy": null,
     "reported": false,
     "options": {
         "passwordProtected": true,

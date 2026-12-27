@@ -125,7 +125,7 @@ final class OriginListenerTest extends TestCase
 
         self::assertSame('*', $response->headers->get('Access-Control-Allow-Origin'));
         self::assertSame(
-            'Content-Type, Authorization, X-RVN-Api-Key',
+            'Content-Type, Authorization, X-RVN-Api-Key, MCP-Protocol-Version, Mcp-Method, Mcp-Name',
             $response->headers->get('Access-Control-Allow-Headers')
         );
         self::assertSame('X-RVN-Api-Key-Rotation-Deadline', $response->headers->get('Access-Control-Expose-Headers'));

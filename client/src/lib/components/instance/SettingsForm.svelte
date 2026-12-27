@@ -27,12 +27,15 @@
      * them, and gives the button of the features (`featuresReset`).
      *
      * A refusal of the API turns the field it names red; it opens the section of the first of them and moves the focus
-     * there, and the footer, given the reason, says to fix them; it gives any other as it is. Its frame is hand-written: the
+     * there, and the footer, given the reason, says to fix them; it gives any other as it is. A limit another one defeats
+     * is counted in the footer too (`check`), with a button that leads to the first one, since it may sit in a row, or a
+     * section, out of view. Its frame is hand-written: the
      * Flowbite card always renders a `<div>`, and this one is a labelled `<section>`.
      *
      * @author Claude
      */
     import P from "flowbite-svelte/P.svelte";
+    import McpFields from "./McpFields.svelte";
     import { tick, type Snippet } from "svelte";
     import LinesInput from "./LinesInput.svelte";
     import SmtpFields from "./SmtpFields.svelte";
@@ -66,7 +69,9 @@
     import ManagementKeyFields from "./ManagementKeyFields.svelte";
     import UnvisitedLinkFields from "./UnvisitedLinkFields.svelte";
     import type { InstanceSettingsInput } from "#lib/api/types.js";
+    import { findLimitWarnings } from "#lib/utils/limit-warnings.js";
     import { setNumberProblems } from "#lib/state/number-problems.js";
+    import { setNumberWarnings } from "#lib/state/number-warnings.js";
     import OperatorWebhookFields from "./OperatorWebhookFields.svelte";
     import OptionSection from "#lib/components/options/OptionSection.svelte";
     import { PRESET_ROWS, PRESET_TITLES, SECURITY_LEVELS, type PresetRow, type SecurityLevel } from "#lib/config/presets.js";
@@ -81,6 +86,7 @@
         type SettingsSecrets
     } from "#lib/utils/settings.js";
     import {
+        HELPER_TONE,
         SETTING_ROWS,
         ROW_KEYWORDS,
         OPTION_FIELDS,
@@ -121,7 +127,7 @@
         changed?: string[];
         onreset?: ( paths: SettingPath[] ) => void;
         onlevel?: ( before: InstanceSettingsInput, after: InstanceSettingsInput ) => void;
-        footer: Snippet<[ string | null, boolean ]>;
+        footer: Snippet<[ string | null, Snippet, boolean ]>;
     } = $props();
 
     const titleId = $props.id();
@@ -167,6 +173,8 @@
 
     const errors = $derived( { ...refusals, ...rangeErrors } );
     const problems = new SvelteMap<string, string>();
+    const warnings = $derived( findLimitWarnings( settings ) );
+    const warningCount = $derived( Object.keys( warnings ).length );
     const hasRangeError = $derived( Object.keys( rangeErrors ).some( ( path ) => problems.has( path ) ) );
     const problem = $derived( error || hasRangeError ? ( marksField ? m.settings_fields_invalid() : error ) : null );
     const isKnown = $derived( Object.values( SETTINGS_SECTIONS ).some( ( { id } ) => id === chosen ) );
@@ -278,6 +286,7 @@
     const readFields = ( option: keyof typeof OPTION_FIELDS ): string => OPTION_FIELDS[ option ].map( ( label ) => label() ).join( " " );
 
     setNumberProblems( problems );
+    setNumberWarnings( () => warnings );
 
     /**
      * Refuses to send numbers out of their range: their fields turn red and the first one takes the focus, as after a
@@ -309,6 +318,21 @@
 
         title?.scrollIntoView( { block: "start" } );
         title?.focus( { preventScroll: true } );
+    };
+
+    /**
+     * Opens the section of the first limit another one defeats, and moves the focus to its field.
+     *
+     * @author Claude
+     */
+    const checkFirst = async (): Promise<void> =>
+    {
+        const field = card?.querySelector<HTMLElement>( "[data-warning]" );
+
+        query = "";
+        chosen = field?.closest<HTMLElement>( "[data-section]" )?.dataset.section ?? chosen;
+        await tick();
+        field?.focus();
     };
 
     $effect( () =>
@@ -349,24 +373,19 @@
         onclick={() => onreset?.( paths )}
     >
         <Icon name={label === m.settings_clear() ? "close" : "refresh"} class="size-3.5" />
-        {#if isQuiet}
-            {label}
-        {:else}
-            <span class="sm:hidden">{m.settings_reset_short()}</span>
-            <span class="max-sm:hidden">{label}</span>
-        {/if}
+        {label}
     </Button>
 {/snippet}
 
 {#snippet section( { id, title }: { id: string; title: () => string }, rows: Record<string, SettingPath[]> = {}, action?: Snippet )}
     {@const paths = Object.values( rows ).flat()}
-    <div class="flex min-h-13 items-center justify-between gap-x-4 border-b border-zinc-200 bg-zinc-50 px-5 py-1.5 dark:border-zinc-800 dark:bg-zinc-950/60">
-        <Heading class="w-auto min-w-0 text-sm font-semibold text-zinc-950 max-sm:scroll-mt-16 dark:text-zinc-50" tag="h3" {id} tabindex={-1}>
+    <div class="flex min-h-13 flex-wrap items-center justify-between gap-x-4 border-b border-zinc-200 bg-zinc-50 px-5 py-1.5 dark:border-zinc-800 dark:bg-zinc-950/60">
+        <Heading class="w-auto min-w-0 flex-1 basis-32 text-sm font-semibold text-zinc-950 max-sm:scroll-mt-16 dark:text-zinc-50" tag="h3" {id} tabindex={-1}>
             {title()}
         </Heading>
 
         {#if words === "" && canReset( paths )}
-            {@render resetButton( m.settings_reset(), title(), paths, false )}
+            {@render resetButton( m.settings_reset_section(), title(), paths, false )}
         {:else if words === ""}
             {@render action?.()}
         {/if}
@@ -403,11 +422,27 @@
     <P class="max-w-reading text-sm text-zinc-600 empty:hidden dark:text-zinc-400" id={levelHelpId}>{overallHelp}</P>
 {/snippet}
 
+{#snippet check()}
+    <div class={[ "w-full empty:absolute", HELPER_TONE.warning ]} role="status">
+        {#if warningCount > 0}
+            <span class="flex flex-wrap items-center gap-x-3 text-sm">
+                <span class="flex items-center gap-1.5">
+                    <Icon name="alert" class="size-3.5 shrink-0" />
+                    {m.settings_warnings( { count: formatNumber( warningCount ) } )}
+                </span>
+
+                <Button class="min-h-11 sm:min-h-0" size="xs" color="alternative" onclick={() => void checkFirst()}>{m.settings_warnings_show()}</Button>
+            </span>
+        {/if}
+    </div>
+{/snippet}
+
 {#snippet folded( row: FoldedRow, title: string, fields: Snippet )}
     {@const paths: string[] = FOLDED_PATHS[ row ]}
     <FoldedValues
         {title}
         isCustom={findLevel( settings, [ row ] ) === null}
+        hasWarning={Object.keys( warnings ).some( ( field ) => paths.some( ( path ) => field.startsWith( path ) ) )}
         isForced={words !== "" || Object.keys( errors ).some( ( field ) => paths.some( ( path ) => field.startsWith( path ) ) )}
     >
         {@render fields()}
@@ -757,6 +792,18 @@
                     {@render reset( m.settings_private_api(), SETTING_ROWS.protection.privateApi )}
                 </div>
 
+                <div class={ROW} data-setting={m.settings_mcp()} data-fields={readFields( "mcp" )} hidden={!isRowShown( m.settings_mcp() )}>
+                    <OptionSection
+                        title={m.settings_mcp()}
+                        description={m.settings_mcp_description()}
+                        level="h4"
+                        bind:checked={settings.mcp.enabled}
+                    >
+                        <McpFields bind:value={settings.mcp} {errors} isSearched={words !== ""} {disabled} />
+                    </OptionSection>
+                    {@render reset( m.settings_mcp(), SETTING_ROWS.protection.mcp )}
+                </div>
+
                 <div
                     class={ROW}
                     data-setting={m.settings_rate_limits()}
@@ -923,7 +970,7 @@
                 {/if}
             </span>
 
-            {@render footer( problem, current !== SETTINGS_SECTIONS.features.id && ( words === "" || matches.length > 0 ) )}
+            {@render footer( problem, check, current !== SETTINGS_SECTIONS.features.id && ( words === "" || matches.length > 0 ) )}
         </section>
     </div>
 </div>

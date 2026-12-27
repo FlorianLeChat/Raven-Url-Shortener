@@ -9,6 +9,7 @@ use DateTimeInterface;
 use App\Domain\Link\Enum\LinkEvent;
 use App\Domain\Link\Entity\LinkApiKey;
 use Psr\Cache\InvalidArgumentException;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Contracts\Cache\ItemInterface;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Component\Console\Command\Command;
@@ -20,6 +21,7 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use App\Domain\Instance\Port\InstanceSettingsRepository;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
+use Symfony\Component\Messenger\Exception\ExceptionInterface;
 use App\Infrastructure\Persistence\Repository\LinkApiKeyRepository;
 
 /**
@@ -30,7 +32,9 @@ use App\Infrastructure\Persistence\Repository\LinkApiKeyRepository;
  *  the limit of its destinations. A key whose owner confirmed a reminder address also gets the two warnings by email
  *  (see ReminderEmailMailer).
  * The cache remembers each notice sent for a key and its expiration date, so none is sent twice while a rotated key
- *  gets its own notices. The events and the emails go out once the command ends (see LinkEventNotifier).
+ *  gets its own notices.
+ * The keys are read by batches of BATCH_SIZE. After each one, its events and its emails are handed to Messenger and the
+ *  entity manager is cleared, so the memory used does not grow with the number of keys.
  *
  * @author Claude
  */
@@ -43,11 +47,19 @@ final class ApiKeyExpirationNotice extends Command
      */
     private const int NOTICE_LIFETIME = 864000;
 
+    /**
+     * Keys read at once, with their links.
+     *
+     * @author Claude
+     */
+    private const int BATCH_SIZE = 100;
+
     public function __construct(
         private readonly CacheInterface $cache,
         private readonly LinkEventNotifier $notifier,
         private readonly ReminderEmailMailer $reminderMailer,
         private readonly LinkApiKeyRepository $repository,
+        private readonly EntityManagerInterface $entityManager,
         private readonly InstanceSettingsRepository $settings
     ) {
         parent::__construct();
@@ -130,9 +142,43 @@ final class ApiKeyExpirationNotice extends Command
     }
 
     /**
-     * Queues the notices. A key expiring within a week but more than a day ahead gets the weekly one, a key expiring
+     * Sends the event of each key expiring after `$from`, up to `$until` included, batch after batch, until a batch
+     *  comes back short.
+     *
+     * @throws ExceptionInterface When the queue cannot be reached.
+     * @throws InvalidArgumentException
+     *
+     * @author Claude
+     */
+    private function notifyExpiringBetween(
+        DateTimeImmutable $from,
+        DateTimeImmutable $until,
+        string $notice,
+        LinkEvent $event
+    ): int {
+        $count = 0;
+        $lastId = null;
+
+        do {
+            $apiKeys = $this->repository->findExpiringBetween($from, $until, self::BATCH_SIZE, $lastId);
+            $lastId = $apiKeys === [] ? $lastId : $apiKeys[array_key_last($apiKeys)]->id;
+            $count += $this->notifyApiKeys($apiKeys, $notice, $event);
+
+            $this->notifier->dispatchQueuedEvents();
+            $this->reminderMailer->dispatchQueuedEmails();
+            $this->entityManager->clear();
+
+            $batchCount = count($apiKeys);
+        } while ($batchCount === self::BATCH_SIZE);
+
+        return $count;
+    }
+
+    /**
+     * Sends the notices. A key expiring within a week but more than a day ahead gets the weekly one, a key expiring
      *  within a day the daily one, and a key expired within the last two days the expired one: the windows overlap
      *  the hour between two runs many times over, so a late run still sends each notice.
+     * @throws ExceptionInterface When the queue cannot be reached.
      * @throws InvalidArgumentException
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -141,13 +187,9 @@ final class ApiKeyExpirationNotice extends Command
         $now = new DateTimeImmutable();
         $tomorrow = $now->modify('+1 day');
 
-        $weekKeys = $this->repository->findExpiringBetween($tomorrow, $now->modify('+7 days'));
-        $dayKeys = $this->repository->findExpiringBetween($now, $tomorrow);
-        $expiredKeys = $this->repository->findExpiringBetween($now->modify('-2 days'), $now);
-
-        $expiring = $this->notifyApiKeys($weekKeys, 'week', LinkEvent::ApiKeyExpiring)
-            + $this->notifyApiKeys($dayKeys, 'day', LinkEvent::ApiKeyExpiring);
-        $expired = $this->notifyApiKeys($expiredKeys, 'expired', LinkEvent::ApiKeyExpired);
+        $expiring = $this->notifyExpiringBetween($tomorrow, $now->modify('+7 days'), 'week', LinkEvent::ApiKeyExpiring)
+            + $this->notifyExpiringBetween($now, $tomorrow, 'day', LinkEvent::ApiKeyExpiring);
+        $expired = $this->notifyExpiringBetween($now->modify('-2 days'), $now, 'expired', LinkEvent::ApiKeyExpired);
 
         $io->success(sprintf('Sent %d expiring and %d expired API key event(s).', $expiring, $expired));
 

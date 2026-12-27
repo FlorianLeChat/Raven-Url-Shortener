@@ -59,6 +59,7 @@ class LinkMqttBroker
 
     #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
     #[Assert\Length(max: 255)]
+    #[Assert\Regex(pattern: '/\x00/', match: false)]
     public ?string $username = null;
 
     #[ORM\Column(type: EncryptedStringType::NAME, nullable: true)]

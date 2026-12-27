@@ -1,16 +1,16 @@
 import * as m from "#lib/locales/messages.js";
-import { DEFAULT_PRIVACY, EMPTY_LEGAL_FACTS } from "./legal.js";
 import { SLUG_LENGTH } from "#lib/utils/url.js";
 import { LINK_EVENTS } from "#lib/config/shortener.js";
 import { EXPIRATION_DAYS_MAX } from "#lib/utils/expiration.js";
-import type { LogMasking, OperatorEvent, InstanceSettingsInput } from "#lib/api/types.js";
+import { DEFAULT_PRIVACY, EMPTY_LEGAL_FACTS } from "./legal.js";
+import type { SmtpTls, LogMasking, McpSettings, AssistantTool, OperatorEvent, InstanceSettingsInput } from "#lib/api/types.js";
 
 /**
- * Console command that creates an access key on the server, which replaces a lost administrator key.
+ * Console command that creates an administrator key on the server, for the operator who lost theirs.
  *
  * @author Claude
  */
-export const ACCESS_KEY_COMMAND = "php bin/console app:access-key";
+export const ADMIN_KEY_COMMAND = "php bin/console app:access-key create Alice --capability=admin";
 
 /**
  * Words the custom slugs of a new instance cannot hold, the defaults of the API: those of a sign-in page, and the
@@ -189,6 +189,126 @@ const DEFAULT_TRUSTED_DOMAINS = [
 ];
 
 /**
+ * What a tool of the MCP server does: `read` changes nothing, so the read-only mode leaves it open and closes the others.
+ *
+ * @author Claude
+ */
+export type ToolGroup = "read" | "write" | "keys";
+
+/**
+ * Tool of the MCP server the administrator opens or closes, with its label and the group it shows in.
+ *
+ * @author Claude
+ */
+type ToolChoice = { value: AssistantTool; label: () => string; group: ToolGroup };
+
+/**
+ * Names of the groups of tools, in the order of the form.
+ *
+ * @author Claude
+ */
+export const TOOL_GROUPS: { value: ToolGroup; label: () => string }[] = [
+    { value: "read", label: m.settings_mcp_group_read },
+    { value: "write", label: m.settings_mcp_group_write },
+    { value: "keys", label: m.settings_mcp_group_keys }
+];
+
+/**
+ * Tools of the MCP server that create and manage links, open on a new instance, in the order of the form.
+ *
+ * @author Claude
+ */
+export const LINK_TOOLS: ToolChoice[] = [
+    { value: "get_link", label: m.settings_mcp_tool_get_link, group: "read" },
+    { value: "inspect_link", label: m.settings_mcp_tool_inspect_link, group: "read" },
+    { value: "list_links", label: m.settings_mcp_tool_list_links, group: "read" },
+    { value: "get_link_statistics", label: m.settings_mcp_tool_get_link_statistics, group: "read" },
+    { value: "compare_statistics", label: m.settings_mcp_tool_compare_statistics, group: "read" },
+    { value: "get_management_key", label: m.settings_mcp_tool_get_management_key, group: "read" },
+    { value: "get_qr_code", label: m.settings_mcp_tool_get_qr_code, group: "read" },
+    { value: "check_slug", label: m.settings_mcp_tool_check_slug, group: "read" },
+    { value: "create_link", label: m.settings_mcp_tool_create_link, group: "write" },
+    { value: "create_links", label: m.settings_mcp_tool_create_links, group: "write" },
+    { value: "update_link", label: m.settings_mcp_tool_update_link, group: "write" },
+    { value: "set_link_state", label: m.settings_mcp_tool_set_link_state, group: "write" },
+    { value: "delete_link", label: m.settings_mcp_tool_delete_link, group: "write" },
+    { value: "request_trust", label: m.settings_mcp_tool_request_trust, group: "write" },
+    { value: "report_link", label: m.settings_mcp_tool_report_link, group: "write" },
+    { value: "test_webhook", label: m.settings_mcp_tool_test_webhook, group: "write" },
+    { value: "test_mqtt", label: m.settings_mcp_tool_test_mqtt, group: "write" },
+    { value: "rotate_key", label: m.settings_mcp_tool_rotate_key, group: "keys" },
+    { value: "attach_link", label: m.settings_mcp_tool_attach_link, group: "keys" },
+    { value: "detach_link", label: m.settings_mcp_tool_detach_link, group: "keys" },
+    { value: "regenerate_slug", label: m.settings_mcp_tool_regenerate_slug, group: "keys" },
+    { value: "regenerate_id", label: m.settings_mcp_tool_regenerate_id, group: "keys" }
+];
+
+/**
+ * Tools of the MCP server that need the administrator API key, closed on a new instance: a text the assistant reads,
+ * such as the reason of a report, may trick it into calling them.
+ *
+ * @author Claude
+ */
+export const ADMIN_TOOLS: ToolChoice[] = [
+    { value: "search_links", label: m.settings_mcp_tool_search_links, group: "read" },
+    { value: "get_statistics", label: m.settings_mcp_tool_get_statistics, group: "read" },
+    { value: "list_reports", label: m.settings_mcp_tool_list_reports, group: "read" },
+    { value: "list_trust_requests", label: m.settings_mcp_tool_list_trust_requests, group: "read" },
+    { value: "list_access_keys", label: m.settings_mcp_tool_list_access_keys, group: "read" },
+    { value: "get_settings", label: m.settings_mcp_tool_get_settings, group: "read" },
+    { value: "review_report", label: m.settings_mcp_tool_review_report, group: "write" },
+    { value: "review_trust_request", label: m.settings_mcp_tool_review_trust_request, group: "write" },
+    { value: "release_slug", label: m.settings_mcp_tool_release_slug, group: "write" },
+    { value: "update_settings", label: m.settings_mcp_tool_update_settings, group: "write" },
+    { value: "send_test_email", label: m.settings_mcp_tool_send_test_email, group: "write" },
+    { value: "create_access_key", label: m.settings_mcp_tool_create_access_key, group: "keys" },
+    { value: "update_access_key", label: m.settings_mcp_tool_update_access_key, group: "keys" },
+    { value: "revoke_access_key", label: m.settings_mcp_tool_revoke_access_key, group: "keys" }
+];
+
+/**
+ * Every tool of the MCP server, those of the links first.
+ *
+ * @author Claude
+ */
+export const ASSISTANT_TOOLS: ToolChoice[] = [ ...LINK_TOOLS, ...ADMIN_TOOLS ];
+
+/**
+ * Puts tools in the order of the form, whatever the order the API sent them in, so ticking one back leaves nothing to
+ * save. A tool the site does not know yet stays, at the end.
+ *
+ * @param tools Names of the tools.
+ * @author Claude
+ */
+export const sortTools = ( tools: AssistantTool[] ): AssistantTool[] =>
+{
+    const known = ASSISTANT_TOOLS.map( ( { value } ) => value );
+
+    return [ ...known.filter( ( tool ) => tools.includes( tool ) ), ...tools.filter( ( tool ) => !known.includes( tool ) ) ];
+};
+
+/**
+ * Lists the tools no assistant can call: those left unticked, those that write in read-only mode, and every one while the
+ * MCP server is off.
+ *
+ * @param settings Settings of the AI assistants.
+ * @author Claude
+ */
+export const findClosedTools = ( { enabled, readOnly, tools }: McpSettings ): AssistantTool[] =>
+    ASSISTANT_TOOLS
+        .filter( ( { value, group } ) => !enabled || !tools.includes( value ) || ( readOnly && group !== "read" ) )
+        .map( ( { value } ) => value );
+
+/**
+ * Label of a tool, or its raw name when the API sends one the site does not know yet.
+ *
+ * @param value Name of the tool, as the API sends it.
+ * @author Claude
+ */
+export const toolLabel = ( value: string ): string =>
+    ASSISTANT_TOOLS.find( ( tool ) => tool.value === value )?.label() ?? value;
+
+/**
  * Settings of a new instance, the defaults of the API: the CAPTCHA, the rate limits and the check of the target
  * addresses on, every other group off, the secrets unset, the brokers of the links restricted to the TLS ports.
  *
@@ -203,11 +323,11 @@ export const DEFAULT_SETTINGS: InstanceSettingsInput = {
     reservedSlugs: DEFAULT_RESERVED_SLUGS,
     trustedDomains: DEFAULT_TRUSTED_DOMAINS,
     linkQuotas: {
-        perClient: 10,
+        perClient: 30,
         perBlock: 100,
-        perSite: 10,
-        perClientSite: 5,
-        checksPerClient: 30,
+        perSite: 20,
+        perClientSite: 10,
+        checksPerClient: 60,
         checksPerBlock: 300,
         batchSize: 10
     },
@@ -231,7 +351,7 @@ export const DEFAULT_SETTINGS: InstanceSettingsInput = {
     privateApi: { enabled: false, allowedOrigins: [], key: null },
     rateLimits: {
         enabled: true,
-        readApi: 60,
+        readApi: 120,
         writeApi: 30,
         webhook: 60,
         passwordChecks: 20,
@@ -239,7 +359,14 @@ export const DEFAULT_SETTINGS: InstanceSettingsInput = {
         linkPasswordFailures: 100
     },
     trustRequests: { delayDays: 30, retentionDays: 365 },
-    smtp: { enabled: false, host: "", port: 587, implicitTls: false, username: "", password: null },
+    mcp: {
+        enabled: true,
+        readOnly: false,
+        tools: LINK_TOOLS.map( ( { value } ) => value ),
+        captchaFree: false,
+        dailyLinks: 3
+    },
+    smtp: { enabled: false, host: "", port: 587, tls: "explicit", username: "", password: null },
     operatorWebhook: { enabled: false, url: "", format: "generic", events: [], secret: null },
     operatorMqtt: {
         enabled: false,
@@ -310,6 +437,7 @@ export const SETTING_ROWS = {
         targetCheck: [ "targetCheck" ],
         trustedDomains: [ "trustedDomains" ],
         privateApi: [ "privateApi" ],
+        mcp: [ "mcp" ],
         rateLimits: [ "rateLimits.enabled", "rateLimits.readApi", "rateLimits.writeApi" ],
         passwords: [ "rateLimits.passwordFailures", "rateLimits.linkPasswordFailures", "rateLimits.passwordChecks" ],
         quotas: [ "linkQuotas" ]
@@ -363,12 +491,20 @@ export const OPTION_FIELDS = {
     safe_browsing: [ m.settings_safe_browsing_key, m.settings_safe_browsing_checks, m.settings_safe_browsing_block ],
     target_check: [ m.settings_target_check_statuses, m.settings_target_check_redirects ],
     private_api: [ m.settings_private_api_key, m.settings_private_api_origins ],
+    mcp: [
+        m.settings_mcp_read_only,
+        m.settings_mcp_captcha_free,
+        m.settings_mcp_daily_links,
+        m.settings_mcp_link_tools,
+        m.settings_mcp_admin_tools,
+        ...ASSISTANT_TOOLS.map( ( { label } ) => label )
+    ],
     rate_limits: [ m.settings_rate_limits_read, m.settings_rate_limits_write ],
     unvisited: [ m.settings_unvisited_days ],
     smtp: [
         m.settings_smtp_host,
         m.settings_port,
-        m.settings_smtp_implicit_tls,
+        m.settings_smtp_tls,
         m.settings_smtp_username,
         m.common_password
     ],
@@ -394,12 +530,24 @@ export const OPTION_FIELDS = {
 export const ROW_KEYWORDS: { title: () => string; words: () => string }[] = [
     { title: m.settings_captcha, words: m.settings_keywords_captcha },
     { title: m.settings_safe_browsing, words: m.settings_keywords_safe_browsing },
+    { title: m.settings_mcp, words: m.settings_keywords_mcp },
     { title: m.settings_quotas, words: m.settings_keywords_quotas },
     { title: m.settings_rate_limits, words: m.settings_keywords_quotas },
     { title: m.settings_unvisited, words: m.settings_keywords_retention },
     { title: m.settings_statistics, words: m.settings_keywords_retention },
     { title: m.settings_reports, words: m.settings_keywords_reports },
     { title: m.settings_smtp, words: m.settings_keywords_smtp }
+];
+
+/**
+ * Ways to encrypt the connection to the mail server, the safest ones first.
+ *
+ * @author Claude
+ */
+export const SMTP_ENCRYPTIONS: { value: SmtpTls; title: () => string; help: () => string }[] = [
+    { value: "explicit", title: m.settings_smtp_tls_explicit, help: m.settings_smtp_tls_explicit_help },
+    { value: "implicit", title: m.settings_smtp_tls_implicit, help: m.settings_smtp_tls_implicit_help },
+    { value: "optional", title: m.settings_smtp_tls_optional, help: m.settings_smtp_tls_optional_help }
 ];
 
 /**
@@ -465,11 +613,16 @@ export const SETTING_RANGES = {
 export const GDPR_RETENTION = { email: 30, archive: 365 };
 
 /**
- * Colour of the line under a field of the settings: red while the API refuses the field, muted otherwise.
+ * Colour of the line under a field of the settings: red while the API refuses the field, amber for a value it accepts
+ * but another one defeats, muted otherwise.
  *
  * @author Claude
  */
-export const HELPER_TONE = { error: "text-red-700 dark:text-red-400", help: "text-zinc-600 dark:text-zinc-400" };
+export const HELPER_TONE = {
+    error: "text-red-700 dark:text-red-400",
+    warning: "text-amber-700 dark:text-amber-400",
+    help: "text-zinc-600 dark:text-zinc-400"
+};
 
 /**
  * Page of Google that explains how to get a Safe Browsing API key.
@@ -479,8 +632,15 @@ export const HELPER_TONE = { error: "text-red-700 dark:text-red-400", help: "tex
 export const SAFE_BROWSING_GUIDE_URL = "https://developers.google.com/safe-browsing/v4/get-started";
 
 /**
+ * Public mirror of the repository, where anyone reads the source code.
+ *
+ * @author Claude
+ */
+export const REPOSITORY_URL = "https://github.com/FlorianLeChat/Raven-Url-Shortener";
+
+/**
  * Setup guide of the API, on the public mirror of the repository.
  *
  * @author Claude
  */
-export const SETUP_GUIDE_URL = "https://github.com/FlorianLeChat/Raven-Url-Shortener/blob/master/SETUP.md";
+export const SETUP_GUIDE_URL = `${ REPOSITORY_URL }/blob/master/SETUP.md`;

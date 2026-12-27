@@ -13,6 +13,7 @@ return [
         . 'chiffrement et les identifiants du compte.',
     'mail_server_not_configured' => 'Aucun serveur de courriel n\'est activé sur cette instance. Enregistrez '
         . 'd\'abord ses réglages, puis relancez le test.',
+    'mcp_disabled' => 'L\'administrateur a fermé cette instance aux assistants IA.',
     'mqtt_disabled' => 'L\'administrateur a désactivé les serveurs MQTT sur cette instance : retirez l\'option '
         . '« mqttUrl ».',
     'password_required_again' => 'Saisissez à nouveau le mot de passe : le serveur ou le compte a changé.',
@@ -20,5 +21,7 @@ return [
         . 'activée dans son projet.',
     'safe_browsing_key_required' => 'Saisissez la clé d\'API Google pour activer cette vérification.',
     'webhooks_disabled' => 'L\'administrateur a désactivé les webhooks sur cette instance : retirez l\'option '
-        . '« webhookUrl ».'
+        . '« webhookUrl ».',
+    'website_address_missing' => 'L\'administrateur n\'a pas défini l\'adresse du site : ce lien court n\'a '
+        . 'pas d\'adresse à dessiner.'
 ];

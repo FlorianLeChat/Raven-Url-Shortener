@@ -4,7 +4,7 @@
      * that it has no limit and the visits its statistics hold over the longest period this instance keeps, read once the
      * tab opens; its dates, "Never" standing for no expiration, the expiration of its management key and its UUID, last since
      * only the API and the console read it, with a button to copy it, then its QR code. A date or a count wraps between words only, so a time
-     * never splits at its colon; the UUID may break anywhere. The QR code is drawn from the short link, which is built
+     * never splits at its colon; the UUID breaks after its hyphens. The QR code is drawn from the short link, which is built
      * in the browser, so it waits for the page to be mounted, and again when the slug changes.
      *
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
@@ -112,11 +112,14 @@
                 <div class="flex items-baseline justify-between gap-3 border-b border-zinc-200 py-2.5 last:border-b-0 dark:border-zinc-800">
                     <dt class="text-zinc-600 dark:text-zinc-400">{fact.label}</dt>
 
-                    <dd class={[ "min-w-0 text-end font-medium text-zinc-950 tabular-nums dark:text-zinc-50", fact.isMachine ? "flex items-center gap-2 font-mono text-xs break-all" : "text-balance" ]}>
-                        {fact.value}
-
+                    <dd class={[ "min-w-0 text-end font-medium text-zinc-950 tabular-nums dark:text-zinc-50", fact.isMachine ? "flex items-center gap-2 font-mono text-xs wrap-anywhere" : "text-balance" ]}>
                         {#if fact.isMachine}
+                            {@const groups = fact.value.split( "-" )}
+                            <span>{#each groups as group, index ( index )}{#if index > 0}-<wbr />{/if}{group}{/each}</span>
+
                             <span class="shrink-0"><CopyButton text={fact.value} label={m.common_copy_id()} iconOnly /></span>
+                        {:else}
+                            {fact.value}
                         {/if}
                     </dd>
                 </div>

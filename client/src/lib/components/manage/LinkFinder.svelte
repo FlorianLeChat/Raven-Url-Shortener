@@ -9,7 +9,9 @@
      * actions (see LinkFinderRow), and the pages are numbered, the current one and its neighbours in view. The search
      * and its page stay in the session, so coming back from a link finds them again. Each search and each page adds an
      * entry to the history of the browser, with the search in the address, so its back and forward buttons move between
-     * them.
+     * them. A page turned keeps the search that was sent, whatever the field holds since, and moves the reader to the top
+     * of the results. An instance without any link says so and leads to the shortener, where a search that found nothing offers
+     * every link.
      *
      * Its frame is hand-written: the Flowbite card always renders a `<div>`, and this one is a `<section>`.
      *
@@ -17,6 +19,7 @@
      */
     import { untrack } from "svelte";
     import { page } from "$app/state";
+    import { resolve } from "$app/paths";
     import P from "flowbite-svelte/P.svelte";
     import PageFooter from "./PageFooter.svelte";
     import * as m from "#lib/locales/messages.js";
@@ -52,19 +55,44 @@
     const selected = new SvelteSet<string>();
     const results = $derived( manager.results );
     const isEmpty = $derived( !error && results !== null && results.items.length === 0 );
+    const isNarrowed = $derived( manager.query !== "" || manager.stateFilter !== "" );
+
+    const emptyText = $derived.by( () =>
+    {
+        if ( !isNarrowed )
+        {
+            return m.manage_search_none();
+        }
+
+        return manager.query === "" ? m.manage_search_empty() : m.manage_search_empty_query( { query: manager.query } );
+    } );
 
     /**
-     * Asks the API for a page of links matching the search typed last. Only the answer to the latest search counts: a
-     * state chosen while another one is read must not end up above the links of the first.
+     * Gives the search held by the fields.
+     *
+     * @author Claude
+     */
+    const typed = () => ( { query: query.trim(), state: stateFilter, sort } );
+
+    /**
+     * Gives the search the results in view answer.
+     *
+     * @author Claude
+     */
+    const applied = () => ( { query: manager.query, state: manager.stateFilter, sort: manager.sort } );
+
+    /**
+     * Asks the API for a page of links. Only the answer to the latest search counts: a state chosen while another one is
+     * read must not end up above the links of the first. A page left empty by deletions gives way to the last one.
      *
      * @param pageNumber Page of results, from 1.
+     * @param wanted Search to run, the one of the fields by default.
      * @param isRecorded Whether the search adds an entry to the history, which a move in the history does not.
      * @author Claude
      */
-    const search = async ( pageNumber: number, isRecorded = true ): Promise<void> =>
+    const search = async ( pageNumber: number, wanted = typed(), isRecorded = true ): Promise<void> =>
     {
         const request = ++lastSearch;
-        const wanted = { query: query.trim(), state: stateFilter, sort };
 
         searching = true;
         manager.deletedSlug = null;
@@ -75,6 +103,17 @@
 
         if ( request !== lastSearch )
         {
+            return;
+        }
+
+        const isPageGone = result.ok && result.data.items.length === 0 && result.data.total > 0 && pageNumber > 1;
+
+        if ( isPageGone )
+        {
+            const lastPage = Math.ceil( result.data.total / result.data.pageSize );
+
+            await search( Math.min( lastPage, pageNumber - 1 ), wanted, isRecorded );
+
             return;
         }
 
@@ -115,7 +154,7 @@
 
         if ( left !== null && left.items.length === 0 && left.total > 0 )
         {
-            await search( Math.max( 1, left.page - 1 ), false );
+            await search( Math.max( 1, left.page - 1 ), applied(), false );
             await recordManage( manager.searchEntry, null, true );
             manager.deletedSlug = link.slug;
         }
@@ -124,22 +163,26 @@
     };
 
     /**
-     * Reads the page again once links were deleted together, or the one before it when none is left.
+     * Reads the page again once links were deleted together.
      *
      * @author Claude
      */
     const reload = async (): Promise<void> =>
     {
-        const pageNumber = manager.results?.page ?? 1;
-
-        await search( pageNumber, false );
-
-        if ( manager.results?.items.length === 0 && pageNumber > 1 )
-        {
-            await search( pageNumber - 1, false );
-        }
-
+        await search( manager.results?.page ?? 1, applied(), false );
         await recordManage( manager.searchEntry, null, true );
+    };
+
+    /**
+     * Turns the page of the results in view, then moves the focus to their top.
+     *
+     * @param pageNumber Page chosen, from 1.
+     * @author Claude
+     */
+    const turn = async ( pageNumber: number ): Promise<void> =>
+    {
+        await search( pageNumber, applied() );
+        await focusAfterUpdate( titleId );
     };
 
     /**
@@ -205,7 +248,7 @@
             query = entry.query;
             stateFilter = entry.state;
             sort = entry.sort;
-            void search( entry.page, false );
+            void search( entry.page, typed(), false );
         } );
     } );
 </script>
@@ -221,7 +264,7 @@
             <Input id="manage-search" type="search" placeholder={m.manage_search_placeholder()} bind:value={query} autocomplete="off" />
         </div>
 
-        <div class="min-w-0 basis-48 max-sm:grow max-sm:basis-28">
+        <div class="min-w-0 basis-48 max-[22.5rem]:basis-full max-sm:grow max-sm:basis-28">
             <Label class="mb-1.5" for="manage-state">{m.manage_filter_label()}</Label>
 
             <Select
@@ -233,7 +276,7 @@
             />
         </div>
 
-        <div class="min-w-0 basis-48 max-sm:grow max-sm:basis-28">
+        <div class="min-w-0 basis-48 max-[22.5rem]:basis-full max-sm:grow max-sm:basis-28">
             <Label class="mb-1.5" for="manage-sort">{m.manage_sort_label()}</Label>
 
             <Select
@@ -254,7 +297,7 @@
         </Button>
     </form>
 
-    <Heading class="sr-only" tag="h2" id={titleId} tabindex={-1}>{m.manage_search_results()}</Heading>
+    <Heading class="sr-only scroll-mt-24" tag="h2" id={titleId} tabindex={-1}>{m.manage_search_results()}</Heading>
 
     {#if results}
         <LinkBulkBar links={error ? [] : results.items} {selected} resultsId={titleId} ondeleted={reload} />
@@ -268,14 +311,18 @@
     {/if}
 
     <P class="px-4 pt-6 wrap-anywhere text-zinc-600 empty:absolute empty:p-0 dark:text-zinc-400" role="status">
-        {#if isEmpty}{manager.query === "" ? m.manage_search_empty() : m.manage_search_empty_query( { query: manager.query } )}{/if}
+        {#if isEmpty}{emptyText}{/if}
     </P>
 
     {#if isEmpty}
-        <div class="px-4 pt-3 pb-6 empty:pt-0">
-            {#if manager.query !== "" || manager.stateFilter !== ""}
+        <div class="px-4 pt-3 pb-6">
+            {#if isNarrowed}
                 <Button class="min-h-11 sm:min-h-0" size="xs" color="alternative" onclick={() => void showAll()}>
                     {m.manage_search_all()}
+                </Button>
+            {:else}
+                <Button class="min-h-11 sm:min-h-0" size="xs" color="alternative" href={resolve( "/shorten" )}>
+                    {m.header_shorten()}
                 </Button>
             {/if}
         </div>
@@ -298,6 +345,6 @@
     {/if}
 
     {#if results === null || results.total > 0}
-        <PageFooter {results} disabled={searching} onturn={( pageNumber ) => void search( pageNumber )} />
+        <PageFooter {results} disabled={searching} onturn={turn} />
     {/if}
 </section>

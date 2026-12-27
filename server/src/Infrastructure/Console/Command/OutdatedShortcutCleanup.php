@@ -6,7 +6,6 @@ namespace App\Infrastructure\Console\Command;
 
 use DateTime;
 use Doctrine\DBAL\Types\Types;
-use Symfony\Component\Uid\Uuid;
 use App\Domain\Link\Entity\Link;
 use App\Domain\Link\Enum\LinkEvent;
 use App\Domain\Report\Entity\Report;
@@ -20,24 +19,24 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Console\Attribute\AsCommand;
 use App\Infrastructure\Messaging\LinkEventNotifier;
-use App\Domain\Instance\Port\InstanceSettingsRepository;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+use App\Domain\Instance\Port\InstanceSettingsRepository;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 use App\Infrastructure\Persistence\Repository\LinkKeysJoin;
+use Symfony\Component\Messenger\Exception\ExceptionInterface;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use App\Infrastructure\Persistence\Repository\DoctrineLinkRepository;
 
 /**
  * Daily task deleting the links expired for more than a day, left unvisited for longer than the administrator allows
  *  (see UnvisitedLinkSettings), or out of visits when their creator chose to delete them then.
- * Each deletion sends `link.deleted` once the command ends (see LinkEventNotifier), and a management key left
- *  without any link is deleted with them.
- * The links are read and deleted by batches of BATCH_SIZE, the entity manager cleared after each one,
- *  so the memory used does not grow with their number. Each batch starts after the identifier of the last link
- *  of the one before, on the primary key: the conditions of the query use no index together, so starting again
- *  from the first link, or skipping an offset, would scan the whole table at every batch. `--dry-run` lists the
- *  links without deleting them.
+ * Each deletion sends `link.deleted`, and a management key left without any link is deleted with them.
+ * The links are read and deleted by batches of BATCH_SIZE. After each one, its events are handed to Messenger and the
+ *  entity manager is cleared, so the memory used does not grow with the number of links. Each batch starts after the
+ *  identifier of the last link of the one before, on the primary key: the conditions of the query use no index
+ *  together, so starting again from the first link, or skipping an offset, would scan the whole table at every batch.
+ *  `--dry-run` lists the links without deleting them.
  *
  * @author Florian Trayon
  */
@@ -72,13 +71,13 @@ final class OutdatedShortcutCleanup extends Command
      *  unless the administrator keeps them, and those out of visits whose creator chose `delete`: a visit deletes them
      *  as it takes the last one, but an update lowering the limit below the visits already counted does not. A link with
      *  a pending report is left until the review, since the report goes with it. Reads a batch of BATCH_SIZE links at
-     *  most, after the identifier of the last link read, or from the first link.
+     *  most, after the last link read, or from the first link.
      *
      * @return Link[]
      *
      * @author Florian Trayon
      */
-    private function getExpiredLinks(?Uuid $afterId): array
+    private function getExpiredLinks(?Link $lastLink): array
     {
         $query = LinkKeysJoin::apply($this->repository->createQueryBuilder('link'), 'link');
         $isOutOfVisits = $query->expr()->andX(
@@ -111,8 +110,8 @@ final class OutdatedShortcutCleanup extends Command
             ->orderBy('link.id', 'ASC')
             ->setMaxResults(self::BATCH_SIZE);
 
-        if ($afterId !== null) {
-            $query->andWhere('link.id > :afterId')->setParameter('afterId', $afterId, UuidType::NAME);
+        if ($lastLink !== null) {
+            $query->andWhere('link.id > :afterId')->setParameter('afterId', $lastLink->id, UuidType::NAME);
         }
 
         /** @var Link[] */
@@ -144,6 +143,7 @@ final class OutdatedShortcutCleanup extends Command
 
     /**
      * Deletes every outdated link, batch after batch, until a batch comes back short.
+     * @throws ExceptionInterface When the queue cannot be reached.
      * @throws UniqueConstraintViolationException|ORMException
      *
      * @author Florian Trayon
@@ -153,11 +153,11 @@ final class OutdatedShortcutCleanup extends Command
         $io = new SymfonyStyle($input, $output);
         $isDryRun = (bool) $input->getOption('dry-run');
         $count = 0;
-        $lastId = null;
+        $lastLink = null;
 
         do {
-            $links = $this->getExpiredLinks($lastId);
-            $lastId = $links === [] ? $lastId : $links[array_key_last($links)]->id;
+            $links = $this->getExpiredLinks($lastLink);
+            $lastLink = $links === [] ? $lastLink : $links[array_key_last($links)];
 
             foreach ($links as $link) {
                 $this->announceDeletion($io, $link, $isDryRun);
@@ -165,6 +165,7 @@ final class OutdatedShortcutCleanup extends Command
 
             if (!$isDryRun) {
                 $this->repository->remove(...$links);
+                $this->notifier->dispatchQueuedEvents();
             }
 
             $this->entityManager->clear();

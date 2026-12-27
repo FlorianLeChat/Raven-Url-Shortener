@@ -6,6 +6,7 @@ namespace App\Tests\Action\Link;
 
 use App\Tests\TestHelperTrait;
 use Symfony\Component\HttpFoundation\Response;
+use App\Domain\Instance\Entity\InstanceSettings;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
@@ -68,5 +69,24 @@ final class RegenerateLinkSlugActionTest extends WebTestCase
         $this->client->request('POST', '/v1/slug', ['slug' => 'test1']);
 
         self::assertSame('{"available":false}', $this->client->getResponse()->getContent());
+    }
+
+    public function testRegenerateSlugPastTheLimitOfTheDay(): void
+    {
+        self::changeSettings(static function (InstanceSettings $settings): void {
+            $settings->links->quotas->perClient = 1;
+        });
+
+        $url = '/v1/link/0196cb17-b0f8-7e9c-b381-ef17aa05f3d9/slug/regenerate';
+        $headers = ['HTTP_Authorization' => 'Bearer 7hLtoMvpr3NDyd+l3FFeaZD68HGTffHniUUQPjwGy28='];
+
+        $this->client->request('POST', $url, server: $headers);
+
+        self::assertResponseIsSuccessful();
+
+        $this->client->request('POST', $url, server: $headers);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+        self::assertResponseHasHeader('Retry-After');
     }
 }

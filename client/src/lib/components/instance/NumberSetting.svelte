@@ -3,7 +3,8 @@
      * Number of the settings of the instance (see `SettingInput`), within the range the API accepts, which its helper
      * gives after what the number does. A number out of it, or none, is refused as the reader leaves the field, and the
      * form reads it before a save (see `getNumberProblems`), so the reader hears of it without asking the API. The
-     * refusal goes as soon as the number fits.
+     * refusal goes as soon as the number fits. A number that fits but that another limit defeats gets a warning, which
+     * stops no save (see `findLimitWarnings`).
      *
      * @author Claude
      */
@@ -12,6 +13,7 @@
     import { formatNumber } from "#lib/utils/format.js";
     import { findFieldError } from "#lib/utils/settings.js";
     import { getNumberProblems } from "#lib/state/number-problems.js";
+    import { getNumberWarnings } from "#lib/state/number-warnings.js";
 
     let {
         label,
@@ -34,11 +36,13 @@
     let hasLeft = $state( false );
 
     const problems = getNumberProblems();
+    const readWarnings = getNumberWarnings();
     const refusal = $derived( findFieldError( errors, path ) );
     const limits = $derived( { min: formatNumber( range.min ), max: formatNumber( range.max ) } );
     const isAccepted = $derived( Number.isInteger( value ) && value >= range.min && value <= range.max );
     const problem = $derived( m.settings_range_problem( limits ) );
     const bounds = $derived( m.settings_range( limits ) );
+    const warning = $derived( isAccepted ? readWarnings()[ path ] : undefined );
 
     const error = $derived.by( () =>
     {
@@ -70,6 +74,7 @@
     help={help === undefined ? bounds : `${ help } ${ bounds }`}
     mono
     {error}
+    {warning}
     {disabled}
     onblur={() => ( hasLeft = true )}
 />

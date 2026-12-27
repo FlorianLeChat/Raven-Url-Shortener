@@ -8,7 +8,7 @@ return [
     'mqtt_missing' => 'This short link has no MQTT broker.',
     'mqtt_verification_failed' => 'The MQTT broker refused the connection or did not acknowledge the verification '
         . 'event.',
-    'rate_limited' => 'The webhook or MQTT broker of this short link has received its maximum number of events for '
+    'rate_limited' => 'The webhook or MQTT broker of this short link has used its events or its delivery time for '
         . 'this minute. Try again later.',
     'service_verification_failed' => '%service% refused the test message. Check the address of the webhook.',
     'verification_failed' => 'The webhook did not answer the verification request with its challenge.',
@@ -30,7 +30,7 @@ return [
     'detail.link' => 'Short link',
     'detail.target' => 'Target address',
     'detail.visits' => 'Visits',
-    'detail.action' => 'What happens to the link',
+    'detail.action' => 'Effect on the link',
     'detail.fields' => 'Changes',
     'detail.reason' => 'Reason',
     'detail.status' => 'Decision',

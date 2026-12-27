@@ -3,7 +3,8 @@
      * Events a webhook or an MQTT broker receives: all of them, or the ones ticked in a list, those of a link by
      * default, or the list given, such as the events of the destinations of the operator. Choosing starts with every
      * box ticked, and the last one left cannot be unticked: the API reads an empty list as every event, the opposite
-     * of what a reader who unticked everything asked for.
+     * of what a reader who unticked everything asked for. The name of the group tells the destination (`channel`) to a
+     * screen reader, since a page may hold both.
      *
      * @author Claude
      */
@@ -16,10 +17,12 @@
 
     let {
         selected = $bindable(),
+        channel,
         events = LINK_EVENTS as { value: T; label: () => string }[],
         disabled = false
     }: {
         selected: T[];
+        channel: string;
         events?: { value: T; label: () => string }[];
         disabled?: boolean;
     } = $props();
@@ -53,7 +56,7 @@
 </script>
 
 <fieldset {disabled}>
-    <legend class="mb-2 text-sm font-medium">{m.options_events_label()}</legend>
+    <legend class="mb-2 text-sm font-medium">{m.options_events_label()} <span class="sr-only">({channel})</span></legend>
 
     <div class="flex flex-wrap gap-x-6">
         {#each scopes as choice ( choice.value )}

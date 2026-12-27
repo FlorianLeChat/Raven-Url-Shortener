@@ -6,6 +6,7 @@
         "slug": "test2",
         "enabled": false,
         "trusted": false,
+        "trustedBy": null,
         "reported": false,
         "options": {
             "passwordProtected": false,

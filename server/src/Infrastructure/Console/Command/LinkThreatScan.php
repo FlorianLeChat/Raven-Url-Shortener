@@ -96,7 +96,7 @@ final class LinkThreatScan extends Command
         $query = $this->repository->createQueryBuilder('link');
         $query->select('link.id', 'link.url')
             ->where('link.enabled = true')
-            ->andWhere('link.trusted = true OR link.reported = false')
+            ->andWhere('link.trust.granted = true OR link.moderation.reported = false')
             ->andWhere($query->expr()->not($query->expr()->exists($settled->getDQL())))
             ->setParameter('source', ReportSource::SafeBrowsing->value)
             ->setParameter('pending', ReportStatus::Pending->value)

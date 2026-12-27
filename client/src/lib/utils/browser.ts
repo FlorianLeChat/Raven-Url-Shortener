@@ -97,3 +97,20 @@ export const focusAfterUpdate = async ( id: string ): Promise<void> =>
     await tick();
     document.getElementById( id )?.focus();
 };
+
+/**
+ * Gives the focus back to a button once its request failed: the browser drops it while the button is disabled. A
+ * reader who sent the form from a field, or went elsewhere meanwhile, keeps their place.
+ *
+ * @param id Identifier of the button.
+ * @author Claude
+ */
+export const restoreFocus = async ( id: string ): Promise<void> =>
+{
+    await tick();
+
+    if ( document.activeElement === document.body )
+    {
+        document.getElementById( id )?.focus();
+    }
+};

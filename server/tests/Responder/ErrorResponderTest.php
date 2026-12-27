@@ -7,6 +7,7 @@ namespace App\Tests\Responder;
 use RuntimeException;
 use PHPUnit\Framework\TestCase;
 use App\Responder\ErrorResponder;
+use App\Domain\Shared\ValidationFailed;
 use App\Responder\DomainExceptionMapper;
 use App\Domain\Link\Exception\PasswordRequired;
 use Symfony\Component\Translation\IdentityTranslator;
@@ -44,6 +45,15 @@ final class ErrorResponderTest extends TestCase
         self::assertSame(401, $unauthorized->getStatusCode());
         self::assertSame('Password', $unauthorized->headers->get('WWW-Authenticate'));
         self::assertSame('{"code":401,"message":"password.missing","requestId":null}', $unauthorized->getContent());
+    }
+
+    public function testInvalidUtf8(): void
+    {
+        $refusal = ValidationFailed::single('slug', 'REGEX_FAILED_ERROR', "a\xFF", 'Not valid.');
+        $response = $this->responder->respond($refusal, null);
+
+        self::assertSame(400, $response->getStatusCode());
+        self::assertStringContainsString('"value":"a\ufffd"', (string) $response->getContent());
     }
 
     public function testResponseIsNotSharedBetweenRequests(): void

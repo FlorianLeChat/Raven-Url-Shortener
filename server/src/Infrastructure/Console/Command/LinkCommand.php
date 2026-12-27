@@ -96,8 +96,8 @@ final class LinkCommand extends Command
             ['Slug' => $link->slug],
             ['URL' => $link->url],
             ['Enabled' => $link->enabled ? 'yes' : 'no'],
-            ['Trusted' => $link->trusted ? 'yes' : 'no'],
-            ['Reported' => $link->reported ? 'yes' : 'no'],
+            ['Trusted' => $link->trust->granted ? 'yes' : 'no'],
+            ['Reported' => $link->moderation->reported ? 'yes' : 'no'],
             ['Password' => $link->password !== null ? 'yes' : 'no'],
             ['Visits' => $link->maxVisits !== null ? sprintf('%d / %d', $link->visits, $link->maxVisits) : '-'],
             ['Created' => $link->createdAt->format(self::DATE_FORMAT)],
@@ -164,7 +164,7 @@ final class LinkCommand extends Command
             $link->slug,
             self::getHost($link),
             $link->enabled ? 'yes' : 'no',
-            $link->reported ? 'yes' : 'no',
+            $link->moderation->reported ? 'yes' : 'no',
             $link->createdAt->format(self::DATE_FORMAT)
         ], $links);
 

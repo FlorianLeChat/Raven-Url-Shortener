@@ -19,6 +19,7 @@ enum RateLimit: string
     case LinkWebhook = 'link_webhook';
     case LinkCreation = 'link_creation';
     case LinkCreationBlock = 'link_creation_block';
+    case AssistantLink = 'assistant_link';
     case SiteLink = 'site_link';
     case ClientSiteLink = 'client_site_link';
     case UrlCheck = 'url_check';
@@ -48,6 +49,7 @@ enum RateLimit: string
             self::LinkWebhook => $rateLimits->webhook,
             self::LinkCreation => $quotas->perClient,
             self::LinkCreationBlock => $quotas->perBlock,
+            self::AssistantLink => $settings->website->mcp->dailyLinks,
             self::SiteLink => $quotas->perSite,
             self::ClientSiteLink => $quotas->perClientSite,
             self::UrlCheck, self::DestinationCheck => $quotas->checksPerClient,

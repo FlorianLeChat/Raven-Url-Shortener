@@ -17,6 +17,7 @@ use App\Domain\Instance\Enum\LogMasking;
  *  URLs may carry a token in their path or query, and credentials in their userinfo, which is dropped.
  * The body of a patch names its field apart, `{"field": "password", "value": "..."}`: its `value` is sanitized under
  *  the name its `field` gives.
+ * A text holding JSON, such as the result of a tool (see McpToolCaller), is sanitized as the value it encodes.
  * A text is flattened on one line and cut at 4,000 characters, so a record stays one line of the log file.
  * The administrator may keep the email addresses in clear, then the addresses that fill a whole value (see LogMasking).
  *  A webhook or a broker, and the parameters of an SQL statement, whose table is unknown here, never show more than
@@ -77,6 +78,13 @@ final class LogSanitizer
      * @author Claude
      */
     private const string PARAMETER_PATTERN = '/([?&]([^=&]+)=)[^&]*/';
+
+    /**
+     * Start of a text that may be a JSON object or list.
+     *
+     * @author Claude
+     */
+    private const string JSON_PATTERN = '/^\s*[{\[]/';
 
     /**
      * Any run of white space, line breaks included.
@@ -141,6 +149,10 @@ final class LogSanitizer
 
         if ($masking === LogMasking::Full && $key !== null && PersonalDataMasker::isEmailKey($name)) {
             return PersonalDataMasker::maskEmail($value);
+        }
+
+        if ($name !== self::BODY_KEY && preg_match(self::JSON_PATTERN, $value) === 1 && json_validate($value)) {
+            return self::json(json_decode($value, true), $masking, $isHostOnly);
         }
 
         $isAddress = $name === self::BODY_KEY || preg_match(self::WHOLE_URL_PATTERN, $value) === 1;
@@ -235,8 +247,19 @@ final class LogSanitizer
             return $body === '' ? '' : sprintf('[unreadable body, %d bytes]', strlen($body));
         }
 
-        $encoded = json_encode(self::value($decoded, masking: $masking), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        return self::json($decoded, $masking);
+    }
 
-        return self::clean((string) $encoded, $masking, $masking === LogMasking::None);
+    /**
+     * Sanitizes decoded JSON as a value and encodes it again on one line.
+     *
+     * @author Claude
+     */
+    private static function json(mixed $decoded, LogMasking $masking, bool $isHostOnly = false): string
+    {
+        $sanitized = self::value($decoded, masking: $masking, isHostOnly: $isHostOnly);
+        $encoded = json_encode($sanitized, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+        return self::clean((string) $encoded, $masking, $masking === LogMasking::None && !$isHostOnly);
     }
 }

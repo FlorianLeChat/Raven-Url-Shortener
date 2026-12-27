@@ -2,7 +2,7 @@
 
 return [
     'disabled' => 'Ce lien court a été désactivé par son propriétaire ou par un administrateur.',
-    'disabled_after_review' => 'Un administrateur a désactivé ce lien court après l\'examen d\'un signalement. '
+    'disabled_by_admin' => 'Un administrateur a désactivé ce lien court. '
         . 'Seul un administrateur peut le réactiver ou le supprimer.',
     'expired' => 'Ce lien court a expiré.',
     'frozen' => 'Ce lien court a été signalé. Vous pourrez le modifier ou le supprimer quand un administrateur aura '
@@ -14,6 +14,7 @@ return [
     'password.too_many_attempts' => 'Trop de mots de passe incorrects pour ce lien court. Réessayez plus tard.',
     'password.too_many_checks' => 'Trop de mots de passe envoyés en peu de temps. Réessayez dans une minute.',
     'password.unexpected' => 'Ce lien court n\'a pas de mot de passe. Retirez l\'en-tête HTTP « Authorization ».',
+    'preview_refused' => 'Ce lien court a un mot de passe ou une limite de visites : ouvrez-le pour voir où il mène.',
     'reported' => 'Ce lien court a été signalé et attend l\'examen d\'un administrateur. Il reste inaccessible '
         . 'jusque-là.',
     'self_referencing_url' => 'Cette URL ramène au raccourcisseur. Un lien court ne peut pas pointer vers le '
@@ -24,7 +25,9 @@ return [
         . 'heures. Réessayez plus tard ou demandez à un administrateur une clé d\'accès qui lève cette limite.',
     'too_many_destination_checks' => 'Votre réseau a envoyé trop de webhooks ou de serveurs MQTT à vérifier '
         . 'aujourd\'hui. Réessayez plus tard.',
-    'too_many_links' => 'Votre réseau a déjà créé %max% liens courts, ou changé leur adresse, ces '
+    'too_many_email_checks' => 'Votre réseau a envoyé trop d\'adresses électroniques à vérifier aujourd\'hui. '
+        . 'Réessayez plus tard.',
+    'too_many_links' => 'Votre réseau a déjà créé ou modifié des liens courts %max% fois ces '
         . 'dernières 24 heures. Réessayez plus tard ou demandez à un administrateur une clé '
         . 'd\'accès qui lève cette limite.',
     'too_many_links_to_site' => 'Ce site a déjà reçu %max% nouveaux liens courts ces dernières 24 heures. '

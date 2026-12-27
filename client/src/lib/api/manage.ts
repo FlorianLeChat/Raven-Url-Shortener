@@ -13,6 +13,7 @@ import type {
     LinkOptionsInput,
     ManagedLink,
     ReviewStatus,
+    AssistantTool,
     TrustRequest,
     LinkStatistics,
     ManagementKey,
@@ -308,12 +309,20 @@ export const updateInstance = (
 ): Promise<ManageResult<Instance>> => send( "/instance", key, "PATCH", changes );
 
 /**
- * Fields of a new access key, or the changes of an existing one: its capabilities, and an expiration date as a
- * `YYYY-MM-DD` day, empty when the key never expires.
+ * Fields of a new access key, or the changes of an existing one: its capabilities, an expiration date as a
+ * `YYYY-MM-DD` day, empty when the key never expires, and the tools an AI assistant is limited to, null for no limit.
  *
  * @author Claude
  */
-export type AccessKeyInput = { capabilities: string[]; expiresAt: string };
+export type AccessKeyInput = { capabilities: string[]; expiresAt: string; assistantTools: AssistantTool[] | null };
+
+/**
+ * Writes the fields of an access key as the API takes them, where an empty list of tools means no limit.
+ *
+ * @param input Fields of the form.
+ * @author Claude
+ */
+const toKeyBody = ( input: AccessKeyInput ) => ( { ...input, assistantTools: input.assistantTools ?? [] } );
 
 /**
  * Lists every access key of the instance through `GET /v1/access-key`, reserved to the administrators.
@@ -328,22 +337,22 @@ export const listAccessKeys = ( key: string ): Promise<ManageResult<AccessKey[]>
  *
  * @param key Administrator API key.
  * @param name Holder of the new key.
- * @param input Capabilities and expiration date of the new key.
+ * @param input Capabilities, expiration date and tools of the new key.
  * @author Claude
  */
 export const createAccessKey = ( key: string, name: string, input: AccessKeyInput ): Promise<ManageResult<AccessKey>> =>
-    send( "/access-key", key, "POST", { name, ...input } );
+    send( "/access-key", key, "POST", { name, ...toKeyBody( input ) } );
 
 /**
- * Changes the capabilities and the expiration date of an access key through `PATCH /v1/access-key/{id}`.
+ * Changes the capabilities, the expiration date and the tools of an access key through `PATCH /v1/access-key/{id}`.
  *
  * @param key Administrator API key.
  * @param id Identifier of the access key.
- * @param input New capabilities and expiration date.
+ * @param input New capabilities, expiration date and tools.
  * @author Claude
  */
 export const updateAccessKey = ( key: string, id: string, input: AccessKeyInput ): Promise<ManageResult<AccessKey>> =>
-    send( `/access-key/${ encodeURIComponent( id ) }`, key, "PATCH", input );
+    send( `/access-key/${ encodeURIComponent( id ) }`, key, "PATCH", toKeyBody( input ) );
 
 /**
  * Revokes an access key through `DELETE /v1/access-key/{id}`.

@@ -7,7 +7,8 @@ namespace App\Domain\Link\Exception;
 use App\Domain\Shared\RateLimited;
 
 /**
- * Refusal of a test of a webhook or an MQTT broker that has used its events of the minute.
+ * Refusal of a test of a webhook or an MQTT broker that has used its events or its delivery time of the
+ *  minute.
  */
 final class DestinationRateLimited extends RateLimited
 {

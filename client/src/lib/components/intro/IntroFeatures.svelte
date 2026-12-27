@@ -8,32 +8,43 @@
      * shines through it as a selection, and its icon tile grows and glows. The cells rise one after the other when
      * the page opens, unless the reader asked to reduce motion. A touch screen has no pointer to follow and keeps the
      * plain hairlines. The privacy fact repeats what the administrator declares of the personal data, once the server
-     * of the site answered, and no longer denies any tracking when its logs hold whole IP addresses.
+     * of the site answered, and no longer denies any tracking when its logs hold whole IP addresses or its analytics are on. The API fact
+     * names the AI assistants while the instance is open to them, and leads to the answer of the help that connects one.
      *
      * @author Claude
      */
     import { onMount } from "svelte";
+    import { resolve } from "$app/paths";
     import P from "flowbite-svelte/P.svelte";
+    import A from "flowbite-svelte/A.svelte";
     import * as m from "#lib/locales/messages.js";
     import Icon from "#lib/components/ui/Icon.svelte";
     import type { IconName } from "#lib/config/icons.js";
     import Heading from "flowbite-svelte/Heading.svelte";
+    import { access } from "#lib/state/access.svelte.js";
     import { siteLegal } from "#lib/state/site-legal.svelte.js";
 
     const titleId = $props.id();
 
+    const isTracking = $derived( siteLegal.privacy.fullIpAddresses || access.analytics?.enabled === true );
+
     const privacy = $derived( [
-        siteLegal.privacy.fullIpAddresses ? m.home_feature_privacy_ads() : m.home_feature_privacy_description(),
+        isTracking ? m.home_feature_privacy_ads() : m.home_feature_privacy_description(),
         siteLegal.privacy.hostedInEurope ? m.privacy_declared_europe() : "",
         siteLegal.privacy.gdpr ? m.privacy_declared_gdpr() : ""
     ].filter( ( sentence ) => sentence !== "" ).join( " " ) );
 
-    const features: { icon: IconName; title: string; description: string }[] = $derived( [
+    const features: { icon: IconName; title: string; description: string; link?: { path: string; label: string } }[] = $derived( [
         { icon: "lines", title: m.home_feature_batch_title(), description: m.home_feature_batch_description() },
         { icon: "lock", title: m.home_feature_options_title(), description: m.home_feature_options_description() },
         { icon: "eyeOff", title: m.home_feature_privacy_title(), description: privacy },
         { icon: "key", title: m.home_feature_account_title(), description: m.home_feature_account_description() },
-        { icon: "code", title: m.home_feature_api_title(), description: m.home_feature_api_description() },
+        {
+            icon: "code",
+            title: access.features.mcp ? m.home_feature_mcp_title() : m.home_feature_api_title(),
+            description: access.features.mcp ? m.home_feature_mcp_description() : m.home_feature_api_description(),
+            link: access.features.mcp ? { path: resolve( "/help#assistant" ), label: m.home_feature_mcp_link() } : undefined
+        },
         { icon: "flag", title: m.home_feature_reports_title(), description: m.home_feature_reports_description() }
     ] );
 
@@ -99,6 +110,12 @@
                 </Heading>
 
                 <P class="mt-3 text-sm text-zinc-600 dark:text-zinc-400">{feature.description}</P>
+
+                {#if feature.link}
+                    <A class="mt-2 py-0.5 text-sm font-medium text-primary-700 max-sm:min-h-11 dark:text-primary-400" href={feature.link.path}>
+                        {feature.link.label}
+                    </A>
+                {/if}
             </li>
         {/each}
     </ul>

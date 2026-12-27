@@ -10,7 +10,7 @@
      * in place, and so does a value that breaks something, such as a new slug (`confirmSave`): the question then takes the
      * place of the help and of "Save". "Cancel" brings the saved
      * value back, and an emptied field says what to do, since an empty value is not saved. Removing a value takes its button
-     * away, so the focus goes to the field. A number field binds a number, or nothing once emptied, so the typed value
+     * away, so the focus goes to the field, unless the reader went on to another one while the API answered. A number field binds a number, or nothing once emptied, so the typed value
      * is read as text before it is checked or sent. From 640px its buttons sit in a column of one fixed width, wide
      * enough for both of them in French, so the fields of every row of the card end on the same edge. `shortcuts` adds
      * quick values under the field, such as the durations of an expiration date, which only fill it: the reader still
@@ -88,6 +88,7 @@
     let asked = $state.raw<FieldQuestion | null>( null );
     let question = $state<HTMLElement | null>( null );
     let shown = $state( false );
+    let form = $state<HTMLFormElement>();
     let saving = $state( false );
     let saved = $state( false );
     let error = $state<string | null>( null );
@@ -130,10 +131,17 @@
 
         if ( result.ok )
         {
+            const focused = document.activeElement;
+            const hasMovedOn = focused !== null && focused !== document.body && form?.contains( focused ) === false;
+
             manager.draftLink( field, initial, initial );
             manager.update( result.data );
             saved = true;
-            await focusAfterUpdate( fieldId );
+
+            if ( !hasMovedOn )
+            {
+                await focusAfterUpdate( fieldId );
+            }
 
             return;
         }
@@ -274,7 +282,7 @@
     };
 </script>
 
-<form class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_14rem]" novalidate onsubmit={submit}>
+<form class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_14rem]" novalidate bind:this={form} onsubmit={submit}>
     <Label class="self-center sm:col-span-2" for={fieldId}>{label}</Label>
 
     <div class="min-w-0 max-sm:col-span-2 max-sm:row-start-2">

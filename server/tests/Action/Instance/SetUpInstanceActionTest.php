@@ -150,7 +150,7 @@ final class SetUpInstanceActionTest extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         self::assertTrue($setup['initialized']);
         self::assertSame(
-            ['linkCreation' => false, 'webhooks' => true, 'mqtt' => true, 'expiration' => true],
+            ['linkCreation' => false, 'webhooks' => true, 'mqtt' => true, 'mcp' => true, 'expiration' => true],
             $setup['features']
         );
         self::assertIsString($setup['apiKey']);

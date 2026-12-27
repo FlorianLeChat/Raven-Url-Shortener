@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use App\Domain\Link\Exception\TooManyLinks;
 use Symfony\Component\HttpFoundation\Request;
 use App\Infrastructure\Http\AccessKeyListener;
+use App\Infrastructure\Security\CaptchaVerifier;
 use App\Domain\AccessKey\Enum\AccessKeyCapability;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
@@ -35,7 +36,8 @@ final class ClientLinkCreationLimiterTest extends TestCase
         return new ClientLinkCreationLimiter(
             new RequestStack([$request]),
             new RateLimiterFactory(['id' => 'client', 'limit' => 2] + $policy, $storage),
-            new RateLimiterFactory(['id' => 'block', 'limit' => 3] + $policy, $storage)
+            new RateLimiterFactory(['id' => 'block', 'limit' => 3] + $policy, $storage),
+            new RateLimiterFactory(['id' => 'assistant', 'limit' => 1] + $policy, $storage)
         );
     }
 
@@ -93,6 +95,29 @@ final class ClientLinkCreationLimiterTest extends TestCase
                 self::assertGreaterThan(0, $exception->retryAfter);
             }
         }
+    }
+
+    /**
+     * An assistant creating links without the CAPTCHA shares a lower limit with its block, and leaves the usual one alone
+     *  once past it.
+     */
+    public function testLimitWithoutCaptcha(): void
+    {
+        $storage = new InMemoryStorage();
+        $request = Request::create('/', server: ['REMOTE_ADDR' => '2001:db8:1:1::1']);
+        $request->attributes->set(CaptchaVerifier::IS_EXEMPT, true);
+        $limiter = self::createLimiter($request, $storage);
+        $limiter->check();
+        $limiter->consume();
+
+        try {
+            $limiter->consume();
+            self::fail('An assistant creates more links than its limit.');
+        } catch (TooManyLinks $exception) {
+            self::assertSame('1', (string) $exception->toMessage()->parameters['%max%']);
+        }
+
+        self::createLimiterAt('2001:db8:1:1::1', $storage)->consume();
     }
 
     public function testBypass(): void

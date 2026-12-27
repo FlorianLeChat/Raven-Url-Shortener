@@ -23,8 +23,8 @@
     import Helper from "flowbite-svelte/Helper.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { access } from "#lib/state/access.svelte.js";
-    import { shortener } from "#lib/state/shortener.svelte.js";
     import { focusAfterUpdate } from "#lib/utils/browser.js";
+    import { shortener } from "#lib/state/shortener.svelte.js";
     import PasswordReveal from "#lib/components/ui/PasswordReveal.svelte";
 
     let { hint }: { hint?: string } = $props();
@@ -150,7 +150,7 @@
             <Icon name={open ? "chevronUp" : "chevronDown"} />
         </Button>
 
-        <form class="px-4 pb-4" id={regionId} hidden={!open} onsubmit={apply}>
+        <form class="px-4 pt-3 pb-4" id={regionId} hidden={!open} onsubmit={apply}>
             <div class="flex items-stretch gap-2">
                 <div class="min-w-0 grow">
                     <Label class="sr-only" for={inputId}>{m.summary_key_label()}</Label>

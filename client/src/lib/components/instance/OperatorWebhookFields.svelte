@@ -57,4 +57,4 @@
     />
 {/if}
 
-<EventChoices bind:selected={value.events} events={OPERATOR_EVENTS} {disabled} />
+<EventChoices bind:selected={value.events} events={OPERATOR_EVENTS} channel={m.settings_webhook()} {disabled} />

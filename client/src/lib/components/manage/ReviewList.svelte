@@ -23,9 +23,9 @@
     import { NEUTRAL_BADGE } from "#lib/config/badges.js";
     import type { ManageResult } from "#lib/api/manage.js";
     import { manager } from "#lib/state/manager.svelte.js";
+    import type { Page, ReviewItem } from "#lib/api/types.js";
     import { focusAfterUpdate } from "#lib/utils/browser.js";
     import type { ReviewDecision } from "#lib/config/manage.js";
-    import type { Page, LinkReport, TrustRequest } from "#lib/api/types.js";
 
     let {
         title,
@@ -38,10 +38,10 @@
     }: {
         title: string;
         empty: string;
-        page: Page<TrustRequest | LinkReport>;
+        page: Page<ReviewItem>;
         loading: boolean;
         decisions: ReviewDecision[];
-        review: ( id: string, decision: ReviewDecision ) => Promise<ManageResult<TrustRequest>>;
+        review: ( id: string, decision: ReviewDecision ) => Promise<ManageResult<ReviewItem>>;
         onread: ( pageNumber: number ) => Promise<void>;
     } = $props();
 
@@ -61,7 +61,7 @@
      * @param decision Decision taken.
      * @author Claude
      */
-    const close = async ( answer: TrustRequest, decision: ReviewDecision ): Promise<void> =>
+    const close = async ( answer: ReviewItem, decision: ReviewDecision ): Promise<void> =>
     {
         manager.closeReview( answer.id, answer.link );
         outcome = { text: decision.done( { slug: answer.link.slug } ), failed: false };
@@ -83,7 +83,7 @@
      * @author Claude
      */
     const closeAll = async (
-        result: BulkOutcome<TrustRequest | LinkReport, TrustRequest>,
+        result: BulkOutcome<ReviewItem, ReviewItem>,
         decision: ReviewDecision,
         total: number
     ): Promise<void> =>
@@ -115,6 +115,18 @@
     {
         await onread( page.page );
         outcome = { text: reason, failed: true };
+        await focusAfterUpdate( titleId );
+    };
+
+    /**
+     * Turns the page of the queue, then moves the focus to its title.
+     *
+     * @param pageNumber Page chosen, from 1.
+     * @author Claude
+     */
+    const turn = async ( pageNumber: number ): Promise<void> =>
+    {
+        await onread( pageNumber );
         await focusAfterUpdate( titleId );
     };
 </script>
@@ -180,7 +192,7 @@
             results={page}
             disabled={loading || running}
             countsLinks={false}
-            onturn={( pageNumber ) => void onread( pageNumber )}
+            onturn={turn}
         />
     {/if}
 </section>

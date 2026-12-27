@@ -16,9 +16,9 @@ use App\Domain\Instance\ValueObject\InstanceSettingsUpdate;
 /**
  * Settings the administrator changes at runtime, from the setup page then the administration page, in place of the
  *  environment variables: the features open to the visitors (creation of links, webhooks and MQTT brokers of the
- *  links), the rules the links are held to (see LinkSettings), the website and the personal data (see
- *  WebsiteSettings), the CAPTCHA, the private API, the rate limits, the trust requests, the mail server and the
- *  destinations of the administrator receiving the events of every link.
+ *  links), the rules the links are held to (see LinkSettings), the website, the personal data and the AI
+ *  assistants (see WebsiteSettings), the CAPTCHA, the private API, the rate limits, the trust requests, the mail server
+ *  and the destinations of the administrator receiving the events of every link.
  * A single row holds them; an instance that never saved it runs with every feature open and every other setting
  *  off. Closing a feature keeps the existing destinations, which receive no event until it opens again.
  *  The administrator API key goes through every closed feature (see InstanceSettingsService).

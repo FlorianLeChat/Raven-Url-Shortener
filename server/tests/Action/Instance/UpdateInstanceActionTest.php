@@ -95,6 +95,27 @@ final class UpdateInstanceActionTest extends WebTestCase
         }
     }
 
+    public function testMcpSettings(): void
+    {
+        $this->patchInstance(['mcp' => ['tools' => ['get_link', 'get_link'], 'readOnly' => true, 'captchaFree' => true]]);
+
+        self::assertResponseIsSuccessful();
+
+        $body = json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+
+        self::assertTrue($body['features']['mcp']);
+        self::assertSame(
+            ['enabled' => true, 'readOnly' => true, 'tools' => ['get_link'], 'captchaFree' => true, 'dailyLinks' => 3],
+            $body['settings']['mcp']
+        );
+
+        foreach ([['tools' => ['drop_database']], ['tools' => [42]], ['dailyLinks' => 0]] as $mcp) {
+            $this->patchInstance(['mcp' => $mcp]);
+
+            self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        }
+    }
+
     public function testUpdateInstance(): void
     {
         $this->patchInstance([
@@ -112,7 +133,7 @@ final class UpdateInstanceActionTest extends WebTestCase
         $body = json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
 
         self::assertSame(
-            ['linkCreation' => false, 'webhooks' => false, 'mqtt' => false, 'expiration' => false],
+            ['linkCreation' => false, 'webhooks' => false, 'mqtt' => false, 'mcp' => true, 'expiration' => false],
             $body['features']
         );
         self::assertFalse($body['settings']['mqttTlsPortsOnly']);
@@ -219,7 +240,7 @@ final class UpdateInstanceActionTest extends WebTestCase
                 'enabled' => true,
                 'host' => 'smtp.example.com',
                 'port' => 465,
-                'implicitTls' => true,
+                'tls' => 'implicit',
                 'username' => 'raven@example.com',
                 'password' => 'smtp-password'
             ],
@@ -254,7 +275,7 @@ final class UpdateInstanceActionTest extends WebTestCase
         self::assertStringNotContainsString('google-api-key', (string) $this->client->getResponse()->getContent());
         self::assertSame(0, $settings['rateLimits']['webhook']);
         self::assertTrue($settings['smtp']['hasPassword']);
-        self::assertTrue($settings['smtp']['implicitTls']);
+        self::assertSame('implicit', $settings['smtp']['tls']);
         self::assertSame('slack', $settings['operatorWebhook']['format']);
         self::assertSame(['link.deleted'], $settings['operatorWebhook']['events']);
         self::assertTrue($settings['operatorWebhook']['hasSecret']);

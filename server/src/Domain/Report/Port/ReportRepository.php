@@ -27,11 +27,6 @@ interface ReportRepository
     public function hasReported(Link $link, string $email): bool;
 
     /**
-     * Tells whether an administrator accepted a report of the link, which disabled it.
-     */
-    public function hasAccepted(Link $link): bool;
-
-    /**
      * Lists the reports of the status with their link and its visits, every report when none is given, the oldest first, from the
      *  offset.
      *

@@ -15,20 +15,21 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
  * Plays the `worker` service of production in the test environment: at the end of each request and command,
- *  once the events and emails are queued, a Messenger worker handles the `async` queue, kept in memory, until it is
- *  empty. The retries of a delivery wait no delay in the test environment, so they are handled in the same run.
+ *  once the events and emails are queued, a Messenger worker handles the `emails` queue, then the `async` one, both
+ *  kept in memory, until they are empty. The retries of a delivery wait no delay in the test environment, so they are handled in the same run.
  */
 final readonly class MessengerWorkerRunner implements EventSubscriberInterface
 {
     public function __construct(
-        private TransportInterface $transport,
+        private TransportInterface $emails,
+        private TransportInterface $deliveries,
         private MessageBusInterface $bus,
         private EventDispatcherInterface $dispatcher
     ) {
     }
 
     /**
-     * Handles the queued messages until the queue is empty.
+     * Handles the queued messages until the queues are empty.
      */
     public function consume(): void
     {
@@ -41,7 +42,9 @@ final readonly class MessengerWorkerRunner implements EventSubscriberInterface
         $this->dispatcher->addListener(WorkerRunningEvent::class, $stopWhenIdle);
 
         try {
-            new Worker(['async' => $this->transport], $this->bus, $this->dispatcher)->run(['sleep' => 0]);
+            $receivers = ['emails' => $this->emails, 'async' => $this->deliveries];
+
+            new Worker($receivers, $this->bus, $this->dispatcher)->run(['sleep' => 0]);
         } finally {
             $this->dispatcher->removeListener(WorkerRunningEvent::class, $stopWhenIdle);
         }

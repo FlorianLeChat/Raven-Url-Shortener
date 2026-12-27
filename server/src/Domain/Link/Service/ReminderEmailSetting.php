@@ -78,6 +78,7 @@ final readonly class ReminderEmailSetting
         $token = $queuedToken === null ? bin2hex(random_bytes(self::TOKEN_BYTES)) : null;
 
         $apiKey->reminderEmail = $email;
+        $apiKey->isReminderChanged = true;
         $apiKey->reminderLocale = $locale;
         $apiKey->reminderToken = $token === null ? $queuedToken : SecretKey::hash($token);
         $apiKey->reminderRequestedAt = new DateTimeImmutable();

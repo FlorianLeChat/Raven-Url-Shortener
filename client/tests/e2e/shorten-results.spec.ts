@@ -102,7 +102,7 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
     await expect( shortLink ).toHaveAttribute( "href", `${ baseURL }/redirect/docs` );
     await expect( shortLink ).toHaveAttribute( "target", "_blank" );
     await expect( page.getByText( "Password", { exact: true } ) ).toBeVisible();
-    await expect( page.getByText( "0 / 100 visits" ) ).toBeVisible();
+    await expect( page.getByText( "0 of 100 visits" ) ).toBeVisible();
     await expect( page.getByText( "No options" ) ).toBeVisible();
 
     await expect( page.getByText( "Management keys and webhook secrets are shown only once." ) ).toBeVisible();

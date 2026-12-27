@@ -11,6 +11,7 @@ use App\Domain\Shared\Message;
 use App\Domain\Shared\ValidationFailed;
 use App\Domain\Link\Port\LinkRepository;
 use App\Domain\Link\ValueObject\LinkOptions;
+use App\Domain\Instance\Exception\McpDisabled;
 use App\Domain\Instance\Exception\MqttDisabled;
 use App\Domain\Instance\Entity\InstanceSettings;
 use App\Domain\Instance\Exception\WebhooksDisabled;
@@ -21,7 +22,8 @@ use App\Domain\Instance\ValueObject\InstanceSettingsUpdate;
 
 /**
  * Reads and changes the settings of the instance, and refuses a request using a closed feature. The administrator
- *  goes through every closed feature, so they can still create a link or set a destination while the others cannot.
+ *  goes through every closed feature but the MCP server, so they can still create a link or set a destination while the
+ *  others cannot.
  *
  * @author Claude
  */
@@ -110,6 +112,21 @@ final readonly class InstanceSettingsService
     {
         if (!$caller->isAdmin && !$this->repository->get()->mqtt) {
             throw new MqttDisabled();
+        }
+    }
+
+    /**
+     * Refuses the messages of the AI assistants while the MCP server is closed, those of the administrator too: closing
+     *  it is how they keep an assistant holding their key away.
+     *
+     * @throws McpDisabled
+     *
+     * @author Claude
+     */
+    public function ensureMcp(): void
+    {
+        if (!$this->repository->get()->website->mcp->enabled) {
+            throw new McpDisabled();
         }
     }
 

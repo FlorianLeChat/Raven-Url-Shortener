@@ -14,6 +14,7 @@ use App\Tests\Mock\MqttClientSpyFactory;
 use App\Domain\Link\Entity\LinkMqttBroker;
 use App\Infrastructure\Messaging\MqttTarget;
 use App\Infrastructure\Messaging\MqttPublisher;
+use PhpMqtt\Client\Repositories\MemoryRepository;
 use App\Infrastructure\Messaging\LinkEventMessage;
 use App\Infrastructure\Security\PublicHostChecker;
 use App\Infrastructure\Messaging\MqttClientFactory;
@@ -93,7 +94,11 @@ final class MqttPublisherTest extends TestCase
         self::assertTrue($client->published[0]['retain']);
         self::assertSame(1, $client->loops);
         self::assertTrue($publisher->publish($this->createLinkTarget('mqtts://broker.example.com'), []));
-        self::assertSame(8883, new MqttClientFactory()->create('broker.example.com', 8883)->getPort());
+        self::assertSame([null], $factory->addresses);
+
+        $client = new MqttClientFactory()->create('broker.example.com', 8883, new MemoryRepository());
+
+        self::assertSame(8883, $client->getPort());
     }
 
     public function testPublishToLinkBroker(): void
@@ -101,9 +106,9 @@ final class MqttPublisherTest extends TestCase
         $factory = new MqttClientSpyFactory();
         $logger = $this->createMock(LoggerInterface::class);
         $warnings = [];
-        $logger->expects($this->exactly(4))->method('warning')->willReturnCallback(
+        $logger->expects($this->exactly(5))->method('warning')->willReturnCallback(
             static function (string $message, array $context) use (&$warnings): void {
-                $warnings[] = [$message, $context['count'] ?? null];
+                $warnings[] = [$message, $context['count'] ?? null, $context['message'] ?? null];
             }
         );
 
@@ -121,6 +126,7 @@ final class MqttPublisherTest extends TestCase
 
         self::assertTrue($publisher->publish($otherPortTarget, $messages));
         self::assertSame(8884, $factory->clients[0]->getPort());
+        self::assertSame('93.184.216.34', $factory->addresses[0]);
         self::assertSame('home/raven/visited', $factory->clients[0]->published[0]['topic']);
         self::assertFalse($publisher->publish($privateTarget, $messages));
         self::assertFalse($publisher->publish($this->createLinkTarget('mqtts://10.0.0.1'), $messages));
@@ -128,5 +134,11 @@ final class MqttPublisherTest extends TestCase
         self::assertCount(2, $factory->clients);
         self::assertStringContainsString('Failed to publish', $warnings[3][0]);
         self::assertSame(1, $warnings[3][1]);
+
+        $silentTarget = $this->createLinkTarget('mqtts://' . MqttClientSpy::SILENT_HOST);
+
+        self::assertFalse($publisher->publish($silentTarget, $messages));
+        self::assertCount(1, $factory->clients[2]->published);
+        self::assertSame('1 event(s) not acknowledged in time.', $warnings[4][2]);
     }
 }

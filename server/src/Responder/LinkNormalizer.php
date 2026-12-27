@@ -16,10 +16,10 @@ use App\Domain\Link\Entity\LinkMqttBroker;
  *  its options grouped as in the request body creating it.
  * The API key appears only in the response creating the link, the one request that knows its clear value,
  *  and the webhook secret only in the response of the request that generated it.
- *  The password of the MQTT broker never appears. The webhook, the MQTT broker, the expiration date of the API key
- *  and the reminder address are only given to the owner of the link and to the administrator: anyone else, the
- *  reports and the trust requests read them as null, since a webhook or broker address may hold a token, and the
- *  events leave them out.
+ *  The password of the MQTT broker never appears. The reason of the trust, the webhook, the MQTT broker, the
+ *  expiration date of the API key and the reminder address are only given to the owner of the link and to the
+ *  administrator: anyone else, the reports and the trust requests read them as null, since a webhook or broker
+ *  address may hold a token, and the events leave them out.
  */
 final class LinkNormalizer
 {
@@ -33,6 +33,7 @@ final class LinkNormalizer
      *     slug: string,
      *     enabled: bool,
      *     trusted: bool,
+     *     trustedBy: string|null,
      *     reported: bool,
      *     options: array<string, mixed>,
      *     createdAt: DateTimeImmutable,
@@ -50,8 +51,9 @@ final class LinkNormalizer
             'url' => $link->url,
             'slug' => $link->slug,
             'enabled' => $link->enabled,
-            'trusted' => $link->trusted,
-            'reported' => $link->reported,
+            'trusted' => $link->trust->granted,
+            'trustedBy' => $isOwnerView ? $link->trust->source?->value : null,
+            'reported' => $link->moderation->reported,
             'options' => [
                 'passwordProtected' => $link->password !== null,
                 'expiresAt' => $link->expiresAt,

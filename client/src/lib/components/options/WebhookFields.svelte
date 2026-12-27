@@ -68,4 +68,4 @@
     </div>
 </div>
 
-<EventChoices bind:selected={events} />
+<EventChoices bind:selected={events} channel={m.options_webhook_title()} />

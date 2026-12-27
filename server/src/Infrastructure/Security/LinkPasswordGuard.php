@@ -72,12 +72,18 @@ final readonly class LinkPasswordGuard implements PasswordAttemptLimiter
         ];
     }
 
+    /**
+     * Refuses the attempt once a limit is reached. Less than zero attempts are left when the administrator lowered the
+     *  limit under the ones already counted.
+     *
+     * @author Claude
+     */
     public function check(Link $link): void
     {
         foreach ($this->getLimiters($link) as $limiter) {
             $attempts = $limiter->consume(0);
 
-            if ($attempts->getRemainingTokens() === 0) {
+            if ($attempts->getRemainingTokens() <= 0) {
                 throw new TooManyPasswordAttempts(max(1, $attempts->getRetryAfter()->getTimestamp() - time()));
             }
         }

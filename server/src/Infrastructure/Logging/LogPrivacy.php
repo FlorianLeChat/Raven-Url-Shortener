@@ -47,6 +47,16 @@ final readonly class LogPrivacy
     }
 
     /**
+     * Makes the logs of a sub-request follow the settings read for its main request.
+     *
+     * @author Claude
+     */
+    public static function copy(Request $from, Request $to): void
+    {
+        $to->attributes->set(self::ATTRIBUTE, $from->attributes->get(self::ATTRIBUTE));
+    }
+
+    /**
      * Settings the logs of the request follow, the protective defaults when none were read.
      *
      * @author Claude

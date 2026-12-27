@@ -6,6 +6,7 @@ namespace App\Tests\Domain\Report\Factory;
 
 use PHPUnit\Framework\TestCase;
 use App\Domain\Link\Entity\Link;
+use App\Domain\Link\Enum\TrustSource;
 use App\Domain\Report\Enum\ReportStatus;
 use App\Domain\Report\Factory\ReportFactory;
 
@@ -49,7 +50,8 @@ final class ReportFactoryTest extends TestCase
         self::assertNotNull($report->reviewedAt);
         self::assertSame($report->reviewedAt, $report->updatedAt);
         self::assertFalse($link->enabled);
-        self::assertFalse($link->trusted);
+        self::assertTrue($link->moderation->disabledByAdmin);
+        self::assertFalse($link->trust->granted);
     }
 
     public function testReviewRejectedReportCanTrustLink(): void
@@ -59,6 +61,7 @@ final class ReportFactoryTest extends TestCase
 
         self::assertSame(ReportStatus::Rejected, $report->status);
         self::assertTrue($link->enabled);
-        self::assertTrue($link->trusted);
+        self::assertTrue($link->trust->granted);
+        self::assertSame(TrustSource::Administrator, $link->trust->source);
     }
 }

@@ -14,8 +14,10 @@ use App\Domain\Link\Entity\LinkApiKey;
 use App\Domain\Shared\ValidationFailed;
 use App\Domain\Link\Port\LinkRepository;
 use App\Domain\Link\Port\ApiKeyRepository;
+use App\Domain\Link\Exception\ApiKeyExpired;
 use App\Domain\Link\Exception\InvalidApiKey;
 use App\Domain\Link\Port\LinkEventPublisher;
+use App\Domain\Link\Exception\ApiKeyRequired;
 use App\Domain\Link\Exception\LinkApiKeyMissing;
 use App\Domain\Link\Exception\ManagementKeyFull;
 use App\Domain\Link\Exception\LinkAlreadyAttached;
@@ -54,9 +56,34 @@ final readonly class LinkKeyService
     {
         $this->accessGuard->checkReading($caller, $link);
 
-        $offset = Page::getOffset($page);
-        $apiKey = $link->apiKey ?? throw new LinkApiKeyMissing();
-        $links = $this->apiKeys->findLinks($apiKey, $offset, Page::SIZE);
+        return $this->findPage($link->apiKey ?? throw new LinkApiKeyMissing(), $page);
+    }
+
+    /**
+     * Answers a page of the links managed by the key the caller presents, who names none of them (see listLinks()).
+     * @throws ApiKeyRequired|InvalidApiKey|ApiKeyExpired When the key is refused (see ManagementKeys).
+     * @throws ValidationFailed When the page is below 1 or above Page::MAX_NUMBER.
+     *
+     * @return Page<Link>
+     *
+     * @author Claude
+     */
+    public function listPresentedLinks(Caller $caller, int $page): Page
+    {
+        return $this->findPage($this->managementKeys->requirePresented($caller), $page);
+    }
+
+    /**
+     * Reads a page of the links of the key.
+     * @throws ValidationFailed When the page is below 1 or above Page::MAX_NUMBER.
+     *
+     * @return Page<Link>
+     *
+     * @author Claude
+     */
+    private function findPage(LinkApiKey $apiKey, int $page): Page
+    {
+        $links = $this->apiKeys->findLinks($apiKey, Page::getOffset($page), Page::SIZE);
 
         return new Page($links, $this->apiKeys->countLinks($apiKey), $page);
     }

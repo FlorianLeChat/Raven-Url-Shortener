@@ -19,7 +19,8 @@ use App\Domain\Instance\Service\InstanceSettingsService;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
- * Tells whether a custom slug is still free and allowed, for the slug check of the front-end and before a link takes it.
+ * Tells whether a custom slug is still free and allowed, for the slug check of the front-end and before a link takes
+ *  it.
  */
 final readonly class SlugAvailability
 {
@@ -33,7 +34,8 @@ final readonly class SlugAvailability
 
     /**
      * Refuses a slug holding a word the administrator reserved, such as `paypal` in `paypal-login`, `pay-pal`,
-     *  `paypallogin` or `paypa1` (see ReservedWords). The administrator and an access key granting `reserved_slugs` take any slug.
+     *  `paypallogin` or `paypa1` (see ReservedWords). The administrator and an access key granting `reserved_slugs`
+     *  take any slug.
      * @throws SlugReserved
      *
      * @author Claude
@@ -132,18 +134,16 @@ final readonly class SlugAvailability
     }
 
     /**
-     * Makes sure the caller may give this custom slug to an existing link, and counts it as a new link: the former slug
-     *  is retired for good, so a single link renamed at will could otherwise use up every name.
-     * @throws ValidationFailed When it is shorter or longer than the administrator allows.
-     * @throws SlugReserved When it holds a word the administrator reserved.
+     * Makes sure this random slug is free for an existing link, and counts it as a new link: the former slug is
+     *  retired for good, so a single link renamed at will could otherwise use up every name.
      * @throws SlugTaken When another link uses it, or used it.
      * @throws TooManyLinks When the client has created or renamed its links of the day.
      *
      * @author Claude
      */
-    public function takeForRename(Caller $caller, string $slug): void
+    public function takeForRegeneration(Caller $caller, string $slug): void
     {
-        $this->ensureAllowed($caller, $slug);
+        $this->ensureAvailable($slug);
         $this->creationAccess->consume($caller);
     }
 }

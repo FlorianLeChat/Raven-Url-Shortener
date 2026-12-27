@@ -71,8 +71,8 @@ interface LinkRepository
     public function incrementVisits(Link $link): ?int;
 
     /**
-     * Computes again whether the pending reports of the link are enough to lock it (see Link::$reported). A report filed
-     *  or reviewed meanwhile cannot be missed. The entity receives the new value.
+     * Computes again whether the pending reports of the link are enough to lock it (see LinkModeration::$reported). A
+     *  report filed or reviewed meanwhile cannot be missed. The entity receives the new value.
      * @param Link|null $link Null for every link holding a pending report, once the administrator has changed what locks
      *  a link (see ReportSettings).
      */

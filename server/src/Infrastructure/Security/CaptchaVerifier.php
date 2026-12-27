@@ -36,6 +36,14 @@ use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
  */
 final readonly class CaptchaVerifier
 {
+    /**
+     * Attribute of the sub-request of an AI assistant the administrator lets create a link without the CAPTCHA (see
+     *  McpToolCaller). ClientLinkCreationLimiter then holds it to fewer links.
+     *
+     * @author Claude
+     */
+    public const string IS_EXEMPT = '_captcha_exempt';
+
     public const int CHALLENGE_LIFETIME = 60;
     public const int CHALLENGE_MAX_NUMBER = 100_000;
 
@@ -94,7 +102,7 @@ final readonly class CaptchaVerifier
     /**
      * Checks the solution sent in the `captcha` field when the CAPTCHA is enabled, and marks it as used.
      * An administrator request needs none (see AdminApiKeyListener), nor does a request whose access key grants
-     *  the `captcha_bypass` capability (see AccessKeyListener).
+     *  the `captcha_bypass` capability (see AccessKeyListener) or the one of an exempt AI assistant (see IS_EXEMPT).
      * The check runs before the action changes anything, so a refused request leaves no trace.
      * @throws ValidationFailed When the solution is missing, invalid, expired or already used.
      * @throws ServiceUnavailableHttpException When the lock store cannot be reached.
@@ -104,7 +112,9 @@ final readonly class CaptchaVerifier
         $isAdmin = $request->attributes->getBoolean(AdminApiKeyListener::IS_ADMIN);
         $isBypassed = AccessKeyListener::hasCapability($request, AccessKeyCapability::CaptchaBypass);
 
-        if ($isAdmin || $isBypassed || !$this->isRequired()) {
+        $isExempt = $request->attributes->getBoolean(self::IS_EXEMPT);
+
+        if ($isAdmin || $isBypassed || $isExempt || !$this->isRequired()) {
             return;
         }
 
