@@ -27,7 +27,8 @@ final readonly class UpdateAccessKeyRequest
         public ?array $allowedOrigins = null,
         public ?string $expiresAt = null,
         #[Assert\Type('list'), Assert\All([new Assert\Type('string')])]
-        public ?array $assistantTools = null
+        public ?array $assistantTools = null,
+        public ?string $name = null
     ) {
     }
 }

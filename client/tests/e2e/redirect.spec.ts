@@ -131,7 +131,11 @@ test( "Follows a bare short link through the warning, reports it, then remembers
 
     await expect( undo ).toHaveCount( 0 );
     await page.getByText( "Trust every link", { exact: true } ).click();
-    await expect( undo ).toBeVisible();
+    await undo.click();
+    await page.getByRole( "link", { name: "Back to the short link" } ).click();
+    await expect( page ).toHaveURL( /\/redirect\/1$/ );
+    await trustToggle.click();
+    await page.getByText( "Trust every link", { exact: true } ).click();
     await page.getByRole( "button", { name: "Continue to www.example.org" } ).click();
     await expect( page ).toHaveURL( TARGET );
 
@@ -174,7 +178,7 @@ test( "Asks the password of a protected link and shows the refusals of the API",
     } );
 
     await page.goto( "/redirect/secret" );
-    await expect( page.getByRole( "heading", { name: "Locked. This link is protected by a password" } ) ).toBeVisible();
+    await expect( page.getByRole( "heading", { name: "The raven guards the door. This link is protected by a password" } ) ).toBeVisible();
     await expect( page ).toHaveTitle( "This link is protected by a password · Raven Url Shortener" );
 
     const field = page.getByLabel( "Password", { exact: true } );
@@ -298,7 +302,7 @@ test( "Reports a link by its name from the report page, without opening it, and 
 
     await page.goto( "/", { waitUntil: "networkidle" } );
     await page.getByRole( "contentinfo" ).getByRole( "link", { name: "Report a link" } ).click();
-    await expect( page.getByRole( "heading", { level: 1, name: "Sound the alarm. Report a link" } ) ).toBeVisible();
+    await expect( page.getByRole( "heading", { level: 1, name: "Tell the raven. Report a link" } ) ).toBeVisible();
 
     const field = page.getByRole( "textbox", { name: "Short link to report" } );
     const send = page.getByRole( "button", { name: "Send the report" } );

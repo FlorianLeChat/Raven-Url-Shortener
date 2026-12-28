@@ -53,6 +53,10 @@ test( "Validates the options, sums them up, remembers the consent until the read
     await createButton.click();
     await expect( consent ).toBeFocused();
 
+    await summary.getByRole( "link", { name: "Legal notice" } ).click();
+    await page.getByRole( "link", { name: "Back to creating your links" } ).click();
+    await expect( createButton ).toBeVisible();
+
     await page.evaluate( () => localStorage.setItem( "raven:consent", "2020-01-01" ) );
     await page.getByRole( "button", { name: "Back to addresses" } ).click();
     await page.getByRole( "button", { name: "Continue to options" } ).click();

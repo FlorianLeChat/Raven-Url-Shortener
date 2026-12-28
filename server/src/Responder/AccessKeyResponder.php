@@ -12,7 +12,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 /**
  * Builds the responses of the access key endpoints, without the hash of a key. The clear value appears only
  *  in the response creating the key, the one request that knows it. `current` marks the key the request itself
- *  sends, which the API refuses to change or revoke (see AccessKeyService).
+ *  sends, which the API only lets rename (see AccessKeyService).
  * It holds no state: a FrankenPHP worker keeps it from one request to the next.
  */
 final readonly class AccessKeyResponder
@@ -72,10 +72,12 @@ final readonly class AccessKeyResponder
     /**
      * Answers the changed key.
      *
+     * @param string $presentedKey Clear key the request sends.
+     *
      * @author Claude
      */
-    public function updated(AccessKey $accessKey): JsonResponse
+    public function updated(AccessKey $accessKey, string $presentedKey): JsonResponse
     {
-        return new JsonResponse(self::normalize($accessKey), Response::HTTP_OK);
+        return new JsonResponse(self::normalize($accessKey, $presentedKey), Response::HTTP_OK);
     }
 }

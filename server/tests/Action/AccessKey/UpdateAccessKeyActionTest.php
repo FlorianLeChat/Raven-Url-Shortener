@@ -88,6 +88,33 @@ final class UpdateAccessKeyActionTest extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
     }
 
+    /**
+     * The key of the request takes a new name, since that locks nobody out, but nothing else along with it.
+     */
+    public function testRenameAccessKey(): void
+    {
+        foreach (['trusted' => false, 'admin' => true] as $name => $isCurrent) {
+            $this->updateAccessKey($name, ['name' => '  Renamed ' . $name . ' ']);
+
+            self::assertResponseIsSuccessful();
+
+            $body = json_decode((string) $this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+
+            self::assertSame('Renamed ' . $name, $body['name']);
+            self::assertSame($isCurrent, $body['current']);
+        }
+
+        $this->updateAccessKey('Renamed admin', ['name' => 'Admin', 'capabilities' => ['trusted_links']]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+
+        foreach ([' ', str_repeat('a', 101)] as $name) {
+            $this->updateAccessKey('Renamed trusted', ['name' => $name]);
+
+            self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+            self::assertStringContainsString('"name"', (string) $this->client->getResponse()->getContent());
+        }
+    }
+
     public function testRefusedUpdates(): void
     {
         $this->updateAccessKey('admin', ['capabilities' => ['trusted_links']]);

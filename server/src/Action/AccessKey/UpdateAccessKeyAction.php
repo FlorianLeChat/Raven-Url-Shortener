@@ -17,8 +17,8 @@ use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 
 /**
- * Endpoint letting an administrator change the capabilities, the origins, the expiration date or the tools of an
- *  access key.
+ * Endpoint letting an administrator change the name, the capabilities, the origins, the expiration date or the tools
+ *  of an access key.
  *
  * @author Claude
  */
@@ -38,8 +38,8 @@ final class UpdateAccessKeyAction extends AbstractController
     }
 
     /**
-     * Changes the key reached by its identifier with the fields of the request body and answers it, unless it is the
-     *  key the request sends.
+     * Changes the key reached by its identifier with the fields of the request body and answers it. The key the request
+     *  sends only takes a new name.
      *
      * @author Claude
      */
@@ -55,9 +55,10 @@ final class UpdateAccessKeyAction extends AbstractController
             $input->allowedOrigins,
             $input->expiresAt,
             $caller->getApiKey(),
-            $input->assistantTools
+            $input->assistantTools,
+            $input->name
         );
 
-        return $this->responder->updated($updatedAccessKey);
+        return $this->responder->updated($updatedAccessKey, $caller->getApiKey());
     }
 }

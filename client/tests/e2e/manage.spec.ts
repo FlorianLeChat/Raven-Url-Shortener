@@ -163,13 +163,13 @@ test( "Lets the creator sign in with the management key, change and rotate the l
     await page.getByText( "Remember this link and its key on this device" ).click();
     await expect( page.getByText( "The key is stored unencrypted" ) ).toBeVisible();
     await page.getByRole( "button", { name: "Open the link" } ).click();
-    await expect( page.getByRole( "heading", { level: 1, name: "Under the wing. Manage docs" } ) ).toBeFocused();
+    await expect( page.getByRole( "heading", { level: 1, name: "Under the raven's eye. Manage docs" } ) ).toBeFocused();
 
     const rememberedLinks = page.getByRole( "region", { name: "Remembered on this device" } );
 
     await page.getByRole( "button", { name: "Sign out" } ).click();
     await rememberedLinks.getByRole( "button", { name: "Open docs" } ).click();
-    await expect( page.getByRole( "heading", { level: 1, name: "Under the wing. Manage docs" } ) ).toBeFocused();
+    await expect( page.getByRole( "heading", { level: 1, name: "Under the raven's eye. Manage docs" } ) ).toBeFocused();
     await expect( page.getByText( /\/redirect\/docs$/ ) ).toBeVisible();
     await expect( page ).toHaveURL( /\/manage\?link=docs$/ );
     await expect( page.getByText( LINK_ID ) ).toBeVisible();
@@ -575,7 +575,7 @@ test( "Lets the administrator search every link, open one and come back to the r
     await expect( page.getByText( "Enter the key." ) ).toBeVisible();
     await page.getByRole( "textbox", { name: "Administrator key" } ).fill( ADMIN_KEY );
     await page.getByRole( "button", { name: "Open the links" } ).click();
-    await expect( page.getByRole( "heading", { level: 1, name: "The whole flock. Manage the instance" } ) ).toBeFocused();
+    await expect( page.getByRole( "heading", { level: 1, name: "A bird's-eye view. Manage the instance" } ) ).toBeFocused();
     await expect( page.getByRole( "tab", { name: "Links" } ) ).toHaveAttribute( "aria-selected", "true" );
     await expect( page.getByText( "25 links" ) ).toBeVisible();
     await expect( page.getByText( "Page 1 of 2" ) ).toBeVisible();
@@ -595,7 +595,7 @@ test( "Lets the administrator search every link, open one and come back to the r
     await page.getByRole( "button", { name: "Manage flagged" } ).click();
     await expect( page.getByText( "The specified shortcut link has been reported by one or more users." ) ).toBeVisible();
 
-    const managed = page.getByRole( "heading", { level: 1, name: "Under the wing. Manage docs" } );
+    const managed = page.getByRole( "heading", { level: 1, name: "Under the raven's eye. Manage docs" } );
     const searchbox = page.getByRole( "searchbox", { name: "Search the links" } );
 
     await page.getByRole( "button", { name: "Manage docs" } ).click();
@@ -973,7 +973,6 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
 
     await expect( tlsPorts ).toBeChecked();
     await tlsPorts.uncheck();
-    await page.getByRole( "button", { name: "Show the values: Management keys" } ).click();
     await page.getByRole( "spinbutton", { name: "Links per key" } ).fill( "250" );
     await page.getByRole( "textbox", { name: "Words", exact: true } ).fill( "login\n\nbank" );
     await page.getByRole( "tab", { name: "Links", exact: true } ).click();
@@ -1038,8 +1037,15 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
         await route.fulfill( {
             json: method === "DELETE"
                 ? { ...monitoring, active: false, revokedAt: apiDate( 0 ) }
-                : { ...monitoring, capabilities: [ "captcha_bypass", "rate_limit_bypass" ] }
+                : { ...monitoring, name: "Uptime", capabilities: [ "captcha_bypass", "rate_limit_bypass" ] }
         } );
+    } );
+    await page.route( api( "/v1/access-key/0193b6a0-0000-7000-8000-00000000a001" ), async ( route ) =>
+    {
+        const body = route.request().postDataJSON() as Record<string, unknown>;
+
+        calls.push( `rename own key ${ JSON.stringify( body ) }` );
+        await route.fulfill( { json: keyBody( { ...body, current: true } ) } );
     } );
 
     await page.getByRole( "tab", { name: "Keys" } ).click();
@@ -1116,12 +1122,24 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
 
     await page.getByRole( "button", { name: "Change the key of Monitoring" } ).click();
     await expect( page.getByRole( "checkbox", { name: /^Skip the anti-robot check/ } ) ).toBeChecked();
+    await expect( keyName ).toBeFocused();
+    await expect( keyName ).toHaveValue( "Monitoring" );
+    await keyName.fill( " " );
     await page.getByRole( "checkbox", { name: /^Skip the rate limit/ } ).check();
+    await page.getByRole( "button", { name: "Save" } ).click();
+    await expect( page.getByText( "Enter a name for the key." ) ).toBeVisible();
+    await keyName.fill( "Uptime" );
     await page.getByRole( "button", { name: "Save" } ).click();
     await expect( page.getByText( "Key saved." ) ).toBeVisible();
 
-    await page.getByRole( "button", { name: "Revoke the key of Monitoring" } ).click();
-    await expect( page.getByRole( "group", { name: "Revoke the key of Monitoring?" } ) ).toBeFocused();
+    await page.getByRole( "button", { name: "Rename the key of Administrator" } ).click();
+    await expect( page.getByRole( "checkbox", { name: /^Skip the rate limit/ } ) ).toHaveCount( 0 );
+    await keyName.fill( "Head raven" );
+    await page.getByRole( "button", { name: "Save" } ).click();
+    await expect( page.getByRole( "button", { name: "Rename the key of Head raven" } ) ).toBeFocused();
+
+    await page.getByRole( "button", { name: "Revoke the key of Uptime" } ).click();
+    await expect( page.getByRole( "group", { name: "Revoke the key of Uptime?" } ) ).toBeFocused();
     await page.getByRole( "button", { name: "Revoke the key", exact: true } ).click();
     await expect( page.getByText( "Key revoked." ) ).toBeVisible();
     await expect( page.getByText( "Revoked", { exact: true } ) ).toBeVisible();
@@ -1143,7 +1161,8 @@ test( "Lets the administrator act on a link from its row, turn the pages by numb
         "create key {\"name\":\"Partner\",\"capabilities\":[\"trusted_links\"],\"expiresAt\":\"\",\"assistantTools\":[\"get_link\"]}",
         `list keys ${ ADMIN_KEY }`,
         "GET instance null",
-        "PATCH key {\"capabilities\":[\"captcha_bypass\",\"rate_limit_bypass\"],\"expiresAt\":\"\",\"assistantTools\":[]}",
+        "PATCH key {\"name\":\"Uptime\",\"capabilities\":[\"captcha_bypass\",\"rate_limit_bypass\"],\"expiresAt\":\"\",\"assistantTools\":[]}",
+        "rename own key {\"name\":\"Head raven\"}",
         "DELETE key null"
     ] );
 } );

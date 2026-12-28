@@ -38,12 +38,12 @@ const signInAsOwner = async ( page: Page ): Promise<void> =>
     await page.getByLabel( "Short link" ).fill( "docs" );
     await page.getByLabel( "Management key of the link" ).fill( OWNER_KEY );
     await page.getByRole( "button", { name: "Open the link" } ).click();
-    await expect( page.getByRole( "heading", { level: 1, name: "Under the wing. Manage docs" } ) ).toBeVisible();
+    await expect( page.getByRole( "heading", { level: 1, name: "Under the raven's eye. Manage docs" } ) ).toBeVisible();
 };
 
 test( "Keeps the creator signed in while they visit another page, and asks for the key again after a reload", async ( { page, isMobile } ) =>
 {
-    const managed = page.getByRole( "heading", { level: 1, name: "Under the wing. Manage docs" } );
+    const managed = page.getByRole( "heading", { level: 1, name: "Under the raven's eye. Manage docs" } );
     const settings = page.getByRole( "tab", { name: "Settings" } );
 
     await page.route( api( "/v1/link/*/manage" ), ( route ) => route.fulfill( { json: linkBody( { trustRequest: null } ) } ) );
@@ -54,7 +54,7 @@ test( "Keeps the creator signed in while they visit another page, and asks for t
 
     await follow( page, isMobile, "Help" );
     await expect( page ).toHaveURL( /\/help$/ );
-    await follow( page, isMobile, "Manage a link" );
+    await page.getByRole( "link", { name: "Back to link management" } ).click();
     await expect( managed ).toBeVisible();
     await expect( settings ).toHaveAttribute( "aria-selected", "true" );
     await expect( page ).toHaveURL( /\/manage\?link=docs&tab=settings$/ );
@@ -101,7 +101,7 @@ test( "Tells a server that does not answer from a wrong key, then names the open
     isDown = false;
 
     await page.getByRole( "button", { name: "Try again" } ).click();
-    await expect( page.getByRole( "heading", { level: 1, name: "Under the wing. Manage docs" } ) ).toBeVisible();
+    await expect( page.getByRole( "heading", { level: 1, name: "Under the raven's eye. Manage docs" } ) ).toBeVisible();
     await expect( page ).toHaveTitle( /^Manage docs/ );
     await expect( page.getByText( "Never", { exact: true } ) ).toBeVisible();
     await expect( page.getByText( "None", { exact: true } ).first() ).toBeVisible();

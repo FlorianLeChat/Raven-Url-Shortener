@@ -17,14 +17,15 @@
      * changes (`changed`), and a security level is told to the parent (`onlevel`), which offers to undo it. The card takes the name of the visible title the parent gives (`labelledby`), or holds one of its own for
      * screen readers alone.
      *
-     * The sensitive rows start with a choice of security level, which fills their fields, and the first row of the
-     * protection sets them all at once, those of the other sections included. Most of the values a level
-     * fills stay folded under it, unless a search is on, one of them was refused or no level matches them (see
-     * FoldedValues).
+     * The sensitive rows of the protection start with a choice of security level, which fills their fields, and its
+     * first row sets them all at once, those of the other sections included: these show their fields without a choice of
+     * their own. Most of the values a level fills in the protection stay folded under it, unless a search is on, one of
+     * them was refused or no level matches them (see FoldedValues).
      *
      * With `onreset`, a row away from the defaults of a new instance ends with a button that restores them, and so does
      * the band of a section holding one, except during a search, which shows only some of its rows. The parent restores
-     * them, and gives the button of the features (`featuresReset`).
+     * them, and gives the button of the features (`featuresReset`). Under 640px, the button of the band is cut to one word,
+     * which keeps it beside the title; its accessible name stays whole.
      *
      * A refusal of the API turns the field it names red; it opens the section of the first of them and moves the focus
      * there, and the footer, given the reason, says to fix them; it gives any other as it is. A limit another one defeats
@@ -143,15 +144,12 @@
         targetCheck: SETTING_ROWS.protection.targetCheck,
         rateLimits: SETTING_ROWS.protection.rateLimits,
         passwords: SETTING_ROWS.protection.passwords,
-        quotas: SETTING_ROWS.protection.quotas,
-        slugs: SETTING_ROWS.links.slugs,
-        keys: SETTING_ROWS.links.keys,
-        reports: SETTING_ROWS.reports.reports
+        quotas: SETTING_ROWS.protection.quotas
     };
 
     /**
-     * Row whose values stay folded under its security level. In the protection, its values hold their own button back
-     * to the defaults, and a row that is only a switch has none: the band of the section restores them all.
+     * Row whose values stay folded under its security level. They hold their own button back to the defaults, and a row
+     * that is only a switch has none: the band of the section restores them all.
      *
      * @author Claude
      */
@@ -373,14 +371,20 @@
         onclick={() => onreset?.( paths )}
     >
         <Icon name={label === m.settings_clear() ? "close" : "refresh"} class="size-3.5" />
-        {label}
+
+        {#if isQuiet}
+            {label}
+        {:else}
+            <span class="sm:hidden">{m.settings_reset_short()}</span>
+            <span class="max-sm:hidden">{label}</span>
+        {/if}
     </Button>
 {/snippet}
 
 {#snippet section( { id, title }: { id: string; title: () => string }, rows: Record<string, SettingPath[]> = {}, action?: Snippet )}
     {@const paths = Object.values( rows ).flat()}
-    <div class="flex min-h-13 flex-wrap items-center justify-between gap-x-4 border-b border-zinc-200 bg-zinc-50 px-5 py-1.5 dark:border-zinc-800 dark:bg-zinc-950/60">
-        <Heading class="w-auto min-w-0 flex-1 basis-32 text-sm font-semibold text-zinc-950 max-sm:scroll-mt-16 dark:text-zinc-50" tag="h3" {id} tabindex={-1}>
+    <div class="flex min-h-13 items-center justify-between gap-x-4 border-b border-zinc-200 bg-zinc-50 px-5 py-1.5 dark:border-zinc-800 dark:bg-zinc-950/60">
+        <Heading class="w-auto min-w-0 text-sm font-semibold text-zinc-950 max-sm:scroll-mt-16 dark:text-zinc-50" tag="h3" {id} tabindex={-1}>
             {title()}
         </Heading>
 
@@ -447,7 +451,7 @@
     >
         {@render fields()}
 
-        {#if row in SETTING_ROWS.protection && canReset( FOLDED_PATHS[ row ] )}
+        {#if canReset( FOLDED_PATHS[ row ] )}
             <div>
                 {@render resetButton( m.settings_reset(), title, FOLDED_PATHS[ row ] )}
             </div>
@@ -539,8 +543,6 @@
 {/snippet}
 
 {#snippet destinationLimit()}
-    {@render levelOf( "destinations", m.settings_destinations() )}
-
     <div class="sm:max-w-56">
         <NumberSetting
             label={m.settings_rate_limits_webhook()}
@@ -602,14 +604,6 @@
 {/snippet}
 
 {#snippet slugs()}
-    {@render levelOf( "slugs", m.settings_custom_slugs() )}
-
-    {@render folded( "slugs", m.settings_custom_slugs(), slugFields )}
-
-    {@render slugRelease?.()}
-{/snippet}
-
-{#snippet slugFields()}
     <div class="grid gap-4 sm:grid-cols-2">
         <NumberSetting
             label={m.settings_random_slugs_length()}
@@ -623,15 +617,11 @@
     </div>
 
     <CustomSlugFields bind:value={settings.customSlugs} {errors} {disabled} />
+
+    {@render slugRelease?.()}
 {/snippet}
 
 {#snippet managementKeys()}
-    {@render levelOf( "keys", m.settings_keys() )}
-
-    {@render folded( "keys", m.settings_keys(), managementKeyFields )}
-{/snippet}
-
-{#snippet managementKeyFields()}
     <div class="sm:max-w-56">
         <NumberSetting
             label={m.settings_keys_limit()}
@@ -647,12 +637,6 @@
 {/snippet}
 
 {#snippet reports()}
-    {@render levelOf( "reports", m.settings_reports() )}
-
-    {@render folded( "reports", m.settings_reports(), reportFields )}
-{/snippet}
-
-{#snippet reportFields()}
     <ReportFields bind:value={settings.reports} isGdpr={settings.privacy.gdpr} {errors} {disabled} />
 {/snippet}
 

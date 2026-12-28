@@ -55,6 +55,7 @@ final class AccessKeyCommand extends Command
         $this
             ->addArgument('action', InputArgument::REQUIRED, implode(', ', self::ACTIONS))
             ->addArgument('target', InputArgument::OPTIONAL, 'Name of the key to create, or UUID of the key to change')
+            ->addOption('name', null, InputOption::VALUE_REQUIRED, 'New name of the key to update')
             ->addOption(
                 'capability',
                 'c',
@@ -259,7 +260,8 @@ final class AccessKeyCommand extends Command
                     $capabilities,
                     $origins,
                     $expiration,
-                    assistantTools: $tools
+                    assistantTools: $tools,
+                    name: $this->getString($input->getOption('name'))
                 );
                 $io->success(sprintf('Access key "%s" updated.', $accessKey->name));
             },

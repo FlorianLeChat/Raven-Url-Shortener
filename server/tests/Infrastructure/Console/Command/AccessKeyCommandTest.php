@@ -119,15 +119,17 @@ final class AccessKeyCommandTest extends KernelTestCase
             'action' => 'update',
             'target' => $id,
             '--origin' => ['HTTPS://New.Example.com/'],
-            '--expiration' => ''
+            '--expiration' => '',
+            '--name' => 'Partner'
         ]);
 
         $this->tester->assertCommandIsSuccessful();
-        self::assertStringContainsString('Access key "trusted" updated.', $this->tester->getDisplay());
+        self::assertStringContainsString('Access key "Partner" updated.', $this->tester->getDisplay());
 
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $accessKey = $entityManager->getRepository(AccessKey::class)->find($id);
 
+        self::assertSame('Partner', $accessKey?->name);
         self::assertSame(['https://new.example.com'], $accessKey?->allowedOrigins);
         self::assertSame(['trusted_links'], $accessKey?->capabilities);
         self::assertNull($accessKey?->expiresAt);

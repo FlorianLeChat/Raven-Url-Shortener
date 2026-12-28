@@ -80,7 +80,7 @@
             {m.footer_made_with()}
 
             <A
-                class="inline font-medium text-primary-700 max-sm:py-3 dark:text-primary-400"
+                class="me-1 inline font-medium text-primary-700 max-sm:py-3 dark:text-primary-400"
                 href={AUTHOR.url}
                 target="_blank"
                 rel="external noopener noreferrer author"

@@ -91,7 +91,7 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
     await page.getByRole( "checkbox", { name: "I have read and accept" } ).check();
     await summaryOf( page ).getByRole( "button", { name: "Create the 2 links" } ).click();
 
-    await expect( page.getByRole( "heading", { level: 1, name: "Fresh from the nest. Your links are ready" } ) ).toBeFocused();
+    await expect( page.getByRole( "heading", { level: 1, name: "Caw! Your links are ready" } ) ).toBeFocused();
     await expect( page.getByText( "The raven is on watch." ) ).toBeVisible();
     await expect( page ).toHaveURL( /\/shorten$/ );
     await expect( page.getByRole( "list", { name: "Steps" } ).getByRole( "listitem" ).nth( 2 ) )
@@ -108,7 +108,7 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
     await expect( page.getByText( "Management keys and webhook secrets are shown only once." ) ).toBeVisible();
 
     const leaveDialog = page.getByRole( "dialog", { name: "Leave without your keys?" } );
-    const title = page.getByRole( "heading", { level: 1, name: "Fresh from the nest. Your links are ready" } );
+    const title = page.getByRole( "heading", { level: 1, name: "Caw! Your links are ready" } );
 
     await page.goBack();
     await expect( leaveDialog ).toBeVisible();
@@ -165,7 +165,7 @@ test( "Hands out the created links with their rules, secrets and QR codes, then 
 
     const [ managePage ] = await Promise.all( [ page.waitForEvent( "popup" ), manageLink.click() ] );
 
-    await expect( managePage.getByRole( "heading", { level: 1, name: "Under the wing. Manage docs" } ) ).toBeVisible();
+    await expect( managePage.getByRole( "heading", { level: 1, name: "Under the raven's eye. Manage docs" } ) ).toBeVisible();
     expect( managePage.url() ).toMatch( /\/manage\?link=docs$/ );
     expect( await managePage.evaluate( () => JSON.stringify( [ { ...localStorage }, { ...sessionStorage } ] ) ) ).not.toContain( API_KEY );
     await managePage.close();
@@ -308,7 +308,7 @@ test( "Lets the reader fix and retry the refused addresses, credits Google for t
     await expect( unreachable.getByText( "The server does not answer. Check your connection, then try again." ) ).toBeVisible();
     await unreachable.getByRole( "button", { name: "Try again" } ).click();
     await expect( page.getByText( "The raven is on watch." ) ).toBeVisible();
-    await expect( page.getByRole( "heading", { level: 1, name: "Fresh from the nest. Your links are ready" } ) ).toBeVisible();
+    await expect( page.getByRole( "heading", { level: 1, name: "Caw! Your links are ready" } ) ).toBeVisible();
     await expect( page.getByText( "Failed" ) ).toBeHidden();
 
     captchaFailures = 2;

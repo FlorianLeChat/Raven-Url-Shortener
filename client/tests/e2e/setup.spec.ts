@@ -49,7 +49,7 @@ test( "Sends a fresh instance to its setup, which refuses a wrong token at once 
 
     await page.goto( "/shorten" );
     await expect( page ).toHaveURL( /\/setup$/ );
-    await expect( page.getByRole( "heading", { level: 1, name: "A new nest. Set up the instance" } ) ).toBeVisible();
+    await expect( page.getByRole( "heading", { level: 1, name: "A raven moves in. Set up the instance" } ) ).toBeVisible();
     await expect( page.getByText( "php bin/console app:setup-token" ).first() ).toBeVisible();
     await expect( page.getByRole( "button", { name: "Copy the Docker command" } ) ).toBeVisible();
 
@@ -144,7 +144,7 @@ test( "Holds the setup page while the API cannot be reached, then says an instan
 
     isReachable = true;
     await page.getByRole( "button", { name: "Try again" } ).click();
-    await expect( page.getByRole( "heading", { level: 1, name: "The nest is built. This instance is already set up" } ) ).toBeVisible();
+    await expect( page.getByRole( "heading", { level: 1, name: "The raven is already here. This instance is already set up" } ) ).toBeVisible();
     await expect( page.getByText( "php bin/console app:access-key create Alice --capability=admin" ) ).toBeVisible();
     await expect( page ).toHaveURL( /\/setup$/ );
     await expect( page.getByRole( "textbox", { name: "Setup token" } ) ).toHaveCount( 0 );

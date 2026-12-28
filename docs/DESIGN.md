@@ -498,11 +498,11 @@ State colours, each tied to one meaning.
 Every page title opens with a keyword on its own line, as the Next.js site did with its "Thank you!". Each tone is a
 solid colour, never a gradient; at 30px and above it keeps the 3:1 of large text on white.
 - **Keyword Sunrise** (web-keyword-sunrise, web-keyword-sunrise-dark in dark mode): the way in, on the home page
-  ("Short links") and the addresses step ("Feed the raven.").
+  ("Short links") and the addresses step ("The raven is listening.").
 - **Keyword Iris** (web-keyword-iris, web-keyword-iris-dark in dark mode): what the reader chooses or reads with
-  care, on the options step, the three legal pages, the warning ("Hold on.") and password ("Locked.") screens of
-  the redirection page, and the three screens of the management page ("Back to the nest.", "The whole flock.", "In
-  hand.").
+  care, on the options step, the three legal pages, the warning ("Hold on.") and password ("The raven guards the door.") screens of
+  the redirection page, and the three screens of the management page ("Friend or crow?", "A bird's-eye view.", "Under
+  the raven's eye.").
 - **Keyword Rose** (web-keyword-rose, web-keyword-rose-dark in dark mode): the thanks that open the results step
   ("Almost." when only some links were created, a "Caw..." when none was), and the "Caw?!" of the error page and of a short link that cannot be
   followed.
@@ -947,6 +947,11 @@ Controls are `flowbite-svelte` components imported by subpath, restyled through 
   numerals). The links sit 16px apart. Both share one row from 1024px in English and from 1280px in French, and stack
   under it; "Links you trust" may stack them again. Under 640px the links take two columns of 44px targets; from 640px
   they are 24px tall.
+- **Way back:** a legal document or the help page opened in the middle of a task starts with a link back to it, above
+  the title (`WayBackLink.svelte`): a 16px back arrow and 14px primary text in medium weight, 6px apart, 12px over the
+  title, 44px tall on a phone and 24px from 640px. It names the task: "Back to creating your links", "Back to your new links",
+  "Back to link management" or "Back to the short link". Going from one of these pages to another keeps it. It does not
+  show when nothing waits: a page opened directly or from the home page, an empty shortener, a management page without a session.
 - **Legal document list:** from 1024px, the three documents as 14px links (6px 10px, 6px corners), the current one on a
   zinc-100 fill (zinc-800 dark) in medium weight and ink, with `aria-current="page"`.
 
@@ -1152,8 +1157,8 @@ asked the question, the next row or the title of the card.
   dates, a 12px muted line of the origins the key declares, in mono, when it has some, then the
   capabilities as a list of square gray badges, or a 12px muted line without any, and a 12px muted line naming the tools
   an AI assistant is limited to, when it is, or, past three, their number and a quiet "Show the tools" text button with a chevron; on the right, xs
-  alternative "Change" and "Revoke" buttons, the second in red text. The key in use and a revoked key offer no button, an expired one only "Revoke": the key in use says
-  why in a 12px muted line. "Change" opens the key fields on the row, in the same zinc-50 panel (8px corners, 14px
+  alternative "Change" and "Revoke" buttons, the second in red text. A revoked key offers no button, an expired one only "Revoke", and the key in use only "Rename": it says
+  why in a 12px muted line. "Change" opens the holder field, focused, and the key fields on the row, "Rename" the holder field alone, in the same zinc-50 panel (8px corners, 14px
   padding, 1px border), with "Cancel" and a primary "Save". "Revoke" swaps the buttons for the question in 14px
   medium ink, its consequence in muted text, "Cancel" and the alternative "Revoke the key" in red text with a trash
   icon, the
@@ -1315,11 +1320,11 @@ with reduced motion the text appears at once and the endless ending reads "Itera
 reader there, a move that replaces the page without a view transition. Until the API answers, the page holds only
 a 32px gray Flowbite spinner, 96px above and below, named "Checking the instance...". An API that cannot be reached,
 or an instance already set up, puts the dead-end notice of the error page in place of the steps: "Caw... The raven
-could not reach the API" with the glowing primary "Try again" and an alternative "Back to the home page", or "The nest
-is built. This instance is already set up" with how to replace a lost key, the glowing primary "Open the management
+could not reach the API" with the glowing primary "Try again" and an alternative "Back to the home page", or "The raven
+is already here. This instance is already set up" with how to replace a lost key, the glowing primary "Open the management
 page" and an alternative "Back to the home page". Leaving with features or settings changed and not sent opens the
 leave dialog. It is walked through as the shortener is, under the same step header (the iris keyword
-"A new nest.", an ink title, its lead and the step indicator, here "1. Token", "2. Features", "3. Settings",
+"A raven moves in.", an ink title, its lead and the step indicator, here "1. Token", "2. Features", "3. Settings",
 "4. Key"), one top-level
 card a step.
 - **Token:** a card whose first band, closed by a hairline, holds a 14px muted line and the setup command, then the same command for a server in Docker, each in a
@@ -1410,15 +1415,15 @@ on the Settings tab the address names it (`?tab=settings&section=reports`), the 
 On the Settings tab a sixth section comes first, "Features": a 14px muted line, then one switch a row, each applied at
 once with "Saved." or the refusal under its line. The footer says "No changes to save." while "Save the settings" is
 disabled.
-A sensitive row starts with its security level (`PresetPicker.svelte`): "Relaxed", "Normal" and "Hardened" in the
+A sensitive row of "Protection" starts with its security level (`PresetPicker.svelte`): "Relaxed", "Normal" and "Hardened" in the
 segmented control of the statistics period (`SegmentedChoice.svelte`), full width under 640px. A level fills the fields
 below; once one differs from every level, none is chosen and a 14px muted "Custom values" sits beside the control. Those fields stay folded
-under the control (`FoldedValues.svelte`), except the two of "Link webhooks and brokers" and the ones of Google Safe Browsing: an xs alternative "Show the values" with a chevron opens them. In "Protection", "Restore the
+under the control (`FoldedValues.svelte`), except the ones of Google Safe Browsing: an xs alternative "Show the values" with a chevron opens them. "Restore the
 defaults" sits at the end of the folded values, and a row that is only a switch has none. They start
 open on custom values, open by themselves when one of them gets an amber warning, and show without the button during a search or once the API refused one of them. While
 limits are to be checked, the footer of the card starts with their number in amber ("Limits to check: 1.") and an xs alternative "Show the first one", which leads to its field; it never blocks the save. The
 "Security level" row, first under "Protection", sets them all at once, over a 14px muted line on
-the chosen level. With no level chosen, a muted line names the rows away from "Normal" with their level ("Differs from Normal: Report thresholds (Hardened), Rate limits (off).").
+the chosen level. It also fills "Link endings", "Link webhooks and brokers", "Management keys" and "Report thresholds", which show their fields without a level of their own. With no level chosen, a muted line names the rows away from "Normal" with their level ("Differs from Normal: Report thresholds (Hardened), Rate limits (off).").
 Under 640px its index comes above it: the "Find a setting" search, then a select with its "Section" label on its left, that sticks under the header while the
 rows scroll. Its entries say "(to fix)" for a section holding a refused field and "(changed)" for one holding a change. Otherwise it sits beside it (13rem, sticky, once the form is 48rem wide) or above it: a "Find a setting" search, then the
 sections as 14px links with 8px corners, on several lines when the row is too narrow, the open one in medium ink on zinc-100 (zinc-800 in dark mode), one
@@ -1430,7 +1435,7 @@ that rarely goes with the encryption chosen says so in its helper. On the Settin
 address and an alternative "Send the test" button with a mail icon, disabled until the settings are saved, its helper
 telling the outcome, and "Link endings" with a mono "Ending to release" field and an alternative "Release" button, which asks once more in place, then applies
 at once as its helper says. There too, a row away from the defaults of a new instance ends with a quiet xs button without a border (`QUIET_BUTTON`),
-"Restore the defaults" with a refresh icon ("Clear these fields" with a close icon for the legal notice, whose defaults are empty), and the band of its section holds an xs alternative "Restore this section" on the right, left
+"Restore the defaults" with a refresh icon ("Clear these fields" with a close icon for the legal notice, whose defaults are empty), and the band of its section holds an xs alternative "Restore this section" on the right ("Restore" under 640px, so it stays beside the title), left
 out during a search; both go once nothing is left to restore. A refusal without a field shows in the footer, in red with an error icon.
 
 #### Advanced Disclosure

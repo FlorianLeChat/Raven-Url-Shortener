@@ -33,7 +33,7 @@ test( "Switches the language in place, keeps the chosen theme and language after
     await expect( page.getByRole( "button", { name: "English", exact: true } ) ).toHaveAttribute( "aria-current", "true" );
     await french.click();
     await expect( html ).toHaveAttribute( "lang", "fr" );
-    await expect( page.getByRole( "heading", { level: 1, name: "Nourrissez le corbeau. Raccourcir des liens" } ) ).toBeVisible();
+    await expect( page.getByRole( "heading", { level: 1, name: "Le corbeau vous écoute. Raccourcir des liens" } ) ).toBeVisible();
     await expect( page.getByLabel( "Adresse 1", { exact: true } ) ).toHaveValue( "https://www.example.org/guide" );
     await expect( page.getByRole( "button", { name: "Langue : Français" } ) ).toBeVisible();
     await expect( html ).toHaveClass( DARK_CLASS );

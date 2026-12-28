@@ -128,10 +128,12 @@ final class McpInstanceTools
             new McpTool(
                 AssistantTool::UpdateAccessKey,
                 'Update an access key',
-                'Change what an access key allows, or when it expires. An argument left out keeps its value. An'
-                    . ' administrator key and an expired key are refused.',
+                'Change the name of an access key, what it allows, or when it expires. An argument left out keeps'
+                    . ' its value. An administrator key and an expired key are refused.',
                 UpdateAccessKeyAction::class,
-                $id + self::describeRights(),
+                $id
+                    + ['name' => ['type' => 'string', 'description' => 'New name telling who uses the key.']]
+                    + self::describeRights(),
                 ['id'],
                 McpHints::writing(isDestructive: true, isIdempotent: true)
             ),

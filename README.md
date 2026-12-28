@@ -115,4 +115,4 @@ sequenceDiagram
 > [!TIP]
 > See the [SETUP.md](SETUP.md) file for setup instructions.
 
-![image](.gitlab/images/raven-url-shortener.png)
+![Animated preview](.gitlab/images/preview.webp)
