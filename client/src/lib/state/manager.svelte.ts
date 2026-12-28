@@ -59,11 +59,11 @@ const SECTION_PREFIX = "settings-";
  * API key the API issued during the session, with what it was issued for: a rotation replaces the key of every link
  * that shares it, a detachment gives the link a key of its own, and the administrator creates access keys. A `webhook`
  * is no key but the secret that signs the requests of a new webhook, shown once in the same way. `name` is the slug of
- * the link, or the holder of an access key.
+ * the link, or the holder of an access key, whose `id` is kept so a new name follows.
  *
  * @author Claude
  */
-export type IssuedKey = { kind: "rotated" | "detached" | "access" | "webhook"; name: string; key: string };
+export type IssuedKey = { kind: "rotated" | "detached" | "access" | "webhook"; name: string; key: string; id?: string };
 
 /**
  * Pages in view of the reports and of the trust requests waiting for a review.
@@ -400,9 +400,20 @@ class Manager
      * @param accessKey Key answered by the API.
      * @author Claude
      */
-    addAccessKey( { name, key }: AccessKey )
+    addAccessKey( { id, name, key }: AccessKey )
     {
-        this.issuedKeys = [ ...this.issuedKeys, { kind: "access", name, key: key ?? "" } ];
+        this.issuedKeys = [ ...this.issuedKeys, { kind: "access", name, key: key ?? "", id } ];
+    }
+
+    /**
+     * Follows the new name of an access key whose value is still in view.
+     *
+     * @param accessKey Key answered by the API.
+     * @author Claude
+     */
+    renameAccessKey( { id, name }: AccessKey )
+    {
+        this.issuedKeys = this.issuedKeys.map( ( issued ) => ( issued.id === id ? { ...issued, name } : issued ) );
     }
 
     /**

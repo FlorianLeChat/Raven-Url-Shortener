@@ -965,10 +965,12 @@ final class HandleMcpMessageActionTest extends WebTestCase
             'name' => 'Script',
             'capabilities' => ['captcha_bypass']
         ], self::ADMIN_HEADERS)['structuredContent'];
-        self::assertFalse($this->call('update_access_key', [
+        $renamed = $this->call('update_access_key', [
             'id' => $key['id'],
+            'name' => 'Renamed script',
             'capabilities' => ['rate_limit_bypass']
-        ], self::ADMIN_HEADERS)['isError']);
+        ], self::ADMIN_HEADERS)['structuredContent'];
+        self::assertSame('Renamed script', $renamed['name']);
 
         $escalations = [
             'create_access_key' => ['name' => 'Script', 'capabilities' => ['captcha_bypass', 'admin']],

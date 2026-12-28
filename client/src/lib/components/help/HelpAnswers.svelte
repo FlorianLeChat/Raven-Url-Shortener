@@ -6,8 +6,8 @@
      * the reader chose, then what the assistant needs besides. The durations and the contact address, beside the questions on a wide screen, are those of the
      * instance, read once the page is mounted. A search above the questions keeps those that hold every word typed, and
      * unfolds them when they are few; the search of a browser would miss a folded answer or a word typed without its
-     * accents. A search without result leads back to every question. Each answer follows the rules of the API: change
-     * it when they change.
+     * accents. A search without result leads back to every question. A reader who left a task finds a
+     * link back to it above the title. Each answer follows the rules of the API: change it when they change.
      *
      * @author Claude
      */
@@ -34,6 +34,7 @@
     import NewTabMark from "#lib/components/ui/NewTabMark.svelte";
     import LegalFact from "#lib/components/legal/LegalFact.svelte";
     import CommandLine from "#lib/components/ui/CommandLine.svelte";
+    import WayBackLink from "#lib/components/ui/WayBackLink.svelte";
     import { ADMIN_HELP_ID, TRUSTED_LINKS_ID } from "#lib/config/legal.js";
     import LegalUnavailable from "#lib/components/legal/LegalUnavailable.svelte";
     import { ADMIN_KEY_COMMAND, SETUP_GUIDE_URL } from "#lib/config/settings.js";
@@ -262,6 +263,8 @@
 </script>
 
 <article>
+    <WayBackLink />
+
     <PageTitle keyword={m.help_keyword()} tone="iris" title={m.help_title()} />
 
     <P class="mt-1.5 max-w-reading text-zinc-600 dark:text-zinc-400">{m.help_lead()}</P>

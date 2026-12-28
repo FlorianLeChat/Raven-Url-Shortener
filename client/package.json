@@ -68,7 +68,8 @@
         "prepare": "svelte-kit sync || echo ''",
         "commitlint": "commitlint --edit",
         "lint-staged": "lint-staged",
-        "check-spell": "cspell locales/** --show-context --show-suggestions"
+        "check-spell": "cspell locales/** --show-context --show-suggestions",
+        "record-preview": "playwright test --config playwright.preview.config.ts"
     },
     "browserslist": [
         "defaults"

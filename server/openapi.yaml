@@ -4555,12 +4555,13 @@ paths:
             operationId: updateAccessKey
             summary: 'Change an access key'
             description: >-
-                Change the capabilities, the browser origins or the expiration date of an access key, keeping its
-                value. Each field left out keeps its value, and an empty `expiresAt` makes the key never expire.
+                Change the name, the capabilities, the browser origins, the assistant tools or the expiration date of an
+                access key, keeping its value. Each field left out keeps its value, and an empty `expiresAt` makes the key
+                never expire.
                 A revoked or expired key can no longer be changed: create a new one.
-                Granting `admin` makes the key an administrator API key. Administrators only. The request cannot
-                change the key it is sent with: another administrator key does, so no administrator locks
-                themselves out.
+                Granting `admin` makes the key an administrator API key. Administrators only. The key the request is sent
+                with only takes a new `name`, sent alone: another administrator key changes the rest, so no administrator
+                locks themselves out.
             security:
                 -   AdminApiKeyAuth: []
             x-codeSamples:
@@ -4571,7 +4572,7 @@ paths:
                             https://api.url.florian-dev.fr/v1/access-key/01a2239e-23a4-771b-b71b-c2981e342853 \
                             -H "Authorization: Bearer <administrator API key>" \
                             -H "Content-Type: application/json" \
-                            -d '{"capabilities": ["captcha_bypass", "trusted_links"]}'
+                            -d '{"name": "Partner integration", "capabilities": ["captcha_bypass", "trusted_links"]}'
             requestBody:
                 required: true
                 content:
@@ -4579,6 +4580,8 @@ paths:
                         schema:
                             type: object
                             properties:
+                                name:
+                                    $ref: '#/components/schemas/AccessKeyName'
                                 capabilities:
                                     $ref: '#/components/schemas/AccessKeyCapabilities'
                                 allowedOrigins:
@@ -9151,7 +9154,7 @@ components:
                     type: boolean
                     title: 'Whether the request is sent with this access key'
                     description: >-
-                        The API refuses to change or revoke the key a request sends, so an administrator never
+                        The API only lets a request rename the key it sends, so an administrator never
                         locks themselves out.
         AccessKeyName:
             type: string

@@ -135,6 +135,7 @@ test( "Opens each legal document from the footer, under a header that stays in v
         await expect( page.getByRole( "heading", { level: 1, name: title } ) ).toBeVisible();
         await expect( page ).toHaveTitle( `${ title } · Raven Url Shortener` );
         await expect( link ).toHaveAttribute( "aria-current", "page" );
+        await expect( page.getByRole( "main" ).getByRole( "link", { name: /^Back to/ } ) ).toHaveCount( 0 );
     }
 
     await expect( page.getByText( "it may load Umami, an open-source audience measurement tool" ) ).toBeVisible();

@@ -14,11 +14,9 @@
     import * as m from "#lib/locales/messages.js";
     import AccessKeyRow from "./AccessKeyRow.svelte";
     import Badge from "flowbite-svelte/Badge.svelte";
-    import Input from "flowbite-svelte/Input.svelte";
-    import Label from "flowbite-svelte/Label.svelte";
+    import KeyNameField from "./KeyNameField.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
-    import Helper from "flowbite-svelte/Helper.svelte";
     import Heading from "flowbite-svelte/Heading.svelte";
     import Spinner from "flowbite-svelte/Spinner.svelte";
     import { NEUTRAL_BADGE } from "#lib/config/badges.js";
@@ -32,19 +30,17 @@
 
     const titleId = $props.id();
     const newId = `${ titleId }-new`;
-    const nameId = `${ titleId }-name`;
 
     let keys = $state<AccessKey[] | null>( null );
     let mcp = $state.raw<McpSettings | null>( null );
     let loadError = $state<string | null>( null );
     let isCreating = $state( false );
-    let isNameMissing = $state( false );
     let name = $state( "" );
     let input = $state<AccessKeyInput>( { capabilities: [], expiresAt: "", assistantTools: null } );
     let fields = $state<ReturnType<typeof KeyEditorFields>>();
     let running = $state( false );
     let createError = $state<string | null>( null );
-    let nameField = $state<HTMLInputElement | undefined>( undefined );
+    let nameField = $state<ReturnType<typeof KeyNameField>>();
 
     /**
      * Reads the access keys, the ones in use before the revoked and expired ones, or says why it could not.
@@ -93,7 +89,6 @@
     const openForm = async (): Promise<void> =>
     {
         name = "";
-        isNameMissing = false;
         input = { capabilities: [], expiresAt: "", assistantTools: null };
         createError = null;
         isCreating = true;
@@ -112,15 +107,7 @@
     {
         event.preventDefault();
 
-        if ( name.trim() === "" )
-        {
-            isNameMissing = true;
-            nameField?.focus();
-
-            return;
-        }
-
-        if ( fields?.refusesTools() )
+        if ( nameField?.refusesName() || fields?.refusesTools() )
         {
             return;
         }
@@ -157,13 +144,14 @@
     };
 
     /**
-     * Puts the answer of the API in place of the key it changed.
+     * Puts the answer of the API in place of the key it changed, its value still in view included when it was renamed.
      *
      * @param changed Key as the API returned it.
      * @author Claude
      */
     const replace = ( changed: AccessKey ): void =>
     {
+        manager.renameAccessKey( changed );
         keys = ( keys ?? [] ).map( ( accessKey ) => ( accessKey.id === changed.id ? { ...changed, current: accessKey.current } : accessKey ) );
     };
 </script>
@@ -199,26 +187,7 @@
 
     {#if isCreating}
         <form class="grid gap-4 border-b border-zinc-200 bg-zinc-50 px-4 py-4 dark:border-zinc-800 dark:bg-zinc-950/60" onsubmit={create}>
-            <div class="grid max-w-md gap-1.5">
-                <Label for={nameId}>{m.keys_name()}</Label>
-
-                <Input
-                    id={nameId}
-                    color={isNameMissing ? "red" : "default"}
-                    bind:value={name}
-                    bind:elementRef={nameField}
-                    oninput={() => ( isNameMissing = false )}
-                    disabled={running}
-                    autocomplete="off"
-                    maxlength={100}
-                    aria-invalid={isNameMissing}
-                    aria-describedby={`${ nameId }-help`}
-                />
-
-                <Helper class="text-red-700 empty:absolute dark:text-red-400" id={`${ nameId }-help`} role="status">
-                    {isNameMissing ? m.keys_name_missing() : ""}
-                </Helper>
-            </div>
+            <KeyNameField bind:this={nameField} bind:name disabled={running} />
 
             <KeyEditorFields bind:this={fields} bind:input {mcp} disabled={running} />
 

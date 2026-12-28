@@ -11,7 +11,8 @@
      * once: WebKit closes the tab when a view transition starts from one. A redirect swaps at once too (see
      * redirectTo()). Every page reads the instance once mounted (see `access`): its version, its anti-robot check and
      * the analytics the administrator turned on, which load on every page but the management and setup ones.
-     * An instance not set up yet sends its main pages to its setup page (see SetupGuard).
+     * An instance not set up yet sends its main pages to its setup page (see SetupGuard). A navigation to a legal
+     * document or to the help page remembers the task left, which these pages lead back to (see `wayBack`).
      *
      * A reader may connect the site to their own server, named by a strip under the header (see ServerBanner). A
      * navigation between two pages that talk to different servers, such as leaving a short link held elsewhere, loads
@@ -31,6 +32,7 @@
     import { access } from "#lib/state/access.svelte.js";
     import { locale } from "#lib/state/locale.svelte.js";
     import { isRedirecting } from "#lib/utils/redirect.js";
+    import { wayBack } from "#lib/state/way-back.svelte.js";
     import { runViewTransition } from "#lib/utils/motion.js";
     import { server } from "#lib/state/api-server.svelte.js";
     import { getTextDirection } from "#lib/locales/runtime.js";
@@ -75,6 +77,8 @@
         const destination = navigation.to?.url.pathname;
         const staysOnPage = destination === undefined || destination === navigation.from?.url.pathname;
         const leavesErrorPage = page.error !== null;
+
+        wayBack.follow( navigation );
 
         if ( staysOnPage || leavesErrorPage || isRedirecting() )
         {

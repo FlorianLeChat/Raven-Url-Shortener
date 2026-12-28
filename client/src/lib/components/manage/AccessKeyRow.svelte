@@ -3,8 +3,8 @@
      * One access key of the Keys tab: its name, its state, its capabilities, its dates, the origins it declares and
      * the tools it is limited to, a long list folded behind their number, with the buttons that change or revoke it. Changing opens its fields on the row itself;
      * revoking asks once more on the row, as deleting a link does, and moves the focus to the question. The key the
-     * administrator is signed in with is marked "This session" and offers neither: the API refuses to change it, and
-     * another administrator key does. A revoked key offers nothing either, and an expired one can only be revoked. The outcome of an action shows on the row,
+     * administrator is signed in with is marked "This session" and can only be renamed: the API refuses any other change,
+     * and another administrator key does it. A revoked key offers nothing either, and an expired one can only be revoked. The outcome of an action shows on the row,
      * in a region that stays mounted so screen readers announce it.
      *
      * @author Claude
@@ -13,6 +13,7 @@
     import P from "flowbite-svelte/P.svelte";
     import * as m from "#lib/locales/messages.js";
     import Badge from "flowbite-svelte/Badge.svelte";
+    import KeyNameField from "./KeyNameField.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import Button from "flowbite-svelte/Button.svelte";
     import ConfirmButton from "./ConfirmButton.svelte";
@@ -46,16 +47,19 @@
 
     let mode = $state<"view" | "edit" | "confirm">( "view" );
     let input = $state<AccessKeyInput>( { capabilities: [], expiresAt: "", assistantTools: null } );
+    let name = $state( "" );
+    let nameField = $state<ReturnType<typeof KeyNameField>>();
     let fields = $state<ReturnType<typeof KeyEditorFields>>();
     let running = $state( false );
     let isListing = $state( false );
-    let editor = $state<HTMLElement | null>( null );
     let confirmation = $state<HTMLElement | null>( null );
     let outcome = $state<{ text: string; failed: boolean } | null>( null );
 
     const toolNames = $derived( accessKey.assistantTools.map( toolLabel ).join( ", " ) );
     const isRevoked = $derived( accessKey.revokedAt !== null );
-    const isRevocable = $derived( !accessKey.current && !isRevoked );
+    const editLabel = $derived( accessKey.current
+        ? m.keys_rename_label( { name: accessKey.name } )
+        : m.keys_edit_label( { name: accessKey.name } ) );
 
     /**
      * Tells on the row why the API refused an action, in its own words.
@@ -69,13 +73,14 @@
     };
 
     /**
-     * Opens the capabilities, the tools and the expiration day of the key on the row, filled with their current values,
-     * and moves the focus to the first of them.
+     * Opens the name, the capabilities, the tools and the expiration day of the key on the row, filled with their
+     * current values, and moves the focus to the first of them. The key of the session shows its name alone.
      *
      * @author Claude
      */
     const edit = async (): Promise<void> =>
     {
+        name = accessKey.name;
         input = {
             capabilities: [ ...accessKey.capabilities ],
             expiresAt: accessKey.expiresAt?.date.slice( 0, 10 ) ?? "",
@@ -84,11 +89,11 @@
         outcome = null;
         mode = "edit";
         await tick();
-        editor?.querySelector( "input" )?.focus();
+        nameField?.focus();
     };
 
     /**
-     * Saves the capabilities, the tools and the expiration day of the key, or asks for a tool when its limit holds none.
+     * Saves the fields of the key, or asks for a name when it is empty, or for a tool when its limit holds none.
      *
      * @param event Submission of the form.
      * @author Claude
@@ -97,14 +102,14 @@
     {
         event.preventDefault();
 
-        if ( fields?.refusesTools() )
+        if ( nameField?.refusesName() || fields?.refusesTools() )
         {
             return;
         }
 
         running = true;
 
-        const result = await updateAccessKey( manager.key, accessKey.id, input );
+        const result = await updateAccessKey( manager.key, accessKey.id, name.trim(), accessKey.current ? null : input );
 
         running = false;
 
@@ -301,7 +306,7 @@
                     onclick={() => void revoke()}
                 />
             </div>
-        {:else if isRevocable && mode === "view"}
+        {:else if !isRevoked && mode === "view"}
             <div class="flex flex-wrap items-center gap-1.5">
                 {#if accessKey.active}
                     <Button
@@ -309,23 +314,25 @@
                         class="min-h-11 sm:min-h-0"
                         size="xs"
                         color="alternative"
-                        aria-label={m.keys_edit_label( { name: accessKey.name } )}
+                        aria-label={editLabel}
                         onclick={edit}
                     >
-                        {m.keys_edit()}
+                        {accessKey.current ? m.keys_rename() : m.keys_edit()}
                     </Button>
                 {/if}
 
-                <Button
-                    id={revokeId}
-                    class={[ "min-h-11 sm:min-h-0", DANGER_BUTTON ]}
-                    size="xs"
-                    color="alternative"
-                    aria-label={m.keys_revoke_label( { name: accessKey.name } )}
-                    onclick={askRevoke}
-                >
-                    {m.keys_revoke()}
-                </Button>
+                {#if !accessKey.current}
+                    <Button
+                        id={revokeId}
+                        class={[ "min-h-11 sm:min-h-0", DANGER_BUTTON ]}
+                        size="xs"
+                        color="alternative"
+                        aria-label={m.keys_revoke_label( { name: accessKey.name } )}
+                        onclick={askRevoke}
+                    >
+                        {m.keys_revoke()}
+                    </Button>
+                {/if}
             </div>
         {/if}
     </div>
@@ -333,11 +340,14 @@
     {#if mode === "edit"}
         <form
             class="grid gap-4 rounded-lg border border-zinc-200 bg-zinc-50 p-3.5 dark:border-zinc-800 dark:bg-zinc-950/60"
-            aria-label={m.keys_edit_label( { name: accessKey.name } )}
-            bind:this={editor}
+            aria-label={editLabel}
             onsubmit={save}
         >
-            <KeyEditorFields bind:this={fields} bind:input {mcp} disabled={running} />
+            <KeyNameField bind:this={nameField} bind:name disabled={running} />
+
+            {#if !accessKey.current}
+                <KeyEditorFields bind:this={fields} bind:input {mcp} disabled={running} />
+            {/if}
 
             <div class="flex flex-wrap justify-end gap-2">
                 <Button

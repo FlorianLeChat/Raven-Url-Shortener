@@ -399,6 +399,12 @@ class Shortener
     /** Whether the reader pressed the create button too early, which reveals the options left empty too. */
     pressedEarly = $state( false );
 
+    /**
+     * Whether the first step asks for the acceptance of the legal documents, once the reader wanted to create the links
+     * from there. It outlives the step, so the box is still there when they come back from reading the documents.
+     */
+    asksConsent = $state( false );
+
     /** Text of the field above the list, which keeps the addresses the list had no room for, for the next submission. */
     draft = $state( "" );
 
@@ -835,6 +841,7 @@ class Shortener
         this.#sharedKey = null;
         this.pendingLeave = null;
         this.attempted = false;
+        this.asksConsent = false;
         this.pressedEarly = false;
         this.options = new LinkOptions();
         this.step = "addresses";

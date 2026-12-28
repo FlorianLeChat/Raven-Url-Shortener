@@ -355,6 +355,15 @@ test( "Creates the links without the options step, once the legal documents are 
     await expect( consent ).toBeFocused();
     await expect( page.getByText( "Accept the legal documents." ) ).toBeVisible();
     expect( bodies ).toHaveLength( 0 );
+
+    const wayBack = page.getByRole( "link", { name: "Back to creating your links" } );
+
+    await page.getByRole( "main" ).getByRole( "link", { name: "Privacy" } ).click();
+    await expect( wayBack ).toBeVisible();
+    await page.getByRole( "contentinfo" ).getByRole( "link", { name: "Terms", exact: true } ).click();
+    await expect( page.getByRole( "heading", { level: 1, name: "Terms of use" } ) ).toBeVisible();
+    await wayBack.click();
+    await expect( page.getByLabel( "Address 1", { exact: true } ) ).toHaveValue( "https://www.example.org/guide" );
     await consent.check();
     await createNow.click();
 

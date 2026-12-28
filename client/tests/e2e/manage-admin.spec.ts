@@ -83,7 +83,7 @@ const signIn = async ( page: Page ): Promise<void> =>
     await page.getByText( "I run this instance" ).click();
     await page.getByRole( "textbox", { name: "Administrator key" } ).fill( ADMIN_KEY );
     await page.getByRole( "button", { name: "Open the links" } ).click();
-    await expect( page.getByRole( "heading", { level: 1, name: "The whole flock. Manage the instance" } ) ).toBeFocused();
+    await expect( page.getByRole( "heading", { level: 1, name: "A bird's-eye view. Manage the instance" } ) ).toBeFocused();
 };
 
 /**
@@ -656,7 +656,13 @@ test( "Restores the defaults of a row, of a section and of the whole instance, e
     await delay.fill( "7" );
     await openSettings( page, "Mail and notifications" );
     await expect( page.getByRole( "button", { name: "Restore the defaults: Mail server" } ) ).toBeVisible();
-    await page.getByRole( "button", { name: "Restore this section: Mail and notifications" } ).click();
+
+    const restoreMail = page.getByRole( "button", { name: "Restore this section: Mail and notifications" } );
+    const band = await page.getByRole( "heading", { level: 3, name: "Mail and notifications" } ).boundingBox();
+    const restoreBox = await restoreMail.boundingBox();
+
+    expect( restoreBox?.y ).toBeLessThan( ( band?.y ?? 0 ) + ( band?.height ?? 0 ) );
+    await restoreMail.click();
     await expect( page.getByText( "Defaults restored. Saving will also delete saved keys or passwords." ) ).toBeVisible();
     await expect( page.getByRole( "checkbox", { name: "Mail server" } ) ).not.toBeChecked();
     await openSettings( page, "Site" );
@@ -824,7 +830,11 @@ test( "Sets the sensitive settings to a security level, one group or all at once
     await expect( page.getByRole( "checkbox", { name: "Rate limits" } ) ).toBeChecked();
     await expect( page.getByText( "Custom values" ) ).toHaveCount( 0 );
     await openSettings( page, "Links and keys" );
-    await expect( page.getByRole( "group", { name: "Security level: Management keys" } ).getByRole( "radio", { name: "Hardened" } ) ).toBeChecked();
+    await expect( page.getByRole( "group", { name: /^Security level: / } ) ).toHaveCount( 0 );
+    await expect( page.getByRole( "spinbutton", { name: "Validity, in months" } ) ).toHaveValue( "1" );
+    await openSettings( page, "Reports" );
+    await expect( page.getByRole( "group", { name: /^Security level: / } ) ).toHaveCount( 0 );
+    await expect( page.getByRole( "spinbutton", { name: "Pending reports that close a link" } ) ).toHaveValue( "2" );
     await openSettings( page, "Protection" );
     expect( bodies ).toEqual( [] );
 
@@ -928,7 +938,7 @@ test( "Keeps the name of the link above its tabs, fills its dates with the prese
     await signIn( page );
     await page.getByRole( "button", { name: "Manage docs" } ).click();
 
-    const name = page.getByRole( "heading", { level: 1, name: "Under the wing. Manage docs" } );
+    const name = page.getByRole( "heading", { level: 1, name: "Under the raven's eye. Manage docs" } );
 
     await expect( page.getByRole( "img", { name: /^QR code for / } ) ).toBeVisible();
     await expect( page.getByText( "Not available" ) ).toBeVisible();
@@ -1041,8 +1051,6 @@ test( "Saves the rules of the links with every group, and releases a slug at onc
     await page.getByRole( "spinbutton", { name: "Passwords checked a minute" } ).fill( "50" );
 
     await openSettings( page, "Links and keys" );
-    await page.getByRole( "button", { name: "Show the values: Link endings" } ).click();
-    await page.getByRole( "button", { name: "Show the values: Management keys" } ).click();
     await page.getByRole( "spinbutton", { name: "Shortest chosen ending" } ).fill( "3" );
     await page.getByRole( "spinbutton", { name: "Validity, in months" } ).fill( "6" );
     await page.getByRole( "spinbutton", { name: "Days kept" } ).fill( "90" );
@@ -1051,7 +1059,6 @@ test( "Saves the rules of the links with every group, and releases a slug at onc
     await page.getByRole( "spinbutton", { name: "Longest time before expiry, in days" } ).fill( "60" );
 
     await openSettings( page, "Reports" );
-    await page.getByRole( "button", { name: "Show the values: Report thresholds" } ).click();
     await page.getByRole( "spinbutton", { name: "Pending reports on a trusted link" } ).fill( "4" );
     await page.getByRole( "checkbox", { name: "Freeze a reported link for its creator" } ).uncheck();
     await page.getByRole( "spinbutton", { name: "Days a reviewed report is kept" } ).fill( "100" );
@@ -1127,7 +1134,6 @@ test( "Leaves the logs to the administrator, until the GDPR locks the settings a
     await signIn( page );
     await page.getByRole( "tab", { name: "Settings" } ).click();
     await openSettings( page, "Reports" );
-    await page.getByRole( "button", { name: "Show the values: Report thresholds" } ).click();
 
     const reportDays = page.getByRole( "spinbutton", { name: "Days a reviewed report is kept" } );
 

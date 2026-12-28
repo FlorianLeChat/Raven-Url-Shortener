@@ -7,7 +7,8 @@
      * `"page"` and fills it with the primary colour, and its links are not text links, which the Flowbite `A` would
      * style and underline. The list is named for view transitions: between two legal pages it stays in place while the
      * text changes beside it, and only the highlight of the current document crossfades. The facts about who runs the
-     * site are read once the page is mounted, since the prerendered page cannot know them (see LegalFact).
+     * site are read once the page is mounted, since the prerendered page cannot know them (see LegalFact). A reader
+     * who left a task to read the document finds a link back to it above the title.
      *
      * @author Claude
      */
@@ -20,6 +21,7 @@
     import PageTitle from "#lib/components/ui/PageTitle.svelte";
     import { siteLegal } from "#lib/state/site-legal.svelte.js";
     import PageHead from "#lib/components/layout/PageHead.svelte";
+    import WayBackLink from "#lib/components/ui/WayBackLink.svelte";
     import { LEGAL_DOCUMENTS, LEGAL_VERSION } from "#lib/config/legal.js";
 
     let {
@@ -61,6 +63,8 @@
     </nav>
 
     <article class="max-w-reading">
+        <WayBackLink />
+
         <PageTitle {keyword} tone="iris" {title} />
 
         <P class="mt-1.5 text-zinc-600 dark:text-zinc-400">{lead}</P>

@@ -50,7 +50,6 @@
     let prefix = $state( "/redirect/" );
     let skipped = $state( 0 );
     let isMissing = $state( false );
-    let asksConsent = $state( false );
 
     const hasDraft = $derived( shortener.draft.trim() !== "" );
     const isFull = $derived( shortener.remaining === 0 );
@@ -204,7 +203,7 @@
         }
         else
         {
-            asksConsent = true;
+            shortener.asksConsent = true;
             await focusAfterUpdate( CONSENT_ID );
         }
     };
@@ -338,7 +337,7 @@
     <div class="grid gap-1.5 text-sm text-zinc-600 dark:text-zinc-400">
         <span class="flex items-start gap-1.5"><Icon name="lines" class="mt-0.75 size-3.5 shrink-0" /><span class="text-pretty">{m.addresses_hint_lines()}</span></span>
 
-        {#if asksConsent && canSkipOptions}
+        {#if shortener.asksConsent && canSkipOptions}
             <div class="mt-2 text-zinc-950 dark:text-zinc-50">
                 <LegalConsent />
 

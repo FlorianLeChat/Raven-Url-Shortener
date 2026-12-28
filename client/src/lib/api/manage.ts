@@ -344,15 +344,22 @@ export const createAccessKey = ( key: string, name: string, input: AccessKeyInpu
     send( "/access-key", key, "POST", { name, ...toKeyBody( input ) } );
 
 /**
- * Changes the capabilities, the expiration date and the tools of an access key through `PATCH /v1/access-key/{id}`.
+ * Changes the name of an access key, and its capabilities, its expiration date and its tools when given, through
+ * `PATCH /v1/access-key/{id}`. The key the request sends only takes a new name.
  *
  * @param key Administrator API key.
  * @param id Identifier of the access key.
- * @param input New capabilities, expiration date and tools.
+ * @param name New name of the access key.
+ * @param input New capabilities, expiration date and tools, or `null` to keep them.
  * @author Claude
  */
-export const updateAccessKey = ( key: string, id: string, input: AccessKeyInput ): Promise<ManageResult<AccessKey>> =>
-    send( `/access-key/${ encodeURIComponent( id ) }`, key, "PATCH", toKeyBody( input ) );
+export const updateAccessKey = (
+    key: string,
+    id: string,
+    name: string,
+    input: AccessKeyInput | null
+): Promise<ManageResult<AccessKey>> =>
+    send( `/access-key/${ encodeURIComponent( id ) }`, key, "PATCH", { name, ...( input === null ? {} : toKeyBody( input ) ) } );
 
 /**
  * Revokes an access key through `DELETE /v1/access-key/{id}`.
