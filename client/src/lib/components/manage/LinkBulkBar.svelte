@@ -226,7 +226,7 @@
             ]}
         />
     {:else if !running && asked}
-        {@const action = asked}
+        {const action = $derived( asked );}
         <div
             class="flex flex-wrap items-center gap-2 sm:ms-auto"
             role="group"
@@ -269,7 +269,7 @@
             </P>
 
             {#if outcome.undoable.length > 0}
-                {@const disabled = outcome.undoable}
+                {const disabled = $derived( outcome.undoable );}
                 <Button class="mt-1.5 min-h-11 gap-1.5 sm:min-h-0" size="xs" color="alternative" onclick={() => void run( "enable", disabled )}>
                     <Icon name="refresh" class="size-3.5" />
                     {m.manage_bulk_enable_again()}

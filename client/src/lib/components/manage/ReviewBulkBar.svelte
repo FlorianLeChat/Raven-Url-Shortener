@@ -172,8 +172,8 @@
             <P class="w-full text-sm text-zinc-600 dark:text-zinc-400">{m.manage_reviews_bulk_outdated()}</P>
         {/if}
     {:else if !running && asked}
-        {@const decision = asked}
-        {@const scanNote = holdsScan ? decision.scanNote?.() : undefined}
+        {const decision = $derived( asked );}
+        {const scanNote = $derived( holdsScan ? decision.scanNote?.() : undefined );}
         <div
             class="flex flex-wrap items-center gap-2 sm:ms-auto"
             role="group"

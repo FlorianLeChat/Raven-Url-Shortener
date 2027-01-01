@@ -1,5 +1,6 @@
-import { createHash } from "node:crypto";
+import { createChallenge } from "altcha-lib";
 import { API_URL } from "./environment.js";
+import { deriveKey } from "altcha-lib/algorithms/pbkdf2";
 import { test as base, expect, type Page, type Route, type Locator } from "@playwright/test";
 
 /**
@@ -120,20 +121,29 @@ export const refuseUnsafeUrl = ( route: Route ) => route.fulfill( {
 } );
 
 /**
- * Answers `GET /v1/captcha` with an ALTCHA challenge solved at its first number, so the browser solves it at once.
+ * Answers a request to `GET /v2/captcha` with an ALTCHA challenge solved at its first counter, so the browser solves it
+ * at once.
+ *
+ * @param route Request to answer.
+ * @author Claude
+ */
+export const fulfillCaptcha = async ( route: Route ) =>
+    route.fulfill( { json: await createChallenge( {
+        cost: 1,
+        counter: 0,
+        algorithm: "PBKDF2/SHA-256",
+        deriveKey,
+        hmacSignatureSecret: "test"
+    } ) } );
+
+/**
+ * Answers the CAPTCHA challenges of the server of the site (see `fulfillCaptcha()`).
  * The suite builds the site with the check enabled: every spec that sends a form calls it first.
  *
  * @param page Page of the test.
  * @author Claude
  */
-export const serveCaptcha = ( page: Page ) =>
-    page.route( api( "/v1/captcha" ), ( route ) => route.fulfill( { json: {
-        salt: "raven",
-        algorithm: "SHA-256",
-        challenge: createHash( "sha256" ).update( "raven0" ).digest( "hex" ),
-        maxnumber: 10,
-        signature: "test"
-    } } ) );
+export const serveCaptcha = ( page: Page ) => page.route( api( "/v2/captcha" ), fulfillCaptcha );
 
 /**
  * Settings of an instance at the defaults of the server, as the administrator reads them.

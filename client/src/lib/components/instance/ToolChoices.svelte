@@ -94,7 +94,9 @@
                     </span>
 
                     {#if !group.isLocked}
-                        {@const label = group.isFull ? m.settings_mcp_untick_all() : m.settings_mcp_tick_all()}
+                        {const label = $derived(
+                            group.isFull ? m.settings_mcp_untick_all() : m.settings_mcp_tick_all()
+                        );}
                         <Button
                             class={[ "min-h-11 shrink-0 sm:min-h-8", QUIET_BUTTON ]}
                             size="xs"

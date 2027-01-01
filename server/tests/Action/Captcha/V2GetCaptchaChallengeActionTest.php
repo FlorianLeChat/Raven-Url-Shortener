@@ -7,15 +7,16 @@ namespace App\Tests\Action\Captcha;
 use App\Tests\TestHelperTrait;
 use App\Domain\Shared\SecretKey;
 use Symfony\Component\HttpFoundation\Response;
+use App\Infrastructure\Security\CaptchaVerifier;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use App\Domain\Instance\Port\InstanceSettingsRepository;
 use App\Infrastructure\Persistence\Fixture\AccessKeyFixture;
 
 /**
- * Tests of `GET /v1/captcha`, before and after the administrator turns the CAPTCHA on: the API
+ * Tests of `GET /v2/captcha`, before and after the administrator turns the CAPTCHA on: the API
  *  draws the key signing the challenges and ignores the one a body sends.
  */
-final class GetCaptchaChallengeActionTest extends WebTestCase
+final class V2GetCaptchaChallengeActionTest extends WebTestCase
 {
     use TestHelperTrait;
 
@@ -25,7 +26,7 @@ final class GetCaptchaChallengeActionTest extends WebTestCase
 
         self::loadFixtures($client->getKernel()->getProjectDir());
 
-        $client->request('GET', '/v1/captcha');
+        $client->request('GET', '/v2/captcha');
 
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
 
@@ -40,7 +41,7 @@ final class GetCaptchaChallengeActionTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertTrue(SecretKey::isWellFormed($hmacKey));
 
-        $client->request('GET', '/v1/captcha');
+        $client->request('GET', '/v2/captcha');
 
         $response = $client->getResponse();
         $content = (string) $response->getContent();
@@ -48,7 +49,7 @@ final class GetCaptchaChallengeActionTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
         self::assertJson($content);
-        self::assertStringContainsString('"algorithm":"SHA-256"', $content);
-        self::assertStringContainsString('"maxnumber":100000', $content);
+        self::assertStringContainsString('"algorithm":"PBKDF2\/SHA-256"', $content);
+        self::assertStringContainsString('"cost":' . CaptchaVerifier::CHALLENGE_COST, $content);
     }
 }

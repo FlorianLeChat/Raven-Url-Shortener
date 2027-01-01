@@ -37,7 +37,7 @@
 
     <ul class="divide-y divide-zinc-200 dark:divide-zinc-800">
         {#each FEATURES as feature ( feature.key )}
-            {@const descriptionId = `${ titleId }-${ feature.key }`}
+            {const descriptionId = $derived( `${ titleId }-${ feature.key }` );}
             <li class="flex items-start gap-4 px-5 py-4.5">
                 <div class="min-w-0 flex-1 wrap-anywhere">
                     <Heading class="font-medium text-base text-inherit dark:text-inherit" tag="h3">{feature.title()}</Heading>

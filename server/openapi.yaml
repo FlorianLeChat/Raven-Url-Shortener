@@ -100,13 +100,22 @@ info:
 
         While the CAPTCHA is on (`captcha.enabled` in `GET /v1/instance`), as on a new instance, and whether the API
         is private or public, creating and reporting a link require a solved [ALTCHA](https://altcha.org/)
-        proof-of-work challenge.
-        Get a challenge from `GET /v1/captcha` and find the `number` for which the
-        SHA-256 hash of `salt` + `number` equals `challenge` (as `altcha-lib` does). Then send the JSON object
-        `{algorithm, challenge, number, salt, signature}`, encoded in base64, in the `captcha` body field.
-        A challenge expires after 60 seconds, and each solution is accepted only once. No CAPTCHA is needed
-        when the request sends the administrator API key or an access key that grants `captcha_bypass`, or when
-        the CAPTCHA is disabled: the field is then ignored.
+        proof-of-work challenge, version 2.
+
+        Get a challenge from `GET /v2/captcha` and try the counters from 0. For each one, derive a key with PBKDF2, from
+        the `salt` and a password made of the `nonce` followed by the counter (32-bit unsigned integer, big-endian), both
+        decoded from hexadecimal. The solution is the counter whose key starts with `keyPrefix` (as `altcha-lib` 2 and the
+        other ALTCHA libraries do).
+
+        Then send the JSON object `{challenge: {parameters, signature}, solution: {counter, derivedKey}}`, encoded in
+        base64, in the `captcha` body field: `challenge` is the answer of the API, unchanged, and `derivedKey` is in
+        lowercase hexadecimal. A challenge expires after 120 seconds, and each solution is accepted only once.
+
+        No CAPTCHA is needed when the request sends the administrator API key or an access key that grants
+        `captcha_bypass`, or when the CAPTCHA is disabled: the field is then ignored.
+
+        `GET /v1/captcha`, which relied on ALTCHA v1, was deprecated on 7 April 2026 and removed on 7 October 2026: it
+        answers `410`.
 
         # AI assistants
 
@@ -668,11 +677,65 @@ paths:
         get:
             tags:
                 - Captcha
-            operationId: getCaptchaChallenge
-            summary: 'Get a CAPTCHA challenge'
+            operationId: v1GetCaptchaChallenge
+            deprecated: true
+            summary: 'Get a CAPTCHA v1 challenge'
+            description: >-
+                This endpoint relied on ALTCHA v1. It was deprecated on 7 April 2026 and removed on 7 October 2026: it
+                always answers `410`. Use `GET /v2/captcha`, whose challenges follow ALTCHA v2. A solution of ALTCHA v1 is refused.
+            security:
+                -   {}
+                -   PrivateApiKeyAuth: []
+            responses:
+                '400':
+                    $ref: '#/components/responses/UnexpectedAuthorization'
+                '403':
+                    $ref: '#/components/responses/PrivateApiForbidden'
+                '410':
+                    description: 'Endpoint removed'
+                    headers:
+                        X-RVN-Request-Id:
+                            $ref: '#/components/headers/X-RVN-Request-Id'
+                        Content-Language:
+                            $ref: '#/components/headers/Content-Language'
+                        Deprecation:
+                            description: 'Date the endpoint was deprecated, as a Unix timestamp after `@` (RFC 9745).'
+                            schema:
+                                type: string
+                            example: '@1775520000'
+                        Sunset:
+                            description: 'Date the endpoint was removed (RFC 8594).'
+                            schema:
+                                type: string
+                            example: 'Wed, 07 Oct 2026 00:00:00 GMT'
+                        Link:
+                            description: >-
+                                Endpoint that replaces this one (`successor-version`, RFC 5829) and API documentation
+                                (`deprecation`, RFC 9745), relative to the requested address.
+                            schema:
+                                type: string
+                            example: '<../v2/captcha>; rel="successor-version", <../docs>; rel="deprecation"; type="text/html"'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                code: 410
+                                message: 'This endpoint relied on ALTCHA v1 and no longer exists. Use "GET /v2/captcha".'
+                                requestId: 5f3a9c0e1b2d4f6a8c7e9b01
+                '429':
+                    $ref: '#/components/responses/TooManyRequests'
+                '500':
+                    $ref: '#/components/responses/InternalServerError'
+    /v2/captcha:
+        get:
+            tags:
+                - Captcha
+            operationId: v2GetCaptchaChallenge
+            summary: 'Get a CAPTCHA v2 challenge'
             description: >-
                 Get a new ALTCHA challenge to solve before creating or reporting a link, when the CAPTCHA is
-                enabled. The challenge expires after 60 seconds, and caches never store it. When the CAPTCHA
+                enabled. The challenge expires after 120 seconds, and caches never store it. When the CAPTCHA
                 is disabled, the endpoint answers `404`.
             security:
                 -   {}
@@ -680,7 +743,7 @@ paths:
             x-codeSamples:
                 -   lang: Shell
                     label: cURL
-                    source: 'curl https://internal.florian-dev.fr/url-api/v1/captcha'
+                    source: 'curl https://internal.florian-dev.fr/url-api/v2/captcha'
             responses:
                 '200':
                     description: 'Challenge to solve'
@@ -698,11 +761,15 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/CaptchaChallenge'
                             example:
-                                algorithm: SHA-256
-                                challenge: 43f208e0e54d56a0f93aebd4b25fa746681f46cb057cb98c748bf5521d603294
-                                maxnumber: 100000
-                                salt: '3fe7e8d3a8744a66e556dd53?expires=1795869558&'
-                                signature: 07c4e0b1475b4b1d3df2c7c9ba65c45fca15fbd6959fa44d61957b7ae3e0f265
+                                parameters:
+                                    algorithm: PBKDF2/SHA-256
+                                    cost: 5000
+                                    expiresAt: 1795869558
+                                    keyLength: 32
+                                    keyPrefix: fbd4d234725746bda8e5217058d2b3dd
+                                    nonce: d10891448442d7ded6f55ac55e32b4b1
+                                    salt: bae3f2294f5d898a8b9cda1425362ae9
+                                signature: 726910d6c4be99f11aa0d32e08ff358663afb1511afbbece9041b1d50ba0fec9
                 '403':
                     $ref: '#/components/responses/PrivateApiForbidden'
                 '404':
@@ -8184,7 +8251,7 @@ components:
             properties:
                 enabled:
                     type: boolean
-                    title: 'Whether creating and reporting a link need a solved challenge (see `GET /v1/captcha`)'
+                    title: 'Whether creating and reporting a link need a solved challenge (see `GET /v2/captcha`)'
         InstanceAnalytics:
             type: object
             title: 'Umami analytics the website loads'
@@ -9260,37 +9327,55 @@ components:
         CaptchaChallenge:
             type: object
             required:
-                - algorithm
-                - challenge
-                - maxnumber
-                - salt
+                - parameters
                 - signature
             properties:
-                algorithm:
-                    type: string
-                    enum:
-                        - SHA-256
-                    description: 'Hash algorithm of the challenge.'
-                challenge:
-                    type: string
-                    description: 'Hash to find, in hexadecimal.'
-                maxnumber:
-                    type: integer
-                    description: >-
-                        Highest number to try: 100000, and up to 500000 while many links are created on the instance. It
-                        grows by 100000 every 50 links created in the last hour.
-                salt:
-                    type: string
-                    description: 'Salt to put before the number. It contains the expiration timestamp.'
+                parameters:
+                    type: object
+                    required:
+                        - algorithm
+                        - cost
+                        - expiresAt
+                        - keyLength
+                        - keyPrefix
+                        - nonce
+                        - salt
+                    properties:
+                        algorithm:
+                            type: string
+                            enum:
+                                - PBKDF2/SHA-256
+                            description: 'Key derivation algorithm of the challenge.'
+                        cost:
+                            type: integer
+                            description: 'PBKDF2 iterations of each derived key.'
+                        expiresAt:
+                            type: integer
+                            description: 'Unix timestamp, in seconds, after which the solution is refused.'
+                        keyLength:
+                            type: integer
+                            description: 'Length of the derived key, in bytes.'
+                        keyPrefix:
+                            type: string
+                            description: >-
+                                Start of the derived key to find, in hexadecimal. The counter that gives it is between 1250
+                                and 2500. While many links are created on the instance, both bounds are multiplied by up
+                                to 5: one time more every 50 links created in the last hour.
+                        nonce:
+                            type: string
+                            description: 'Start of the password to derive, in hexadecimal. The counter follows it.'
+                        salt:
+                            type: string
+                            description: 'Salt of the key derivation, in hexadecimal.'
                 signature:
                     type: string
-                    description: 'HMAC signature of the challenge, in hexadecimal.'
+                    description: 'HMAC signature of the parameters, in hexadecimal.'
         CaptchaSolution:
             type: string
             format: byte
             description: >-
-                Solved CAPTCHA challenge: the JSON object `{algorithm, challenge, number, salt, signature}` encoded
-                in base64. Required when the CAPTCHA is enabled on the server, ignored otherwise.
+                Solved CAPTCHA challenge: the JSON object
+                `{challenge: {parameters, signature}, solution: {counter, derivedKey}}` encoded in base64. Required when the CAPTCHA is enabled on the server, ignored otherwise.
         Error:
             type: object
             required:

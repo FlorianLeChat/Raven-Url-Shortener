@@ -165,19 +165,6 @@ export type ApiError = {
 };
 
 /**
- * ALTCHA challenge answered by `GET /v1/captcha`.
- *
- * @author Claude
- */
-export type CaptchaChallenge = {
-    salt: string;
-    algorithm: string;
-    challenge: string;
-    maxnumber: number;
-    signature: string;
-};
-
-/**
  * Latest trust request of a link, as `TrustRequestSummary` describes it in `server/openapi.yaml`.
  *
  * @author Claude

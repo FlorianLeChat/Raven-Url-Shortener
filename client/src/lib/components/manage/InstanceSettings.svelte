@@ -239,7 +239,7 @@
     {#if features}
         <ul class="divide-y divide-zinc-200 border-b border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
             {#each FEATURES as feature ( feature.key )}
-                {@const descriptionId = `${ listId }-${ feature.key }`}
+                {const descriptionId = $derived( `${ listId }-${ feature.key }` );}
                 <li class={isShown( feature.title() ) ? "flex items-start gap-4 px-5 py-4.5" : "hidden"} data-setting={feature.title()}>
                     <div class="min-w-0 flex-1 wrap-anywhere">
                         <Heading class="font-medium text-base text-inherit dark:text-inherit" tag="h4">{feature.title()}</Heading>

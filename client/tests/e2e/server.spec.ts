@@ -1,7 +1,6 @@
-import { createHash } from "node:crypto";
 import { API_URL } from "./environment.js";
 import type { Page } from "@playwright/test";
-import { api, test, expect, TARGET, linkBody, summaryOf, goToOptions, fulfillError, instanceBody } from "./fixtures.js";
+import { api, test, expect, TARGET, linkBody, summaryOf, goToOptions, fulfillError, instanceBody, fulfillCaptcha } from "./fixtures.js";
 
 /**
  * Address of the server the reader hosts, under a path as behind a shared reverse proxy.
@@ -153,13 +152,7 @@ test( "Shortens and manages links on the server of the reader, whose keys never 
         }
     } );
     await serveOwnInstance( page );
-    await page.route( `${ OWN_SERVER }/v1/captcha`, ( route ) => route.fulfill( { json: {
-        salt: "raven",
-        algorithm: "SHA-256",
-        challenge: createHash( "sha256" ).update( "raven0" ).digest( "hex" ),
-        maxnumber: 10,
-        signature: "test"
-    } } ) );
+    await page.route( `${ OWN_SERVER }/v2/captcha`, fulfillCaptcha );
     await page.route( `${ OWN_SERVER }/v1/link`, ( route ) => route.fulfill( { status: 201, json: link } ) );
     await page.route( `${ OWN_SERVER }/v1/link/docs/manage`, ( route ) => route.fulfill( { json: { ...link, trustRequest: null } } ) );
     await page.route( `${ OWN_SERVER }/v1/link/*/statistics?*`, ( route ) => route.fulfill( { json: { total: 4 } } ) );
