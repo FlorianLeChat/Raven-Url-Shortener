@@ -213,7 +213,7 @@ build:api:production:
         - if: $CI_COMMIT_TAG
           when: on_success
         - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-          when: on_success
+          when: manual
     extends: .build:api
     environment:
         url: https://url.florian-dev.fr
@@ -358,7 +358,7 @@ deploy:api:production:
         - if: $CI_COMMIT_TAG
           when: on_success
         - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-          when: on_success
+          when: manual
     extends: .deploy:api:ansible
     variables:
         APPLICATION_PATH: "/var/www/url.florian-dev.fr"

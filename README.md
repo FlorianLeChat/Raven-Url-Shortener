@@ -47,7 +47,6 @@ sequenceDiagram
     participant Gestion as Gestion d'un lien
     participant Serveur as Choix du serveur
     participant Redirection as Page de redirection
-    participant Administrateur
 
     Utilisateur->>Raccourcisseur: Je colle une ou plusieurs adresses et je choisis les options (mot de passe, expiration, limite de visites...)
     Utilisateur->>Raccourcisseur: Je prends une nouvelle clé de gestion pour tous mes liens, ou celle que j'ai déjà
@@ -92,7 +91,6 @@ sequenceDiagram
     participant Management as Link management
     participant Server as Server choice
     participant Redirection as Redirection page
-    participant Administrator
 
     User->>Shortener: I paste one or more addresses and pick the options (password, expiration, visit limit...)
     User->>Shortener: I take one new management key for all my links, or the one I already have
