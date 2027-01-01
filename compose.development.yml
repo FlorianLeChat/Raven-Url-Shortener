@@ -2,7 +2,7 @@ name: raven-url-shortener
 
 services:
     cache:
-        image: valkey/valkey:9@sha256:169567d6288e5f08aa141847c0c3e0864a32e727682ca6f052a20567c7103ef8
+        image: valkey/valkey:9@sha256:4f4df4329a2987d49cc51196136f523cbba2f8bd331cca23a7d85ca058e2d28d
         command: >
             --requirepass ${CACHE_PASSWORD}
             --maxmemory 128mb
@@ -18,7 +18,7 @@ services:
             start_period: 30s
 
     mosquitto:
-        image: eclipse-mosquitto:2
+        image: eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
         command: mosquitto -c /mosquitto-no-auth.conf
         environment:
             TZ: ${TZ}
@@ -33,7 +33,7 @@ services:
             - "8025:8025"
 
     database:
-        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+        image: postgres:19@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8
         volumes:
             - postgres_data:/var/lib/postgresql
         environment:
