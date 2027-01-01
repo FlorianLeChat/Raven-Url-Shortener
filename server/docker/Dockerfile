@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
-FROM dunglas/frankenphp:1-php8.4@sha256:61ea4bb945e3a85826e28df012cbcea3ef7f0d73c993f6c700b872e99c0f9f4b AS frankenphp-base
+FROM dunglas/frankenphp:1-php8.4@sha256:51d70a261599592f30930de11aff2621e81853121349b7a0becea105ed46052f AS frankenphp-base
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends tzdata unzip && \
@@ -39,7 +39,7 @@ RUN install-php-extensions \
 
 COPY --chown=www-data:www-data composer.json composer.lock ./
 
-RUN --mount=type=bind,from=composer:2@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365,source=/usr/bin/composer,target=/usr/local/bin/composer \
+RUN --mount=type=bind,from=composer:2@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e,source=/usr/bin/composer,target=/usr/local/bin/composer \
     --mount=type=cache,target=/tmp/composer-cache \
     COMPOSER_CACHE_DIR=/tmp/composer-cache composer install \
         --no-dev \
@@ -52,7 +52,7 @@ RUN --mount=type=bind,from=composer:2@sha256:5b2137f112f939a92788ceb5e55f54859d9
 COPY docker/configuration/Caddyfile /etc/frankenphp/Caddyfile
 COPY --chown=www-data:www-data . .
 
-RUN --mount=type=bind,from=composer:2@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365,source=/usr/bin/composer,target=/usr/local/bin/composer \
+RUN --mount=type=bind,from=composer:2@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e,source=/usr/bin/composer,target=/usr/local/bin/composer \
     composer dump-autoload --no-dev --no-scripts --classmap-authoritative && \
     composer dump-env "$(grep '^ENVIRONMENT=' .env | tail -n 1 | cut -d= -f2-)" && \
     composer run-script --no-dev post-install-cmd && \
@@ -73,7 +73,7 @@ RUN --mount=type=bind,from=composer:2@sha256:5b2137f112f939a92788ceb5e55f54859d9
       'opcache.max_accelerated_files = 20000' \
     > "$PHP_INI_DIR/conf.d/zz-custom.ini"
 
-FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS api-documentation
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS api-documentation
 
 WORKDIR /documentation
 
