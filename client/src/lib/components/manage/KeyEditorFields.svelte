@@ -90,8 +90,8 @@
     <legend class="mb-2 text-sm font-medium text-zinc-950 dark:text-zinc-50">{m.keys_capabilities()}</legend>
 
     {#each CAPABILITIES as capability ( capability.value )}
-        {@const isAdminBox = capability.value === ADMIN_CAPABILITY}
-        {@const describedBy = `${ fieldId }-${ capability.value }`}
+        {const isAdminBox = $derived( capability.value === ADMIN_CAPABILITY );}
+        {const describedBy = $derived( `${ fieldId }-${ capability.value }` );}
         <div class={isAdminBox ? "mb-1 border-b border-zinc-200 pb-3.5 dark:border-zinc-800" : undefined}>
             <Checkbox
                 class="mt-0.5 shrink-0"

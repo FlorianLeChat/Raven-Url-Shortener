@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Security;
 
-use JsonException;
-use DateTimeImmutable;
+use Random\RandomException;
+use AltchaOrg\Altcha\Altcha;
+use InvalidArgumentException;
+use AltchaOrg\Altcha\Payload;
 use App\Domain\Shared\Message;
-use AltchaOrg\Altcha\V1\Altcha;
+use AltchaOrg\Altcha\Algorithm\Pbkdf2;
 use Symfony\Component\Lock\LockFactory;
 use App\Domain\Shared\ValidationFailed;
-use AltchaOrg\Altcha\V1\ChallengeOptions;
+use AltchaOrg\Altcha\VerifySolutionOptions;
+use AltchaOrg\Altcha\CreateChallengeOptions;
 use Symfony\Component\HttpFoundation\Request;
 use App\Infrastructure\Http\AccessKeyListener;
 use App\Infrastructure\Http\AdminApiKeyListener;
@@ -25,7 +28,8 @@ use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
  *  on (see CaptchaSettings), whether the API is private or public. The challenges are signed with the key of the
  *  settings, read at each call, so turning the CAPTCHA on or off applies at once. Scripts and integrations skip it
  *  with an access key granting the `captcha_bypass` capability.
- * The browser solves the challenge with `altcha-lib` and sends the base64 payload in the `captcha` body field.
+ * The browser solves the challenge with `altcha-lib` (proof of work v2, PBKDF2) and sends the base64 payload in the
+ *  `captcha` body field.
  * A solution is accepted once: the first request acquires a lock on its challenge, never released,
  *  which expires with the challenge. The lock is atomic, so concurrent requests cannot both use it.
  * The lock lives in the database, shared by every server and already needed by the write requests: a store
@@ -44,8 +48,29 @@ final readonly class CaptchaVerifier
      */
     public const string IS_EXEMPT = '_captcha_exempt';
 
-    public const int CHALLENGE_LIFETIME = 60;
-    public const int CHALLENGE_MAX_NUMBER = 100_000;
+    public const int CHALLENGE_LIFETIME = 120;
+
+    /**
+     * PBKDF2 iterations of each counter tried. The server pays them once to create a challenge and once to check it.
+     *
+     * @author Claude
+     */
+    public const int CHALLENGE_COST = 5_000;
+
+    /**
+     * Lowest counter solving a challenge: a browser always does a real share of the work.
+     *
+     * @author Claude
+     */
+    public const int CHALLENGE_MIN_COUNTER = 1_250;
+
+    /**
+     * Highest counter solving a challenge. A slow phone must reach it, times CaptchaDifficulty::MAXIMUM, before the
+     *  challenge expires.
+     *
+     * @author Claude
+     */
+    public const int CHALLENGE_MAX_COUNTER = 2_500;
 
     private const string FIELD_NAME = 'captcha';
     private const string LOCK_KEY_PREFIX = 'captcha.';
@@ -78,25 +103,22 @@ final readonly class CaptchaVerifier
 
     /**
      * Creates a signed challenge expiring after `CHALLENGE_LIFETIME` seconds, with the keys `altcha-lib` reads.
+     * The counter to find is drawn at random and never sent: the browser only gets the prefix of its derived key.
      *
-     * @param int $difficulty Times the highest number to try is multiplied by (see CaptchaDifficulty).
-     * @return array{algorithm: string, challenge: string, maxnumber: int, salt: string, signature: string}
+     * @param int $difficulty Times the counter to find is multiplied by (see CaptchaDifficulty).
+     * @return array<string, mixed>
+     * @throws RandomException
      */
     public function createChallenge(int $difficulty = 1): array
     {
-        $expires = new DateTimeImmutable()->setTimestamp(time() + self::CHALLENGE_LIFETIME);
-        $challenge = $this->createAltcha()->createChallenge(new ChallengeOptions(
-            maxNumber: self::CHALLENGE_MAX_NUMBER * $difficulty,
-            expires: $expires
-        ));
+        $counter = random_int(self::CHALLENGE_MIN_COUNTER * $difficulty, self::CHALLENGE_MAX_COUNTER * $difficulty);
 
-        return [
-            'algorithm' => $challenge->algorithm,
-            'challenge' => $challenge->challenge,
-            'maxnumber' => $challenge->maxNumber,
-            'salt' => $challenge->salt,
-            'signature' => $challenge->signature
-        ];
+        return $this->createAltcha()->createChallenge(new CreateChallengeOptions(
+            algorithm: new Pbkdf2(),
+            cost: self::CHALLENGE_COST,
+            counter: $counter,
+            expiresAt: time() + self::CHALLENGE_LIFETIME
+        ))->toArray();
     }
 
     /**
@@ -118,33 +140,35 @@ final readonly class CaptchaVerifier
             return;
         }
 
-        $payload = $request->getPayload()->get(self::FIELD_NAME);
+        $field = $request->getPayload()->get(self::FIELD_NAME);
 
-        if (!is_string($payload) || $payload === '') {
+        if (!is_string($field) || $field === '') {
             $this->throwViolation('CAPTCHA_MISSING_ERROR', 'missing');
         }
 
         try {
-            $data = json_decode((string) base64_decode($payload, true), true, 2, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
+            $payload = Payload::fromBase64($field);
+        } catch (InvalidArgumentException) {
             $this->throwViolation('CAPTCHA_INVALID_ERROR', 'invalid');
         }
 
-        $challenge = is_array($data) && is_string($data['challenge'] ?? null) ? $data['challenge'] : '';
-        $isValidSolution = $this->createAltcha()->verifySolution($payload) && $this->lockChallenge($challenge);
+        $result = $this->createAltcha()->verifySolution(new VerifySolutionOptions($payload, new Pbkdf2()));
 
-        if (!$isValidSolution) {
+        if (!$result->verified || !$this->lockChallenge((string) $payload->challenge->signature)) {
             $this->throwViolation('CAPTCHA_INVALID_ERROR', 'invalid');
         }
     }
 
     /**
      * Acquires the lock marking the challenge as used, and tells whether no previous request held it.
+     *
+     * @param string $signature Checked signature of the challenge. It covers every parameter, so it names one challenge
+     *  however the payload is written.
      * @throws ServiceUnavailableHttpException When the lock store cannot be reached.
      */
-    private function lockChallenge(string $challenge): bool
+    private function lockChallenge(string $signature): bool
     {
-        $lockKey = self::LOCK_KEY_PREFIX . hash('sha256', $challenge);
+        $lockKey = self::LOCK_KEY_PREFIX . hash('sha256', $signature);
 
         try {
             return $this->lockFactory->createLock($lockKey, self::CHALLENGE_LIFETIME, false)->acquire();

@@ -220,7 +220,7 @@ test( "Lets the reader fix and retry the refused addresses, credits Google for t
     let captchaFailures = 0;
 
     await serveCaptcha( page );
-    await page.route( api( "/v1/captcha" ), async ( route ) =>
+    await page.route( api( "/v2/captcha" ), async ( route ) =>
     {
         if ( captchaFailures === 0 )
         {

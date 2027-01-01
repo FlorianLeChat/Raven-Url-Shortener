@@ -293,7 +293,7 @@
             {/if}
 
             {#if isReport && item.link.enabled}
-                {@const isClosed = isUnderReview( item.link )}
+                {const isClosed = $derived( isUnderReview( item.link ) );}
                 <Badge class={isClosed ? NEUTRAL_BADGE : undefined} color={isClosed ? "gray" : "red"} rounded>
                     {isClosed ? m.manage_reviews_closed() : m.manage_reviews_online()}
                 </Badge>
@@ -329,8 +329,8 @@
     </div>
 
     {#if asked}
-        {@const decision = asked}
-        {@const scanNote = isAutomatic ? decision.scanNote?.() : undefined}
+        {const decision = $derived( asked );}
+        {const scanNote = $derived( isAutomatic ? decision.scanNote?.() : undefined );}
         <div
             class="flex flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch"
             role="group"

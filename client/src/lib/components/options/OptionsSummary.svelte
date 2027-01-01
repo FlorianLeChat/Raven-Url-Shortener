@@ -270,13 +270,13 @@
     {#if rows.length > 0}
         <dl class="px-4 py-1 text-sm">
             {#each rows as row ( row.label )}
-                {@const problem = problems.find( ( { label } ) => label === row.label )}
+                {const problem = $derived( problems.find( ( { label } ) => label === row.label ) );}
                 <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-zinc-200 py-2.5 last:border-b-0 dark:border-zinc-800">
                     <dt class="text-zinc-600 dark:text-zinc-400">{row.label}</dt>
 
                     <dd class="ms-auto text-end font-medium">
                         {#if problem}
-                            {@const action = problem.isEmpty ? m.summary_to_complete() : m.summary_to_fix()}
+                            {const action = $derived( problem.isEmpty ? m.summary_to_complete() : m.summary_to_fix() );}
                             <Button
                                 class={[ "min-h-11 gap-1.5 lg:-my-1 lg:min-h-0", !problem.isEmpty && "text-red-700 dark:text-red-400" ]}
                                 size="xs"

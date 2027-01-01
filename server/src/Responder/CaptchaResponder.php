@@ -15,7 +15,7 @@ final readonly class CaptchaResponder
     /**
      * Answers the challenge, never stored by a cache: each one can be solved only once.
      *
-     * @param array<string, int|string> $challenge
+     * @param array<string, mixed> $challenge
      */
     public function challenge(array $challenge): JsonResponse
     {

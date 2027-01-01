@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace App\Tests\Infrastructure\Security;
 
-use DateTimeImmutable;
+use AltchaOrg\Altcha\Altcha;
+use AltchaOrg\Altcha\Payload;
+use AltchaOrg\Altcha\Solution;
 use PHPUnit\Framework\TestCase;
-use AltchaOrg\Altcha\V1\Altcha;
+use AltchaOrg\Altcha\Challenge;
+use AltchaOrg\Altcha\Algorithm\Pbkdf2;
 use Symfony\Component\Lock\LockFactory;
 use App\Domain\Shared\ValidationFailed;
-use AltchaOrg\Altcha\V1\Hasher\Algorithm;
-use AltchaOrg\Altcha\V1\ChallengeOptions;
+use AltchaOrg\Altcha\SolveChallengeOptions;
+use AltchaOrg\Altcha\CreateChallengeOptions;
 use Symfony\Component\HttpFoundation\Request;
 use App\Infrastructure\Http\AccessKeyListener;
 use Symfony\Component\Lock\Store\InMemoryStore;
@@ -46,28 +49,30 @@ final class CaptchaVerifierTest extends TestCase
     }
 
     /**
-     * Solves a challenge as `altcha-lib` does in the browser and encodes the payload sent in the `captcha` field.
+     * Creates a challenge solved at the first counter, so a test that is not about the work does none.
      *
-     * @param array{algorithm: string, challenge: string, maxnumber: int, salt: string, signature: string} $challenge
+     * @author Claude
      */
-    private function solve(array $challenge): string
+    private function createEasyChallenge(int $expiresAt): Challenge
     {
-        $altcha = new Altcha(self::HMAC_KEY);
-        $algorithm = Algorithm::from($challenge['algorithm']);
-        $solution = $altcha->solveChallenge(
-            $challenge['challenge'],
-            $challenge['salt'],
-            $algorithm,
-            $challenge['maxnumber']
-        );
+        return new Altcha(self::HMAC_KEY)->createChallenge(new CreateChallengeOptions(
+            algorithm: new Pbkdf2(),
+            cost: 1,
+            counter: 0,
+            expiresAt: $expiresAt
+        ));
+    }
 
-        return base64_encode(json_encode([
-            'algorithm' => $challenge['algorithm'],
-            'challenge' => $challenge['challenge'],
-            'number' => $solution?->number,
-            'salt' => $challenge['salt'],
-            'signature' => $challenge['signature']
-        ], JSON_THROW_ON_ERROR));
+    /**
+     * Solves a challenge as `altcha-lib` does in the browser and encodes the payload sent in the `captcha` field.
+     */
+    private function solve(Challenge $challenge): string
+    {
+        $solution = new Altcha()->solveChallenge(new SolveChallengeOptions($challenge, new Pbkdf2()));
+
+        self::assertNotNull($solution);
+
+        return new Payload($challenge, $solution)->toBase64();
     }
 
     /**
@@ -97,11 +102,14 @@ final class CaptchaVerifierTest extends TestCase
     public function testValidAndReplayedSolution(): void
     {
         $verifier = $this->createVerifier(true);
-        $challenge = $verifier->createChallenge();
+        $challenge = Challenge::fromArray($verifier->createChallenge());
         $payload = $this->solve($challenge);
+        $counter = Payload::fromBase64($payload)->solution->counter;
 
         self::assertTrue($verifier->isRequired());
-        self::assertSame(CaptchaVerifier::CHALLENGE_MAX_NUMBER, $challenge['maxnumber']);
+        self::assertSame(CaptchaVerifier::CHALLENGE_COST, $challenge->parameters->cost);
+        self::assertGreaterThanOrEqual(CaptchaVerifier::CHALLENGE_MIN_COUNTER, $counter);
+        self::assertLessThanOrEqual(CaptchaVerifier::CHALLENGE_MAX_COUNTER, $counter);
         self::assertNull($this->getViolationCode($verifier, $payload));
         self::assertSame('CAPTCHA_INVALID_ERROR', $this->getViolationCode($verifier, $payload));
     }
@@ -126,26 +134,16 @@ final class CaptchaVerifierTest extends TestCase
         $verifier = $this->createVerifier(true);
         $otherKeyVerifier = $this->createVerifier(true, 'another-hmac-key');
 
-        $altcha = new Altcha(self::HMAC_KEY);
-        $expiredChallenge = $altcha->createChallenge(new ChallengeOptions(
-            maxNumber: 10,
-            expires: new DateTimeImmutable('-1 second')
-        ));
-
-        $expiredPayload = $this->solve([
-            'algorithm' => $expiredChallenge->algorithm,
-            'challenge' => $expiredChallenge->challenge,
-            'maxnumber' => $expiredChallenge->maxNumber,
-            'salt' => $expiredChallenge->salt,
-            'signature' => $expiredChallenge->signature
-        ]);
+        $challenge = $this->createEasyChallenge(time() + CaptchaVerifier::CHALLENGE_LIFETIME);
+        $payload = $this->solve($challenge);
+        $expiredPayload = $this->solve($this->createEasyChallenge(time() - 1));
+        $unsolvedPayload = new Payload($challenge, new Solution(1, str_repeat('0', 64)))->toBase64();
 
         self::assertSame('CAPTCHA_INVALID_ERROR', $this->getViolationCode($verifier, 'not base64'));
         self::assertSame('CAPTCHA_INVALID_ERROR', $this->getViolationCode($verifier, $expiredPayload));
-        self::assertSame('CAPTCHA_INVALID_ERROR', $this->getViolationCode(
-            $otherKeyVerifier,
-            $this->solve($verifier->createChallenge())
-        ));
+        self::assertSame('CAPTCHA_INVALID_ERROR', $this->getViolationCode($verifier, $unsolvedPayload));
+        self::assertSame('CAPTCHA_INVALID_ERROR', $this->getViolationCode($otherKeyVerifier, $payload));
+        self::assertNull($this->getViolationCode($verifier, $payload));
     }
 
     public function testUnavailableLockStore(): void
@@ -154,9 +152,11 @@ final class CaptchaVerifierTest extends TestCase
         $lockStore->method('save')->willThrowException(new LockStorageException('Connection refused'));
         $verifier = $this->createVerifier(true, lockStore: $lockStore);
 
+        $challenge = $this->createEasyChallenge(time() + CaptchaVerifier::CHALLENGE_LIFETIME);
+
         $this->expectException(ServiceUnavailableHttpException::class);
         $this->expectExceptionMessage('unavailable');
 
-        $verifier->verifyRequest(new Request(request: ['captcha' => $this->solve($verifier->createChallenge())]));
+        $verifier->verifyRequest(new Request(request: ['captcha' => $this->solve($challenge)]));
     }
 }

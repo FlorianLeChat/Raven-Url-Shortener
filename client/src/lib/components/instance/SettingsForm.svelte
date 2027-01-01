@@ -382,7 +382,7 @@
 {/snippet}
 
 {#snippet section( { id, title }: { id: string; title: () => string }, rows: Record<string, SettingPath[]> = {}, action?: Snippet )}
-    {@const paths = Object.values( rows ).flat()}
+    {const paths = $derived( Object.values( rows ).flat() );}
     <div class="flex min-h-13 items-center justify-between gap-x-4 border-b border-zinc-200 bg-zinc-50 px-5 py-1.5 dark:border-zinc-800 dark:bg-zinc-950/60">
         <Heading class="w-auto min-w-0 text-sm font-semibold text-zinc-950 max-sm:scroll-mt-16 dark:text-zinc-50" tag="h3" {id} tabindex={-1}>
             {title()}
@@ -442,7 +442,7 @@
 {/snippet}
 
 {#snippet folded( row: FoldedRow, title: string, fields: Snippet )}
-    {@const paths: string[] = FOLDED_PATHS[ row ]}
+    {const paths: string[] = $derived( FOLDED_PATHS[ row ] );}
     <FoldedValues
         {title}
         isCustom={findLevel( settings, [ row ] ) === null}

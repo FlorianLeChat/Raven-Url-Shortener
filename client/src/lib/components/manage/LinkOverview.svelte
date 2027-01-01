@@ -114,7 +114,7 @@
 
                     <dd class={[ "min-w-0 text-end font-medium text-zinc-950 tabular-nums dark:text-zinc-50", fact.isMachine ? "flex items-center gap-2 font-mono text-xs wrap-anywhere" : "text-balance" ]}>
                         {#if fact.isMachine}
-                            {@const groups = fact.value.split( "-" )}
+                            {const groups = $derived( fact.value.split( "-" ) );}
                             <span>{#each groups as group, index ( index )}{#if index > 0}-<wbr />{/if}{group}{/each}</span>
 
                             <span class="shrink-0"><CopyButton text={fact.value} label={m.common_copy_id()} iconOnly /></span>

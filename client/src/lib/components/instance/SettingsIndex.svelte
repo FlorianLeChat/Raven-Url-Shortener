@@ -89,7 +89,7 @@
     <nav class="max-sm:hidden" aria-label={m.settings_index()}>
         <ul class="flex flex-wrap gap-1 text-sm @3xl:grid">
             {#each sections as section ( section.id )}
-                {@const isCurrent = section.id === current}
+                {const isCurrent = $derived( section.id === current );}
                 <li>
                     <a
                         class={[

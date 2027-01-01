@@ -1,5 +1,5 @@
 import { READ_TIMEOUT } from "#lib/config/api.js";
-import type { CaptchaChallenge } from "./types.js";
+import type { Challenge } from "altcha-lib/types";
 import { server } from "#lib/state/api-server.svelte.js";
 
 /**
@@ -20,7 +20,7 @@ export const solveCaptcha = async ( enabled: boolean ): Promise<string | null | 
 
     try
     {
-        const response = await fetch( `${ server.apiUrl }/v1/captcha`, {
+        const response = await fetch( `${ server.apiUrl }/v2/captcha`, {
             cache: "no-store",
             signal: AbortSignal.timeout( READ_TIMEOUT )
         } );
@@ -30,30 +30,16 @@ export const solveCaptcha = async ( enabled: boolean ): Promise<string | null | 
             return null;
         }
 
-        const challenge = ( await response.json() ) as CaptchaChallenge;
+        const challenge = ( await response.json() ) as Challenge;
         const { solveChallengeWorkers } = await import( "altcha-lib" );
-        const { default: CaptchaWorker } = await import( "altcha-lib/worker?worker" );
-        const solution = await solveChallengeWorkers(
-            () => new CaptchaWorker(),
-            navigator.hardwareConcurrency,
-            challenge.challenge,
-            challenge.salt,
-            challenge.algorithm,
-            challenge.maxnumber
-        );
+        const { default: CaptchaWorker } = await import( "./captcha.worker.js?worker" );
+        const solution = await solveChallengeWorkers( {
+            challenge,
+            concurrency: navigator.hardwareConcurrency,
+            createWorker: () => new CaptchaWorker()
+        } );
 
-        if ( !solution )
-        {
-            return null;
-        }
-
-        return btoa( JSON.stringify( {
-            salt: challenge.salt,
-            number: solution.number,
-            algorithm: challenge.algorithm,
-            challenge: challenge.challenge,
-            signature: challenge.signature
-        } ) );
+        return solution && btoa( JSON.stringify( { challenge, solution } ) );
     }
     catch
     {

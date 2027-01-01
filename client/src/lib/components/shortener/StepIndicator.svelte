@@ -19,8 +19,8 @@
 
 <ol class={[ "grid w-full gap-1.5 sm:w-96 sm:shrink-0", steps.length > 3 ? "grid-cols-4" : "grid-cols-3" ]} aria-label={m.steps_label()}>
     {#each steps as step, index ( step.id )}
-        {@const isDone = index < currentIndex}
-        {@const isCurrent = index === currentIndex}
+        {const isDone = $derived( index < currentIndex );}
+        {const isCurrent = $derived( index === currentIndex );}
         <li
             class={[ "grid min-w-0 content-start gap-2 text-xs", isDone || isCurrent ? "text-zinc-950 dark:text-zinc-50" : "text-zinc-500 dark:text-zinc-400" ]}
             aria-current={isCurrent ? "step" : undefined}

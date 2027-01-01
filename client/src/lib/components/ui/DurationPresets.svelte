@@ -27,7 +27,7 @@
     aria-label={m.options_expiration_presets()}
 >
     {#each presets as preset ( preset.days )}
-        {@const isPicked = value !== "" && value === expirationIn( preset.days, longest )}
+        {const isPicked = $derived( value !== "" && value === expirationIn( preset.days, longest ) );}
         <button
             class={[
                 "rounded-md px-3 py-3 text-sm font-medium whitespace-nowrap transition-colors duration-150 max-sm:min-w-11 max-sm:px-1 sm:py-1.5",
